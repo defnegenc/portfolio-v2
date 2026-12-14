@@ -1,3 +1,3 @@
-/* defne.io opens on the desktop, the GUI. The terminal lives at /cli, and
-   /star still opens the desktop for links made before the switch. */
-export { default } from './star/page'
+/* defne.io opens on the terminal, the CLI. The desktop (the GUI) lives at
+   /gui; /cli and /star still work for links made before the switch. */
+export { default } from './cli/page'

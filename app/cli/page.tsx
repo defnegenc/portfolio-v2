@@ -203,7 +203,8 @@ const metaOf = (slug: string) => {
    corner. Sites that refuse to be shown inside another site (LinkedIn) skip
    the window and open in a new tab. */
 const UrlCtx = createContext<((href: string, title: string) => void) | null>(null)
-const NO_FRAME = ['linkedin.com']
+// sites that refuse to load inside another page open in a new tab instead
+const NO_FRAME = ['linkedin.com', 'catchingmydrift.com']
 // arXiv's abstract page refuses frames; its PDF doesn't
 // PDFs open without the viewer's thumbnail sidebar, fitted to the window's width
 const embedOf = (href: string) => {
@@ -282,8 +283,9 @@ function Work({ part = 'both' }: { part?: Part }) {
 /* The text under the field: commands on the left and their output on the
    right, or folded, each command opening in place. Picked from Options (?a=);
    phones always fold. */
-type Arrange = 'panes' | 'fold'
+type Arrange = 'read' | 'panes' | 'fold'
 const ARRANGES: { key: Arrange; label: string }[] = [
+  { key: 'read', label: 'Read' },
   { key: 'fold', label: 'Folded' },
   { key: 'panes', label: 'Two panes' },
 ]
@@ -472,6 +474,46 @@ function ProjectView({ slug, mode, onBack }: { slug: string; mode: OpenMode; onB
   )
 }
 
+/* Read: the default. What a visitor came for, shown as itself: the About
+   text on the left, the projects and tidbits on the right. No commands in
+   front of anything; the shell under it is there for anyone who wants to type.
+   A project opens its own site, in a window here or a new tab. */
+function ReadList({ title, items }: { title: string; items: Item[] }) {
+  return (
+    <section className="rd-sec">
+      <h2 className="rd-h">{title}</h2>
+      {items.map(p => {
+        const card = CARDS[slugOf(p.href)]
+        return (
+          <div key={p.name} className="rd-item">
+            <UrlLink className="rd-name" href={card?.link.href ?? p.href} title={p.name}>
+              <span className="rd-title">{p.name} ↗</span>
+              {p.award && <span className="award">{p.award}</span>}
+              <span className="rd-year">{p.year}</span>
+            </UrlLink>
+          </div>
+        )
+      })}
+    </section>
+  )
+}
+function Reading({ onBioDone }: { onBioDone: () => void }) {
+  useEffect(() => { onBioDone() }, [onBioDone])
+  const [head, ...paras] = ABOUT_PARAS
+  return (
+    <div className="rd">
+      <div className="rd-about">
+        <p className="rd-lead" style={TEXT_STYLE}>{head}</p>
+        {paras.map((t, i) => <AboutPara key={i} text={t} style={TEXT_STYLE} />)}
+      </div>
+      <div className="rd-work">
+        <ReadList title="Projects" items={PROJECTS} />
+        <ReadList title="Tidbits" items={TIDBITS} />
+      </div>
+    </div>
+  )
+}
+
 function Arranged({ kind, openMode, onBioDone }: { kind: Arrange; openMode: OpenMode; onBioDone: () => void }) {
   // the project opened in place; clicking it again closes it
   const [proj, setProj] = useState<string | null>(null)
@@ -507,7 +549,7 @@ function Arranged({ kind, openMode, onBioDone }: { kind: Arrange; openMode: Open
     if (openMode === 'trunk') return <DirList items={items} click={click} open={proj} mode="trunk" onBack={back} />
     return <DirList items={items} click={click} open={proj} mode={openMode} onBack={back} />
   }
-  const spiel = <DecodeBio onDone={onBioDone} style={TEXT_STYLE} />
+  const spiel = kind === 'read' ? null : <DecodeBio onDone={onBioDone} style={TEXT_STYLE} />
   const nameOf = useDirOf()
   const entry = useContext(EntryCtx)
   const { phone, stacked } = useContext(PhoneCtx)
@@ -527,6 +569,8 @@ function Arranged({ kind, openMode, onBioDone }: { kind: Arrange; openMode: Open
     if (!restored.current || window.self !== window.top) return
     try { sessionStorage.setItem('cli-session', JSON.stringify({ fold, dir, proj })) } catch {}
   }, [fold, dir, proj])
+
+  if (kind === 'read') return <Reading onBioDone={onBioDone} />
 
   if (kind === 'panes') return (
     <div className="ar-panes">
@@ -563,7 +607,7 @@ function Arranged({ kind, openMode, onBioDone }: { kind: Arrange; openMode: Open
       )}
       {(entry === 'open' || (stacked && phone === 'commands')) && (
         <div className="ar-item">
-          <a className="ar-cmd ar-open" href="/"><span>%</span> open .<em>the desktop</em></a>
+          <a className="ar-cmd ar-open" href="/gui"><span>%</span> open .<em>the desktop</em></a>
         </div>
       )}
     </div>
@@ -676,7 +720,7 @@ const LAYOUTS: Record<Variant, Record<View, Layout>> = {
 
 
 // the arrangement takes the whole width under the field
-const ARRANGED: Layout = frame(`${TOP} auto ${MAIN} auto auto 1fr`, [{ c: 1, r: 3, cs: 2, text: 'arr' }], 5)
+const ARRANGED: Layout = frame(`${TOP} auto ${MAIN} minmax(0,max-content) auto 1fr`, [{ c: 1, r: 3, cs: 2, text: 'arr' }], 5)
 
 /* Fit: the copy never scrolls inside its window. If the block is taller than
    the cell it is zoomed down until it fits, never below 80%, which keeps the
@@ -787,7 +831,7 @@ const SKY_WORD: Record<Sky, string> = { clear: 'Clear', cloud: 'Overcast', rain:
 function wttr(w: ShellApi['weather']) {
   if (!w) return 'curl: (7) Failed to connect to wttr.in: still looking up your weather'
   const art = WTTR[w.sky]
-  const info = [SKY_WORD[w.sky], w.period === 'late' ? 'late night' : w.period, '', 'the field above is drawing this']
+  const info = [SKY_WORD[w.sky], w.period === 'late' ? 'late night' : w.period, '', 'the animation above shows this']
   return <pre className="wttr">{`Weather report: ${w.place ?? 'your area'}\n\n`}{art.map((l, i) => `${l}  ${info[i] ?? ''}`).join('\n')}</pre>
 }
 
@@ -816,29 +860,33 @@ function complete(text: string, cwd: Path = []): { text: string; options?: strin
   parts[parts.length - 1] = done ? hits[0] + ' ' : common
   return { text: parts.join(' '), options: done ? undefined : hits }
 }
-const HELP: [string, string][] = [
-  ['cat about-me', 'read about me'],
-  ['cat my-spiel', 'back to the start'],
-  ['ls', 'what\u2019s in this folder'],
-  ['cd projects', 'go into a folder (cd .. to go back up)'],
-  ['cat description.txt', 'read a project, inside its folder'],
-  ['imgcat overview.png', 'show a picture, inside a project\u2019s folder'],
-  ['open .', 'see this folder on the desktop, the GUI'],
-  ['open bloom', 'open a project (any name)'],
-  ['caffeinate -d', 'light mode'],
-  ['pmset displaysleepnow', 'dark mode'],
-  ['curl wttr.in', 'the weather the field is drawing'],
-  ['weather --pick', 'pick the weather the field draws'],
-  ['weather rain night', 'set it straight from here'],
-  ['tree', 'everything under this folder'],
-  ['git log', 'the history, as commits'],
-  ['neofetch', 'about this machine'],
-  ['history', 'what you typed'],
-  ['resume', 'my résumé'],
-  ['fortune', 'a line of mine, at random'],
-  ['tab', 'see options, or finish a command'],
-  ['mail', 'write to me'],
-  ['clear', 'clear this'],
+/* help: the useful commands first, in groups (named here, not on screen),
+   each one a click away. Every
+   example works as typed from the home folder. */
+const HELP: [string, [string, string][]][] = [
+  ['Read', [
+    ['cat about-me', 'about me'],
+    ['ls projects', 'my projects'],
+    ['open bloom', 'what a project is (any project\u2019s name)'],
+    ['resume', 'my r\u00e9sum\u00e9'],
+    ['mail', 'write to me'],
+  ]],
+  ['Get around', [
+    ['cd projects/bloom', 'go into a folder, then ls (cd .. goes back)'],
+    ['tree', 'every folder at a glance'],
+    ['open .', 'this folder on the desktop, the GUI'],
+    ['clear', 'start over'],
+  ]],
+  ['The field', [
+    ['weather', 'the weather where you are, which the animation shows'],
+    ['weather --pick', 'change the animation\u2019s weather and time of day'],
+    ['pmset displaysleepnow', 'dark mode (caffeinate -d for light)'],
+  ]],
+  ['For fun', [
+    ['fortune', 'a line of mine, at random'],
+    ['git log', 'my history, as commits'],
+    ['neofetch', 'about this machine'],
+  ]],
 ]
 /* The same files the desktop (/star) shows, walked as a terminal:
    ~               projects/  tidbits/  my-spiel  about-me
@@ -890,7 +938,7 @@ const toGui = (p: Path) => {
   const q = new URLSearchParams()
   if (p.length) q.set('open', p.join('/'))
   if (depth) q.set('desk', String(depth))
-  window.location.href = `/${q.size ? `?${q}` : ''}`
+  window.location.href = `/gui${q.size ? `?${q}` : ''}`
 }
 
 // what a command printed, as plain text, so it can go down a pipe
@@ -1120,7 +1168,21 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
   switch (name) {
     case '': return ''
     case 'help': case 'man':
-      return <div className="help">{HELP.map(([c, d]) => <div key={c}><span className="help-cmd">{c}</span><span>{d}</span></div>)}</div>
+      return (
+        <div className="help">
+          {HELP.map(([group, rows]) => (
+            <div key={group} className="help-group">
+              {rows.map(([c, d]) => (
+                <div key={c} className="help-row">
+                  {api.run ? <button className="help-cmd" onClick={() => api.run?.(c)}>{c}</button> : <span className="help-cmd">{c}</span>}
+                  <span>{d}</span>
+                </div>
+              ))}
+            </div>
+          ))}
+          <div className="help-tip">tab finishes a command; there are more to find</div>
+        </div>
+      )
     case 'cat': {
       const slash = arg.lastIndexOf('/')
       const dir = slash >= 0 ? resolve(cwd, arg.slice(0, slash) || '/') : cwd
@@ -1256,19 +1318,30 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
     case 'uptime': return `${new Date().toTimeString().slice(0, 5)}  up since Istanbul, 1 user, load averages: 3 degrees 1 job 2 projects`
     case 'which': return arg ? `/usr/local/bin/${arg}` : 'which: usage: which name'
     case 'tree': {
-      // the folder and everything under it
-      const p = arg ? resolve(cwd, arg) : cwd
-      if (!p || !listing(p)) return `tree: ${arg}: No such directory`
+      /* the folder, two levels down, so it stays short: each project shows as
+         a folder, not every file and picture in it. -L n goes deeper. */
+      let depth = 2
+      const rest: string[] = []
+      for (let i = 0; i < args.length; i++) {
+        if (args[i] === '-L' && /^\d+$/.test(args[i + 1] ?? '')) { depth = Math.max(1, +args[i + 1]); i++ }
+        else if (!args[i].startsWith('-')) rest.push(args[i].toLowerCase())
+      }
+      const target = rest.join(' ')
+      const p = target ? resolve(cwd, target) : cwd
+      if (!p || !listing(p)) return `tree: ${target}: No such directory`
       const lines: string[] = [p.length ? p[p.length - 1] : '.']
-      const walk = (q: Path, pad: string) => {
+      let dirs = 0, files = 0
+      const walk = (q: Path, pad: string, level: number) => {
         const l = listing(q) ?? []
         l.forEach((n, i) => {
           const last = i === l.length - 1
           lines.push(`${pad}${last ? '└── ' : '├── '}${n}`)
-          if (n.endsWith('/')) walk([...q, n.slice(0, -1)], pad + (last ? '    ' : '│   '))
+          if (n.endsWith('/')) { dirs += 1; if (level < depth) walk([...q, n.slice(0, -1)], pad + (last ? '    ' : '│   '), level + 1) }
+          else files += 1
         })
       }
-      walk(p, '')
+      walk(p, '', 1)
+      lines.push('', `${dirs} ${dirs === 1 ? 'directory' : 'directories'}, ${files} ${files === 1 ? 'file' : 'files'}`)
       return <pre className="term-pre">{lines.join('\n')}</pre>
     }
     case 'git':
@@ -1593,7 +1666,7 @@ function SiteToggle() {
   const style = useContext(ToggleCtx)
   const [going, setGoing] = useState(false)
   const go = (e: React.MouseEvent) => { e.preventDefault(); setGoing(true); setTimeout(() => toGui([]), 260) }
-  const gui = { href: '/', onClick: go, title: 'An ode to early interfaces' }
+  const gui = { href: '/gui', onClick: go, title: 'An ode to early interfaces' }
   if (style === 'radio') return (
     <span className="tg-sheet tg-mono tg-radio2">
       <span>({going ? ' ' : '•'}) cli</span><a {...gui}>({going ? '•' : ' '}) gui</a>
@@ -1655,7 +1728,7 @@ export default function Home() {
   const [view, setView] = useState<View>('home')
   const [icons, setIcons] = useState<'line' | 'classic'>('line')
   const [names, setNames] = useState<NameStyle>('comment')
-  const [arrange, setArrange] = useState<Arrange>('fold')
+  const [arrange, setArrange] = useState<Arrange>('read')
   const [openMode, setOpenMode] = useState<OpenMode>('trunk')
   const [termLog, setTermLog] = useState<LogEntry[] | null>(null)
   const [shellOnly, setShellOnly] = useState(false)
@@ -1669,7 +1742,7 @@ export default function Home() {
     // ?boot=spiel types cat my-spiel on its own first
     if (q.get('boot') === 'spiel') setBoot('cat my-spiel')
   }, [])
-  const [entry, setEntry] = useState<Entry>('open')
+  const [entry, setEntry] = useState<Entry>('icon')
   const [phone, setPhone] = useState<Phone>('commands')
   const [toggle, setToggle] = useState<ToggleStyle>('sheet')
   useEffect(() => { setToggle(readToggle()) }, [])
@@ -1761,7 +1834,7 @@ export default function Home() {
   const listClip = left?.on === 'home' ? `inset(0 0 ${Math.round((1 - left.v) * 100)}% 0)` : undefined
   const typedFor = (block: View) => (typed?.on === block ? typed.text : null)
   const centred = CENTRED(variant)
-  const arr: Arrange = stacked ? 'fold' : arrange
+  const arr: Arrange = stacked && arrange !== 'read' ? 'fold' : arrange
   const viewRef = useRef(view)
   viewRef.current = view
   /* The canvas window resizes from its bottom-right corner. The group stays
@@ -1825,7 +1898,7 @@ export default function Home() {
   const pickArrange = (v: Arrange) => {
     setArrange(v); setView('home')
     const u = new URL(window.location.href)
-    if (v === 'fold') u.searchParams.delete('a'); else u.searchParams.set('a', v)
+    if (v === 'read') u.searchParams.delete('a'); else u.searchParams.set('a', v)
     window.history.replaceState(null, '', u)
   }
   const pickOpen = (v: OpenMode) => {
@@ -1844,7 +1917,7 @@ export default function Home() {
   const pickEntry = (v: Entry) => {
     setEntry(v)
     const u = new URL(window.location.href)
-    if (v === 'open') u.searchParams.delete('e'); else u.searchParams.set('e', v)
+    if (v === 'icon') u.searchParams.delete('e'); else u.searchParams.set('e', v)
     window.history.replaceState(null, '', u)
   }
   const pickNames = (v: NameStyle) => {
@@ -2166,8 +2239,27 @@ export default function Home() {
         .nm-kind { color: var(--ink); }
         .bar-mini { display: inline-flex; gap: 0.9rem; font-family: var(--font-mono); font-size: 0.82rem; white-space: nowrap; }
         .bar-mini a { color: var(--ink); text-decoration: none; }
-        .bar-gui { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--ink); text-decoration: none; font-family: var(--font-mono); font-size: 0.97rem; }
-        .bar-gui:hover span { background: var(--ink); color: var(--bg); }
+        /* the one way to the desktop: a real button, square, in the bar */
+        .home-links .bar-gui, .bar-gui { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 34px; padding: 0 0.75rem 0 0.55rem; color: var(--ink); text-decoration: none;
+          font-family: var(--font-mono); font-size: 0.97rem; border: 1px solid var(--ink); white-space: nowrap; transition: background .15s, color .15s; }
+        .home-links .bar-gui:hover, .bar-gui:hover { background: var(--ink); color: var(--bg); }
+        .bar-gui:hover svg rect[fill="var(--bg)"] { fill: var(--ink); stroke: var(--bg); }
+        .bar-gui:hover svg g, .bar-gui:hover svg rect[fill="currentColor"] { fill: var(--bg); }
+        /* Read: the About text beside the work */
+        .rd { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: clamp(2rem, 4vw, 3.5rem); padding-top: 0.6rem; }
+        .rd-about { display: flex; flex-direction: column; gap: 0.9rem; }
+        .rd-about p { margin: 0; }
+        .rd-lead { font-weight: 600; }
+        .rd-work { display: flex; flex-direction: column; gap: 1.3rem; }
+        .rd-h { margin: 0 0 0.35rem; font-family: inherit; font-size: ${BIO_SIZE}; font-weight: 600; color: var(--ink); }
+        .rd-item { border-top: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); }
+        .rd-name { display: flex; align-items: baseline; gap: 0.75rem; min-height: 36px; padding: 0.45rem 0; color: var(--ink); text-decoration: none;
+          font-family: var(--font-mono); font-size: 1rem; }
+        .rd-title { color: var(--award); }
+        .rd-name:hover .rd-title { background: var(--award); color: var(--bg); }
+        .rd-year { margin-left: auto; }
+        .rd-name .award { color: var(--ink); }
+        @media ${STACKED} { .rd { grid-template-columns: 1fr; gap: 2rem; } }
         .ar-open { text-decoration: none; display: flex; align-items: baseline; gap: 1.2ch; }
         .ar-open em { font-style: normal; color: var(--ink); }
         .ar-open:hover em { background: var(--ink); color: var(--bg); }
@@ -2204,7 +2296,7 @@ export default function Home() {
         /* top left: the folder name, set like the prompt; links and the weather button sit right */
         .home-title { font-family: var(--font-mono); font-size: 1rem; color: var(--ink); }
         .home-right { display: flex; align-items: center; gap: 1.25rem; }
-        .home-links { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; }
+        .home-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; }
         .home-links a, .home-links button { font-family: var(--font-mono); font-size: 0.95rem; color: var(--ink); text-decoration: none; background: none; border: none; padding: 0; }
         .windows { box-shadow: inset 0 0 0 calc(var(--wall) * 1.2) var(--bg); }
         /* About, opened in place: a cat prompt and Back on one line, then the prose */
@@ -2225,9 +2317,13 @@ export default function Home() {
         .pl:hover .win-glyph, .open-link:hover .win-glyph { color: var(--award); }
         .back-link { font-family: var(--font-mono); font-size: 0.95rem; color: var(--ink); text-decoration: none; }
         .back-link:hover { color: var(--award); }
-        .help { display: grid; grid-template-columns: max-content 1fr; gap: 0.15rem 1.5rem; }
-        .help > div { display: contents; }
-        .help-cmd { color: var(--award); }
+        .help { display: grid; grid-template-columns: max-content 1fr; gap: 0.1rem 2ch; }
+        .help-group, .help-row { display: contents; }
+        /* the groups have no headings, just a line's gap between them */
+        .help-group:not(:first-child) > .help-row:first-child > * { padding-top: 0.6rem; }
+        .help-cmd { color: var(--award); background: none; border: 0; padding: 0; font: inherit; text-align: left; cursor: pointer; }
+        button.help-cmd:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+        .help-tip { grid-column: 1 / -1; margin-top: 0.7rem; }
         /* the bar holds the weather panel, which opens down over the field */
         .windows > .panel.bar { overflow: visible !important; position: relative; z-index: 5; }
         /* Centre and Stack: the page colour around the window is one frame with
@@ -2445,6 +2541,7 @@ export default function Home() {
           .home-right { gap: 0.55rem; }
           .home-links { flex-wrap: nowrap; gap: 0.7rem; }
           .home-links a, .home-links button { font-size: 0.82rem; }
+          .bar-gui { font-size: 0.82rem; min-height: 32px; padding: 0 0.55rem 0 0.4rem; gap: 0.35rem; }
           .lists-2 { grid-template-columns: 1fr; gap: 1.6rem; }
           .about-top { flex-wrap: wrap; }
           .shell-pop { max-width: calc(100vw - 2.5rem); }
@@ -2624,16 +2721,17 @@ export default function Home() {
             blank: null,
             bar: (
               <div className="home-bar">
-                <span className="home-title">~/{HOME_DIR}</span>
+                <span className="home-title">Defne Genç</span>
                 <div className="home-right">
                   <div className="home-links">
                     <UrlLink className="back-link" href="https://linkedin.com/in/-defne" title="LinkedIn">LinkedIn ↗</UrlLink>
-                    {entry === 'icon' && <a className="bar-gui" href="/" title="Open the desktop"><StarWin /><span>go to gui ↗</span></a>}
                   </div>
+                  {/* the one way to the desktop; phones keep it too */}
+                  {entry === 'icon' && <a className="bar-gui" href="/gui" onClick={e => { e.preventDefault(); toGui([]) }} title="The same site as a desktop"><StarWin /><span>Switch to GUI</span></a>}
                   {/* tmux on a phone has no footer, so LinkedIn and the desktop sit up here */}
                   {stacked && phone === 'tmux' && <span className="bar-mini">
                     <UrlLink className="back-link" href="https://linkedin.com/in/-defne" title="LinkedIn">LinkedIn ↗</UrlLink>
-                    <a className="back-link" href="/">gui</a>
+                    <a className="back-link" href="/gui">gui</a>
                   </span>}
                   <div className="no-open">
                     <WeatherControl term override={wx} setOverride={setWx} live={live} place={sky?.place} open={wxOpen} setOpen={setWxOpen} theme={theme} setTheme={setTheme} />
