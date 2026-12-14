@@ -91,7 +91,8 @@ const PARC_SOURCE = 'https://web.stanford.edu/dept/SUL/sites/mac/parc.html'
 /* Links open in a browser window on the desk. Sites that refuse to be shown
    inside another site (LinkedIn) open in a new tab. arXiv's
    abstract page refuses frames, its PDF doesn't. */
-const NO_FRAME = ['linkedin.com']
+// sites that refuse to load inside another page open in a new tab instead
+const NO_FRAME = ['linkedin.com', 'catchingmydrift.com']
 const framable = (url: string) => !NO_FRAME.some(d => url.includes(d))
 // PDFs open without the viewer's thumbnail sidebar, fitted to the window's width
 const embedOf = (url: string) => {
@@ -410,7 +411,7 @@ function StarDiagram() {
 function GuiToggle() {
   const [style, setStyle] = useState<ToggleStyle>('sheet')
   useEffect(() => { setStyle(readToggle()) }, [])
-  const cli = { href: '/cli', title: 'Back to the command line' }
+  const cli = { href: '/', title: 'Back to the command line' }
   if (style === 'radio') return (
     <span className="cg cg-radio">
       <span className="cg-k">Interface</span>
@@ -430,7 +431,10 @@ function GuiToggle() {
 }
 
 // projects that open as themselves instead of a folder or description
-const DIRECT: Record<string, string> = { sponge: '/sponge/index.html?embed=1', kilim: '/kilim/index.html', bloom: 'https://stanfordhci.github.io/Bloom/' }
+const DIRECT: Record<string, string> = {
+  sponge: '/sponge/index.html?embed=1', kilim: '/kilim/index.html', bloom: 'https://stanfordhci.github.io/Bloom/',
+  mydrift: 'https://catchingmydrift.com', learningetal: 'https://www.learningetal.com', dishcovery: '/project/dishcovery',
+}
 
 export default function Star() {
   const [theme, setTheme] = useTheme('light')
@@ -469,8 +473,8 @@ export default function Star() {
      restoring the window that holds it would nest on its own. */
   const nested = useRef(false)
   useEffect(() => { nested.current = window.self !== window.top }, [])
-  /* first layout: the field top left, my spiel under it, About me on the
-     right. The projects wait on the desk as icons. */
+  /* first layout: the field on the left, About me on the right. The
+     projects wait on the desk as icons. */
   useEffect(() => {
     try {
       if (window.self !== window.top) throw 0
@@ -487,17 +491,6 @@ export default function Star() {
     if (innerWidth < 700) {
       // phones: the icons take the top, the field the rest
       const top = Math.min(300, Math.round(innerHeight * 0.38))
-      /* a desk inside a window keeps my spiel open beside the field, so
-         open . in it goes one desk deeper */
-      if (window.self !== window.top) {
-        const half = Math.round((innerWidth - 24) / 2)
-        setWins([
-          { id: 'field', x: 8, y: top, w: half, h: innerHeight - top - 8, z: 2 },
-          { id: 'main', x: 16 + half, y: top, w: innerWidth - 24 - half, h: innerHeight - top - 8, z: 3 },
-        ])
-        z.current = 4
-        return
-      }
       setWins([{ id: 'field', x: 8, y: top, w: innerWidth - 16, h: innerHeight - top - 8, z: 2 }])
       z.current = 3
       return
@@ -506,10 +499,8 @@ export default function Star() {
     // the icons take 20 + 2 × 92 + 6 px on the right; the windows stop short of them
     const W = innerWidth - 222, H = innerHeight, m = 28, g = 16
     const leftW = Math.round((W - m * 2 - g) * 0.6), rightW = W - m * 2 - g - leftW
-    const fieldH = Math.round((H - m * 2 - g) * 0.6), siteH = H - m * 2 - g - fieldH
     const first: Win[] = [
-      { id: 'field', x: m, y: m, w: leftW, h: fieldH, z: 2 },
-      { id: 'main', x: m, y: m + fieldH + g, w: leftW, h: siteH, z: 3 },
+      { id: 'field', x: m, y: m, w: leftW, h: H - m * 2, z: 2 },
       { id: 'about', x: m + leftW + g, y: m, w: rightW, h: H - m * 2, z: 4 },
     ]
     /* ?open=projects/bloom: arriving from the terminal with `open .`, the
@@ -665,7 +656,7 @@ export default function Star() {
     // defne.io's command line, in a window on its own desk
     if (w.id === 'cli-site') return (
       <StarWindow key={w.id} {...common} flush title="defne.io" onClose={() => close('cli-site')}
-        buttons={[['Full screen', () => { location.href = '/cli' }]]}>
+        buttons={[['Full screen', () => { location.href = '/' }]]}>
         <div className="web"><iframe src="/cli" title="defne.io, the command line" /></div>
       </StarWindow>
     )
