@@ -399,7 +399,7 @@ export function PanelTerm({ override, setOverride, live, place, light, theme, se
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
   }
   return (
-    <div className="wv-pop wv-term" style={{ ['--wv-w' as string]: '480px', transform: `translate(${pos.x}px, ${pos.y}px)` }}>
+    <div className="wv-pop wv-term" style={{ ['--wv-w' as string]: '400px', transform: `translate(${pos.x}px, ${pos.y}px)` }}>
       <style>{GRID_CSS + `
         /* opens clear of the field's resize corner, which sits on the right edge */
         .wv-pop.wv-term { right: 2.75rem; }
@@ -407,7 +407,7 @@ export function PanelTerm({ override, setOverride, live, place, light, theme, se
         .wv-pop.wv-term { padding: 0; border: 1.5px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); border-radius: 0; animation: none; font-family: var(--font-mono); }
         .wt-bar { position: sticky; top: 0; z-index: 2; height: 26px; display: flex; align-items: center; justify-content: center; background: var(--bg);
           border-bottom: 1.5px solid var(--ink); font-size: 0.85rem; cursor: move; touch-action: none; user-select: none; }
-        .wt-body { padding: 0.8rem 1rem 1rem; }
+        .wt-body { padding: 0.7rem 0.85rem 0.8rem; }
         .wt-x { position: absolute; top: 50%; left: 7px; transform: translateY(-50%); width: 15px; height: 15px; padding: 0; display: flex; align-items: center; justify-content: center;
           color: var(--ink); background: var(--bg); border: 1.5px solid var(--ink); cursor: pointer; }
         .wt-x:hover { background: var(--ink); color: var(--bg); }
@@ -415,8 +415,10 @@ export function PanelTerm({ override, setOverride, live, place, light, theme, se
         .wt-cmd > span { color: var(--ink); }
         .wt-cmd + .wt-cmd, * + .wt-cmd { margin-top: 1rem; }
         .wt-body > .wt-cmd:first-child { margin-top: 0; }
-        .wv-term .wx-intro { font-family: var(--font-mono); font-size: 0.88rem; line-height: 1.6; padding-right: 1.2rem; }
-        .wv-term .wa-grid { margin-top: 0.2rem; }
+        .wv-term .wx-intro { font-family: var(--font-mono); font-size: 0.85rem; line-height: 1.5; }
+        .wv-term .wx-intro + .wx-intro { margin-top: 0.5rem !important; }
+        .wv-term .wa-grid { margin-top: 0.8rem; gap: 4px; }
+        .wt-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.7rem; margin-top: 0.75rem; }
         .wv-term .wa-row { font-size: 0.86rem; text-transform: lowercase; }
         .wt-line { display: flex; align-items: center; gap: 0.7rem; font-size: 0.9rem; }
         .wt-seg { display: inline-flex; border: 1.5px solid var(--ink); }
@@ -435,9 +437,7 @@ export function PanelTerm({ override, setOverride, live, place, light, theme, se
         <span>weather</span>
       </div>
       <div className="wt-body">
-      <div className="wt-cmd"><span>%</span> cat weather.txt</div>
       <Story place={place} />
-      <div className="wt-cmd"><span>%</span> weather --pick</div>
       <div className="wa-grid" onMouseLeave={() => setHover(null)}>
         <span />
         {SKIES.map(s => {
@@ -449,13 +449,14 @@ export function PanelTerm({ override, setOverride, live, place, light, theme, se
             onPick={c => setOverride(same(c, live) ? null : c)} onHover={setHover} />
         ))}
       </div>
-      {override && <button className="wt-reset" style={{ marginTop: '0.8rem' }} onClick={() => setOverride(null)}>% weather --reset</button>}
-      {setTheme && (
-        <div className="wt-line" style={{ marginTop: '1rem' }}>
-          <span className="wt-cmd" style={{ margin: 0 }}><span>%</span> theme</span>
-          <div className="wt-seg">
-            {(['light', 'dark'] as const).map(t => <button key={t} aria-pressed={theme === t} onClick={() => setTheme(t)}>{t}</button>)}
-          </div>
+      {(setTheme || override) && (
+        <div className="wt-foot">
+          {setTheme ? (
+            <div className="wt-seg">
+              {(['light', 'dark'] as const).map(t => <button key={t} aria-pressed={theme === t} onClick={() => setTheme(t)}>{t}</button>)}
+            </div>
+          ) : <span />}
+          {override && <button className="wt-reset" onClick={() => setOverride(null)}>back to your weather</button>}
         </div>
       )}
       </div>

@@ -109,7 +109,7 @@ export function CliGui({ here }: { here: 'cli' | 'gui' }) {
         <text x={ox + 150} y="268" textAnchor="middle" className="cg-name">{side === 'cli' ? 'CLI' : 'GUI'}</text>
       </g>
     )
-    return side === here ? <g key={side}>{monitor}</g> : <a key={side} href={side === 'cli' ? '/cli' : '/'} aria-label={`Switch to the ${side.toUpperCase()}`}>{monitor}</a>
+    return side === here ? <g key={side}>{monitor}</g> : <a key={side} href={side === 'cli' ? '/' : '/gui'} aria-label={`Switch to the ${side.toUpperCase()}`}>{monitor}</a>
   }
   return (
     <svg className="tl-svg" viewBox="0 0 760 290" role="img" aria-label="The same site as a command line and as a desktop">
