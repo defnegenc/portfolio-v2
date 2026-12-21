@@ -1,96 +1,35 @@
-SPONGE OS: COMPLETE MAC SETUP
+SPONGE OS: HOW TO SET IT UP
+https://defne.io/sponge/#setup
 
-Current guide: https://defne.io/sponge/#install
-
-Artwork is AI-generated fan art, not an official Nickelodeon product.
-
+You need Docky, a free app that draws its own Dock. That is how Finder, Safari and other Apple apps can get new icons. I set this up on macOS Tahoe.
 Docky: https://www.getdocky.com/download
 
-NO AGENT REQUIRED
-You can follow these steps yourself. This kit uses app-by-app icon selection. Docky supports bulk theme imports, but the artwork ZIP is not a Docky theme file. The copyable installation prompt is optional.
+1. DOWNLOAD THE KIT
+Unzip it somewhere you will keep it, like Pictures/Sponge OS. Docky points to these files, so don’t move them later.
 
+2. INSTALL DOCKY
+Get Docky from getdocky.com (https://www.getdocky.com/download). Open its settings with Command + comma, then:
+- Under System → System Dock, turn on Hide System Dock.
+- Under Behavior → Visibility, turn off Autohide Window.
+- Under System → Launch, turn on Open at Login if you want it every time.
 
-1. DOWNLOAD AND KEEP THE ARTWORK
+3. SET THE APP ICONS
+Go to Appearance → App Icons. Find an app, click Choose Image… and pick its .icns file. Use the real app, not a shortcut to it.
+For the Trash, set both Trash (Empty) and Trash (Full). I used the Chum Bucket for both.
 
-Download the kit above, unzip it, and keep the files somewhere permanent, such as Pictures/Sponge OS. Use the ICNS files for Docky and full-size PNG files for folder icons. Published app PNG downloads are 4096 × 4096 upscaled exports from their smaller approved masters; transparent padding preserves each artwork’s proportions and does not add source detail. ICNS files retain standard Mac icon sizes. The small gallery previews are only for browsing. Keep the artwork in place after setup: Docky stores a reference to the image file.
+4. PIN AND ARRANGE
+Right-click an app in Docky, open Options and turn on Keep in Dock. Drag the icons to change their order. To add an app that isn’t there yet, open it, then pin it.
 
+5. MAKE THE ICONS THE SAME SIZE
+Use the .icns files, not the PNGs. They look sharper at Dock size. Under Appearance → Tile Layout, keep Tile Clip Shape on Rounded.
+Each icon has a different amount of empty space around it. So set Padding for each app until the artwork you see looks the same size. Check with magnification off.
+To hide the red notification counts, turn off Show App Badges.
 
-2. SET UP A SEPARATE THEMED DOCK
+6. FOLDERS AND WALLPAPER
+For a folder, open its PNG in Preview and press Command + A, then Command + C. Select the folder in Finder, press Command + I, click the small icon at the top left and paste.
+For the wallpaper, go to System Settings → Wallpaper. The dynamic wallpaper (Wallpapers/Dynamic, morning to night.heic) changes from morning to night with the time of day.
 
-Install Docky from its official website. This is the free app I used for the finished setup. It draws its own Dock, so Finder, Messages, Safari and other Apple apps can have custom icons there without changing protected system files. These overrides apply inside Docky, not everywhere in macOS.
+7. UNDO IT
+In Docky, click Clear beside an icon to bring back the default. Turn off Hide System Dock before you quit Docky to get Apple’s Dock back. For a folder, click its small icon in Get Info and press Delete.
 
-Open Docky Settings with Command + comma while Docky is active.
-
-Under System → System Dock, enable Hide System Dock. This hides Apple's Dock while Docky runs.
-
-Under Behavior → Visibility, turn Autohide Window off to keep Docky visible. Its visibility is separate from Apple's Dock.
-
-Optionally enable Open at Login under System → Launch.
-
-Start with the basic launcher. Only grant extra permissions if you want the particular feature that requests them.
-
-
-3. APPLY THE ICONS TO THE REAL APPS
-
-Go to Settings → Appearance → App Icons. Find an app, click Choose Image..., and select its matching .icns file. Other Apps lets you set an icon before pinning an app.
-Use the actual installed app, including the real Finder, Calendar, Messages, Notes and Safari. If you previously made themed shortcut apps, remove those shortcut entries from Docky and pin the real apps instead. This prevents separate shortcut and running-app tiles. Keep any shortcuts that you still use on the desktop.
-
-Choose the current artwork you prefer from the gallery. An icon change does not install the corresponding app.
-
-
-
-4. PIN, UNPIN AND ARRANGE
-
-Right-click an app in Docky, open Options, and toggle Keep in Dock. Pinned apps stay in the main row even when closed. Unpinned running apps appear after the divider and disappear when quit. Drag tiles to change their order.
-For an app that is not visible yet, open it normally, then pin its running tile. I added Clock this way and applied its ship-wheel ICNS. A folder stack is optional: remove its tile from Docky if you do not want it. Removing a tile does not delete the folder or app.
-
-
-
-5. THEME FINDER AND TRASH
-
-Set Finder's icon in App Icons just like any other app. No need to quit Finder.
-At the top of App Icons, set both Trash (Empty) and Trash (Full). I used the Chum Bucket ICNS for both. Trash still works as Trash, but using one picture for both states means the artwork does not tell you whether it contains files.
-
-This replaces the appearance of Docky's Trash tile. Apple's protected Trash and Finder icons are not modified.
-
-
-
-6. FIX PIXELATION AND UNEVEN SIZES
-
-Use the provided ICNS files first. In my setup, they looked smoother at Dock size than loading the large PNGs directly. ICNS files contain multiple image sizes. Avoid screenshots and gallery thumbnails.
-Under Appearance → Tile Layout, keep Tile Clip Shape set to Rounded to preserve these designs rather than clipping them into circles. Set the overall Tile Size to taste. Magnification is optional and was labeled an alpha feature in the version I tested.
-
-Each custom icon has a Padding control in App Icons. Tune it per app: equal padding does not produce equal visible sizes. Compare opaque artwork bounds and visually check the entire Dock. More padding makes an icon smaller; less padding makes it larger. If small designs need more room, increase Tile Size and compensate with more padding on larger designs. Repeat after every artwork update.
-
-For my Chum Bucket, I made a separate copy with less transparent margin and rebuilt its ICNS sizes, making it about 11% larger. Keep the original. If padding cannot get a design large enough, crop only the empty margin in a copy and regenerate the ICNS, without stretching or clipping the artwork.
-
-
-
-7. FOLDERS, DESKTOP SHORTCUTS AND WALLPAPER
-
-For a Finder folder icon, open the full-size PNG in Preview, press Command + A and Command + C, select the folder in Finder, and press Command + I. Click the small icon at the top left of Get Info and paste. This changes its icon without moving or renaming it.
-For a desktop launcher, make an alias to the app in Finder and move the alias to the desktop. You can apply the same Get Info method to the alias. Removing its Dock tile does not remove the desktop alias.
-
-For wallpaper, add your image in System Settings → Wallpaper. The dynamic HEIC includes morning, day, sunset and night; choose Dynamic where supported. The scenic and Halloween wallpapers are separate static alternatives. The 3840 × 2160 wallpaper exports are upscaled from generated originals.
-
-
-
-TROUBLESHOOTING AND UNDO
-
-An app changes back after restarting: use its Docky override. Some apps, including Paper in my setup, reset their own native Dock icon on launch. A Finder custom icon and a Docky override are different settings.
-Two icons for one app: remove the old shortcut tile and pin the real running app. Do not delete the application.
-
-Apple's Dock reappears: confirm Docky is running and Hide System Dock is enabled. Docky is designed to restore Apple's Dock when it quits. Use Open at Login if you want the themed Dock after signing in.
-
-Undo Docky: choose Clear beside an icon override to restore that app's default in Docky. Turn off Hide System Dock or use Restore System Dock before quitting. Disable Open at Login if you no longer want Docky to start automatically.
-
-Undo a Finder icon: select the small icon in Get Info and press Delete to restore the default, or paste your backed-up custom icon. Choose your previous wallpaper in System Settings.
-
-No part of this setup requires disabling System Integrity Protection, changing the sealed system volume, or editing signed app resources. The earlier shortcut approach was a workaround; Docky made it unnecessary for the finished Dock. Menu labels may change with Docky updates.
-
-
-VISUAL CONSISTENCY CHECK (repeat after every icon update)
-
-6. Make the icons visually uniform before finishing. Use Rounded tile clipping and full-resolution ICNS files. Equal canvas dimensions or identical padding do not mean equal visible sizes: measure the opaque artwork bounds, then tune padding per app. Match the visible bodies of square icons, including Paper versus Finder, Wispr Flow versus Photos, and Spotify versus ChatGPT. Keep silhouettes proportional and optically balance tall or narrow designs. Check both Trash states separately so the bucket does not look undersized. If the smallest designs need more room, increase the overall tile size and compensate with individual padding for larger designs. Preserve artwork, colors and aspect ratios. Never stretch, clip or redraw icons to force matching dimensions. Compare the entire Dock at normal display size with magnification off, check sharpness and alignment, and verify again after restarting Docky. Repeat this sizing check after every artwork update; do not reset all padding values to 1%.
-
-8. Ask whether I want notification badges on the themed Dock. For a clean Dock, turn off Docky’s Show App Badges setting for all apps and verify the red corner counts disappear. Do not mark conversations read or disable macOS notification delivery. Report what was actually verified and provide reversal steps for Docky, Finder icons and wallpaper.
+Fan art by Defne, not for sale. Not affiliated with Nickelodeon, Paramount or any app developer. SpongeBob SquarePants and all app names belong to their owners.
