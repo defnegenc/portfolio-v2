@@ -1,18 +1,107 @@
 [
   {
-    "name": "ChatGPT",
+    "name": "Finder",
     "category": "apps",
-    "file": "assets/apps/chatgpt-chrome-v16-4096.png",
-    "preview": "assets/apps/chatgpt-chrome-v16-preview.png",
-    "icns": "assets/apps/chatgpt-chrome-v16.icns",
-    "inspiration": "the chrome future",
+    "file": "assets/apps/finder-approved-v15-4096-upscaled.png",
+    "preview": "assets/apps/finder-approved-v15-preview.png",
+    "icns": "assets/apps/finder-approved-v15.icns",
+    "inspiration": "Squidward’s house",
+    "references": [],
+    "subject": "Squidward’s house"
+  },
+  {
+    "name": "Safari",
+    "category": "apps",
+    "file": "assets/apps/safari-weast-v6-4096-upscaled.png",
+    "preview": "assets/apps/safari-weast-v6-preview.png",
+    "icns": "assets/apps/safari-weast-v6.icns",
+    "inspiration": "The nautical compass that points “Weast.”",
     "references": [
       {
-        "label": "SB-129",
-        "url": "https://spongebob.fandom.com/wiki/SB-129"
+        "label": "Arrgh!",
+        "url": "https://spongebob.fandom.com/wiki/Arrgh!"
       }
     ],
-    "subject": "the chrome future"
+    "subject": "the Weast compass"
+  },
+  {
+    "name": "Claude",
+    "category": "apps",
+    "file": "assets/apps/claude-sized-v5-4096-upscaled.png",
+    "preview": "assets/apps/claude-sized-v5-preview.png",
+    "icns": "assets/apps/claude-sized-v5.icns",
+    "inspiration": "coral",
+    "references": [],
+    "subject": "coral"
+  },
+  {
+    "name": "Messages",
+    "category": "apps",
+    "file": "assets/apps/messages-reference-v11-4096-upscaled.png",
+    "preview": "assets/apps/messages-reference-v11-preview.png",
+    "icns": "assets/apps/messages-reference-v11.icns",
+    "inspiration": "Mr. Krabs’ framed first dollar.",
+    "references": [
+      {
+        "label": "Wet Painters",
+        "url": "https://spongebob.fandom.com/wiki/Wet_Painters"
+      }
+    ],
+    "subject": "Mr. Krabs’ framed first dollar"
+  },
+  {
+    "name": "Mail",
+    "category": "apps",
+    "file": "assets/apps/mail-letters-v9-4096-upscaled.png",
+    "preview": "assets/apps/mail-letters-v9-preview.png",
+    "icns": "assets/apps/mail-letters-v9.icns",
+    "inspiration": "SpongeBob’s mailbox and a sealed letter.",
+    "references": [
+      {
+        "label": "Chocolate with Nuts",
+        "url": "https://spongebob.fandom.com/wiki/Chocolate_with_Nuts/transcript"
+      }
+    ],
+    "subject": "SpongeBob’s mailbox"
+  },
+  {
+    "name": "Calendar",
+    "category": "apps",
+    "file": "assets/apps/calendar-approved-v15-4096-upscaled.png",
+    "preview": "assets/apps/calendar-approved-v15-preview.png",
+    "icns": "assets/apps/calendar-approved-v15.icns",
+    "inspiration": "the Krusty Krab 2",
+    "references": [
+      {
+        "label": "SpongeBob SquarePants: The Movie",
+        "url": "https://spongebob.fandom.com/wiki/The_SpongeBob_SquarePants_Movie/transcript"
+      }
+    ],
+    "subject": "the Krusty Krab 2",
+    "captionPrefix": "For the grand opening of the Krusty Krab 2 in "
+  },
+  {
+    "name": "Weather",
+    "category": "apps",
+    "file": "assets/apps/weather-bikini-atoll-v2-4096-upscaled.png",
+    "preview": "assets/apps/weather-bikini-atoll-v2-preview.png",
+    "icns": "assets/apps/weather-bikini-atoll-v2.icns",
+    "subject": "Bikini Atoll",
+    "inspiration": "Bikini Atoll",
+    "references": [],
+    "quote": "Ah, the weather app...",
+    "quoteOnly": true,
+    "captionType": "user-authored adaptation"
+  },
+  {
+    "name": "App Store",
+    "category": "apps",
+    "file": "assets/apps/app-store-final-v7-4096-upscaled.png",
+    "preview": "assets/apps/app-store-final-v7-preview.png",
+    "icns": "assets/apps/app-store-final-v7.icns",
+    "inspiration": "the bamboo furniture in Squidward’s home",
+    "references": [],
+    "subject": "the bamboo furniture in Squidward’s home"
   },
   {
     "name": "Chrome",
@@ -31,33 +120,212 @@
     "captionPrefix": "Inspired by the tables in the Krusty Krab. Source: "
   },
   {
-    "name": "Claude",
+    "name": "Notes",
     "category": "apps",
-    "file": "assets/apps/claude-sized-v5-4096-upscaled.png",
-    "preview": "assets/apps/claude-sized-v5-preview.png",
-    "icns": "assets/apps/claude-sized-v5.icns",
-    "inspiration": "coral",
-    "references": [],
-    "subject": "coral"
-  },
-  {
-    "name": "Conductor",
-    "category": "apps",
-    "file": "assets/apps/conductor-sized-v8-4096-upscaled.png",
-    "preview": "assets/apps/conductor-sized-v8-preview.png",
-    "icns": "assets/apps/conductor-sized-v8.icns",
-    "inspiration": "The Krabby Patty secret formula bottle.",
+    "file": "assets/apps/notes-reference-v11-4096-upscaled.png",
+    "preview": "assets/apps/notes-reference-v11-preview.png",
+    "icns": "assets/apps/notes-reference-v11.icns",
+    "inspiration": "SpongeBob’s spiral notepad and pencil.",
     "references": [
       {
-        "label": "Plankton’s Army",
-        "url": "https://spongebob.fandom.com/wiki/Plankton%27s_Army"
-      },
-      {
-        "label": "Sponge Out of Water (2015)",
-        "url": "https://spongebob.fandom.com/wiki/The_SpongeBob_Movie%3A_Sponge_Out_of_Water/transcript"
+        "label": "Ripped Pants",
+        "url": "https://spongebob.fandom.com/wiki/Ripped_Pants"
       }
     ],
-    "subject": "the Krabby Patty secret formula bottle"
+    "subject": "SpongeBob’s spiral notepad and pencil"
+  },
+  {
+    "name": "Maps",
+    "category": "apps",
+    "file": "assets/apps/maps-episode-v6-4096-upscaled.png",
+    "preview": "assets/apps/maps-episode-v6-preview.png",
+    "icns": "assets/apps/maps-episode-v6.icns",
+    "inspiration": "The Flying Dutchman treasure-hunt board from Arrgh!, with black paths, a blue border and raised landmarks.",
+    "references": [
+      {
+        "label": "Arrgh!",
+        "url": "https://spongebob.fandom.com/wiki/Arrgh!"
+      }
+    ],
+    "subject": "the treasure-hunt board"
+  },
+  {
+    "name": "Clock",
+    "category": "apps",
+    "file": "assets/apps/clock-v13-4096-upscaled.png",
+    "preview": "assets/apps/clock-v13-preview.png",
+    "icns": "assets/apps/clock-v13.icns",
+    "subject": "the Krusty Krab clock",
+    "inspiration": "the Krusty Krab clock",
+    "references": [
+      {
+        "label": "Krusty Krab Training Video",
+        "url": "https://spongebob.fandom.com/wiki/Krusty_Krab_Training_Video"
+      },
+      {
+        "label": "Tentacle-Vision",
+        "url": "https://spongebob.fandom.com/wiki/Tentacle-Vision"
+      }
+    ]
+  },
+  {
+    "name": "System Settings",
+    "category": "apps",
+    "file": "assets/apps/settings-sized-v5-4096-upscaled.png",
+    "preview": "assets/apps/settings-sized-v5-preview.png",
+    "icns": "assets/apps/settings-sized-v5.icns",
+    "inspiration": "A submarine porthole and mechanical gears.",
+    "references": [],
+    "subject": "nautical gears"
+  },
+  {
+    "name": "Phone",
+    "category": "apps",
+    "file": "assets/apps/phone-short-cord-v24-4096-upscaled.png",
+    "preview": "assets/apps/phone-short-cord-v24-preview.png",
+    "icns": "assets/apps/phone-short-cord-v24.icns",
+    "subject": "Patrick’s telephone receiver",
+    "inspiration": "Patrick’s telephone receiver",
+    "references": [
+      {
+        "label": "Big Pink Loser",
+        "url": "https://spongebob.fandom.com/wiki/Big_Pink_Loser"
+      }
+    ],
+    "quote": "No, this is Patrick!",
+    "quoteFirst": true
+  },
+  {
+    "name": "Spotify",
+    "category": "apps",
+    "file": "assets/apps/spotify-approved-v15-4096-upscaled.png",
+    "preview": "assets/apps/spotify-approved-v15-preview.png",
+    "icns": "assets/apps/spotify-approved-v15.icns",
+    "inspiration": "Inspired by the vinyl in the rave scene, seen in Jellyfish Jam.",
+    "references": [
+      {
+        "label": "Jellyfish Jam",
+        "url": "https://spongebob.fandom.com/wiki/Jellyfish_Jam"
+      }
+    ],
+    "subject": "the vinyl in the rave scene"
+  },
+  {
+    "name": "ChatGPT",
+    "category": "apps",
+    "file": "assets/apps/chatgpt-chrome-v16-4096.png",
+    "preview": "assets/apps/chatgpt-chrome-v16-preview.png",
+    "icns": "assets/apps/chatgpt-chrome-v16.icns",
+    "inspiration": "the chrome future",
+    "references": [
+      {
+        "label": "SB-129",
+        "url": "https://spongebob.fandom.com/wiki/SB-129"
+      }
+    ],
+    "subject": "the chrome future"
+  },
+  {
+    "name": "News",
+    "category": "apps",
+    "file": "assets/apps/news-final-v7-4096-upscaled.png",
+    "preview": "assets/apps/news-final-v7-preview.png",
+    "icns": "assets/apps/news-final-v7.icns",
+    "references": [
+      {
+        "label": "No Free Rides",
+        "url": "https://spongebob.fandom.com/wiki/No_Free_Rides"
+      },
+      {
+        "label": "The Smoking Peanut",
+        "url": "https://spongebob.fandom.com/wiki/The_Smoking_Peanut"
+      },
+      {
+        "label": "Procrastination",
+        "url": "https://spongebob.fandom.com/wiki/Procrastination"
+      },
+      {
+        "label": "Nasty Patty",
+        "url": "https://spongebob.fandom.com/wiki/Nasty_Patty"
+      }
+    ],
+    "inspiration": "The Realistic Fish Head reporting Bikini Bottom News on an old television. These are confirmed news appearances, not an identification of the exact reference frame.",
+    "subject": "the Realistic Fish Head news anchor"
+  },
+  {
+    "name": "Trash",
+    "category": "apps",
+    "file": "assets/apps/trash-chum-bucket-v13-4096-upscaled.png",
+    "preview": "assets/apps/trash-chum-bucket-v13-preview.png",
+    "icns": "assets/apps/trash-chum-bucket-v13.icns",
+    "inspiration": "the Chum Bucket",
+    "references": [
+      {
+        "label": "Welcome to the Chum Bucket",
+        "url": "https://spongebob.fandom.com/wiki/Welcome_to_the_Chum_Bucket"
+      }
+    ],
+    "subject": "the Chum Bucket"
+  },
+  {
+    "name": "Terminal",
+    "category": "apps",
+    "file": "assets/apps/terminal-karen-app-v2-4096-upscaled.png",
+    "preview": "assets/apps/terminal-karen-app-v2-preview.png",
+    "icns": "assets/apps/terminal-karen-app-v2.icns",
+    "inspiration": "Karen",
+    "references": [],
+    "subject": "Karen"
+  },
+  {
+    "name": "Photos",
+    "category": "apps",
+    "file": "assets/apps/photos-sized-v5-4096-upscaled.png",
+    "preview": "assets/apps/photos-sized-v5-preview.png",
+    "icns": "assets/apps/photos-sized-v5.icns",
+    "inspiration": "Bikini Bottom sky flowers in the Photos rainbow.",
+    "references": [],
+    "subject": "the flowers in the Bikini Bottom sky"
+  },
+  {
+    "name": "Music",
+    "category": "apps",
+    "file": "assets/apps/music-current-v4-4096-upscaled.png",
+    "preview": "assets/apps/music-current-v4-preview.png",
+    "icns": "assets/apps/music-current-v4.icns",
+    "inspiration": "Jellyfish Fields",
+    "references": [],
+    "subject": "Jellyfish Fields"
+  },
+  {
+    "name": "Slack",
+    "category": "apps",
+    "references": [
+      {
+        "label": "Tea at the Treedome",
+        "url": "https://spongebob.fandom.com/wiki/Tea_at_the_Treedome"
+      }
+    ],
+    "file": "assets/apps/slack-ink-v10-4096.png",
+    "preview": "assets/apps/slack-ink-v10-preview.png",
+    "icns": "assets/apps/slack-ink-v10.icns",
+    "subject": "Sandy’s treedome",
+    "inspiration": "Sandy’s treedome"
+  },
+  {
+    "name": "Notion",
+    "category": "apps",
+    "references": [
+      {
+        "label": "Idiot Box",
+        "url": "https://spongebob.fandom.com/wiki/Idiot_Box"
+      }
+    ],
+    "file": "assets/apps/notion-ink-v23-4096.png",
+    "preview": "assets/apps/notion-ink-v23-preview.png",
+    "icns": "assets/apps/notion-ink-v23.icns",
+    "subject": "the imagination box",
+    "inspiration": "the imagination box"
   },
   {
     "name": "Figma",
@@ -79,44 +347,43 @@
     "subject": "the bubbles"
   },
   {
-    "name": "Finder",
+    "name": "Mission Control",
     "category": "apps",
-    "file": "assets/apps/finder-approved-v15-4096-upscaled.png",
-    "preview": "assets/apps/finder-approved-v15-preview.png",
-    "icns": "assets/apps/finder-approved-v15.icns",
-    "inspiration": "Squidward’s house",
-    "references": [],
-    "subject": "Squidward’s house"
+    "file": "assets/apps/mission-control-v13-4096-upscaled.png",
+    "preview": "assets/apps/mission-control-v13-preview.png",
+    "icns": "assets/apps/mission-control-v13.icns",
+    "subject": "Mr. Krabs’ house",
+    "inspiration": "Mr. Krabs’ house",
+    "references": []
   },
   {
-    "name": "Messages",
+    "name": "Cursor",
     "category": "apps",
-    "file": "assets/apps/messages-reference-v11-4096-upscaled.png",
-    "preview": "assets/apps/messages-reference-v11-preview.png",
-    "icns": "assets/apps/messages-reference-v11.icns",
-    "inspiration": "Mr. Krabs’ framed first dollar.",
-    "references": [
-      {
-        "label": "Wet Painters",
-        "url": "https://spongebob.fandom.com/wiki/Wet_Painters"
-      }
-    ],
-    "subject": "Mr. Krabs’ framed first dollar"
+    "file": "assets/apps/cursor-sand-v16-4096-upscaled.png",
+    "preview": "assets/apps/cursor-sand-v16-preview.png",
+    "icns": "assets/apps/cursor-sand-v16.icns",
+    "subject": "Patrick’s rock house",
+    "inspiration": "Patrick’s rock house",
+    "references": []
   },
   {
-    "name": "Notes",
+    "name": "Conductor",
     "category": "apps",
-    "file": "assets/apps/notes-reference-v11-4096-upscaled.png",
-    "preview": "assets/apps/notes-reference-v11-preview.png",
-    "icns": "assets/apps/notes-reference-v11.icns",
-    "inspiration": "SpongeBob’s spiral notepad and pencil.",
+    "file": "assets/apps/conductor-sized-v8-4096-upscaled.png",
+    "preview": "assets/apps/conductor-sized-v8-preview.png",
+    "icns": "assets/apps/conductor-sized-v8.icns",
+    "inspiration": "The Krabby Patty secret formula bottle.",
     "references": [
       {
-        "label": "Ripped Pants",
-        "url": "https://spongebob.fandom.com/wiki/Ripped_Pants"
+        "label": "Plankton’s Army",
+        "url": "https://spongebob.fandom.com/wiki/Plankton%27s_Army"
+      },
+      {
+        "label": "Sponge Out of Water (2015)",
+        "url": "https://spongebob.fandom.com/wiki/The_SpongeBob_Movie%3A_Sponge_Out_of_Water/transcript"
       }
     ],
-    "subject": "SpongeBob’s spiral notepad and pencil"
+    "subject": "the Krabby Patty secret formula bottle"
   },
   {
     "name": "Obsidian",
@@ -154,71 +421,6 @@
     "subject": "the Bikini Times newspaper"
   },
   {
-    "name": "Safari",
-    "category": "apps",
-    "file": "assets/apps/safari-weast-v6-4096-upscaled.png",
-    "preview": "assets/apps/safari-weast-v6-preview.png",
-    "icns": "assets/apps/safari-weast-v6.icns",
-    "inspiration": "The nautical compass that points “Weast.”",
-    "references": [
-      {
-        "label": "Arrgh!",
-        "url": "https://spongebob.fandom.com/wiki/Arrgh!"
-      }
-    ],
-    "subject": "the Weast compass"
-  },
-  {
-    "name": "System Settings",
-    "category": "apps",
-    "file": "assets/apps/settings-sized-v5-4096-upscaled.png",
-    "preview": "assets/apps/settings-sized-v5-preview.png",
-    "icns": "assets/apps/settings-sized-v5.icns",
-    "inspiration": "A submarine porthole and mechanical gears.",
-    "references": [],
-    "subject": "nautical gears"
-  },
-  {
-    "name": "Spotify",
-    "category": "apps",
-    "file": "assets/apps/spotify-approved-v15-4096-upscaled.png",
-    "preview": "assets/apps/spotify-approved-v15-preview.png",
-    "icns": "assets/apps/spotify-approved-v15.icns",
-    "inspiration": "Inspired by the vinyl in the rave scene, seen in Jellyfish Jam.",
-    "references": [
-      {
-        "label": "Jellyfish Jam",
-        "url": "https://spongebob.fandom.com/wiki/Jellyfish_Jam"
-      }
-    ],
-    "subject": "the vinyl in the rave scene"
-  },
-  {
-    "name": "Terminal",
-    "category": "apps",
-    "file": "assets/apps/terminal-karen-app-v2-4096-upscaled.png",
-    "preview": "assets/apps/terminal-karen-app-v2-preview.png",
-    "icns": "assets/apps/terminal-karen-app-v2.icns",
-    "inspiration": "Karen",
-    "references": [],
-    "subject": "Karen"
-  },
-  {
-    "name": "Trash",
-    "category": "apps",
-    "file": "assets/apps/trash-chum-bucket-v13-4096-upscaled.png",
-    "preview": "assets/apps/trash-chum-bucket-v13-preview.png",
-    "icns": "assets/apps/trash-chum-bucket-v13.icns",
-    "inspiration": "the Chum Bucket",
-    "references": [
-      {
-        "label": "Welcome to the Chum Bucket",
-        "url": "https://spongebob.fandom.com/wiki/Welcome_to_the_Chum_Bucket"
-      }
-    ],
-    "subject": "the Chum Bucket"
-  },
-  {
     "name": "Wispr Flow",
     "category": "apps",
     "file": "assets/apps/wispr-flow-current-v4-4096-upscaled.png",
@@ -229,34 +431,14 @@
     "subject": "underwater kelp"
   },
   {
-    "name": "Notion",
+    "name": "Docker",
     "category": "apps",
-    "references": [
-      {
-        "label": "Idiot Box",
-        "url": "https://spongebob.fandom.com/wiki/Idiot_Box"
-      }
-    ],
-    "file": "assets/apps/notion-ink-v23-4096.png",
-    "preview": "assets/apps/notion-ink-v23-preview.png",
-    "icns": "assets/apps/notion-ink-v23.icns",
-    "subject": "the imagination box",
-    "inspiration": "the imagination box"
-  },
-  {
-    "name": "Slack",
-    "category": "apps",
-    "references": [
-      {
-        "label": "Tea at the Treedome",
-        "url": "https://spongebob.fandom.com/wiki/Tea_at_the_Treedome"
-      }
-    ],
-    "file": "assets/apps/slack-ink-v10-4096.png",
-    "preview": "assets/apps/slack-ink-v10-preview.png",
-    "icns": "assets/apps/slack-ink-v10.icns",
-    "subject": "Sandy’s treedome",
-    "inspiration": "Sandy’s treedome"
+    "file": "assets/apps/docker-v13-4096-upscaled.png",
+    "preview": "assets/apps/docker-v13-preview.png",
+    "icns": "assets/apps/docker-v13.icns",
+    "subject": "Pearl",
+    "inspiration": "Pearl",
+    "references": []
   },
   {
     "name": "Bold And Brash Green",
@@ -573,187 +755,5 @@
     "inspiration": "A shared underwater view through portholes, reimagined in day light.",
     "references": [],
     "subject": "underwater portholes"
-  },
-  {
-    "name": "Music",
-    "category": "apps",
-    "file": "assets/apps/music-current-v4-4096-upscaled.png",
-    "preview": "assets/apps/music-current-v4-preview.png",
-    "icns": "assets/apps/music-current-v4.icns",
-    "inspiration": "Jellyfish Fields",
-    "references": [],
-    "subject": "Jellyfish Fields"
-  },
-  {
-    "name": "Photos",
-    "category": "apps",
-    "file": "assets/apps/photos-sized-v5-4096-upscaled.png",
-    "preview": "assets/apps/photos-sized-v5-preview.png",
-    "icns": "assets/apps/photos-sized-v5.icns",
-    "inspiration": "Bikini Bottom sky flowers in the Photos rainbow.",
-    "references": [],
-    "subject": "the flowers in the Bikini Bottom sky"
-  },
-  {
-    "name": "Mail",
-    "category": "apps",
-    "file": "assets/apps/mail-letters-v9-4096-upscaled.png",
-    "preview": "assets/apps/mail-letters-v9-preview.png",
-    "icns": "assets/apps/mail-letters-v9.icns",
-    "inspiration": "SpongeBob’s mailbox and a sealed letter.",
-    "references": [
-      {
-        "label": "Chocolate with Nuts",
-        "url": "https://spongebob.fandom.com/wiki/Chocolate_with_Nuts/transcript"
-      }
-    ],
-    "subject": "SpongeBob’s mailbox"
-  },
-  {
-    "name": "Calendar",
-    "category": "apps",
-    "file": "assets/apps/calendar-approved-v15-4096-upscaled.png",
-    "preview": "assets/apps/calendar-approved-v15-preview.png",
-    "icns": "assets/apps/calendar-approved-v15.icns",
-    "inspiration": "the Krusty Krab 2",
-    "references": [
-      {
-        "label": "SpongeBob SquarePants: The Movie",
-        "url": "https://spongebob.fandom.com/wiki/The_SpongeBob_SquarePants_Movie/transcript"
-      }
-    ],
-    "subject": "the Krusty Krab 2",
-    "captionPrefix": "For the grand opening of the Krusty Krab 2 in "
-  },
-  {
-    "name": "Maps",
-    "category": "apps",
-    "file": "assets/apps/maps-episode-v6-4096-upscaled.png",
-    "preview": "assets/apps/maps-episode-v6-preview.png",
-    "icns": "assets/apps/maps-episode-v6.icns",
-    "inspiration": "The Flying Dutchman treasure-hunt board from Arrgh!, with black paths, a blue border and raised landmarks.",
-    "references": [
-      {
-        "label": "Arrgh!",
-        "url": "https://spongebob.fandom.com/wiki/Arrgh!"
-      }
-    ],
-    "subject": "the treasure-hunt board"
-  },
-  {
-    "name": "News",
-    "category": "apps",
-    "file": "assets/apps/news-final-v7-4096-upscaled.png",
-    "preview": "assets/apps/news-final-v7-preview.png",
-    "icns": "assets/apps/news-final-v7.icns",
-    "references": [
-      {
-        "label": "No Free Rides",
-        "url": "https://spongebob.fandom.com/wiki/No_Free_Rides"
-      },
-      {
-        "label": "The Smoking Peanut",
-        "url": "https://spongebob.fandom.com/wiki/The_Smoking_Peanut"
-      },
-      {
-        "label": "Procrastination",
-        "url": "https://spongebob.fandom.com/wiki/Procrastination"
-      },
-      {
-        "label": "Nasty Patty",
-        "url": "https://spongebob.fandom.com/wiki/Nasty_Patty"
-      }
-    ],
-    "inspiration": "The Realistic Fish Head reporting Bikini Bottom News on an old television. These are confirmed news appearances, not an identification of the exact reference frame.",
-    "subject": "the Realistic Fish Head news anchor"
-  },
-  {
-    "name": "App Store",
-    "category": "apps",
-    "file": "assets/apps/app-store-final-v7-4096-upscaled.png",
-    "preview": "assets/apps/app-store-final-v7-preview.png",
-    "icns": "assets/apps/app-store-final-v7.icns",
-    "inspiration": "the bamboo furniture in Squidward’s home",
-    "references": [],
-    "subject": "the bamboo furniture in Squidward’s home"
-  },
-  {
-    "name": "Docker",
-    "category": "apps",
-    "file": "assets/apps/docker-v13-4096-upscaled.png",
-    "preview": "assets/apps/docker-v13-preview.png",
-    "icns": "assets/apps/docker-v13.icns",
-    "subject": "Pearl",
-    "inspiration": "Pearl",
-    "references": []
-  },
-  {
-    "name": "Cursor",
-    "category": "apps",
-    "file": "assets/apps/cursor-sand-v16-4096-upscaled.png",
-    "preview": "assets/apps/cursor-sand-v16-preview.png",
-    "icns": "assets/apps/cursor-sand-v16.icns",
-    "subject": "Patrick’s rock house",
-    "inspiration": "Patrick’s rock house",
-    "references": []
-  },
-  {
-    "name": "Weather",
-    "category": "apps",
-    "file": "assets/apps/weather-bikini-atoll-v2-4096-upscaled.png",
-    "preview": "assets/apps/weather-bikini-atoll-v2-preview.png",
-    "icns": "assets/apps/weather-bikini-atoll-v2.icns",
-    "subject": "Bikini Atoll",
-    "inspiration": "Bikini Atoll",
-    "references": [],
-    "quote": "Ah, the weather app...",
-    "quoteOnly": true,
-    "captionType": "user-authored adaptation"
-  },
-  {
-    "name": "Clock",
-    "category": "apps",
-    "file": "assets/apps/clock-v13-4096-upscaled.png",
-    "preview": "assets/apps/clock-v13-preview.png",
-    "icns": "assets/apps/clock-v13.icns",
-    "subject": "the Krusty Krab clock",
-    "inspiration": "the Krusty Krab clock",
-    "references": [
-      {
-        "label": "Krusty Krab Training Video",
-        "url": "https://spongebob.fandom.com/wiki/Krusty_Krab_Training_Video"
-      },
-      {
-        "label": "Tentacle-Vision",
-        "url": "https://spongebob.fandom.com/wiki/Tentacle-Vision"
-      }
-    ]
-  },
-  {
-    "name": "Mission Control",
-    "category": "apps",
-    "file": "assets/apps/mission-control-v13-4096-upscaled.png",
-    "preview": "assets/apps/mission-control-v13-preview.png",
-    "icns": "assets/apps/mission-control-v13.icns",
-    "subject": "Mr. Krabs’ house",
-    "inspiration": "Mr. Krabs’ house",
-    "references": []
-  },
-  {
-    "name": "Phone",
-    "category": "apps",
-    "file": "assets/apps/phone-short-cord-v24-4096-upscaled.png",
-    "preview": "assets/apps/phone-short-cord-v24-preview.png",
-    "icns": "assets/apps/phone-short-cord-v24.icns",
-    "subject": "Patrick’s telephone receiver",
-    "inspiration": "Patrick’s telephone receiver",
-    "references": [
-      {
-        "label": "Big Pink Loser",
-        "url": "https://spongebob.fandom.com/wiki/Big_Pink_Loser"
-      }
-    ],
-    "quote": "No, this is Patrick!",
-    "quoteFirst": true
   }
 ]
