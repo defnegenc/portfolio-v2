@@ -226,6 +226,21 @@
     "subject": "the chrome future"
   },
   {
+    "name": "Grok Bot",
+    "category": "apps",
+    "file": "assets/apps/grok-bot-4096-upscaled.png",
+    "preview": "assets/apps/grok-bot-preview.png",
+    "icns": "assets/apps/grok-bot.icns",
+    "inspiration": "DoodleBob",
+    "references": [
+      {
+        "label": "Frankendoodle (S2 E14)",
+        "url": "https://www.paramountplus.com/shows/video/d9awHnd6QOwNf_Y_3tDdC8DspJQivV3V/"
+      }
+    ],
+    "subject": "DoodleBob"
+  },
+  {
     "name": "News",
     "category": "apps",
     "file": "assets/apps/news-final-v7-4096-upscaled.png",
