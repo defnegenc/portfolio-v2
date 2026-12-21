@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 670">
+  <defs>
+    <linearGradient id="cane" x2="0" y2="1">
+      <stop stop-color="#c17a2d"/><stop offset=".24" stop-color="#ffdb62"/>
+      <stop offset=".48" stop-color="#fff9a2"/><stop offset=".8" stop-color="#ffd544"/><stop offset="1" stop-color="#a44a23"/>
+    </linearGradient>
+    <linearGradient id="sea" x2=".3" y2="1">
+      <stop stop-color="#50b7c8"/><stop offset=".45" stop-color="#276598"/><stop offset="1" stop-color="#388fa4"/>
+    </linearGradient>
+    <radialGradient id="dial" cx=".75" cy=".2" r=".8">
+      <stop stop-color="#4983bd"/><stop offset=".55" stop-color="#204681"/><stop offset="1" stop-color="#061638"/>
+    </radialGradient>
+    <pattern id="weave" width="112" height="112" patternUnits="userSpaceOnUse" patternTransform="rotate(-41)">
+      <path fill="#154479" d="M0 0h56v56H0zM56 56h56v56H56z"/>
+      <path stroke="#071e48" stroke-width="6" fill="none" d="M0 0h112v112H0zM56 0v112M0 56h112"/>
+      <path stroke="#70cbcd" stroke-width="6" fill="none" d="M9 3l3 49M29 0l-2 35M63 63l4 45M78 60l2 38M60 11l50 3M75 25l31 3M4 64l46 4M17 88l34 1"/>
+      <path stroke="#082d5f" stroke-width="3" d="M45 4l-3 44M62 43l46 4M97 59v50M6 102h39"/>
+    </pattern>
+    <filter id="paint" color-interpolation-filters="sRGB">
+      <feTurbulence baseFrequency=".042 .07" numOctaves="3" result="grain"/>
+      <feDisplacementMap in="SourceGraphic" in2="grain" scale="2.3" xChannelSelector="R" yChannelSelector="G" result="ink"/>
+      <feComposite in="grain" in2="ink" operator="in" result="paintGrain"/>
+      <feComponentTransfer in="paintGrain" result="texture"><feFuncA type="linear" slope=".36"/></feComponentTransfer>
+      <feBlend in="ink" in2="texture" mode="soft-light"/>
+    </filter>
+    <g id="joint">
+      <path fill="#e79832" stroke="#a05026" stroke-width="2" d="M-6-10Q0-6 7-11L3 0 7 11Q0 8-5 11L-2 1Z"/>
+      <path stroke="#fff49d" stroke-width="4" d="M-3-6L2-4"/>
+    </g>
+    <g id="rail">
+      <path fill="url(#cane)" stroke="#975221" stroke-width="3" d="M0-10Q176-5 371-10T764-9V10Q555 6 408 10T0 10Z"/>
+      <use href="#joint" x="89"/><use href="#joint" x="214"/><use href="#joint" x="354"/>
+      <use href="#joint" x="503"/><use href="#joint" x="640"/>
+    </g>
+    <g id="post">
+      <path fill="url(#cane)" stroke="#92532d" stroke-width="3" d="M0-10Q103-6 223-10T421-10V10Q252 7 168 10T0 10Z"/>
+      <use href="#joint" x="90"/><use href="#joint" x="208"/><use href="#joint" x="332"/>
+    </g>
+    <g id="rope" fill="none" stroke-linecap="round">
+      <path stroke="#476566" stroke-width="31" d="M-9-8L9 9"/>
+      <path stroke="#afc9aa" stroke-width="8" d="M-21 3L0-20M-14 10L7-14M-7 17L15-7M1 21L21 1"/>
+      <path stroke="#fffbd5" stroke-width="4" d="M-15-2L-5-14M-9 5L3-9M-2 9L10-5M8 12L16 4"/>
+    </g>
+    <g id="knob" stroke="#081d48" stroke-width="5">
+      <ellipse rx="34" ry="32" cx="-6" cy="5" fill="#081e45"/>
+      <circle r="31" fill="url(#dial)"/>
+      <path d="M-28-12Q-25-25-16-26L29 10Q30 22 18 24Z" fill="url(#dial)"/>
+      <path d="M-15-20L17 5" stroke="#679bc8" stroke-width="4"/>
+    </g>
+    <g id="foot">
+      <path d="M0 0Q-5 32-31 49Q-19 61 16 56L43 0Z" stroke="#97512b" stroke-width="4" fill="#ed9e2b"/>
+      <path d="M16 4Q11 31-13 52L13 51 34 6" fill="#fff37a"/>
+    </g>
+    <g id="aerial">
+      <path fill="#ffda63" stroke="#904326" stroke-width="3" d="M-6 0L-4-172H4L7 0Z"/>
+      <use href="#joint" transform="translate(0 -61) rotate(90) scale(.65)"/>
+      <use href="#joint" transform="translate(0 -118) rotate(90) scale(.52)"/>
+      <ellipse cy="-171" rx="13" ry="8" fill="url(#cane)" stroke="#8e4924" stroke-width="3"/>
+    </g>
+  </defs>
+  <g filter="url(#paint)" stroke-linejoin="round">
+    <use href="#foot" x="163" y="603"/><use href="#foot" transform="translate(817 603) scale(-1 1)"/>
+    <use href="#foot" transform="translate(57 550) scale(.8)"/>
+    <path d="M24 151L758 148 873 185V605L109 606 24 548Z" fill="#0a2c54" stroke="#071f40" stroke-width="9"/>
+    <path d="M24 151L758 148 873 185H109Z" fill="#4da6b3"/>
+    <path d="M109 185H873V606H109Z" fill="url(#sea)"/>
+    <path d="M24 151L758 148 873 185V605L109 606 24 548Z" fill="url(#weave)" opacity=".69"/>
+    <rect x="134" y="201" width="645" height="373" rx="100" ry="72" fill="#081933" stroke="#184166" stroke-width="8"/>
+    <ellipse cx="458" cy="585" rx="69" ry="15" fill="#061e42" stroke="#4b91a3" stroke-width="5"/>
+    <path stroke="#25537c" stroke-width="5" d="M407 577v15M425 575v19M443 573v23M461 573v23M479 574v21M497 575v19M513 578v13"/>
+    <use href="#knob" transform="translate(826 248) scale(.73)"/>
+    <use href="#knob" transform="translate(826 313) rotate(12) scale(.76)"/>
+    <use href="#knob" transform="translate(826 430)"/>
+    <use href="#knob" transform="translate(826 526) rotate(69)"/>
+    <use href="#rail" transform="translate(24 151) scale(.96 .72)"/>
+    <use href="#post" transform="translate(24 151) rotate(90) scale(.945 .7)"/>
+    <path stroke="#efad39" stroke-width="16" d="M24 151L109 185M758 149L873 185M24 548L109 606"/>
+    <path stroke="#fff284" stroke-width="6" d="M24 148L109 182M758 146L873 182M24 545L109 603"/>
+    <use href="#rail" x="109" y="185"/><use href="#rail" x="109" y="606"/>
+    <use href="#post" transform="translate(109 185) rotate(90)"/>
+    <use href="#post" transform="translate(873 185) rotate(90)"/>
+    <use href="#rope" transform="translate(24 151) scale(.7)"/><use href="#rope" transform="translate(24 548) scale(.7)"/>
+    <use href="#rope" transform="translate(758 149) scale(.65)"/>
+    <use href="#rope" x="109" y="185"/><use href="#rope" x="873" y="606"/>
+    <use href="#rope" transform="translate(109 606) scale(-1 1)"/><use href="#rope" transform="translate(873 185) scale(-1 1)"/>
+    <use href="#aerial" transform="translate(447 162) rotate(-35)"/>
+    <use href="#aerial" transform="translate(457 162) rotate(37) scale(.96)"/>
+    <path d="M405 166Q409 112 448 110Q493 110 497 166Q450 176 405 166Z" fill="url(#dial)" stroke="#071e46" stroke-width="6"/>
+  </g>
+</svg>
