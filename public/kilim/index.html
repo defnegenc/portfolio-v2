@@ -19,6 +19,7 @@
       body > canvas {
         position: fixed; top: 0; left: var(--side); display: block;
         width: calc(100vw - var(--side)); height: 100vh; touch-action: none;
+        -webkit-tap-highlight-color: transparent;
       }
       canvas.fold {
         position: fixed; top: 0; left: var(--side); width: calc(100vw - var(--side)); height: 100vh;
@@ -225,15 +226,19 @@
       .choice button:hover { background: var(--hover); }
       @media (prefers-reduced-motion: reduce) { .card { transition: none; } .card .parts li { animation: none; opacity: 1; transform: none; } }
     </style>
+    <script type="importmap">
+      { "imports": { "/kilim/assets/loom-Q6U5YnRb.js": "/kilim/assets/interactive-loom.js" } }
+    </script>
     <script type="module" crossorigin src="/kilim/assets/main-D1uaxJLE.js"></script>
-    <link rel="modulepreload" crossorigin href="/kilim/assets/loom-Q6U5YnRb.js">
+    <link rel="modulepreload" crossorigin href="/kilim/assets/loom-Q6U5YnRb.js?base">
   </head>
   <body>
-    <canvas aria-label="A kilim. Drag it to pick it up. Pieces on the floor can be thrown, dropped back on the rug, or woven in together. Click a motif to see what it means."></canvas>
+    <canvas aria-label="A kilim. Drag it to pick it up. Hold Shift and drag a corner to resize. Pieces on the floor can be thrown, dropped back on the rug, or woven in together. Click a motif to see what it means."></canvas>
     <nav class="top">
       <button type="button" class="menu-toggle" aria-expanded="false">Menu</button>
       <div class="items">
         <button type="button" class="tell" aria-expanded="false">Build your own</button>
+        <button type="button" class="resize-rug" title="Hold Shift and drag a corner to resize">Resize rug</button>
         <button type="button" class="all" aria-expanded="false">Browse rugs</button>
         <button type="button" class="read" aria-expanded="false">About kilims</button>
         <button type="button" class="share">Share</button>
