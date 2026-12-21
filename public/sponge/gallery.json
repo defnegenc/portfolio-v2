@@ -321,9 +321,9 @@
         "url": "https://spongebob.fandom.com/wiki/Tea_at_the_Treedome"
       }
     ],
-    "file": "assets/apps/slack-ink-v10-4096.png",
-    "preview": "assets/apps/slack-ink-v10-preview.png",
-    "icns": "assets/apps/slack-ink-v10.icns",
+    "file": "assets/apps/slack-mac-v11-4096.png",
+    "preview": "assets/apps/slack-mac-v11-preview.png",
+    "icns": "assets/apps/slack-mac-v11.icns",
     "subject": "Sandy’s treedome",
     "inspiration": "Sandy’s treedome"
   },
@@ -336,9 +336,9 @@
         "url": "https://spongebob.fandom.com/wiki/Idiot_Box"
       }
     ],
-    "file": "assets/apps/notion-ink-v23-4096.png",
-    "preview": "assets/apps/notion-ink-v23-preview.png",
-    "icns": "assets/apps/notion-ink-v23.icns",
+    "file": "assets/apps/notion-mac-v24-4096.png",
+    "preview": "assets/apps/notion-mac-v24-preview.png",
+    "icns": "assets/apps/notion-mac-v24.icns",
     "subject": "the imagination box",
     "inspiration": "the imagination box"
   },
