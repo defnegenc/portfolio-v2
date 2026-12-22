@@ -76,7 +76,7 @@ const TIDBITS = [
 // everything the list prints, in order; terminal mode types through it
 const LIST: { name: string }[] = [...PROJECTS, ...TIDBITS]
 
-const BIO = 'I think about how modern interfaces should (and fail to) meet our needs with exponentially growing agentic capabilities. BS, MS, and a deferred PhD admission from Stanford University, where I specialized in human-AI interaction. Now AI @ Coinbase, where I own the agent creation experience.'
+const BIO = 'I think about how modern interfaces should (and fail to) meet our needs with exponentially growing agentic capabilities. CS PhD at Stanford University, where I specialize in human-AI interaction.'
 
 
 const mono: React.CSSProperties = { fontFamily: 'var(--font-mono)' }
@@ -1349,7 +1349,7 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
         ['a1c3f09', '2026', 'learning et al: a research digest I actually read'],
         ['7d20b4e', '2026', 'catching my drift: messy word dumps, mapped'],
         ['3e9f512', '2026', 'bloom: CHI 2026 Best Paper'],
-        ['c48d1aa', '2025', 'coinbase: product manager, AI platform'],
+        ['c48d1aa', '2025', 'coinbase: product manager, derivatives then AI platform'],
         ['91be6c2', '2024', 'dishcovery: cook anything from a photo'],
         ['0f00b1e', '2020', 'stanford: hello'],
         ['1a2b3c4', '2002', 'istanbul: initial commit'],
@@ -1361,11 +1361,11 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
       if (args[0] === 'blame') return 'every line: defne'
       if (args[0] === 'clone') return 'it\u2019s public: git clone https://github.com/defnegenc/portfolio-v2'
       return 'usage: git log | git status'
-    case 'ps': case 'top': return <pre className="term-pre">{['  PID  %CPU  COMMAND', '  101  38.0  coinbase', '  202  21.5  learning-et-al', '  303  19.0  catching-my-drift', '  404  12.5  bloom', '  505   9.0  thinking-about-interfaces'].join('\n')}</pre>
+    case 'ps': case 'top': return <pre className="term-pre">{['  PID  %CPU  COMMAND', '  101  38.0  cs-phd', '  202  21.5  learning-et-al', '  303  19.0  catching-my-drift', '  404  12.5  bloom', '  505   9.0  thinking-about-interfaces'].join('\n')}</pre>
     case 'neofetch': case 'fastfetch': return <pre className="term-pre">{[
       'defne@defne.io', '--------------',
-      'OS: Istanbul → Stanford → New York', 'Host: Coinbase, product manager',
-      'Kernel: HCI, Stanford (B.S., M.S., Ph.D. pending)', 'Uptime: since 2002',
+      'OS: Istanbul → Stanford → New York → San Francisco', 'Host: CS PhD at Stanford',
+      'Kernel: HCI, Stanford (B.S., M.S., Ph.D. in progress)', 'Uptime: since 2002',
       'Shell: zsh, and a GUI at open .', 'Packages: 4 projects, 2 tidbits',
       'Theme: bone and ink', 'Awards: CHI 2026 Best Paper',
     ].join('\n')}</pre>
@@ -2653,7 +2653,7 @@ export default function Home() {
             <TypewriterName text="DEFNE GENÇ" />
           </h1>
           <div className="ns-sub" style={{ fontSize: '0.86rem', lineHeight: 1.2, color: 'var(--ink)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            Stanford CS / AI @ Coinbase / NYC
+            CS PhD at Stanford / SF
           </div>
         </div>
         {/* mark sits left of the toggle so the open row unfolds into empty strip

@@ -100,7 +100,7 @@ export default function PageShell({
             DEFNE GENÇ
           </Link>
           <div className="ns-sub" style={{ fontSize: '0.86rem', lineHeight: 1.2, color: 'var(--ink)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-            Stanford CS / AI @ Coinbase / NYC
+            CS PhD at Stanford / SF
           </div>
         </div>
         <div className="ns-seg" data-navopen={navOpen ? 1 : 0} style={{ display: 'flex', gap: '0.7rem', alignItems: 'center', flexShrink: 0 }}>

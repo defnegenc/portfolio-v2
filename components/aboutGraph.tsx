@@ -17,6 +17,7 @@ const LIFE: Record<string, N> = {
   istanbul: { x: 70,  y: Y.pre,  t: 'Istanbul' },
   stanford: { x: 70,  y: Y[2020], t: 'Stanford' },
   nyc:      { x: 70,  y: Y[2025], t: 'New York' },
+  sf:       { x: 70,  y: Y[2027], t: 'San Francisco' },
   // school
   bs:       { x: 235, y: Y[2020], t: 'B.S. Symbolic Systems' },
   ms:       { x: 235, y: Y[2023], t: 'M.S. CS', sub: '(HCI)' },
@@ -42,7 +43,7 @@ const LIFE: Record<string, N> = {
 }
 // [from, to, double line = direct descent, bend]
 const LIFE_EDGES: [string, string, boolean?, number?][] = [
-  ['istanbul', 'stanford', true], ['stanford', 'nyc', true],
+  ['istanbul', 'stanford', true], ['stanford', 'nyc', true], ['nyc', 'sf', true],
   ['stanford', 'bs'], ['bs', 'ms', true], ['ms', 'phd', true],
   ['brewbird', 'apm'], ['apm', 'pm', true], ['pm', 'nyc'],
   ['bs', 'kuo'], ['kuo', 'landay'], ['landay', 'bloom', true], ['bloom', 'chi', true],
@@ -155,6 +156,7 @@ const SHORT: Record<string, N> = {
   istanbul: { x: 80, y: SY.pre, t: 'Istanbul' },
   stanford: { x: 80, y: SY[2020], t: 'Stanford', sub: '(B.S., M.S.)' },
   nyc: { x: 80, y: SY[2025], t: 'New York' },
+  sf: { x: 80, y: 430, t: 'San Francisco' },
   kuo: { x: 260, y: SY.early, t: 'Kuo Lab', sub: '(cancer research)' },
   landay: { x: 260, y: SY[2024], t: 'Landay Lab', sub: '(Stanford HCI)' },
   bloom: { x: 260, y: SY[2025], t: 'Bloom' },
@@ -167,7 +169,7 @@ const SHORT: Record<string, N> = {
   aigui: { x: 400, y: SY.end, t: 'AI\u2019s GUI', sub: '(not found yet)', hot: true },
 }
 const SHORT_EDGES: [string, string, boolean?, number?][] = [
-  ['istanbul', 'stanford', true], ['stanford', 'nyc', true], ['stanford', 'kuo'], ['kuo', 'landay', true],
+  ['istanbul', 'stanford', true], ['stanford', 'nyc', true], ['nyc', 'sf', true], ['stanford', 'kuo'], ['kuo', 'landay', true],
   ['landay', 'bloom', true], ['bloom', 'chi', true], ['apm', 'pm', true],
   ['chi', 'aigui'], ['pm', 'aigui'], ['drift', 'aigui'],
 ]

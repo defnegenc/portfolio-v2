@@ -12,7 +12,7 @@ const display: React.CSSProperties = { fontFamily: 'var(--font-display)' }
 const EDUCATION = [
   {
     deg: 'Ph.D. Computer Science (HCI)',
-    period: '2027 –',
+    period: 'Jan 2027 –',
     note: 'Advised by James Landay.',
   },
   { deg: 'M.S. Computer Science (HCI)', period: '2023 – 2025', gpa: 'GPA 3.93' },
@@ -24,7 +24,7 @@ const ROLES = [
     title: 'Product Manager',
     org: 'Coinbase',
     team: 'AI Platform, previously Institutional Derivatives',
-    period: 'Aug 2025 – Present',
+    period: 'Aug 2025 – Dec 2026',
   },
   {
     title: 'Graduate Researcher',
@@ -48,7 +48,7 @@ const ROLES = [
   {
     title: 'Course Assistant',
     org: 'Stanford Computer Science',
-    period: 'Sep 2024 – Present',
+    period: 'Sep 2024 – Jun 2025',
   },
 ]
 

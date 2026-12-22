@@ -14,7 +14,7 @@ export const ABOUT_PARAS = [
 export const ABOUT_LINKS: Record<string, string> = { GUI: '/gui', CLI: '/' }
 
 export const ABOUT_FACTS: [string, string][] = [
-  ['Based', 'New York City'],
-  ['Education', 'Stanford CS PhD (deferred) · MS CS (HCI) · BS SymSys'],
+  ['Based', 'San Francisco'],
+  ['Education', 'Stanford CS PhD (from January 2027) · MS CS (HCI) · BS SymSys'],
   ['Languages', 'Turkish (native), English (fluent), French (conversational), Arabic (elementary), Spanish (elementary)'],
 ]
