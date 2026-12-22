@@ -91,10 +91,12 @@ const PARC_SOURCE = 'https://web.stanford.edu/dept/SUL/sites/mac/parc.html'
    inside another site (LinkedIn) open in a new tab. arXiv's
    abstract page refuses frames, its PDF doesn't. */
 // sites that refuse to load inside another page open in a new tab instead
-const NO_FRAME = ['linkedin.com', 'catchingmydrift.com']
+const NO_FRAME = ['linkedin.com']
 const framable = (url: string) => !NO_FRAME.some(d => url.includes(d))
 // PDFs open without the viewer's thumbnail sidebar, fitted to the window's width
 const embedOf = (url: string) => {
+  // Catching My Drift lets defne.io show its welcome page, and only that one
+  if (/^https:\/\/catchingmydrift\.com\/?$/.test(url)) return 'https://catchingmydrift.com/welcome'
   const u = url.replace('arxiv.org/abs/', 'arxiv.org/pdf/')
   return /\.pdf$|arxiv\.org\/pdf\//.test(u) ? `${u}#navpanes=0&view=FitH` : u
 }

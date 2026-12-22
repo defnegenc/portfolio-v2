@@ -204,10 +204,12 @@ const metaOf = (slug: string) => {
    the window and open in a new tab. */
 const UrlCtx = createContext<((href: string, title: string) => void) | null>(null)
 // sites that refuse to load inside another page open in a new tab instead
-const NO_FRAME = ['linkedin.com', 'catchingmydrift.com']
+const NO_FRAME = ['linkedin.com']
 // arXiv's abstract page refuses frames; its PDF doesn't
 // PDFs open without the viewer's thumbnail sidebar, fitted to the window's width
 const embedOf = (href: string) => {
+  // Catching My Drift lets defne.io show its welcome page, and only that one
+  if (/^https:\/\/catchingmydrift\.com\/?$/.test(href)) return 'https://catchingmydrift.com/welcome'
   const u = href.replace('arxiv.org/abs/', 'arxiv.org/pdf/')
   return /\.pdf$|arxiv\.org\/pdf\//.test(u) ? `${u}#navpanes=0&view=FitH` : u
 }
@@ -786,6 +788,8 @@ type ShellApi = {
   openWeather: () => void
   setWeather: (v: { p: Period; s: Sky } | null) => void
   openResume?: () => void
+  // a link opens the way clicking it does: in a window, or a new tab if the site refuses
+  openLink: (href: string, title: string) => void
   // type and run a command, as if the person had
   run?: (cmd: string) => void
   /* the terminal session: once you start typing, the text under the field
@@ -1241,11 +1245,15 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
     case 'open': {
       // open . opens this folder on the desktop, the GUI
       if (arg === '.') { toGui(cwd); return '' }
-      const here = cwd[0] === 'projects' && cwd[1] ? idOfDir(cwd[1]) : undefined
-      const e = here && FOLDERS[here].find(x => x.file === arg)
-      const hp = findPic(cwd, arg)
+      // the file can be here or at the end of a path
+      const cut = arg.lastIndexOf('/')
+      const dir = cut < 0 ? cwd : resolve(cwd, arg.slice(0, cut) || '/') ?? []
+      const file = arg.slice(cut + 1)
+      const here = dir[0] === 'projects' && dir[1] ? idOfDir(dir[1]) : undefined
+      const e = here && FOLDERS[here].find(x => x.file === file)
+      const hp = findPic(dir, file)
       if (hp) return imgcat(hp[0], hp[1])
-      if (e && here) { if (e.kind === 'doc') return catDesc(here); if (e.href) window.open(e.href, '_blank'); return '' }
+      if (e && here) { if (e.kind === 'doc') return catDesc(here); if (e.href) api.openLink(e.href, e.kind === 'link' ? CARDS[here].title : `${CARDS[here].title}: ${e.name}`); return '' }
       const tid = arg.startsWith('~/tidbits/') && TIDS.find(x => x.file === arg.slice(10))
       if (tid) { window.open(CARDS[tid.id].link.href, '_blank'); return '' }
       const p = arg && find(arg)
@@ -1933,13 +1941,16 @@ export default function Home() {
     if (v === 'line') u.searchParams.delete('i'); else u.searchParams.set('i', v)
     window.history.replaceState(null, '', u)
   }
+  // the desk's Terminal is only a shell, with nowhere to put a window
+  const openLink = (href: string, title: string) => { if (shellOnly || !framable(href)) window.open(href, '_blank'); else openUrl(href, title) }
   const shellApi: ShellApi = {
     view, goTo: to => goTo(to, true), setTheme, openContact: () => setContact(true),
     weather: sky ? { place: sky.place ?? null, period: periodOf(), sky: wx?.s ?? sky.sky } : null,
     openProject: slug => { openWin(slug, pendingFrom.current); pendingFrom.current = null },
     openWeather: () => setWxOpen(true),
     // the résumé opens in a window, like any other file
-    openResume: () => openUrl('/defne-genc-resume.pdf', 'résumé'),
+    openResume: () => openLink('/defne-genc-resume.pdf', 'résumé'),
+    openLink,
     setWeather: v => setWx(v),
     log: termLog, setLog: setTermLog,
   }
@@ -2604,7 +2615,7 @@ export default function Home() {
   /* ?only=shell: the GUI's Terminal window. Just the shell, working, with
      its scrollback; nothing else of the site. */
   if (shellOnly) return (
-    <UrlCtx.Provider value={openUrl}>
+    <UrlCtx.Provider value={null}>
     <div data-theme={theme} className="root-frame term-only" style={{ background: 'var(--bg)', color: 'var(--ink)',
       ...(award ? ({ '--award': isLight ? forLight(award) : award } as React.CSSProperties) : {}) }}>
       {pageStyle}
