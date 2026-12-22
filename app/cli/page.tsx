@@ -1579,8 +1579,11 @@ function RetroWindow({ title, accent, n, z, onClose, onFocus, initSize, flush = 
   // it opens centred, a step down and right of the last one, and inside the frame
   useLayoutEffect(() => {
     const el = ref.current, frame = el?.offsetParent as HTMLElement | null
-    if (!el || !frame) return
-    const f = frame.getBoundingClientRect(), r = el.getBoundingClientRect()
+    if (!el) return
+    // phones scroll the page, so there the window sits on the screen instead, above the switch
+    const onScreen = getComputedStyle(el).position === 'fixed'
+    if (!onScreen && !frame) return
+    const f = onScreen ? { width: window.innerWidth, height: window.innerHeight - 64 } : frame!.getBoundingClientRect(), r = el.getBoundingClientRect()
     const w = Math.min(r.width, f.width - 16), h = Math.min(r.height, f.height - 16)
     if (size && (w !== size.w || h !== size.h)) setSize({ w, h })
     setPos({
@@ -2421,6 +2424,7 @@ export default function Home() {
           border: 1.5px solid var(--ink); box-shadow: 4px 4px 0 var(--ink);
           /* the project's colour runs along the top edge, the one bit of colour on the window */
           border-top: 5px solid color-mix(in srgb, var(--accent) 80%, var(--ink)); }
+        @media (max-width: 860px), (hover: none) and (pointer: coarse) { .retro-win { position: fixed; } }
         .retro-title { position: relative; flex-shrink: 0; height: 26px; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 7px;
           border-bottom: 1.5px solid var(--ink); touch-action: none; }
         .retro-title span { font-family: var(--font-mono); font-size: 0.85rem; line-height: 1; color: inherit; }
