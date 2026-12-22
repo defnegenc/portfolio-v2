@@ -1,11 +1,46 @@
 // The page maps the bundled app's loom import here. The query loads the
 // original module directly, leaving the separate desk page unchanged.
-import { L as Loom } from './loom-Q6U5YnRb.js?base'
+import { L as Loom, M as motifs } from './loom-Q6U5YnRb.js?base'
 export * from './loom-Q6U5YnRb.js?base'
+
+// Use the rug's own motif definitions for the label. Each filled cell
+// gets a pair of crossed threads, with a separate path for each dye.
+function drawSymbol(svg, motif) {
+  const threads = ['', '', '']
+  for (let y = 0; y < 21; y++) {
+    for (let x = 0; x < 21; x++) {
+      const dye = motif.draw((x - 10) / 10.5, (y - 10) / 10.5, 0.1)
+      if (dye) threads[dye - 1] += `M${2 * x} ${2 * y}l2 2m0 -2l-2 2`
+    }
+  }
+  svg.querySelectorAll('path').forEach((path, i) => path.setAttribute('d', threads[i]))
+}
+
+function setupLabel(ui) {
+  const card = document.querySelector('.card')
+  const symbol = card.querySelector('.symbol')
+  const originalName = card.querySelector('.original-name')
+  if (!symbol || !originalName) return
+
+  // The bundled app measures the shared dialog inside show(), including
+  // when swapping motifs. Prepare the heading before it chooses a position.
+  const show = ui.show
+  ui.show = (title, body, x, y, rects, selection, ...rest) => {
+    const motif = selection && motifs.find((item) => item.name === selection.name)
+    card.classList.toggle('motif', !!motif)
+    if (motif) {
+      originalName.textContent = `(“${motif.name}”)`
+      drawSymbol(symbol, motif)
+    }
+    card.scrollTop = 0
+    show(title, body, x, y, rects, selection, ...rest)
+  }
+}
 
 class InteractiveLoom extends Loom {
   constructor(canvas, ui, options) {
     if (options.transparent) return new Loom(canvas, ui, options)
+    setupLabel(ui)
     super(canvas, ui, options)
     this.keys = new AbortController()
     const listeners = { signal: this.keys.signal }
@@ -49,6 +84,15 @@ class InteractiveLoom extends Loom {
     super.build(style)
     // The bundled generator rolls a new stitch size on every build, even on resize.
     this.render = 'fine'
+  }
+
+  paintFloor() {
+    // The grain and the rug shadow live on separate layers. Clear only
+    // the radial light, once when the floor is rebuilt.
+    super.paintFloor()
+    const ctx = this.floor.getContext('2d')
+    ctx.resetTransform()
+    ctx.clearRect(0, 0, this.floor.width, this.floor.height)
   }
 
   get stitchPx() {
