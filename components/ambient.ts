@@ -7,7 +7,7 @@
                morning cloud and morning rain are three different fields.
 
    Weather comes from Open-Meteo: no key, CORS-friendly, works on a static
-   export. It defaults to New York; the visitor can hand over their own
+   export. It defaults to San Francisco; the visitor can hand over their own
    location, which is only ever sent to Open-Meteo. The place name comes from
    the timezone Open-Meteo returns, so no reverse-geocoding service is involved.
 
@@ -152,7 +152,8 @@ const CONDITION: Record<number, string> = {
 }
 export const describe = (code: number) => CONDITION[code] ?? 'hard to say'
 
-const NYC = { lat: 40.7128, lon: -74.006, place: 'New York' }
+// where Defne lives: the weather when a visitor's own place can't be found
+const HOME = { lat: 37.7749, lon: -122.4194, place: 'San Francisco' }
 
 type Coords = { lat: number; lon: number } | null
 type Place = { lat: number; lon: number; place: string }
@@ -163,7 +164,7 @@ type Place = { lat: number; lon: number; place: string }
    still exists for anyone who wants the field to match their actual block. */
 async function lookupIp(): Promise<Place | null> {
   try {
-    // a slow lookup shouldn't hold the weather hostage: give up and use NYC
+    // a slow lookup shouldn't hold the weather hostage: give up and use HOME
     const j = await fetch('https://ipwho.is/', { signal: AbortSignal.timeout(2500) }).then(r => r.json())
     if (!j?.success || typeof j.latitude !== 'number') return null
     // "Brooklyn, New York" rather than just "Brooklyn"
@@ -209,8 +210,8 @@ export function useAmbient(mode: AmbientMode) {
 
   // Precise location wins, then IP, then Defne's city
   const located = coords !== null || ip !== null
-  const origin = coords ?? ip ?? NYC
-  const knownPlace = ip?.place || (coords ? '' : NYC.place)
+  const origin = coords ?? ip ?? HOME
+  const knownPlace = ip?.place || (coords ? '' : HOME.place)
 
   useEffect(() => {
     if (mode !== 'weather') { setSky(null); return }

@@ -14,10 +14,9 @@ import { ABOUT_PARAS } from '@/components/aboutContent'
 import AboutPara from '@/components/AboutPara'
 import { useTheme } from '@/components/useTheme'
 import { CLASSIC_ICON } from '@/components/weatherIcons'
-import { readToggle, type ToggleStyle } from '@/components/siteToggle'
 import { Timeline, CliGui, FIGURE_CSS } from '@/components/aboutFigures'
 
-const SPIEL = 'I think about how modern interfaces should (and fail to) meet our needs with exponentially growing agentic capabilities. BS, MS, and a deferred PhD admission from Stanford University, where I specialized in human-AI interaction. Now AI @ Coinbase, where I own the agent creation experience.'
+const SPIEL = 'I think about how modern interfaces should (and fail to) meet our needs with exponentially growing agentic capabilities. CS PhD at Stanford University, where I specialize in human-AI interaction.'
 // what the Projects folder holds, listed like a Star folder window
 // the line under each project's title, like the subtitle on a ViewPoint document
 const SUBTITLE: Record<string, string> = {
@@ -125,6 +124,8 @@ const TX = { fill: 'currentColor', stroke: 'none', fontFamily: 'Helvetica Neue, 
 const DESK_ICON: Record<string, React.ReactNode> = {
   // an ID card
   about: <svg viewBox="0 0 44 44" {...OB}><rect x="3" y="9" width="38" height="27" rx="2" className="ob" /><circle cx="13" cy="19" r="4" /><path d="M7 31c1-4 3.4-5.6 6-5.6s5 1.6 6 5.6" /><path d="M23 17h13M23 22h13M23 27h9" /></svg>,
+  // a briefcase
+  experience: <svg viewBox="0 0 44 44" {...OB}><path d="M16 12V7h12v5" /><rect x="3" y="12" width="38" height="25" rx="2" className="ob" /><path d="M3 23h15M26 23h15" /><rect x="18" y="20" width="8" height="6" /></svg>,
   // a phone with the coach's flower on its screen
   bloom: <svg viewBox="0 0 44 44" {...OB}><rect x="12" y="3" width="20" height="38" rx="3" className="ob" /><path d="M12 8h20M12 35h20" /><circle cx="22" cy="17" r="2.3" /><path d="M22 19.3v9M22 25c-2.4-2.6-4.8-1.6-5-.2 1.6 1.2 3.6 1.2 5 .2M22 23c2.4-2.4 4.6-1.4 4.8 0-1.6 1.2-3.4 1.2-4.8 0" /></svg>,
   // a sheet with a map of ideas on it
@@ -406,28 +407,14 @@ function StarDiagram() {
   )
 }
 
-/* The Star versions of the CLI <> GUI switch; the terminal ones live on the
-   CLI side, and both follow the same pick (components/siteToggle). */
-function GuiToggle() {
-  const [style, setStyle] = useState<ToggleStyle>('sheet')
-  useEffect(() => { setStyle(readToggle()) }, [])
-  const cli = { href: '/', title: 'Back to the command line' }
-  if (style === 'radio') return (
-    <span className="cg cg-radio">
-      <span className="cg-k">Interface</span>
-      <a {...cli}><i />CLI</a><span><i data-on="1" />GUI</span>
-    </span>
+// the way to the terminal, in the same words as its own "Switch to GUI"
+function ToCli() {
+  return (
+    <a className="to-cli" href="/">
+      <svg width="20" height="17" viewBox="0 0 20 17" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden><path d="M1 1h18v15H1zM4.5 5l3 3-3 3M10 11.5h5" /></svg>
+      Switch to CLI
+    </a>
   )
-  if (style === 'keys') return (
-    <span className="cg cg-keys"><a {...cli} className="cmd">CLI</a><b className="cmd">GUI</b></span>
-  )
-  if (style === 'icons') return (
-    <span className="cg cg-icons">
-      <a {...cli}><span className="cg-pict">{DESK_ICON.site}</span><span>CLI</span></a>
-      <b><span className="cg-pict">{DESK_ICON.history}</span><span>GUI</span></b>
-    </span>
-  )
-  return <span className="cg"><span className="cg-k">Interface</span><span className="cg-seg"><a {...cli}>CLI</a><b>GUI</b></span></span>
 }
 
 // projects that open as themselves instead of a folder or description
@@ -478,7 +465,7 @@ export default function Star() {
   useEffect(() => {
     try {
       if (window.self !== window.top) throw 0
-      const saved = JSON.parse(sessionStorage.getItem('star-session-2') ?? 'null')
+      const saved = JSON.parse(sessionStorage.getItem('star-session-6') ?? 'null')
       if (saved?.wins?.length && !new URLSearchParams(location.search).get('open')) {
         setWins(saved.wins.filter((w: Win) => w.id !== 'web')); setFields(saved.fields ?? {}); fieldN.current = saved.fieldN ?? 0
         setWebTitles(saved.webTitles ?? {})
@@ -491,7 +478,7 @@ export default function Star() {
     if (innerWidth < 700) {
       // phones: the icons take the top, the field the rest
       const top = Math.min(300, Math.round(innerHeight * 0.38))
-      setWins([{ id: 'field', x: 8, y: top, w: innerWidth - 16, h: innerHeight - top - 8, z: 2 }])
+      setWins([{ id: 'field', x: 8, y: top, w: innerWidth - 16, h: innerHeight - top - 64, z: 2 }])
       z.current = 3
       return
     }
@@ -501,7 +488,7 @@ export default function Star() {
     const leftW = Math.round((W - m * 2 - g) * 0.6), rightW = W - m * 2 - g - leftW
     const first: Win[] = [
       { id: 'field', x: m, y: m, w: leftW, h: H - m * 2, z: 2 },
-      { id: 'about', x: m + leftW + g, y: m, w: rightW, h: H - m * 2, z: 4 },
+      { id: 'about', x: m + leftW + g, y: m, w: rightW, h: 300, z: 4 },
     ]
     /* ?open=projects/bloom: arriving from the terminal with `open .`, the
        desktop opens on the folder you were in */
@@ -553,7 +540,7 @@ export default function Star() {
   const browse = (url: string) => (e: React.MouseEvent) => { e.preventDefault(); openWeb(url) }
   useEffect(() => {
     if (!restored.current || nested.current) return
-    try { sessionStorage.setItem('star-session-2', JSON.stringify({ wins, fields, fieldN: fieldN.current, webTitles })) } catch {}
+    try { sessionStorage.setItem('star-session-6', JSON.stringify({ wins, fields, fieldN: fieldN.current, webTitles })) } catch {}
   }, [wins, fields, webTitles])   // eslint-disable-line react-hooks/exhaustive-deps
   const content = (w: Win) => {
     const common = { win: w, onFocus: () => focus(w.id), onMove: move(w.id), onSize: size(w.id) }
@@ -705,7 +692,7 @@ export default function Star() {
     if (w.id === 'about') return (
       <StarWindow key={w.id} {...common} title="About me" onClose={() => close('about')}>
         <div className="vp">
-          <header><h1>About me</h1><p className="vp-sub">Defne Genç. Istanbul, Stanford, New York</p></header>
+          <header><h1>About me</h1><p className="vp-sub">Defne Genç. Istanbul, Stanford, New York, San Francisco</p></header>
           {/* each figure sits right after the paragraph it illustrates */}
           <div className="vp-cols vp-flow">
             {/* how to get around, in plain words, before anything else */}
@@ -717,12 +704,14 @@ export default function Star() {
               <figcaption><em>Figure 1:</em> This site, as a CLI and as a GUI. Click the CLI to switch.</figcaption>
             </figure>
             <AboutPara text={ABOUT_PARAS[2]} side="gui" />
-            <figure className="g-star g-fig">
-              <Timeline />
-              <figcaption><em>Figure 2:</em> Where I lived, school and work.</figcaption>
-            </figure>
           </div>
         </div>
+      </StarWindow>
+    )
+    // the timeline, wide enough to read
+    if (w.id === 'experience') return (
+      <StarWindow key={w.id} {...common} title="Experience" onClose={() => close('experience')}>
+        <div className="g-star xp"><Timeline /></div>
       </StarWindow>
     )
     const c = CARDS[w.id]
@@ -745,13 +734,12 @@ export default function Star() {
     <div className="desk-root" data-theme={theme}>
       <style>{CSS + FIGURE_CSS}</style>
       {wins.map(content)}
-      {/* the switch back: this one is the GUI */}
-      {/* the same switch as the CLI side: a Star property sheet choice */}
-      <GuiToggle />
+      <ToCli />
       {/* the desktop: an icon for everything, so whatever you close can come back */}
       <div className="desk">
         {[
-          { id: 'about', shape: 'doc' as Shape, label: 'About me', pict: DESK_ICON.about, go: () => open('about', 680, 400) },
+          { id: 'about', shape: 'doc' as Shape, label: 'About me', pict: DESK_ICON.about, go: () => open('about', 460, 300) },
+          { id: 'experience', shape: 'doc' as Shape, label: 'Experience', pict: DESK_ICON.experience, go: () => open('experience', 860, 300) },
           ...ITEMS.map(it => ({
             id: it.kind === 'folder' ? `folder:${it.id}` : it.id, shape: (it.kind === 'folder' ? 'folder' : 'doc') as Shape,
             label: CARDS[it.id].title, pict: DESK_ICON[it.id],
@@ -776,13 +764,13 @@ export default function Star() {
 const CSS = `
   .desk-root { --ink: #000; --paper: #fff; position: fixed; inset: 0; overflow: hidden; color: var(--ink); user-select: none;
     font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-    /* the Star's dotted grey desk: soft round dots on a staggered grid, which
+    /* the Star's dotted desk, in a lighter grey: soft round dots on a staggered grid, which
        hold up at any zoom (a one-pixel checker beats into stripes and colour) */
     background-color: var(--desk);
     background-image: radial-gradient(var(--dot) 0.9px, transparent 1.3px), radial-gradient(var(--dot) 0.9px, transparent 1.3px);
     background-size: 6px 6px; background-position: 0 0, 3px 3px; }
-  .desk-root { --desk: #b9b9b9; --dot: #6f6f6f; }
-  .desk-root[data-theme="dark"] { --ink: #fff; --paper: #000; --desk: #3d3d3d; --dot: #8a8a8a; }
+  .desk-root { --desk: #f1f1f1; --dot: #b4b4b4; }
+  .desk-root[data-theme="dark"] { --ink: #fff; --paper: #000; --desk: #141414; --dot: #4a4a4a; }
   .desk-root * { cursor: default; }
   .desk-root button, .desk-root a { cursor: pointer; font: inherit; color: inherit; }
   .win { position: absolute; display: flex; flex-direction: column; background: var(--paper); border: 2px solid var(--ink); }
@@ -837,7 +825,11 @@ const CSS = `
   .vp-cols { column-width: 300px; column-gap: 26px; column-rule: 1px solid var(--ink); font-family: "Times New Roman", Times, serif; font-variant-numeric: lining-nums; font-size: 15.5px; line-height: 1.5; text-align: justify; hyphens: auto; }
   /* one column, so figures can sit between paragraphs */
   .vp-cols.vp-flow { column-width: auto; column-count: 1; }
-  .vp-guide { padding: 8px 10px; border: 1.5px solid var(--ink); text-align: left !important; }
+  /* About me reads a little larger, with an even left edge */
+  .vp-cols.vp-flow { font-size: 17px; text-align: left; hyphens: none; }
+  .vp-guide { padding: 8px 10px; border: 1.5px solid var(--ink); }
+  /* on a phone it scrolls sideways, starting from now */
+  .xp { padding: 6px 0 4px; overflow-x: auto; direction: rtl; } .xp .tl-svg { min-width: 660px; direction: ltr; }
   .vp-flow .g-fig { margin: 6px 0 16px; padding-top: 0; border-top: 0; text-align: left; }
   .vp-cols.vp-one { column-width: auto; column-count: 1; font-size: 18px; text-align: left; }
   .vp-src { font-size: 13.5px; text-align: left; }
@@ -873,13 +865,19 @@ const CSS = `
   .sicon-pict { width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; }
   .sicon-pict svg { width: 56px; height: 56px; overflow: visible; }
   .sicon-pict svg .ob { fill: var(--paper); }
-  .sicon-label { font-size: 12px; line-height: 1.15; text-align: center; padding: 1px 4px; background: var(--paper); }
-  .sicon:hover .sicon-label { outline: 1.5px solid var(--ink); }
+  .sicon-label { margin: 0 -5px; font-size: 13px; font-weight: 500; line-height: 1.15; text-align: center; padding: 1px 4px; }
+  .sicon:hover .sicon-label { text-decoration: underline; text-underline-offset: 2px; }
   /* icons sit under windows, but one being dragged rides above everything */
   .desk-root .sicon { position: relative; z-index: 1; touch-action: none; cursor: grab; }
   .desk-root .sicon.dragging { cursor: grabbing; z-index: 1000; }
   .sicon.dragging .sicon-label { background: var(--ink); color: var(--paper); }
   .sicon[aria-pressed="true"] .sicon-label { background: var(--ink); color: var(--paper); }
+  /* short windows: smaller pictures, so the last row clears the switch */
+  @media (min-width: 700px) and (max-height: 670px) {
+    .desk { row-gap: 7px; }
+    .sicon { gap: 3px; }
+    .sicon-pict, .sicon-pict svg { width: 46px; height: 46px; }
+  }
   /* phones */
   @media (max-width: 699px) {
     .desk { left: 8px; right: 8px; top: 10px; grid-template-columns: repeat(4, 1fr); gap: 8px 4px; }
@@ -891,29 +889,11 @@ const CSS = `
     .head { gap: 4px; padding: 0 4px; }
     .cmd { padding: 0 6px; }
   }
-  /* the CLI <> GUI switch, styled the same as on the homepage */
-  .cg { position: absolute; right: 20px; bottom: 16px; z-index: 1; display: inline-flex; align-items: center; gap: 0.6rem; color: var(--ink); font-size: 14px; }
-  .cg-k { font-weight: 600; background: var(--paper); padding: 0 4px; }
-  .cg-seg { display: inline-flex; border: 1.5px solid var(--ink); background: var(--paper); }
-  .cg-seg > * { height: 28px; display: flex; align-items: center; padding: 0 12px; font-weight: 400; color: var(--ink); text-decoration: none; font-family: inherit; }
-  .cg-seg > * + * { border-left: 1.5px solid var(--ink); }
-  .cg-seg b { background: var(--ink); color: var(--paper); }
-  .cg-seg a:hover { text-decoration: underline; }
-  .cg-radio { gap: 0.9rem; }
-  .cg-radio > a, .cg-radio > span:not(.cg-k) { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); text-decoration: none; background: var(--paper); padding: 0 4px; }
-  .cg-radio i { width: 13px; height: 13px; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--paper); position: relative; }
-  .cg-radio i[data-on="1"]::after { content: ''; position: absolute; inset: 2px; border-radius: 50%; background: var(--ink); }
-  .cg-radio > a:hover { text-decoration: underline; }
-  .cg-keys { gap: 6px; }
-  .cg-keys .cmd { height: 26px; display: inline-flex; align-items: center; padding: 0 12px; text-decoration: none; color: var(--ink); font-weight: 400; }
-  .cg-keys b.cmd { background: var(--ink); color: var(--paper) !important; }
-  .cg-keys a.cmd:hover { background: var(--ink); color: var(--paper) !important; }
-  .cg-icons { gap: 10px; align-items: flex-end; }
-  .cg-icons > * { display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--ink); text-decoration: none; font-weight: 400; }
-  .cg-pict { width: 40px; height: 34px; display: flex; align-items: center; justify-content: center; }
-  .cg-pict svg { width: 40px; height: 34px; }
-  .cg-icons > * > span:last-child { background: var(--paper); padding: 0 4px; }
-  .cg-icons > b > span:last-child { background: var(--ink); color: var(--paper); }
+  /* the switch to the terminal, as wide as the icons above it */
+  .to-cli { position: absolute; right: 20px; bottom: 20px; z-index: 1; width: 190px; height: 40px; display: flex; align-items: center; justify-content: center; gap: 9px;
+    border: 2px solid var(--ink); background: var(--paper); font-size: 15px !important; font-weight: 500 !important; text-decoration: none; }
+  @media (max-width: 699px) { .to-cli { left: 8px; right: 8px; bottom: 12px; width: auto; } }
+  .desk-root .to-cli:hover { background: var(--ink); color: var(--paper); }
   /* property sheet */
   /* a black command button at the right end of a title bar */
   .head-end { margin-left: auto; display: flex; }

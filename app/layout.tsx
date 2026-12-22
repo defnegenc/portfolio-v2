@@ -15,11 +15,11 @@ const base = new URL('https://defne.io')
 export const metadata: Metadata = {
   metadataBase: base,
   title: "Defne's Portfolio",
-  description: 'Stanford HCI · AI Platform @ Coinbase · Designer',
+  description: 'CS PhD at Stanford · HCI · Designer',
   icons: { icon: '/favicon.svg', apple: '/apple-icon.png' },
   openGraph: {
     title: "Defne's Portfolio",
-    description: 'Stanford HCI · AI Platform @ Coinbase · Designer',
+    description: 'CS PhD at Stanford · HCI · Designer',
     type: 'website',
   },
 }
