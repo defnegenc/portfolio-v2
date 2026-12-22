@@ -1511,7 +1511,8 @@ function Shell({ api, runRef, standalone = false, boot }: { api: ShellApi; runRe
       {/* one line of output sits above the prompt; anything longer opens in a
           box over the page, so the layout never moves. Esc closes it. */}
       {standalone ? null : session
-        ? <div className="shell-out">ctrl+c to exit</div>
+        ? // also a button: a phone has no ctrl key
+          <div className="shell-out"><button style={{ all: 'unset', cursor: 'pointer' }} onClick={e => { e.stopPropagation(); end() }}>ctrl+c to exit</button></div>
         : out && (typeof out === 'string' && out.length < 110
         ? <div className="shell-out">{out}</div>
         : <div className="shell-out shell-pop" onClick={e => e.stopPropagation()}>
@@ -2239,10 +2240,12 @@ export default function Home() {
         .nm-kind { color: var(--ink); }
         .bar-mini { display: inline-flex; gap: 0.9rem; font-family: var(--font-mono); font-size: 0.82rem; white-space: nowrap; }
         .bar-mini a { color: var(--ink); text-decoration: none; }
-        /* the one way to the desktop: a real button, square, in the bar */
-        .home-links .bar-gui, .bar-gui { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 34px; padding: 0 0.75rem 0 0.55rem; color: var(--ink); text-decoration: none;
-          font-family: var(--font-mono); font-size: 0.97rem; border: 1px solid var(--ink); white-space: nowrap; transition: background .15s, color .15s; }
-        .home-links .bar-gui:hover, .bar-gui:hover { background: var(--ink); color: var(--bg); }
+        /* the one way to the desktop: the same box in the same corner as .to-cli
+           in app/star/page.tsx, so switching back and forth never moves the mouse */
+        .bar-gui { position: fixed; right: 20px; bottom: 20px; z-index: 65; width: 190px; height: 40px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+          color: var(--ink); background: var(--bg); text-decoration: none; font-family: var(--font-mono); border: 2px solid var(--ink); white-space: nowrap; transition: background .15s, color .15s; }
+        @media (max-width: 699px) { .bar-gui { left: 8px; right: 8px; bottom: 12px; width: auto; } }
+        .bar-gui:hover { background: var(--ink); color: var(--bg); }
         .bar-gui:hover svg rect[fill="var(--bg)"] { fill: var(--ink); stroke: var(--bg); }
         .bar-gui:hover svg g, .bar-gui:hover svg rect[fill="currentColor"] { fill: var(--bg); }
         /* Read: the About text beside the work */
@@ -2377,7 +2380,7 @@ export default function Home() {
         .about-inline, .li-inline { display: none; }
         .li-inline { margin-right: 1.2rem; }
         .star-credit-float { position: absolute; right: 20px; bottom: 16px; z-index: 20; }
-        @media (max-width: 860px), (hover: none) and (pointer: coarse) { .star-credit-float { position: static; padding: 1rem 1.25rem 1.5rem; } }
+        @media (max-width: 860px), (hover: none) and (pointer: coarse) { .star-credit-float { position: static; flex-shrink: 0; padding: 1rem 1.25rem 72px !important; } }
         .shell { position: relative; }
         /* the box of long output rises out of the shell's cell, over the page */
         .windows > .panel:has(.shell) { overflow: visible !important; z-index: 6; }
@@ -2541,7 +2544,6 @@ export default function Home() {
           .home-right { gap: 0.55rem; }
           .home-links { flex-wrap: nowrap; gap: 0.7rem; }
           .home-links a, .home-links button { font-size: 0.82rem; }
-          .bar-gui { font-size: 0.82rem; min-height: 32px; padding: 0 0.55rem 0 0.4rem; gap: 0.35rem; }
           .lists-2 { grid-template-columns: 1fr; gap: 1.6rem; }
           .about-top { flex-wrap: wrap; }
           .shell-pop { max-width: calc(100vw - 2.5rem); }
@@ -2726,8 +2728,6 @@ export default function Home() {
                   <div className="home-links">
                     <UrlLink className="back-link" href="https://linkedin.com/in/-defne" title="LinkedIn">LinkedIn ↗</UrlLink>
                   </div>
-                  {/* the one way to the desktop; phones keep it too */}
-                  {entry === 'icon' && <a className="bar-gui" href="/gui" onClick={e => { e.preventDefault(); toGui([]) }} title="The same site as a desktop"><StarWin /><span>Switch to GUI</span></a>}
                   {/* tmux on a phone has no footer, so LinkedIn and the desktop sit up here */}
                   {stacked && phone === 'tmux' && <span className="bar-mini">
                     <UrlLink className="back-link" href="https://linkedin.com/in/-defne" title="LinkedIn">LinkedIn ↗</UrlLink>
@@ -2795,6 +2795,8 @@ export default function Home() {
       </footer>
       )}
       {centred && <div className="star-credit-float"><StarCredit /></div>}
+      {/* the way to the desktop, exactly where the desk keeps "Switch to CLI" */}
+      {centred && entry === 'icon' && <a className="bar-gui" href="/gui" onClick={e => { e.preventDefault(); toGui([]) }} title="The same site as a desktop"><StarWin /><span>Switch to GUI</span></a>}
 
       {isLocal && (
         <div className="v-switch no-open">
