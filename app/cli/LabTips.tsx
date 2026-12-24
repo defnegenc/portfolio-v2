@@ -43,7 +43,7 @@ export function useLabTips(busy: boolean, comparing: boolean) {
       if (next === 'weather') remember(weatherKey)
       setTip(next)
     }
-    let timer = window.setTimeout(show, preview ? 100 : next === 'gui' ? 2200 : 4500)
+    let timer = window.setTimeout(show, preview ? 100 : next === 'gui' ? 12_000 : 4500)
     return () => window.clearTimeout(timer)
   }, [busy, comparing, tip, guiClosed])
   useEffect(() => {
