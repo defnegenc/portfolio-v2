@@ -16,8 +16,9 @@ export function cliHeadline(abbreviated: boolean) {
 }
 
 export const CLI_BODY = [
+  "I left a few WYSIWYG breadcrumbs around this site. For example, make it rain, turn the pixels pink, or go dark.",
+  "The idea goes back to the Xerox Alto’s graphical user interface ([GUI]), where what you saw on screen was what you got on paper. I think the chat interface is to LLMs what the [CLI] was to personal computers. We went from typing commands to writing prompts. Now we have agents. If I can see an agent’s plan, why can’t I grab a step and move it? How might we make the leap to find AI’s [GUI]?",
   "I grew up in Istanbul, Turkey. I want technology to be fun, induce play, and make room for human flourishing.",
-  ABOUT_PARAS[1],
 ]
 
 // where each linked word goes

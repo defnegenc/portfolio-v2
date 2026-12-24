@@ -3,7 +3,6 @@ import { ABOUT_LINKS } from '@/components/aboutContent'
 import { scramble } from '@/components/scramble'
 
 const meanings = {
-  HCI: 'Human-Computer Interaction',
   GUI: 'Graphical User Interface',
   CLI: 'Command-Line Interface',
   LLMs: 'Large Language Models',
@@ -75,10 +74,15 @@ export function DecodeLabel({ term, meaning }: { term: string; meaning: string }
 }
 
 export default function BioParagraph({ text }: { text: string }) {
-  const words = text.replace(/\[(GUI|CLI)\]/g, '$1').split(/\b(HCI|GUI|CLI|LLMs)\b/)
+  const words = text.replace(/\[(GUI|CLI)\]/g, '$1').split(/\b(Human-Computer Interaction|Xerox Alto|AI’s GUI|GUI|CLI|LLMs)\b/)
   return (
     <p>{words.map((word, i) => {
       if (i % 2 === 0) return word
+      if (word === 'Xerox Alto') return <a key={i} className="type-history" href="https://www.computerhistory.org/revolution/input-output/14/347" target="_blank" rel="noopener">{word}</a>
+      if (word === 'AI’s GUI') return <span key={i} className="type-question">AI’s <DecodeLabel term="GUI" meaning={meanings.GUI} /></span>
+      if (word === 'Human-Computer Interaction') {
+        return <span className="bio-field" key={i}><span>Human</span>-Computer Interaction</span>
+      }
       return <DecodeLabel key={i} term={word} meaning={meanings[word as keyof typeof meanings]} />
     })}</p>
   )

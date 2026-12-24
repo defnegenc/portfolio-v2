@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react'
-import { CLI_BODY, cliHeadline } from '@/components/aboutContent'
+import { ABOUT_PARAS, CLI_BODY, cliHeadline } from '@/components/aboutContent'
 import { dirName } from '@/components/fs'
 import BioParagraph, { DecodeLabel } from './BioParagraph'
 import { LabOptions, readMascot } from './LabOptions'
@@ -7,9 +7,10 @@ import { GuiPeek, GuiTip, WeatherTip, useLabTips, type Face } from './LabTips'
 import WeatherControl from '@/components/WeatherControl'
 import { Trigger } from '@/components/WeatherVariants'
 import type { WeatherReading } from '@/components/WeatherLine'
+import TypeSample, { treatments, type Treatment, type WordControls } from './TypeSample'
 import './lab.css'
 
-const bios = { headline: 'Headline', phd: 'CS PhD', inline: 'Inline', window: 'Window' }
+const bios = { ...treatments, hci: 'HCI', headline: 'Headline', phd: 'CS PhD', inline: 'Inline', window: 'Window' }
 type BioStyle = keyof typeof bios
 
 const layouts = {
@@ -43,13 +44,14 @@ function TerminalButton({ minimized, onClick }: { minimized: boolean; onClick: (
   )
 }
 
-export default function LayoutLab({ layout, change, field, terminal, weather, reading, shuffle, busy, projects, tidbits, openItem, openTerminal, minimized, region }: {
+export default function LayoutLab({ layout, change, field, terminal, controls, weather, reading, shuffle, busy, projects, tidbits, openItem, openTerminal, minimized, region }: {
   layout: LabLayout
   change: (key: LabLayout) => void
   minimized: boolean
   region: React.MutableRefObject<{ x: number; y: number; w: number; h: number } | null>
   field: ReactNode
   terminal: ReactNode
+  controls: WordControls
   weather: ComponentProps<typeof WeatherControl>
   reading: WeatherReading | null
   shuffle: () => void
@@ -61,7 +63,7 @@ export default function LayoutLab({ layout, change, field, terminal, weather, re
 }) {
   const [compare, setCompare] = useState<string | null>(null)
   const comparing = compare !== null
-  const [bioStyle, setBioStyle] = useState<BioStyle>('headline')
+  const [bioStyle, setBioStyle] = useState<BioStyle>('words')
   const [face, setFace] = useState<Face>('happy')
   const [mascot, setMascot] = useState<ReturnType<typeof readMascot>>('classic')
   useLayoutEffect(() => {
@@ -69,6 +71,7 @@ export default function LayoutLab({ layout, change, field, terminal, weather, re
     setCompare(params.get('compare'))
     const bio = params.get('bio')
     if (bio && Object.hasOwn(bios, bio)) setBioStyle(bio as BioStyle)
+    else if (params.get('compare') === 'about') setBioStyle('hci')
     if (params.get('face') === 'smile') setFace('smile')
     setMascot(readMascot())
   }, [])
@@ -149,6 +152,7 @@ export default function LayoutLab({ layout, change, field, terminal, weather, re
         </button>)}
     </div>
   )
+  const typeSample = Object.hasOwn(treatments, bioStyle)
   const [school, degree, fieldOfStudy] = cliHeadline(bioStyle === 'phd')
   const bio = (
     <div className={solo ? 'lab-about' : 'lab-intro'} data-bio={bioStyle}>
@@ -156,8 +160,11 @@ export default function LayoutLab({ layout, change, field, terminal, weather, re
         ? <h2 className="window-bar"><span className="window-caption">about-me.txt</span></h2>
         : !solo && <h2><CommandPrefix />cat about-me</h2>}
       <div className="lab-story">
-        <p><span className="bio-focus">{school}</span>{degree}<span className="bio-focus">{fieldOfStudy}</span></p>
-        {CLI_BODY.map(text => <BioParagraph key={text} text={text} />)}
+        {typeSample ? <TypeSample treatment={bioStyle as Treatment} controls={controls} /> : <>
+          {bioStyle !== 'hci' && <p className="lab-headline"><span className="bio-focus">{school}</span>{degree}<span className="bio-focus">{fieldOfStudy}</span></p>}
+          <BioParagraph text={ABOUT_PARAS[1].replace(/^HCI\b/, 'Human-Computer Interaction')} />
+          <BioParagraph text={CLI_BODY[2]} />
+        </>}
       </div>
     </div>
   )
@@ -192,7 +199,7 @@ export default function LayoutLab({ layout, change, field, terminal, weather, re
         }}>
           <header ref={header} className="lab-head">
             <h1 className="home-title"><DecodeLabel term="Defne Genç" meaning="wassup" /></h1>
-            <p className="lab-degree"><span>Human-Computer Interaction</span> @ Stanford</p>
+            <p className="lab-degree"><span>Computer Science PhD</span> at Stanford</p>
             <div className="lab-actions" ref={actions}>
               <button className="lab-menu" ref={menuButton} aria-expanded={menuOpen} aria-controls="portfolio-links"
                 onClick={() => setMenuOpen(!menuOpen)}>
@@ -226,6 +233,9 @@ export default function LayoutLab({ layout, change, field, terminal, weather, re
                 }}>
                 <div className="lab-surface">{field}</div>
               </div>
+              {controls.changed && <button className="lab-restore-weather" onClick={controls.restoreWeather}>
+                <span aria-hidden>↺ </span>Back to your weather
+              </button>}
               {tip === 'gui' && <GuiTip href={guiHref} dismiss={dismiss} mascot={mascot} face={face} />}
               <button className="lab-resize" aria-label="Resize animation" title="Drag the corner or use arrow keys to resize the animation. Double-click to reset."
                 onDoubleClick={() => setSize(undefined)}
@@ -267,11 +277,24 @@ export default function LayoutLab({ layout, change, field, terminal, weather, re
           </main>
         </div>
       </div>
+      {compare === 'type' && <nav className="type-picker" aria-label="Compare bio typography">
+        <div role="group" aria-label="Opening style">
+          {Object.entries(treatments).map(([key, name]) => (
+            <button key={key} aria-pressed={bioStyle === key} onClick={() => {
+              const url = new URL(window.location.href)
+              url.searchParams.set('bio', key)
+              window.history.replaceState(null, '', url)
+              setBioStyle(key as BioStyle)
+              setPanel('about')
+            }}>{name}</button>
+          ))}
+        </div>
+      </nav>}
       {compare === 'about' && <div className="lab-options" id="lab-options">
         <div role="group" aria-label="About style">
           <span>About</span>
           <div>
-            {(Object.keys(bios) as BioStyle[]).map(style => (
+            {(Object.keys(bios) as BioStyle[]).filter(style => !Object.hasOwn(treatments, style)).map(style => (
               <button key={style} aria-pressed={style === bioStyle} onClick={() => {
                 const url = new URL(window.location.href)
                 url.searchParams.set('bio', style)
@@ -284,7 +307,7 @@ export default function LayoutLab({ layout, change, field, terminal, weather, re
           </div>
         </div>
       </div>}
-      {comparing && compare !== 'about' && <LabOptions mascot={mascot} face={face} pick={(choice, expression) => {
+      {comparing && compare !== 'type' && compare !== 'about' && <LabOptions mascot={mascot} face={face} pick={(choice, expression) => {
         const url = new URL(window.location.href)
         url.searchParams.set('mascot', choice)
         url.searchParams.set('face', expression)
@@ -294,7 +317,7 @@ export default function LayoutLab({ layout, change, field, terminal, weather, re
         scroll.current?.scrollTo(0, 0)
         previewGui()
       }} />}
-      {comparing && <nav className="lab-picker" aria-label="Compare layouts">
+      {comparing && compare !== 'type' && <nav className="lab-picker" aria-label="Compare layouts">
         <select aria-label="Layout" value={layout} onChange={e => change(e.target.value as LabLayout)}>
           {Object.entries(layouts).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>

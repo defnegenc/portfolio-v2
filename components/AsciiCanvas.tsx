@@ -14,6 +14,7 @@ export type CanvasApi = {
 }
 
 interface Props {
+  rain?: boolean
   chars?: string
   trailMode?: boolean
   breathe?: boolean
@@ -65,7 +66,7 @@ function hexToRgb(hex: string): [number, number, number] {
 
 type Drop = { x: number; y: number; vx: number; vy: number; int: number; hot: number; ph: number; life: number }
 
-export default function AsciiCanvas({ chars: charsStr, trailMode = false, breathe: breatheProp = false, lightMode = false, color, render = 'glyphs', motion = 'breathe', hover = 'mono', message, rest: restLevel = 0.05, apiRef, region }: Props) {
+export default function AsciiCanvas({ rain, chars: charsStr, trailMode = false, breathe: breatheProp = false, lightMode = false, color, render = 'glyphs', motion = 'breathe', hover = 'mono', message, rest: restLevel = 0.05, apiRef, region }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   /* A browser can drop a canvas's drawing context (memory pressure, a tab
@@ -348,6 +349,15 @@ export default function AsciiCanvas({ chars: charsStr, trailMode = false, breath
 
     function stepDrops(dt: number) {
       const sec = dt / 60
+      // A click outside the field can start rain without a pointer over the canvas.
+      if (rain) {
+        const view = region?.current
+        const span = (view?.w ?? width) / cellW
+        const count = Math.floor(span * sec * 0.55 + Math.random())
+        for (let n = 0; n < count; n++) {
+          spawnTrickle((view?.x ?? 0) / cellW + Math.random() * span, (view?.y ?? 0) / cellH, 0.92, 0.8)
+        }
+      }
       // The cursor is the only source; drops keep running after it moves on
       if (mouseCell.c >= 0) for (let k = 0; k < 2; k++) if (Math.random() < 0.7) {
         spawnTrickle(mouseCell.c + (Math.random() - 0.5) * 5 * cursorScale, mouseCell.r + (Math.random() - 0.5) * 2 * cursorScale, 0.75 + Math.random() * 0.25, 1)
@@ -776,7 +786,7 @@ export default function AsciiCanvas({ chars: charsStr, trailMode = false, breath
       container.removeEventListener('touchmove', onTouchMove)
       container.removeEventListener('touchend', onTouchEnd)
     }
-  }, [charsStr, trailMode, breatheProp, lightMode, color, render, motion, hover, message, restLevel, apiRef, gen])
+  }, [rain, charsStr, trailMode, breatheProp, lightMode, color, render, motion, hover, message, restLevel, apiRef, gen])
 
   return (
     <div ref={containerRef} style={{ width: '100%', height: '100%' }}>

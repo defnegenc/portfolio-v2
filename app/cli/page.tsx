@@ -15,7 +15,7 @@ import WeatherLine, { type WeatherReading } from '@/components/WeatherLine'
 import WeatherControl, { type Override } from '@/components/WeatherControl'
 import { ALL_PERIODS, SKIES } from '@/components/WeatherVariants'
 import { IconStyleCtx } from '@/components/weatherIcons'
-import { ABOUT_PARAS, CLI_BODY, cliHeadline } from '@/components/aboutContent'
+import { ABOUT_PARAS, CLI_BODY } from '@/components/aboutContent'
 import AboutPara from '@/components/AboutPara'
 import { TOGGLES, readToggle, saveToggle, type ToggleStyle } from '@/components/siteToggle'
 import { Timeline, FIGURE_CSS } from '@/components/aboutFigures'
@@ -816,9 +816,7 @@ type ShellApi = {
   setLog: React.Dispatch<React.SetStateAction<LogEntry[] | null>>
 }
 function shellAbout(guided: boolean) {
-  const phd = new URLSearchParams(window.location.search).get('bio') === 'phd'
-  const title = cliHeadline(phd).join('')
-  const paragraphs = guided ? [title, ...CLI_BODY] : ABOUT_PARAS
+  const paragraphs = guided ? CLI_BODY : ABOUT_PARAS
   return <div className="term-doc">{paragraphs.map((text, i) => <AboutPara key={i} text={text} />)}</div>
 }
 
@@ -1872,7 +1870,29 @@ export default function Home() {
 
   // The ⓘ control can pin a cell of the matrix; otherwise the live reading wins,
   // and the hand picker is the fallback when ambient mode is off.
-  const [wx, setWx] = useState<Override>(null)
+  const [wx, setWx] = useState<(NonNullable<Override> & { shower?: boolean }) | null>(null)
+  const beforeRain = useRef<Override>(null)
+  const [pink, setPink] = useState(false)
+  const [originalTheme, setOriginalTheme] = useState<typeof theme | null>(null)
+  function restoreWeather() {
+    setWx(null)
+    setPink(false)
+    setTheme(daylight === undefined ? originalTheme ?? theme : daylight ? 'light' : 'dark')
+    setOriginalTheme(null)
+  }
+  function toggleWordTheme() {
+    const next = theme === 'light' ? 'dark' : 'light'
+    setOriginalTheme(previous => previous === next ? null : previous ?? theme)
+    setTheme(next)
+  }
+  const toggleRain = () => {
+    if (wx?.shower) {
+      setWx(beforeRain.current)
+    } else {
+      beforeRain.current = wx
+      setWx({ p: periodOf(), s: 'rain', shower: true })
+    }
+  }
   const [wxOpen, setWxOpen] = useState(false)
   const [full, setFull] = useState(false)
   const [variant, setVariant] = useState<Variant>('stack')
@@ -2147,7 +2167,7 @@ export default function Home() {
     // the résumé opens in a window, like any other file
     openResume: () => openLink('/defne-genc-resume.pdf', 'résumé'),
     openLink,
-    setWeather: v => { setWx(v); sendToDesk('terminal-weather', v) },
+    setWeather: v => { setPink(false); setWx(v); sendToDesk('terminal-weather', v) },
     log: termLog, setLog: setTermLog,
   }
   /* Clicking a project opens its window. In terminal mode it types the
@@ -2223,18 +2243,19 @@ export default function Home() {
     ?? (waited ? LOOKS[periodOf()].clear : null)
 
   function shuffle() {
+    setPink(false)
     const choices = ALL_PERIODS.flatMap(p => SKIES.map(s => ({ p, s })))
       .filter(({ p, s }) => LOOKS[p][s].color !== look?.color)
     setWx(choices[Math.floor(Math.random() * choices.length)])
     setTheme(theme === 'light' ? 'dark' : 'light')
   }
 
-  const color  = look?.color  ?? null
+  const color = pink ? '#FF79B0' : look?.color ?? null
   const render = look?.render ?? 'tiles'
   const motion = look?.motion ?? 'breathe'
   const hover  = look?.hover  ?? 'rainbow'
   // snow paints in theme ink but still wants a colour for the UI accent
-  const award  = look ? (look.accent ?? look.color) : null
+  const award = pink ? color : look?.accent ?? color
 
   // Scrolling over the canvas opens the windows: walls thin out, text recedes,
   // and the animation grows into the whole frame. Scrolling back closes them.
@@ -2895,10 +2916,12 @@ export default function Home() {
           <LayoutLab key={lab} layout={lab} change={changeLayout} projects={PROJECTS} tidbits={TIDBITS}
             openItem={item => openLink(browserPath(item.href), item.name)}
             openTerminal={restoreTerminal} minimized={minimized} region={labRegion}
-            field={<AsciiCanvas region={labRegion} breathe={motion === 'breathe'} motion={motion} render={render} hover={hover}
+            controls={{ light: isLight, pink, rain: !!wx?.shower, toggleRain, togglePink: () => setPink(value => !value),
+              toggleTheme: toggleWordTheme, restoreWeather, changed: !!wx || pink || !!originalTheme }}
+            field={<AsciiCanvas rain={wx?.shower} region={labRegion} breathe={motion === 'breathe'} motion={motion} render={render} hover={hover}
               lightMode={isLight} chars="▓▒░" color={color ?? undefined} message={`Defne Genç. ${BIO}`} rest={0.18} />}
             reading={sky} shuffle={shuffle} busy={wxOpen || contactOpen || winsRef.current.length > 0}
-            weather={{ term: true, theme, setTheme, override: wx, setOverride: setWx, live, place: sky?.place,
+            weather={{ term: true, theme, setTheme, override: wx, setOverride: v => { setPink(false); setWx(v) }, live, place: sky?.place,
               open: wxOpen, setOpen: setWxOpen }}
             terminal={<Shell key={shellId} api={shellApi} standalone />} />
         ) : <>
