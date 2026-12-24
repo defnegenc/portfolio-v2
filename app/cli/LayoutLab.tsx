@@ -1,10 +1,11 @@
-import { useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react'
 import { CLI_BODY, cliHeadline } from '@/components/aboutContent'
 import { dirName } from '@/components/fs'
 import BioParagraph, { DecodeLabel } from './BioParagraph'
 import { LabOptions, readMascot } from './LabOptions'
 import { GuiPeek, GuiTip, WeatherTip, useLabTips, type Face } from './LabTips'
 import WeatherControl from '@/components/WeatherControl'
+import { Trigger } from '@/components/WeatherVariants'
 import type { WeatherReading } from '@/components/WeatherLine'
 import './lab.css'
 
@@ -71,7 +72,32 @@ export default function LayoutLab({ layout, change, field, terminal, weather, re
     if (params.get('face') === 'smile') setFace('smile')
     setMascot(readMascot())
   }, [])
-  const { tip, dismiss, markWeatherSeen, previewGui, guiClosed } = useLabTips(busy, comparing)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const actions = useRef<HTMLDivElement>(null)
+  const menuButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!menuOpen) return
+    const away = (event: Event) => {
+      if (!actions.current?.contains(event.target as Node)) setMenuOpen(false)
+    }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      setMenuOpen(false)
+      menuButton.current?.focus()
+    }
+    const close = () => setMenuOpen(false)
+    document.addEventListener('pointerdown', away)
+    document.addEventListener('focusin', away)
+    document.addEventListener('keydown', escape)
+    window.addEventListener('resize', close)
+    return () => {
+      document.removeEventListener('pointerdown', away)
+      document.removeEventListener('focusin', away)
+      document.removeEventListener('keydown', escape)
+      window.removeEventListener('resize', close)
+    }
+  }, [menuOpen])
+  const { tip, dismiss, markWeatherSeen, previewGui, guiClosed } = useLabTips(busy || menuOpen, comparing)
   const scroll = useRef<HTMLDivElement>(null)
   const solo = layout === 'solo'
   const guiHref = '/gui'
@@ -167,16 +193,25 @@ export default function LayoutLab({ layout, change, field, terminal, weather, re
           <header ref={header} className="lab-head">
             <h1 className="home-title"><DecodeLabel term="Defne Genç" meaning="wassup" /></h1>
             <p className="lab-degree"><span>Human-Computer Interaction</span> @ Stanford</p>
-            <div className="lab-actions">
-              <a href={guiHref} target="_blank" rel="noopener" title="Switch to the graphical user interface" aria-label="Switch to GUI">GUI<span> ↗</span></a>
-              <a href="https://linkedin.com/in/-defne" target="_blank" rel="noreferrer">LinkedIn<span> ↗</span></a>
+            <div className="lab-actions" ref={actions}>
+              <button className="lab-menu" ref={menuButton} aria-expanded={menuOpen} aria-controls="portfolio-links"
+                onClick={() => setMenuOpen(!menuOpen)}>
+                Menu <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden><path fill="currentColor" d="M0 0h10v2H8v2H6v2H4V4H2V2H0z" /></svg>
+              </button>
+              <nav className="lab-links" id="portfolio-links" aria-label="Portfolio" onClick={() => setMenuOpen(false)}>
+                <a href={guiHref} target="_blank" rel="noopener" title="Switch to the graphical user interface" aria-label="Switch to GUI">GUI<span> ↗</span></a>
+                <a href="https://linkedin.com/in/-defne" target="_blank" rel="noreferrer">LinkedIn<span> ↗</span></a>
+                <button className="lab-menu-weather" onClick={toggleWeather}>
+                  Weather <Trigger sky={(weather.override ?? weather.live)?.s} />
+                </button>
+              </nav>
               {solo && terminalButton}
               {weatherButton}
             </div>
           </header>
           <main className="lab-main" style={size ? { '--field-width': `${size.width}px` } as CSSProperties : undefined}>
             <div className="lab-field" style={{ height: size?.height }}>
-              {guiClosed && !tip && !busy && <GuiPeek mascot={mascot} onCatch={keyboard => {
+              {guiClosed && !tip && !busy && !menuOpen && <GuiPeek mascot={mascot} onCatch={keyboard => {
                 previewGui()
                 requestAnimationFrame(() => {
                   const popup = scroll.current?.querySelector('.gui-tip')

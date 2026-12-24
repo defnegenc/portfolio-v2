@@ -193,7 +193,7 @@ export function WeatherTip({ reading, dismiss }: { reading: WeatherReading | nul
     <aside className="lab-tip sky-tip" aria-label="Weather tip">
       <button aria-label="Dismiss weather tip" onClick={dismiss}>×</button>
       {reading && <div><WeatherLine reading={reading} /></div>}
-      Your local weather sets the colors and motion of the animation. Tap the weather icon to try a different sky.
+      Your local weather sets the colors and motion of the animation. Tap the canvas to try a different sky.
     </aside>
   )
 }

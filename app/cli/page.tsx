@@ -2,6 +2,7 @@
 
 import { scramble } from '@/components/scramble'
 import WindowClose from '@/components/WindowClose'
+import TerminalViewport from '@/components/TerminalViewport'
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, createContext, useContext, isValidElement } from 'react'
 import { createPortal } from 'react-dom'
 import LayoutLab, { readLayout, type LabLayout } from './LayoutLab'
@@ -824,18 +825,34 @@ function shellAbout(guided: boolean) {
 type LogEntry = { at: string; cmd: string; out: React.ReactNode }
 
 function ShellPrompt({ path, windowed }: { path: string; windowed?: boolean }) {
-  if (windowed) return <span><span className="lab-host">defne@portfolio </span>{path}</span>
+  if (windowed) {
+    const directory = path.slice(0, -2)
+    return <span className={directory === '~' ? undefined : 'lab-directory'}><span><span className="lab-host">defne@portfolio </span>{directory}</span> %</span>
+  }
   return <span>{path.endsWith(' %') ? <>{path.slice(0, -1)}<span className="lab-percent">%</span></> : path}</span>
 }
 
-/* The scrollback, newest at the bottom, kept in view as it grows. */
+// On phones the prompt is pinned below the scrolling history. Show the
+// beginning of a long result, even if the result includes a late-loading image.
+function revealLatest(log: HTMLElement) {
+  const first = log.firstElementChild
+  const last = log.lastElementChild
+  if (first instanceof HTMLElement && last instanceof HTMLElement) {
+    log.scrollTop = last.offsetTop - first.offsetTop
+  }
+}
+
 function TermLog({ entries, windowed }: { entries: LogEntry[]; windowed?: boolean }) {
   const end = useRef<HTMLDivElement>(null)
+  const history = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (windowed && history.current) revealLatest(history.current)
+  }, [entries.length, windowed])
   useEffect(() => {
     if (!windowed) end.current?.scrollIntoView({ block: 'end' })
   }, [entries.length, windowed])
   return (
-    <div className="term-log" role={windowed ? 'log' : undefined}>
+    <div ref={history} className="term-log" role={windowed ? 'log' : undefined}>
       {entries.map((e, i) => (
         <div key={i} className="term-entry">
           <div className="bio-prompt"><ShellPrompt path={e.at} windowed={windowed} /> {e.cmd}</div>
@@ -1232,7 +1249,10 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
     case 'help': case 'man':
       return (
         <div className="help">
-          {api.guide && <div className="help-tip">Select a project to open it <em>in the browser</em>.</div>}
+          {api.guide && <div className="help-tip">
+            <span className="touch-hint">Tap a command to run it.</span>
+            <span className="desktop-hint">Select a project to open it <em>in the browser</em>.</span>
+          </div>}
           {HELP.map(([group, rows]) => (
             <div key={group} className="help-group">
               {group === 'The field' && api.guide && <div className="help-row">
@@ -1250,7 +1270,7 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
               })}
             </div>
           ))}
-          <div className="help-tip">tab finishes a command; there are more to find</div>
+          <div className="help-tip desktop-hint">tab finishes a command; there are more to find</div>
         </div>
       )
     case 'cat': {
@@ -1618,7 +1638,7 @@ function Shell({ api, runRef, standalone = false, boot }: { api: ShellApi; runRe
     return () => { window.clearTimeout(t); if (runRef.current) runRef.current = null }
   }, [runRef])
   const commandInput = (
-    <input ref={input} className={guided ? 'lab-input' : 'shell-input'} placeholder={guided && (!windowed || !api.log?.length) ? 'type help' : undefined} value={text} aria-label="Type a command" spellCheck={false} autoCapitalize="off" autoComplete="off"
+    <input ref={input} className={guided ? 'lab-input' : 'shell-input'} autoCorrect="off" enterKeyHint="go" placeholder={guided && (!windowed || !api.log?.length) ? 'type help' : undefined} value={text} aria-label="Type a command" spellCheck={false} autoCapitalize="off" autoComplete="off"
       onSelect={guided ? e => syncCursor(e.currentTarget) : undefined}
       onScroll={guided ? e => syncCursor(e.currentTarget) : undefined}
       onChange={e => { if (e.target.value) start(); setText(e.target.value) }}
@@ -1653,8 +1673,10 @@ function Shell({ api, runRef, standalone = false, boot }: { api: ShellApi; runRe
   const shell = (
     <div className="shell" onLoadCapture={e => {
       // Keep the active prompt in view as the newest result's image loads.
-      if (windowed && (e.target as Element).closest('.term-entry:last-of-type') && document.activeElement === input.current) {
-        e.currentTarget.scrollTop = e.currentTarget.scrollHeight
+      const log = (e.target as Element).closest<HTMLElement>('.term-log')
+      if (windowed && log?.lastElementChild?.contains(e.target as Element)) {
+        revealLatest(log)
+        if (document.activeElement === input.current) e.currentTarget.scrollTop = e.currentTarget.scrollHeight
       }
     }} onClick={e => { if (!guided || !(e.target as HTMLElement).closest('button, .term-log')) input.current?.focus() }}>
       {windowed && !!api.log?.length && <TermLog entries={api.log} windowed />}
@@ -2962,14 +2984,14 @@ export default function Home() {
         {/* the window style: About over the field */}
         {wins.map(w => {
           if (w.id === 'terminal') return (
-            <div key={w.id} hidden={minimized}>
+            <TerminalViewport key={w.id} hidden={minimized}>
               <RetroWindow title="Terminal" accent="var(--award)" flush
                 n={w.n} z={w.z} onClose={() => closeWin(w.id)} onFocus={() => focusWin(w.id)}
                 initSize={{ w: Math.min(900, window.innerWidth - 32), h: Math.min(504, window.innerHeight * 0.76) }}>
                 <section ref={setTerminalHost} className="lab-console lab-floating" aria-label="Terminal"
                   style={{ ['--terminal-accent' as string]: award ?? '#b9a6f5' }} />
               </RetroWindow>
-            </div>
+            </TerminalViewport>
           )
           if (w.id.startsWith('url:')) {
             const href = w.id.slice(4)

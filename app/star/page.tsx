@@ -8,6 +8,7 @@
 import { useDesktopIcons } from './useDesktopIcons'
 import FieldActions from './FieldActions'
 import WindowClose from '@/components/WindowClose'
+import TerminalViewport from '@/components/TerminalViewport'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import AsciiCanvas from '@/components/AsciiCanvas'
 import { useAmbient, LOOKS, periodOf, type Period, type Sky } from '@/components/ambient'
@@ -678,11 +679,11 @@ export default function Star() {
     }
 
     if (w.id === 'term') return (
-      <div key={w.id} className="desk-terminal" hidden={termHidden}>
+      <TerminalViewport key={w.id} className="desk-terminal" hidden={termHidden}>
         <StarWindow {...common} flush title="Terminal" onClose={() => close('term')}>
           <div className="web"><iframe ref={terminalFrame} src="/cli?only=shell" title="Terminal" /></div>
         </StarWindow>
-      </div>
+      </TerminalViewport>
     )
     // defne.io's command line, in a window on its own desk
     if (w.id === 'cli-site') return (

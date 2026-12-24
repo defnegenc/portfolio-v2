@@ -99,3 +99,16 @@ input:focus, textarea:focus { outline: none; }
   .window-bar button.window-close { width: 22px; height: 22px }
   .window-bar button.window-close::before { inset: -9px }
 }
+
+/* A phone terminal fits above the keyboard, even in the desktop's iframe. */
+@media (max-width: 699px), (pointer: coarse) and (max-height: 550px) {
+  .terminal-viewport > :is(.win, .retro-win) {
+    position: fixed;
+    top: calc(var(--terminal-top, 0px) + 8px) !important;
+    left: 8px !important;
+    width: calc(100% - 16px) !important;
+    height: calc(var(--terminal-height, 100dvh) - 16px) !important;
+  }
+  .terminal-viewport .window-bar { height: 38px }
+  .terminal-viewport :is(.retro-grow, .grow) { display: none }
+}
