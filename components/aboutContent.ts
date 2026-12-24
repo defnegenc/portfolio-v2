@@ -6,7 +6,7 @@
    the terminal. Each side leaves the word for itself as plain text. */
 export const ABOUT_PARAS = [
   "Computer Science PhD at Stanford, specialising in Human-Computer Interaction.",
-  "HCI is responsible for more than one technological revolution, including the [GUI], the mouse, and the touchscreen. I think the chat interface is to LLMs what the [CLI] was to personal computers. It’s the first, most obvious way to talk to a new kind of computer (not its final interface!) How might we make the leap to find AI’s [GUI]?",
+  "HCI is responsible for more than one technological revolution, including the [GUI], the mouse, and the touchscreen. I think the chat interface is to LLMs what the [CLI] was to personal computers, the first, most obvious way to talk to a new kind of computer (not its final interface!) How might we make the leap to find AI’s [GUI]?",
   "I grew up in Istanbul, Turkey. I’m about to get my third computer science degree from Stanford (or drop out, third time’s the charm), and I’m spending it on the next interface revolution. And maybe finally learning how to code.",
 ]
 
