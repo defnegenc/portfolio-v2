@@ -181,13 +181,20 @@ export function useAmbient(mode: AmbientMode) {
   const [ipDone, setIpDone] = useState(false)
   const [geoState, setGeoState] = useState<'idle' | 'asking' | 'granted' | 'denied'>('idle')
   const [sky, setSky] = useState<{ sky: Sky; place: string; text: string } | null>(null)
-  const [, setTick] = useState(0)
+  const [sun, setSun] = useState<{ date: string; rise: number; set: number; day: boolean } | null>(null)
+  const [now, setNow] = useState(() => new Date())
+  const today = now.toDateString()
 
   // keep a long-open tab honest about the time
   useEffect(() => {
     if (mode === 'off') return
-    const id = setInterval(() => setTick(t => t + 1), 5 * 60 * 1000)
-    return () => clearInterval(id)
+    const refresh = () => setNow(new Date())
+    const id = setInterval(refresh, 60_000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', refresh)
+    }
   }, [mode])
 
   // Where the visitor is, before anyone is asked anything
@@ -218,11 +225,16 @@ export function useAmbient(mode: AmbientMode) {
     if (!ipDone && !coords) return   // wait for the IP lookup so we don't fetch twice
     const { lat, lon } = origin
     let cancelled = false
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=weather_code,wind_speed_10m&timezone=auto`
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=weather_code,wind_speed_10m,is_day&daily=sunrise,sunset&timezone=auto&timeformat=unixtime&forecast_days=1`
     fetch(url, { signal: AbortSignal.timeout(6000) })
       .then(r => r.json())
       .then(j => {
         if (cancelled || !j?.current) return
+        // Use absolute timestamps so a traveler's device timezone can differ.
+        if (located && typeof j.current.is_day === 'number') {
+          setSun({ date: today, rise: j.daily?.sunrise?.[0] * 1000, set: j.daily?.sunset?.[0] * 1000, day: !!j.current.is_day })
+          setNow(new Date())
+        }
         setSky({
           sky: skyOf(j.current.weather_code, j.current.wind_speed_10m ?? 0),
           // the IP city is finer-grained than the timezone, so prefer it
@@ -232,7 +244,7 @@ export function useAmbient(mode: AmbientMode) {
       })
       .catch(() => { /* fall through to the clock */ })
     return () => { cancelled = true }
-  }, [mode, ipDone, coords, origin.lat, origin.lon, knownPlace])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mode, ipDone, coords, origin.lat, origin.lon, knownPlace, located, today])   // eslint-disable-line react-hooks/exhaustive-deps
 
   let ambient: Ambient | null = null
   if (mode === 'clock') ambient = fromClock()
@@ -247,8 +259,15 @@ export function useAmbient(mode: AmbientMode) {
   // e.g. "partly cloudy in Brooklyn"
   const weatherText = sky ? `${sky.text}${sky.place ? ` in ${sky.place}` : ''}` : null
 
+  // Never use the fallback city's sunrise for someone whose location is unknown.
+  let daylight = now.getHours() >= 7 && now.getHours() < 19
+  if (located && sun?.date === today) {
+    daylight = sun.rise && sun.set ? now.getTime() >= sun.rise && now.getTime() < sun.set : sun.day
+  }
+
   return {
     ambient,
+    daylight,
     /** the raw reading, so callers can show or override the live cell */
     sky,
     weatherText,

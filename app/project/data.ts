@@ -581,7 +581,7 @@ export const ALL_SLUGS = ['bloom', 'mydrift', 'learningetal', 'dishcovery']
 /* What the homepage table says about each project, for listings outside it. */
 export const KIND: Record<string, string> = {
   bloom: 'Research',
-  mydrift: 'Web app',
+  mydrift: 'Website',
   learningetal: 'Website',
   dishcovery: 'iOS app',
 }

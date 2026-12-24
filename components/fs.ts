@@ -5,7 +5,7 @@
 export type Kind = 'folder' | 'doc' | 'link' | 'image' | 'pdf'
 export const ITEMS: { id: string; kind: Kind; type: string; year: string }[] = [
   { id: 'bloom', kind: 'folder', type: 'Research', year: '2025' },
-  { id: 'mydrift', kind: 'folder', type: 'Web app', year: '2026' },
+  { id: 'mydrift', kind: 'folder', type: 'Website', year: '2026' },
   { id: 'learningetal', kind: 'folder', type: 'Website', year: '2026' },
   { id: 'dishcovery', kind: 'folder', type: 'iOS app', year: '2024' },
   { id: 'sponge', kind: 'doc', type: 'Desktop kit', year: '2026' },

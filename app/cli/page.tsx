@@ -1,14 +1,20 @@
 'use client'
 
+import { scramble } from '@/components/scramble'
+import WindowClose from '@/components/WindowClose'
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, createContext, useContext, isValidElement } from 'react'
+import { createPortal } from 'react-dom'
+import LayoutLab, { readLayout, type LabLayout } from './LayoutLab'
 import AsciiCanvas from '@/components/AsciiCanvas'
 import ThemeToggle from '@/components/ThemeToggle'
 import NavMenu from '@/components/NavMenu'
 import { useTheme } from '@/components/useTheme'
 import { useAmbient, LOOKS, periodOf, type Period, type Sky } from '@/components/ambient'
+import WeatherLine, { type WeatherReading } from '@/components/WeatherLine'
 import WeatherControl, { type Override } from '@/components/WeatherControl'
+import { ALL_PERIODS, SKIES } from '@/components/WeatherVariants'
 import { IconStyleCtx } from '@/components/weatherIcons'
-import { ABOUT_PARAS } from '@/components/aboutContent'
+import { ABOUT_PARAS, CLI_BODY, cliHeadline } from '@/components/aboutContent'
 import AboutPara from '@/components/AboutPara'
 import { TOGGLES, readToggle, saveToggle, type ToggleStyle } from '@/components/siteToggle'
 import { Timeline, FIGURE_CSS } from '@/components/aboutFigures'
@@ -61,20 +67,20 @@ function TypewriterName({ text }: { text: string }) {
 // ─── Data ─────────────────────────────────────────────────────────────────────
 
 const PROJECTS = [
-  { name: 'Bloom',           kind: 'Research',      year: '2025', href: '/project/bloom',        sub: 'LLM-augmented physical activity coaching', award: 'CHI 2026 Best Paper', awardNote: '(Top 1%)' },
-  { name: 'Catching My Drift', kind: 'Web app',     year: '2026', href: '/project/mydrift',      sub: 'Speak a word dump and watch your thoughts fall into place' },
-  { name: 'Learning Et Al.', kind: 'Website',       year: '2026', href: '/project/learningetal', sub: 'A daily research digest around a provocative question' },
-  { name: 'Dishcovery',      kind: 'iOS app',       year: '2024', href: '/project/dishcovery',   sub: 'Recognise and cook with ingredients from anywhere' },
+  { name: 'Bloom',           kind: 'Research',      year: '2025', href: '/project/bloom',        sub: 'An AI coach for physical activity', award: 'CHI 2026 Best Paper', awardNote: '(Top 1%)' },
+  { name: 'Catching My Drift', kind: 'Website',     year: '2026', href: '/project/mydrift',      sub: 'Turn your messy word dumps into a map' },
+  { name: 'Learning Et Al.', kind: 'Website',       year: '2026', href: '/project/learningetal', sub: 'One question, a daily research digest' },
+  { name: 'Dishcovery',      kind: 'iOS app',       year: '2024', href: '/project/dishcovery',   sub: 'Find recipes from a photo of ingredients' },
 ]
 
 /* Tidbits: things I make for fun, mostly to be pretty. They sit under the
    projects as their own short list. */
 const TIDBITS = [
-  { name: 'Sponge OS', kind: 'Desktop kit', year: '2026', href: '/sponge/' },
-  { name: 'Kilim',     kind: 'Web toy',     year: '2026', href: '/kilim/' },
+  { name: 'Sponge OS', kind: 'Desktop kit', year: '2026', href: '/sponge/', sub: 'Icons, folders and wallpapers for your desktop' },
+  { name: 'Kilim',     kind: 'Web toy',     year: '2026', href: '/kilim/', sub: 'Weave an Anatolian rug in your browser' },
 ]
 // everything the list prints, in order; terminal mode types through it
-const LIST: { name: string }[] = [...PROJECTS, ...TIDBITS]
+const LIST = [...PROJECTS, ...TIDBITS]
 
 const BIO = 'I think about how modern interfaces should (and fail to) meet our needs with exponentially growing agentic capabilities. CS PhD at Stanford University, where I specialize in human-AI interaction.'
 
@@ -140,9 +146,6 @@ function WinGlyph() {
 
 /* The bio decodes itself: dotted bars resolve word by word through a band of
    scrambling glyphs. */
-const GLYPHS = '░▒▓#%&*+=/<>'
-const scramble = (len: number) => Array.from({ length: len }, () => GLYPHS[Math.floor(Math.random() * GLYPHS.length)]).join('')
-
 /* Several paragraphs decode in one pass: the band runs through the first,
    then carries on into the next, instead of every paragraph decoding at once. */
 function DecodeBio({ style, onDone, text = BIO, texts, step = 60, stride = 1 }: { style: React.CSSProperties; onDone?: () => void; text?: string; texts?: string[]; step?: number; stride?: number }) {
@@ -179,6 +182,12 @@ function DecodeBio({ style, onDone, text = BIO, texts, step = 60, stride = 1 }: 
   </>
 }
 
+// Next's dev server doesn't serve directory indexes for the static toys.
+function browserPath(href: string) {
+  if (href.endsWith('/')) return href + 'index.html'
+  return CARDS[slugOf(href)]?.link.href ?? href
+}
+
 const slugOf = (href: string) => href.replace(/^\/project\//, '').replace(/\//g, '')
 
 function CardBody({ card, meta }: { card: Card; meta?: string }) {
@@ -213,7 +222,13 @@ const embedOf = (href: string) => {
   const u = href.replace('arxiv.org/abs/', 'arxiv.org/pdf/')
   return /\.pdf$|arxiv\.org\/pdf\//.test(u) ? `${u}#navpanes=0&view=FitH` : u
 }
-const framable = (href: string) => !NO_FRAME.some(d => href.includes(d))
+const framable = (href: string) => {
+  // These apps allow embedded previews only on the live portfolio.
+  if (/^https:\/\/(www\.)?(catchingmydrift|learningetal)\.com(?:\/|$)/.test(href)) {
+    return ['https://defne.io', 'https://www.defne.io'].includes(window.location.origin)
+  }
+  return !NO_FRAME.some(d => href.includes(d))
+}
 const hostOf = (href: string) => { try { return new URL(href, 'https://defne.io').hostname.replace(/^www\./, '') } catch { return href } }
 function UrlLink({ href, title, className, children }: { href: string; title: string; className?: string; children: React.ReactNode }) {
   const openUrl = useContext(UrlCtx)
@@ -405,7 +420,7 @@ const fileNote = (slug: string, file: string) => {
   if (file === 'description.txt') return 'what it is'
   if (file === 'paper.pdf') return slug === 'bloom' ? 'the CHI 2026 paper' : 'the paper'
   if (file === 'app-guide.pdf') return 'how the app works'
-  if (file === 'case-study.url') return 'the full case study'
+  if (file === 'case-study.url') return 'project overview'
   if (file.endsWith('.url')) return 'the live site'
   return ''
 }
@@ -784,8 +799,10 @@ function GridWindows({ layout, content, mainChild }: { layout: Layout; content: 
 type ShellApi = {
   view: View; goTo: (to: View) => void; setTheme: (t: 'light' | 'dark') => void
   openContact: () => void; openProject: (slug: string) => void
-  weather: { place: string | null; period: Period; sky: Sky } | null
+  weather: { place: string | null; period: Period; sky: Sky; reading?: WeatherReading } | null
+  guide?: { embedded: boolean; target: HTMLElement | null; buttonOnly: boolean; open: () => void; weatherPinned: boolean; close: () => void }
   openWeather: () => void
+  openDesktop: (path: Path) => void
   setWeather: (v: { p: Period; s: Sky } | null) => void
   openResume?: () => void
   // a link opens the way clicking it does: in a window, or a new tab if the site refuses
@@ -797,21 +814,35 @@ type ShellApi = {
   log: LogEntry[] | null
   setLog: React.Dispatch<React.SetStateAction<LogEntry[] | null>>
 }
+function shellAbout(guided: boolean) {
+  const phd = new URLSearchParams(window.location.search).get('bio') === 'phd'
+  const title = cliHeadline(phd).join('')
+  const paragraphs = guided ? [title, ...CLI_BODY] : ABOUT_PARAS
+  return <div className="term-doc">{paragraphs.map((text, i) => <AboutPara key={i} text={text} />)}</div>
+}
+
 type LogEntry = { at: string; cmd: string; out: React.ReactNode }
 
+function ShellPrompt({ path, windowed }: { path: string; windowed?: boolean }) {
+  if (windowed) return <span><span className="lab-host">defne@portfolio </span>{path}</span>
+  return <span>{path.endsWith(' %') ? <>{path.slice(0, -1)}<span className="lab-percent">%</span></> : path}</span>
+}
+
 /* The scrollback, newest at the bottom, kept in view as it grows. */
-function TermLog({ entries }: { entries: LogEntry[] }) {
+function TermLog({ entries, windowed }: { entries: LogEntry[]; windowed?: boolean }) {
   const end = useRef<HTMLDivElement>(null)
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }) }, [entries.length])
+  useEffect(() => {
+    if (!windowed) end.current?.scrollIntoView({ block: 'end' })
+  }, [entries.length, windowed])
   return (
-    <div className="term-log">
+    <div className="term-log" role={windowed ? 'log' : undefined}>
       {entries.map((e, i) => (
         <div key={i} className="term-entry">
-          <div className="bio-prompt"><span>{e.at}</span> {e.cmd}</div>
+          <div className="bio-prompt"><ShellPrompt path={e.at} windowed={windowed} /> {e.cmd}</div>
           {e.out !== '' && e.out != null && <div className="shell-out term-out">{e.out}</div>}
         </div>
       ))}
-      <div ref={end} />
+      {!windowed && <div ref={end} />}
     </div>
   )
 }
@@ -835,34 +866,43 @@ const SKY_WORD: Record<Sky, string> = { clear: 'Clear', cloud: 'Overcast', rain:
 function wttr(w: ShellApi['weather']) {
   if (!w) return 'curl: (7) Failed to connect to wttr.in: still looking up your weather'
   const art = WTTR[w.sky]
-  const info = [SKY_WORD[w.sky], w.period === 'late' ? 'late night' : w.period, '', 'the animation above shows this']
-  return <pre className="wttr">{`Weather report: ${w.place ?? 'your area'}\n\n`}{art.map((l, i) => `${l}  ${info[i] ?? ''}`).join('\n')}</pre>
+  const info = [w.reading?.text ?? SKY_WORD[w.sky], w.period === 'late' ? 'late night' : w.period, '', 'the animation above shows this']
+  return <pre className="wttr">{w.reading ? <WeatherLine reading={w.reading} /> : 'Canvas preview'}{'\n\n'}{art.map((l, i) => `${l}  ${info[i] ?? ''}`).join('\n')}</pre>
 }
 
 // what Tab can complete, by command
-const COMMANDS = ['cat', 'cd', 'ls', 'tree', 'vim', 'fortune', 'cowsay', 'cal', 'who', 'resume', 'open', 'imgcat', 'startx', 'caffeinate', 'pmset', 'curl', 'weather', 'mail', 'clear', 'help', 'history', 'whoami', 'date', 'echo', 'pwd', 'git', 'ps', 'neofetch', 'uname', 'uptime', 'hostname', 'which', 'ssh', 'sudo', 'say', 'ping', 'lolcat', 'finger', 'env', 'exit']
-const ITEM_NAMES = [...PROJECTS, ...TIDBITS].map(p => p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-+$/, ''))
+const COMMANDS = ['cat', 'cd', 'ls', 'tree', 'vim', 'cowsay', 'cal', 'who', 'resume', 'open', 'imgcat', 'startx', 'caffeinate', 'pmset', 'curl', 'weather', 'mail', 'clear', 'help', 'history', 'whoami', 'date', 'echo', 'pwd', 'git', 'ps', 'neofetch', 'uname', 'uptime', 'hostname', 'which', 'ssh', 'sudo', 'say', 'ping', 'lolcat', 'finger', 'env', 'exit']
+const ITEM_NAMES = LIST.map(item => dirName(item.href, item.name))
 const ARGS: Record<string, string[]> = {
-  cat: ['about-me', 'my-spiel'], cd: ['..'], ls: ['projects', 'tidbits', '-a'], open: ITEM_NAMES,
-  caffeinate: ['-d'], pmset: ['displaysleepnow'], curl: ['wttr.in'],
+  git: ['log', 'status'], caffeinate: ['-d'], pmset: ['displaysleepnow'], curl: ['wttr.in'],
+  weather: ['--pick', '--reset', ...ALL_PERIODS, ...SKIES],
 }
 function complete(text: string, cwd: Path = []): { text: string; options?: string[] } {
   const parts = text.split(' ')
   const word = parts[parts.length - 1]
-  // file arguments complete from the folder you're in
-  const here = listing(cwd) ?? []
-  const fileArgs: Record<string, string[]> = {
-    cd: ['..', ...here.filter(x => x.endsWith('/'))],
-    ls: here, cat: here.filter(x => !x.endsWith('/')), imgcat: here.filter(x => x.endsWith('.png')), open: ['.', ...here, ...(ARGS.open ?? [])],
+  const command = parts[0]
+  let pool = parts.length === 1 ? COMMANDS : ARGS[command] ?? []
+  if (parts.length > 1 && ['cd', 'ls', 'tree', 'cat', 'open', 'imgcat', 'vim', 'vi', 'nano', 'code', 'emacs'].includes(command)) {
+    const { dir, prefix, file } = fileArg(cwd, word)
+    if (!dir) return { text }
+    const here = listing(dir) ?? []
+    if (!dir.length && file.startsWith('.')) here.push('.secret')
+    const choices = here.filter(x => {
+      if (x.endsWith('/')) return true
+      if (command === 'cd' || command === 'tree') return false
+      return command !== 'imgcat' || x.endsWith('.png')
+    })
+    pool = choices.map(x => prefix + x)
+    if (!prefix && command === 'cd') pool.push('..')
+    if (!prefix && command === 'ls' && word.startsWith('-')) pool.push('-a', '-l', '-la', '-R')
+    if (!prefix && command === 'open') pool.push('.', ...ITEM_NAMES.filter(x => !here.includes(x + '/')))
   }
-  const pool = parts.length === 1 ? COMMANDS : fileArgs[parts[0]] ?? ARGS[parts[0]] ?? []
-  const hits = pool.filter(x => x.startsWith(word))
+  const hits = [...new Set(pool)].filter(x => x.startsWith(word))
   if (!hits.length) return { text }
   let common = hits[0]
   for (const h of hits) while (!h.startsWith(common)) common = common.slice(0, -1)
-  const done = hits.length === 1
-  parts[parts.length - 1] = done ? hits[0] + ' ' : common
-  return { text: parts.join(' '), options: done ? undefined : hits }
+  parts[parts.length - 1] = common + (hits.length === 1 && !common.endsWith('/') ? ' ' : '')
+  return { text: parts.join(' '), options: hits.length > 1 ? hits : undefined }
 }
 /* help: the useful commands first, in groups (named here, not on screen),
    each one a click away. Every
@@ -872,7 +912,7 @@ const HELP: [string, [string, string][]][] = [
     ['cat about-me', 'about me'],
     ['ls projects', 'my projects'],
     ['open bloom', 'what a project is (any project\u2019s name)'],
-    ['resume', 'my r\u00e9sum\u00e9'],
+    ['git log', 'my history, as commits'],
     ['mail', 'write to me'],
   ]],
   ['Get around', [
@@ -884,12 +924,6 @@ const HELP: [string, [string, string][]][] = [
   ['The field', [
     ['weather', 'the weather where you are, which the animation shows'],
     ['weather --pick', 'change the animation\u2019s weather and time of day'],
-    ['pmset displaysleepnow', 'dark mode (caffeinate -d for light)'],
-  ]],
-  ['For fun', [
-    ['fortune', 'a line of mine, at random'],
-    ['git log', 'my history, as commits'],
-    ['neofetch', 'about this machine'],
   ]],
 ]
 /* The same files the desktop (/star) shows, walked as a terminal:
@@ -910,6 +944,10 @@ function listing(p: Path): string[] | null {
 }
 // where a path points from here, or null if it isn't a folder
 function resolve(cwd: Path, arg: string): Path | null {
+  // Accept the full path printed by pwd as well as ~ and /.
+  const home = `/Users/defne/${HOME_DIR}`.toLowerCase()
+  arg = arg.toLowerCase()
+  if (arg === home || arg.startsWith(home + '/')) arg = '~' + arg.slice(home.length)
   let p: Path = arg.startsWith('/') || arg.startsWith('~') ? [] : [...cwd]
   for (const part of arg.replace(/^~\/?|^\//, '').split('/').filter(Boolean)) {
     if (part === '.') continue
@@ -919,6 +957,15 @@ function resolve(cwd: Path, arg: string): Path | null {
   }
   return p
 }
+function fileArg(cwd: Path, arg: string) {
+  const cut = arg.lastIndexOf('/') + 1
+  const prefix = arg.slice(0, cut)
+  const dir = prefix ? resolve(cwd, prefix) : cwd
+  const file = arg.slice(cut)
+  const exists = !!dir && (listing(dir)?.includes(file) || (!dir.length && file === '.secret'))
+  return { dir, prefix, file, exists }
+}
+
 // a project's description, printed the way cat prints a file
 const catDesc = (id: string) => {
   const c = CARDS[id]
@@ -951,6 +998,7 @@ const textOf = (n: React.ReactNode): string => {
   if (typeof n === 'string' || typeof n === 'number') return String(n)
   if (Array.isArray(n)) return n.map(textOf).join('')
   if (!isValidElement(n)) return ''
+  if (n.type === AboutPara) return (n.props as { text: string }).text.replace(/[\[\]]/g, '') + '\n'
   const t = textOf((n.props as { children?: React.ReactNode }).children)
   return n.type === 'p' || n.type === 'div' ? t + '\n' : n.type === 'span' ? t + '  ' : t
 }
@@ -1013,6 +1061,7 @@ const BOOM = ['/', '/*', '~', '~/', '~/*', '*', '.', './', './*', '..', '--no-pr
 // the text of one command, sent through the rest of a pipeline
 function pipe(cmd: string, api: ShellApi, cwd: Path, cd: (p: Path) => void): React.ReactNode {
   const [first, ...rest] = cmd.split('|').map(s => s.trim()).filter(Boolean)
+  if (!first || cmd.split('|').some(stage => !stage.trim())) return 'zsh: incomplete pipeline'
   const out = runCommand(first, api, cwd, cd)
   // ls prints one name per line when its output goes to another command
   let text = (first.split(' ')[0] === 'ls' && typeof out === 'string' ? out.split('  ').join('\n') : textOf(out)).split('\n').map(l => l.trimEnd()).join('\n').replace(/\n+$/, '')
@@ -1077,13 +1126,14 @@ const rel = (target: string, cwd: Path) => {
   while (i < cwd.length && i < t.length && cwd[i] === t[i]) i++
   const up = cwd.length - i
   const rest = t.slice(i).join('/')
+  if (!rest && !up) return '.'
   return up > 1 ? `~/${target.replace(/\/$/, '')}` : (up === 1 ? '../' : '') + rest
 }
 function meant(cmd: string, cwd: Path): { show: string; run: string } | null {
   const [name, ...args] = cmd.trim().split(/\s+/)
   const arg = args.filter(a => !a.startsWith('-')).join(' ')
   const flags = args.filter(a => a.startsWith('-')).join(' ')
-  const known = COMMANDS.includes(name)
+  const known = COMMANDS.includes(name) || ['vi', 'nano', 'emacs', 'code'].includes(name)
   // a typo in the command itself
   if (!known) {
     const near = COMMANDS.map(c => [c, editDist(name.toLowerCase(), c)] as const).sort((a, b) => a[1] - b[1])[0]
@@ -1092,27 +1142,35 @@ function meant(cmd: string, cwd: Path): { show: string; run: string } | null {
     return { show: fixed, run: fixed }
   }
   if (!arg) return null
-  const name0 = arg.replace(/\/$/, '').split('/').pop()!.toLowerCase()
-  /* the closest thing anywhere in the portfolio: a near-typo, or a name that
-     starts with or contains what was typed; folders and shallower paths first */
-  const best = ALL_PATHS.map(pth => {
-    const leaf = pth.replace(/\/$/, '').split('/').pop()!.toLowerCase()
+  const { dir, file, prefix } = fileArg(cwd, arg.toLowerCase().replace(/\/$/, ''))
+  if (!file || !dir) return null
+  // Resolve the named directory first. Identical filenames in other projects
+  // must never win by virtue of being earlier in the portfolio.
+  const parent = dir.join('/')
+  const choices = ALL_PATHS.flatMap(path => {
+    const clean = path.replace(/\/$/, '')
+    const slash = clean.lastIndexOf('/')
+    const local = clean.slice(0, slash + 1).replace(/\/$/, '') === parent
+    if (prefix && !local) return []
+    const leaf = clean.slice(slash + 1)
     const bare = leaf.replace(/^\./, '')
-    let score = Math.min(editDist(name0, leaf), editDist(name0, bare))
-    if (name0.length >= 3 && (leaf.startsWith(name0) || bare.startsWith(name0))) score = Math.min(score, 0.2)
-    if (name0.length >= 4 && leaf.includes(name0)) score = Math.min(score, 0.2)
-    score += (pth.endsWith('/') ? 0 : 0.05) + pth.split('/').length * 0.01
-    return [pth, score] as const
-  }).sort((a, b) => a[1] - b[1])[0]
-  if (!best || best[1] > 2.2) return null
-  const isDir = best[0].endsWith('/')
-  const where = rel(best[0], cwd)
-  // a folder wants cd or ls, a file wants cat
-  const verb = name === 'cd' ? (isDir ? 'cd' : 'cat') : name === 'cat' || name === 'vim' || name === 'vi' || name === 'nano' ? (isDir ? 'cd' : name) : name
+    let score = Math.min(editDist(file, leaf), editDist(file, bare))
+    if (file.length >= 3 && bare.startsWith(file)) score = Math.min(score, 0.2)
+    if (file.length >= 4 && leaf.includes(file)) score = Math.min(score, 0.2)
+    if (score > 2) return []
+    return [{ path, leaf, local, score }]
+  }).sort((a, b) => Number(b.local) - Number(a.local) || a.score - b.score)
+  const [best, next] = choices
+  if (!best || (next && next.local === best.local && next.score === best.score)) return null
+  const isDir = best.path.endsWith('/')
+  const where = best.local ? prefix + best.leaf : rel(best.path, cwd)
+  let verb = name
+  if (isDir && !['ls', 'tree', 'open'].includes(name)) verb = 'cd'
+  if (!isDir && ['cd', 'tree', 'imgcat'].includes(name)) verb = best.leaf.endsWith('.png') ? 'imgcat' : 'cat'
   // shown from where you are; a click runs it from the top, so it works from anywhere
-  return { show: [verb, flags, where].filter(Boolean).join(' '), run: [verb, flags, '~/' + best[0].replace(/\/$/, '')].filter(Boolean).join(' ') }
+  return { show: [verb, flags, where].filter(Boolean).join(' '), run: [verb, flags, '~/' + best.path.replace(/\/$/, '')].filter(Boolean).join(' ') }
 }
-const FAILED = /^(zsh: command not found|cat: .*(No such file|Is a directory)|cd: no such|ls: .*No such|tree: .*No such|imgcat: .*No such|vim: |vi: |nano: |The file .* does not exist)/
+const FAILED = /^(zsh: command not found|cat: .*(No such file|Is a directory)|cd: (no such|not a directory)|ls: .*No such|tree: .*No such|imgcat: .*No such|vim: |vi: |nano: |emacs: |code: |The file .* does not exist)/
 
 function runCommand(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path) => void = () => {}): React.ReactNode {
   const r = runCommandRaw(raw, api, cwd, cd)
@@ -1126,7 +1184,6 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
   const cmd = raw.trim().replace(/\s+/g, ' ')
   const [name, ...args] = cmd.split(' ')
   const arg = args.join(' ').toLowerCase()
-  const find = (q: string) => [...PROJECTS, ...TIDBITS].find(p => p.name.toLowerCase().replace(/[^a-z]/g, '').startsWith(q.replace(/[^a-z]/g, '')))
   // a fork bomb, and curl piped into a shell: the two classic ways to wreck a machine
   if (cmd.includes(':|:') || /^(curl|wget)\b.*\|\s*(sudo )?(ba|z)?sh$/.test(cmd)) return 'nice try'
   if (cmd.includes('|')) return pipe(cmd, api, cwd, cd)
@@ -1138,6 +1195,7 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
   if (sum !== null) return `zsh: command not found: ${cmd}. it’s ${sum}, though`
   // things people type that aren't commands: greetings, manners, vim panic
   const said = cmd.toLowerCase().replace(/[!?.,]+$/g, '')
+  if (/^lmao+$/.test(said)) return "ik I'm pretty funny"
   const SAID: Record<string, string> = {
     hi: 'hi. type help for the tour, or ls to look around',
     hello: 'hello. type help for the tour, or ls to look around',
@@ -1149,7 +1207,7 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
     "what's up": 'not much. building interfaces. you?',
     thanks: 'anytime', 'thank you': 'anytime', ty: 'anytime',
     please: 'manners noted. still not a command',
-    lol: 'ha', haha: 'ha', lmao: 'ha',
+    lol: 'ha', haha: 'ha',
     ':q': 'you were never in vim. you are free', ':q!': 'you were never in vim. you are free', ':wq': 'saved nothing. you were never in vim', ':x': 'you were never in vim. you are free',
     'rm -rf /': 'nice try', 'sudo rm -rf /': 'nice try',
     ping: 'pong',
@@ -1168,40 +1226,46 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
     cls: 'this is a mac. try clear', dir: 'this is a mac. try ls', ipconfig: 'this is a mac. try ifconfig',
     'apt-get': 'this is a mac. try brew', apt: 'this is a mac. try brew', yum: 'this is a mac. try brew',
   }
-  if (SAID[said]) return SAID[said]
+  if (Object.hasOwn(SAID, said)) return SAID[said]
   switch (name) {
     case '': return ''
     case 'help': case 'man':
       return (
         <div className="help">
+          {api.guide && <div className="help-tip">Select a project to open it <em>in the browser</em>.</div>}
           {HELP.map(([group, rows]) => (
             <div key={group} className="help-group">
-              {rows.map(([c, d]) => (
-                <div key={c} className="help-row">
-                  {api.run ? <button className="help-cmd" onClick={() => api.run?.(c)}>{c}</button> : <span className="help-cmd">{c}</span>}
+              {group === 'The field' && api.guide && <div className="help-row">
+                <button className="help-cmd" onClick={() => api.run?.(api.guide?.weatherPinned ? 'weather --reset' : 'weather rain')}>
+                  {api.guide.weatherPinned ? 'weather --reset' : 'weather rain'}
+                </button>
+                <span>{api.guide.weatherPinned ? 'reset weather' : 'make it rain'}</span>
+              </div>}
+              {rows.map(([c, d]) => {
+                const example = c.replace(/^(cd|ls) projects/, '$1 ~/projects')
+                return <div key={c} className="help-row">
+                  {api.run ? <button className="help-cmd" onClick={() => api.run?.(example)}>{cwd.length ? example : c}</button> : <span className="help-cmd">{c}</span>}
                   <span>{d}</span>
                 </div>
-              ))}
+              })}
             </div>
           ))}
           <div className="help-tip">tab finishes a command; there are more to find</div>
         </div>
       )
     case 'cat': {
-      const slash = arg.lastIndexOf('/')
-      const dir = slash >= 0 ? resolve(cwd, arg.slice(0, slash) || '/') : cwd
-      const file = arg.slice(slash + 1)
+      const { dir, file } = fileArg(cwd, arg)
       if (!arg) return 'usage: cat file'
       if (!dir) return `cat: ${arg}: No such file or directory`
       const at = dir.length === 0
       // in a terminal session the files print here; on the page they switch the view
-      const inShell = api.log !== null
-      if (at && (file === 'about-me' || file === 'about')) { if (inShell) return <div className="term-doc">{ABOUT_PARAS.map((t, i) => <AboutPara key={i} text={t} />)}</div>; api.goTo('about'); return '' }
+      const inShell = !!api.guide || api.log !== null
+      if (at && (file === 'about-me' || file === 'about')) { if (inShell) return shellAbout(!!api.guide); api.goTo('about'); return '' }
       if (at && (file === 'my-spiel' || file === 'spiel')) { if (inShell) return BIO; api.goTo('home'); return '' }
       if (at && file === 'weather.txt') { api.openWeather(); return '' }
       if (at && file === '.secret') return 'my software goes hard'
       // a folder isn't a file
-      if (listing([...dir, file]) || (file.endsWith('/') && listing([...dir, file.slice(0, -1)]))) return `cat: ${arg}: Is a directory`
+      if (resolve(cwd, arg)) return `cat: ${arg}: Is a directory`
       // tidbits are plain files: their description
       const tid = dir.length === 1 && dir[0] === 'tidbits' ? TIDS.find(x => x.file === file) : undefined
       if (tid) return catDesc(tid.id)
@@ -1209,7 +1273,7 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
       const e = id && FOLDERS[id].find(x => x.file === file)
       if (e && id && e.kind === 'doc') return catDesc(id)
       const pc = findPic(dir, file)
-      if (pc) return 'cat: binary file. Try imgcat ' + file
+      if (pc) return 'cat: binary file. Try imgcat ' + arg
       if (e && e.href) return e.href
       return `cat: ${arg || '?'}: No such file or directory`
     }
@@ -1219,7 +1283,7 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
       if ((!target || target === '..' || target === '~') && cwd.length === 0) { if (api.view === 'about') api.goTo('home'); return '' }
       if (!target || target === '~' || target === '/') { cd([]); return '' }
       const p = resolve(cwd, target)
-      if (!p && (listing(cwd)?.includes(target) || target === '.secret')) return `cd: not a directory: ${target}`
+      if (!p && fileArg(cwd, target).exists) return `cd: not a directory: ${target}`
       if (!p) return `cd: no such file or directory: ${target}`
       cd(p); return ''
     }
@@ -1228,40 +1292,53 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
       const flags = args.filter(a => a.startsWith('-')).join('').replace(/-/g, '')
       const target = args.find(a => !a.startsWith('-')) ?? ''
       const p = target ? resolve(cwd, target) : cwd
-      const l = p && listing(p)
-      if (!l) return `ls: ${target}: No such file or directory`
-      if (flags.includes('R')) return runCommand(`tree ${target}`, api, cwd, cd)
-      const all = flags.includes('a') ? ['.', '..', ...(p!.length ? [] : ['.secret']), ...l] : l
-      if (!flags.includes('l')) return all.join('  ')
+      const entries = p ? listing(p) : fileArg(cwd, target).exists ? [target] : null
+      if (!entries) return `ls: ${target}: No such file or directory`
+      if (p && flags.includes('R')) return runCommand(`tree -L 3 ${target}`, api, cwd, cd)
+      const all = p && flags.includes('a') ? ['.', '..', ...(p.length ? [] : ['.secret']), ...entries] : entries
+      if (!flags.includes('l')) {
+        if (!api.guide) return all.join('  ')
+        const width = Math.max(...all.map(file => file.length)) + 2
+        return <div className="lab-files" style={{ gridTemplateColumns: `repeat(auto-fit, min(100%, ${width}ch))` }}>
+          {all.map(file => <div key={file}>{file}</div>)}
+        </div>
+      }
       return <pre className="term-pre">{all.map(n => `${n.endsWith('/') || n === '.' || n === '..' ? 'drwxr-xr-x' : '-rw-r--r--'}  defne  staff  ${n}`).join('\n')}</pre>
     }
     case 'imgcat': {
-      const slash = arg.lastIndexOf('/')
-      const dir = slash >= 0 ? resolve(cwd, arg.slice(0, slash) || '/') : cwd
-      const pc = dir && findPic(dir, arg.slice(slash + 1))
+      const { dir, file } = fileArg(cwd, arg)
+      const pc = dir && findPic(dir, file)
       return pc ? imgcat(pc[0], pc[1]) : `imgcat: ${arg || '?'}: No such file`
     }
-    case 'startx': case 'gui': toGui(cwd); return ''
+    case 'startx': case 'gui': api.openDesktop(cwd); return ''
     case 'open': {
-      // open . opens this folder on the desktop, the GUI
-      if (arg === '.') { toGui(cwd); return '' }
-      // the file can be here or at the end of a path
-      const cut = arg.lastIndexOf('/')
-      const dir = cut < 0 ? cwd : resolve(cwd, arg.slice(0, cut) || '/') ?? []
-      const file = arg.slice(cut + 1)
+      if (!arg) return 'usage: open file or folder'
+      const folder = resolve(cwd, arg)
+      if (folder && (arg === '.' || folder.length < 2)) { api.openDesktop(folder); return '' }
+      const { dir, file, prefix } = fileArg(cwd, arg)
+      if (!dir) return `The file ${arg} does not exist.`
+      if (!dir.length && ['about-me', 'my-spiel', '.secret'].includes(file)) {
+        return runCommandRaw('cat ~/' + file, api, cwd, cd)
+      }
       const here = dir[0] === 'projects' && dir[1] ? idOfDir(dir[1]) : undefined
       const e = here && FOLDERS[here].find(x => x.file === file)
       const hp = findPic(dir, file)
       if (hp) return imgcat(hp[0], hp[1])
-      if (e && here) { if (e.kind === 'doc') return catDesc(here); if (e.href) api.openLink(e.href, e.kind === 'link' ? CARDS[here].title : `${CARDS[here].title}: ${e.name}`); return '' }
-      const tid = arg.startsWith('~/tidbits/') && TIDS.find(x => x.file === arg.slice(10))
-      if (tid) { window.open(CARDS[tid.id].link.href, '_blank'); return '' }
-      const p = arg && find(arg)
+      if (e && here) {
+        if (e.kind === 'doc') return catDesc(here)
+        if (e.href) api.openLink(e.href, e.kind === 'link' ? CARDS[here].title : `${CARDS[here].title}: ${e.name}`)
+        return ''
+      }
+      const tid = dir[0] === 'tidbits' && TIDS.find(x => x.file === file)
+      if (tid) { api.openLink(browserPath(CARDS[tid.id].link.href), CARDS[tid.id].title); return '' }
+      const key = arg.replace(/[^a-z]/g, '')
+      const p = folder ? PROJECTS.find(item => slugOf(item.href) === idOfDir(folder[1]))
+        : !prefix && key && LIST.find(item => item.name.toLowerCase().replace(/[^a-z]/g, '').startsWith(key))
       if (p) {
         const id = slugOf(p.href)
-        // a tidbit is an app: open runs it. A project prints its description.
-        if (FOLDERS[id]) return catDesc(id)
-        window.open(p.href, '_blank'); return ''
+        // Guided shortcuts open the same browser window as the directory.
+        if (FOLDERS[id] && !api.guide) return catDesc(id)
+        api.openLink(browserPath(p.href), p.name); return ''
       }
       return `The file ${arg || '?'} does not exist.`
     }
@@ -1274,11 +1351,17 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
       if (!arg) return wttr(api.weather)
       const words = arg.toLowerCase().split(/\s+/)
       const s = words.map(w => SKY_WORDS[w]).find(Boolean)
-      const p = words.map(w => TIME_WORDS[w]).find(Boolean)
+      let p = words.map(w => TIME_WORDS[w]).find(Boolean)
       if (!s && !p) return `weather: try weather --pick, or weather rain night`
       const cur = api.weather
+      if (s === 'rain' && !p) {
+        // Several hours share a rain palette, so filter by color.
+        const color = cur && LOOKS[cur.period][cur.sky].color
+        const choices = ALL_PERIODS.filter(hour => LOOKS[hour].rain.color !== color)
+        p = choices[Math.floor(Math.random() * choices.length)]
+      }
       api.setWeather({ p: p ?? cur?.period ?? periodOf(), s: s ?? cur?.sky ?? 'clear' })
-      return ''
+      return s === 'rain' && api.guide ? 'Move across the canvas to make it rain.' : ''
     }
     case 'curl': case 'wget':
       if (arg.startsWith('wttr.in')) return wttr(api.weather)
@@ -1352,16 +1435,19 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
       lines.push('', `${dirs} ${dirs === 1 ? 'directory' : 'directories'}, ${files} ${files === 1 ? 'file' : 'files'}`)
       return <pre className="term-pre">{lines.join('\n')}</pre>
     }
+    case 'gitlog':
     case 'git':
-      if (args[0] === 'log') return <pre className="term-pre">{[
-        ['a1c3f09', '2026', 'learning et al: a research digest I actually read'],
-        ['7d20b4e', '2026', 'catching my drift: messy word dumps, mapped'],
-        ['3e9f512', '2026', 'bloom: CHI 2026 Best Paper'],
-        ['c48d1aa', '2025', 'coinbase: product manager, derivatives then AI platform'],
-        ['91be6c2', '2024', 'dishcovery: cook anything from a photo'],
-        ['0f00b1e', '2020', 'stanford: hello'],
-        ['1a2b3c4', '2002', 'istanbul: initial commit'],
-      ].map(([h, y, m]) => `${h}  ${y}  ${m}`).join('\n')}</pre>
+      if (name === 'gitlog' || args[0] === 'log') return <div className="git-log">{[
+        ['a1c3f09', '2026', 'learning et al', 'a research digest I actually read'],
+        ['7d20b4e', '2026', 'catching my drift', 'turn your messy word dumps into a map.'],
+        ['3e9f512', '2026', 'bloom', 'my start in academic research.'],
+        ['c48d1aa', '2025', 'coinbase', 'i used to be a pm, derivatives and ai platform.'],
+        ['91be6c2', '2024', 'dishcovery', 'cook anything from a photo'],
+        ['0f00b1e', '2020', 'stanford', 'place i can’t leave.'],
+        ['1a2b3c4', '2002', 'istanbul', 'where i’m from.'],
+      ].map(([hash, year, subject, message]) => (
+        <div key={hash}><span>{hash}  {year}</span><strong>{subject}</strong> <span className="git-message">{message}</span></div>
+      ))}</div>
       if (args[0] === 'status' || args[0] === 'commit') return 'On branch main\nnothing to commit, working tree clean'
       if (args[0] === 'push') return args.includes('--force') || args.includes('-f') ? 'nice try' : 'Everything up-to-date'
       if (args[0] === 'pull') return 'Already up to date.'
@@ -1417,23 +1503,23 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
     }
     case 'ssh': return arg ? `ssh: connect to host ${arg}: you're already here` : 'usage: ssh host'
     case 'exit': case 'logout': return 'logout'
-    default: {
-      // the nearest real command, if a typo is one or two keys off
-      const dist = (a: string, b: string) => {
-        const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)])
-        for (let j = 1; j <= b.length; j++) d[0][j] = j
-        for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++)
-          d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
-        return d[a.length][b.length]
-      }
-      void dist
-      return `zsh: command not found: ${name}`
-    }
+    default: return `zsh: command not found: ${name}`
   }
+}
+
+function syncCursor(input: HTMLInputElement) {
+  const cursor = input.nextElementSibling as HTMLElement | null
+  if (!cursor) return
+  const start = input.selectionStart ?? input.value.length
+  cursor.hidden = start !== input.selectionEnd
+  cursor.style.left = `calc(${start}ch - ${input.scrollLeft}px)`
 }
 
 function Shell({ api, runRef, standalone = false, boot }: { api: ShellApi; runRef?: React.MutableRefObject<((cmd: string) => void) | null>; standalone?: boolean; boot?: string }) {
   const [text, setText] = useState('')
+  const guided = !!api.guide
+  const target = api.guide?.target
+  const windowed = !!target || !!api.guide?.embedded
   const [out, setOut] = useState<React.ReactNode>('type help · press tab to see options')
   const [cwd, setCwd] = useState<Path>([])
   const hist = useRef<string[]>([])
@@ -1441,20 +1527,32 @@ function Shell({ api, runRef, standalone = false, boot }: { api: ShellApi; runRe
   // the last ten keys, to catch the Konami code
   const keys = useRef<string[]>([])
   const input = useRef<HTMLInputElement>(null)
+  useLayoutEffect(() => {
+    if (windowed) input.current?.focus({ preventScroll: true })
+  }, [windowed])
+  useLayoutEffect(() => {
+    const el = input.current
+    if (!guided || !el) return
+    syncCursor(el)
+    // In the window the prompt is the last line of the same scrollback.
+    const shell = windowed && el.closest('.shell')
+    if (shell) shell.scrollTop = shell.scrollHeight
+  }, [guided, windowed, text, api.log?.length])
   // typing anywhere on the page lands here, unless another field has focus
   useEffect(() => {
     const fn = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
       if (t.closest('input, textarea') || e.metaKey || e.ctrlKey || e.altKey) return
+      if (guided && (e.key === ' ' || t.closest('.retro-win, select') || input.current?.closest('[hidden]'))) return
       if (e.key.length === 1) { input.current?.focus() }
     }
     window.addEventListener('keydown', fn)
     return () => window.removeEventListener('keydown', fn)
-  }, [])
+  }, [guided])
   const session = api.log !== null
-  const prompt = `${showPath(cwd)} %`
+  const prompt = guided ? `~${cwd.map(dir => '/' + dir).join('')} %` : `${showPath(cwd)} %`
   const start = () => { if (!session) api.setLog([]) }
-  // a standalone terminal has nowhere to go back to: ctrl+c just clears the line
+  // The standalone shell has no parent page to return to.
   const end = () => { if (standalone) { setText(''); return } api.setLog(null); setText(''); setOut('type help · press tab to see options') }
   // a suggestion's click types it in and runs it
   api = { ...api, run: (c: string) => submitRef.current?.(c) }
@@ -1465,11 +1563,16 @@ function Shell({ api, runRef, standalone = false, boot }: { api: ShellApi; runRe
     const cmd = typed.includes('!!') ? typed.replace(/!!/g, prev) : typed
     if (cmd.trim()) { hist.current.push(cmd); at.current = hist.current.length }
     const c = cmd.trim()
+    if ((c === 'exit' || c === 'logout') && api.guide?.close) { setText(''); api.guide.close(); return }
+    if (guided && !windowed) {
+      api.guide?.open()
+      if (!c) return
+    }
     if (c === 'exit' && !standalone) { end(); return }
     // in the session, the about files print here instead of switching views
     const r = c === 'history' ? <pre className="term-pre">{hist.current.map((h, i) => `${String(i + 1).padStart(4)}  ${h}`).join('\n')}</pre>
       : c === 'cat about-me' || c === 'cat about'
-      ? <div className="term-doc">{ABOUT_PARAS.map((t, i) => <AboutPara key={i} text={t} />)}</div>
+      ? shellAbout(!!api.guide)
       // on the desk, the spiel points at the icons
       : c === 'cat my-spiel' || c === 'cat spiel' ? (boot ? `${BIO}\n\nYou can browse my projects on the right.` : BIO)
       : runCommand(cmd, api, cwd, setCwd)
@@ -1514,8 +1617,48 @@ function Shell({ api, runRef, standalone = false, boot }: { api: ShellApi; runRe
     }
     return () => { window.clearTimeout(t); if (runRef.current) runRef.current = null }
   }, [runRef])
-  return (
-    <div className="shell" onClick={() => input.current?.focus()}>
+  const commandInput = (
+    <input ref={input} className={guided ? 'lab-input' : 'shell-input'} placeholder={guided && (!windowed || !api.log?.length) ? 'type help' : undefined} value={text} aria-label="Type a command" spellCheck={false} autoCapitalize="off" autoComplete="off"
+      onSelect={guided ? e => syncCursor(e.currentTarget) : undefined}
+      onScroll={guided ? e => syncCursor(e.currentTarget) : undefined}
+      onChange={e => { if (e.target.value) start(); setText(e.target.value) }}
+      onKeyDown={e => {
+        if (!guided && e.ctrlKey && e.key.toLowerCase() === 'c') { e.preventDefault(); end(); input.current?.blur(); return }
+        if (e.ctrlKey && e.key.toLowerCase() === 'l') { e.preventDefault(); if (session) api.setLog([]); return }
+        keys.current = [...keys.current, e.key.toLowerCase()].slice(-10)
+        if (keys.current.join(' ') === 'arrowup arrowup arrowdown arrowdown arrowleft arrowright arrowleft arrowright b a') {
+          e.preventDefault(); keys.current = []; setText(''); start()
+          api.setLog(l => [...(l ?? []), { at: prompt, cmd: '\u2191\u2191\u2193\u2193\u2190\u2192\u2190\u2192BA', out: '+30 lives' }])
+          return
+        }
+        if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); start(); submit() }
+        else if (e.key === 'Tab' && !(guided && (e.shiftKey || !text))) {
+          e.preventDefault()
+          const r = complete(text, cwd)
+          setText(r.text)
+          if (r.options) {
+            start()
+            if (!windowed) api.guide?.open()
+            const out = r.options.join('  ')
+            api.setLog(l => [...(l ?? []), { at: prompt, cmd: text, out }])
+          }
+        }
+        else if (e.key === 'ArrowUp') { at.current = Math.max(0, at.current - 1); setText(hist.current[at.current] ?? '') ; e.preventDefault() }
+        else if (e.key === 'ArrowDown') { at.current = Math.min(hist.current.length, at.current + 1); setText(hist.current[at.current] ?? ''); e.preventDefault() }
+        else if (e.key === 'Escape') { if (session) end(); else setOut(''); input.current?.blur() }
+      }} />
+  )
+  // Keep one history, draft and working directory as the prompt moves.
+  if (api.guide?.buttonOnly && !target) return null
+  const shell = (
+    <div className="shell" onLoadCapture={e => {
+      // Keep the active prompt in view as the newest result's image loads.
+      if (windowed && (e.target as Element).closest('.term-entry:last-of-type') && document.activeElement === input.current) {
+        e.currentTarget.scrollTop = e.currentTarget.scrollHeight
+      }
+    }} onClick={e => { if (!guided || !(e.target as HTMLElement).closest('button, .term-log')) input.current?.focus() }}>
+      {windowed && !!api.log?.length && <TermLog entries={api.log} windowed />}
+      {guided && !windowed && <button className="lab-help" aria-label="Show commands" onClick={() => submit('help')}>?</button>}
       {/* one line of output sits above the prompt; anything longer opens in a
           box over the page, so the layout never moves. Esc closes it. */}
       {standalone ? null : session
@@ -1531,32 +1674,12 @@ function Shell({ api, runRef, standalone = false, boot }: { api: ShellApi; runRe
           </div>)}
       {!standalone && !session && (!out || typeof out !== 'string' || out.length >= 110) && <div className="shell-out" aria-hidden>&nbsp;</div>}
       <label className="bio-prompt shell-line">
-        <span>{prompt}</span> {text}<span className="bio-block shell-caret" />
-        <input ref={input} className="shell-input" value={text} aria-label="Type a command" spellCheck={false} autoCapitalize="off" autoComplete="off"
-          onChange={e => { if (e.target.value) start(); setText(e.target.value) }}
-          onKeyDown={e => {
-            if (e.ctrlKey && e.key.toLowerCase() === 'c') { e.preventDefault(); end(); input.current?.blur(); return }
-            if (e.ctrlKey && e.key.toLowerCase() === 'l') { e.preventDefault(); if (session) api.setLog([]); return }
-            keys.current = [...keys.current, e.key.toLowerCase()].slice(-10)
-            if (keys.current.join(' ') === 'arrowup arrowup arrowdown arrowdown arrowleft arrowright arrowleft arrowright b a') {
-              e.preventDefault(); keys.current = []; setText(''); start()
-              api.setLog(l => [...(l ?? []), { at: prompt, cmd: '\u2191\u2191\u2193\u2193\u2190\u2192\u2190\u2192BA', out: '+30 lives' }])
-              return
-            }
-            if (e.key === 'Enter') { start(); submit() }
-            else if (e.key === 'Tab') {
-              e.preventDefault()
-              const r = complete(text, cwd)
-              setText(r.text)
-              if (r.options) { start(); api.setLog(l => [...(l ?? []), { at: prompt, cmd: text, out: r.options!.join('  ') }]) }
-            }
-            else if (e.key === 'ArrowUp') { at.current = Math.max(0, at.current - 1); setText(hist.current[at.current] ?? '') ; e.preventDefault() }
-            else if (e.key === 'ArrowDown') { at.current = Math.min(hist.current.length, at.current + 1); setText(hist.current[at.current] ?? ''); e.preventDefault() }
-            else if (e.key === 'Escape') { if (session) end(); else setOut(''); input.current?.blur() }
-          }} />
+        <ShellPrompt path={prompt} windowed={windowed} /> {!guided && <>{text}<span className="bio-block shell-caret" /></>}
+        {guided ? <span className="lab-edit">{commandInput}<span className="lab-cursor" aria-hidden /></span> : commandInput}
       </label>
     </div>
   )
+  return target ? createPortal(shell, target) : shell
 }
 
 /* A window over the field, like an early Mac: a plain title bar, a close box
@@ -1588,7 +1711,7 @@ function RetroWindow({ title, accent, n, z, onClose, onFocus, initSize, flush = 
     if (size && (w !== size.w || h !== size.h)) setSize({ w, h })
     setPos({
       x: Math.max(8, Math.min(f.width - w - 8, (f.width - w) / 2 + n * 28)),
-      y: Math.max(8, Math.min(f.height - h - 8, f.height * 0.1 + n * 28)),
+      y: Math.max(8, Math.min(f.height - h - 8, (f.height - h) / 2 + n * 28)),
     })
   }, [])   // eslint-disable-line react-hooks/exhaustive-deps
   /* the grow box, bottom right: the top-left corner stays put and the bottom
@@ -1619,12 +1742,10 @@ function RetroWindow({ title, accent, n, z, onClose, onFocus, initSize, flush = 
   return (
     <div ref={ref} className="retro-win no-open" onPointerDown={onFocus}
       style={{ ...(size ? { width: size.w, height: size.h, maxHeight: 'none' } : {}), zIndex: 80 + z, ...place, ['--accent' as string]: accent }}>
-      <div className="retro-title" onPointerDown={drag}>
-        <button className="retro-close" aria-label={`Close ${title}`} onClick={onClose} onPointerDown={e => e.stopPropagation()}>
-          <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden><path d="M1 1l6 6M7 1L1 7" stroke="currentColor" strokeWidth="1.5" /></svg>
-        </button>
-        <span className="retro-name">{title}</span>
-        {action ? <span className="retro-action" onPointerDown={e => e.stopPropagation()}>{action}</span> : <span className="retro-spacer" />}
+      <div className="retro-title window-bar" onPointerDown={drag}>
+        <WindowClose label={`Close ${title}`} onClose={onClose} />
+        <span className="retro-name window-caption">{title}</span>
+        {action && <span className="retro-action" onPointerDown={e => e.stopPropagation()}>{action}</span>}
       </div>
       <div className={flush ? 'retro-body retro-flush' : 'retro-body'}>{children}</div>
       <div className="retro-grow" onPointerDown={grow} aria-hidden>
@@ -1719,13 +1840,13 @@ export default function Home() {
   const [navOpen, setNavOpen]     = useState(false)
   const [contactOpen, setContact] = useState(false)
   const [formSent, setFormSent]   = useState(false)
-  const [theme, setTheme]         = useTheme('light')
   // 0 = windows at rest, 1 = walls gone and the animation fills the frame
   const [open, setOpen]           = useState(0)
 
   // When an ambient mode is on it drives the field; the picker still shows the
   // hand-set values so switching back is where you left off.
-  const { ambient, sky } = useAmbient('weather')
+  const { ambient, sky, daylight } = useAmbient('weather')
+  const [theme, setTheme] = useTheme('light', daylight)
 
   // The ⓘ control can pin a cell of the matrix; otherwise the live reading wins,
   // and the hand picker is the fallback when ambient mode is off.
@@ -1743,13 +1864,44 @@ export default function Home() {
   const [arrange, setArrange] = useState<Arrange>('read')
   const [openMode, setOpenMode] = useState<OpenMode>('trunk')
   const [termLog, setTermLog] = useState<LogEntry[] | null>(null)
+  const [minimized, setMinimized] = useState(false)
+  const [lab, setLab] = useState<LabLayout>('index')
+  const [terminalHost, setTerminalHost] = useState<HTMLElement | null>(null)
+  const [shellId, setShellId] = useState(0)
+  const changeLayout = (key: LabLayout) => {
+    const url = new URL(window.location.href)
+    url.searchParams.set('layout', key)
+    url.searchParams.delete('work')
+    url.searchParams.delete('terminal')
+    window.history.replaceState(null, '', url)
+    setLab(key)
+    setMinimized(false)
+    setWins([])
+    setTermLog([])
+    setWxOpen(false)
+  }
   const [shellOnly, setShellOnly] = useState(false)
   const [boot, setBoot] = useState<string | null>(null)
-  // in a window on the desk, the window's title bar carries the hint
-  const [framed, setFramed] = useState(true)
-  useEffect(() => { setFramed(window.self !== window.top) }, [])
+  const sendToDesk = (action: string, value?: unknown) => {
+    if (shellOnly && window.parent !== window) window.parent.postMessage({ action, value }, location.origin)
+  }
+  useEffect(() => {
+    if (!shellOnly || window.parent === window) return
+    const receive = (e: MessageEvent) => {
+      if (e.origin !== location.origin || e.source !== window.parent) return
+      if (e.data?.action === 'focus-terminal') document.querySelector<HTMLInputElement>('.lab-input')?.focus()
+      if (e.data?.action === 'field-settings') {
+        setWx(e.data.pick)
+        setTheme(e.data.theme)
+      }
+    }
+    window.addEventListener('message', receive)
+    window.parent.postMessage({ action: 'terminal-ready' }, location.origin)
+    return () => window.removeEventListener('message', receive)
+  }, [shellOnly, setTheme])
   useEffect(() => {
     const q = new URLSearchParams(window.location.search)
+    setLab(readLayout())
     if (q.get('only') === 'shell') { setShellOnly(true); setTermLog([]) }
     // ?boot=spiel types cat my-spiel on its own first
     if (q.get('boot') === 'spiel') setBoot('cat my-spiel')
@@ -1777,28 +1929,36 @@ export default function Home() {
       ? ws.map(w => (w.id === id ? { ...w, z } : w))
       : [...ws, { id, from: el ? el.getBoundingClientRect() : null, z, n: ws.length % 6 }])
   }, [])
-  const closeWin = useCallback((id: string) => setWins(ws => ws.filter(w => w.id !== id)), [])
+  const closeWin = useCallback((id: string) => {
+    if (id === 'terminal') { setTermLog([]); setShellId(id => id + 1); setMinimized(false) }
+    setWins(ws => ws.filter(w => w.id !== id))
+  }, [])
   // a link opened as a window: its title is kept by its address
   const urlTitles = useRef<Record<string, string>>({})
   const openUrl = useCallback((href: string, title: string) => { urlTitles.current[href] = title; openWin('url:' + href) }, [openWin])
-  // link windows come back when you return from the GUI
-  const winsRestored = useRef(false)
-  useEffect(() => {
-    try {
-      // a copy inside a window starts clean
-      const saved: { href: string; title: string }[] = window.self !== window.top ? [] : JSON.parse(sessionStorage.getItem('cli-windows') ?? '[]')
-      saved.forEach(w => openUrl(w.href, w.title))
-    } catch {}
-    winsRestored.current = true
-  }, [openUrl])
-  useEffect(() => {
-    if (!winsRestored.current || window.self !== window.top) return
-    const urls = wins.filter(w => w.id.startsWith('url:')).map(w => ({ href: w.id.slice(4), title: urlTitles.current[w.id.slice(4)] ?? '' }))
-    try { sessionStorage.setItem('cli-windows', JSON.stringify(urls)) } catch {}
-  }, [wins])
   const focusWin = (id: string) => { zTop.current += 1; const z = zTop.current; setWins(ws => ws.map(w => (w.id === id ? { ...w, z } : w))) }
   const winsRef = useRef(wins)
-  winsRef.current = wins
+  winsRef.current = minimized ? wins.filter(w => w.id !== 'terminal') : wins
+  const restoreTerminal = () => {
+    setMinimized(false)
+    openWin('terminal')
+  }
+  useEffect(() => {
+    if (!lab || minimized || (!shellOnly && !wins.some(w => w.id === 'terminal'))) return
+    const minimize = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'c') return
+      const target = e.target as HTMLElement
+      if (target.closest('textarea, input:not(.lab-input), [contenteditable=true]') || !window.getSelection()?.isCollapsed) return
+      if (!target.closest('.lab-console') && wins.some(w => w.id !== 'terminal')) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (shellOnly) { sendToDesk('minimize-terminal'); return }
+      setMinimized(true)
+      requestAnimationFrame(() => zoneRef.current?.querySelector<HTMLElement>('.lab-terminal-button, .lab-work .lab-input')?.focus())
+    }
+    window.addEventListener('keydown', minimize, true)
+    return () => window.removeEventListener('keydown', minimize, true)
+  }, [lab, minimized, shellOnly, wins])
   // the shell types a command when a project is clicked in terminal mode
   const shellRun = useRef<((cmd: string) => void) | null>(null)
   const pendingFrom = useRef<Element | null>(null)
@@ -1944,17 +2104,28 @@ export default function Home() {
     if (v === 'line') u.searchParams.delete('i'); else u.searchParams.set('i', v)
     window.history.replaceState(null, '', u)
   }
-  // the desk's Terminal is only a shell, with nowhere to put a window
-  const openLink = (href: string, title: string) => { if (shellOnly || !framable(href)) window.open(href, '_blank'); else openUrl(href, title) }
+  const openLink = (href: string, title: string) => { if (!framable(href)) window.open(href, '_blank', 'noopener'); else openUrl(href, title) }
   const shellApi: ShellApi = {
-    view, goTo: to => goTo(to, true), setTheme, openContact: () => setContact(true),
-    weather: sky ? { place: sky.place ?? null, period: periodOf(), sky: wx?.s ?? sky.sky } : null,
+    view, goTo: to => goTo(to, true),
+    setTheme: t => { setTheme(t); sendToDesk('terminal-theme', t) },
+    openContact: () => setContact(true),
+    weather: wx ? { place: sky?.place ?? null, period: wx.p, sky: wx.s }
+      : sky ? { place: sky.place, period: periodOf(), sky: sky.sky, reading: sky } : null,
+    guide: lab ? {
+      embedded: shellOnly,
+      target: minimized ? null : terminalHost, buttonOnly: lab === 'solo', open: restoreTerminal,
+      weatherPinned: !!wx, close: () => {
+        if (shellOnly && window.parent !== window) sendToDesk('close-terminal')
+        else closeWin('terminal')
+      },
+    } : undefined,
     openProject: slug => { openWin(slug, pendingFrom.current); pendingFrom.current = null },
-    openWeather: () => setWxOpen(true),
+    openDesktop: path => shellOnly && window.parent !== window ? sendToDesk('desktop-folder', path) : toGui(path),
+    openWeather: () => shellOnly ? sendToDesk('field-properties') : setWxOpen(true),
     // the résumé opens in a window, like any other file
     openResume: () => openLink('/defne-genc-resume.pdf', 'résumé'),
     openLink,
-    setWeather: v => setWx(v),
+    setWeather: v => { setWx(v); sendToDesk('terminal-weather', v) },
     log: termLog, setLog: setTermLog,
   }
   /* Clicking a project opens its window. In terminal mode it types the
@@ -1971,6 +2142,7 @@ export default function Home() {
      widens to the whole screen while the text steps back. */
   const zoneRef = useRef<HTMLDivElement>(null)
   // the part of the field on screen, so the canvas only draws there
+  const labRegion = useRef<{ x: number; y: number; w: number; h: number } | null>(null)
   const fieldRegion = useRef<{ x: number; y: number; w: number; h: number } | null>(null)
   const [hole, setHole] = useState<{ l: number; t: number; w: number; h: number; W: number; H: number } | null>(null)
   fieldRegion.current = centred && hole
@@ -1978,7 +2150,7 @@ export default function Home() {
     : null
   useLayoutEffect(() => {
     const zone = zoneRef.current
-    if (!centred || !zone) { setHole(null); return }
+    if (lab || !centred || !zone) { setHole(null); return }
     const measure = () => {
       const main = zone.querySelector('[data-main]') as HTMLElement | null
       if (!main || isStacked()) { setHole(null); return }
@@ -1996,7 +2168,7 @@ export default function Home() {
     window.addEventListener('resize', later)
     window.addEventListener('pointerup', later)
     return () => { ro.disconnect(); window.removeEventListener('resize', later); window.removeEventListener('pointerup', later) }
-  }, [centred, variant, view, fieldBox, arr, termLog === null])
+  }, [lab, centred, variant, view, fieldBox, arr, termLog === null])
   // the canvas controls stay out of the way until the bio has finished reading
   const [bioDone, setBioDone] = useState(false)
   const onBioDone = useCallback(() => setBioDone(true), [])
@@ -2028,6 +2200,13 @@ export default function Home() {
   const look = pinned ?? ambient ?? (remembered ? LOOKS[remembered.p]?.[remembered.s] : null)
     ?? (waited ? LOOKS[periodOf()].clear : null)
 
+  function shuffle() {
+    const choices = ALL_PERIODS.flatMap(p => SKIES.map(s => ({ p, s })))
+      .filter(({ p, s }) => LOOKS[p][s].color !== look?.color)
+    setWx(choices[Math.floor(Math.random() * choices.length)])
+    setTheme(theme === 'light' ? 'dark' : 'light')
+  }
+
   const color  = look?.color  ?? null
   const render = look?.render ?? 'tiles'
   const motion = look?.motion ?? 'breathe'
@@ -2056,15 +2235,21 @@ export default function Home() {
   useEffect(() => {
     const fn = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setNavOpen(false); setContact(false)
+        if (wxOpen || contactOpen) { setWxOpen(false); setContact(false); return }
+        setNavOpen(false)
         const ws = winsRef.current
-        if (ws.length) { const top = ws.reduce((a, b) => (a.z > b.z ? a : b)); closeWin(top.id); return }
+        if (ws.length) {
+          const top = ws.reduce((a, b) => (a.z > b.z ? a : b))
+          if (!top.id.startsWith('url:')) closeWin(top.id)
+          return
+        }
+        if (shellOnly) { sendToDesk('close-terminal'); return }
         if (viewRef.current === 'about') goTo('home')
       }
     }
     window.addEventListener('keydown', fn)
     return () => window.removeEventListener('keydown', fn)
-  }, [])
+  }, [wxOpen, contactOpen, shellOnly])
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -2236,6 +2421,13 @@ export default function Home() {
         .vim-body { white-space: pre-wrap; }
         .vim-tilde { color: var(--award); }
         .vim-status { display: flex; justify-content: space-between; background: var(--ink); color: var(--bg); padding: 0 0.5ch; }
+        .git-log { display: grid; gap: 0.65em; white-space: normal }
+        .git-log span:first-child { color: var(--award); white-space: pre; margin-right: 2ch }
+        .git-log strong { font-weight: 600; margin-right: 1ch }
+        @container (max-width: 600px) {
+          .git-log .git-message { display: block }
+          .git-log span:first-child { margin-right: 1ch; font-size: 0.88em }
+        }
         .term-meant { background: none; border: 0; padding: 0; font: inherit; color: var(--award); text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
         .term-pre { margin: 0; font-family: var(--font-mono); font-size: inherit; line-height: 1.45; white-space: pre; font-variant-ligatures: none; }
         /* sl: the train crosses the terminal once, right to left */
@@ -2421,18 +2613,18 @@ export default function Home() {
         /* windows: they appear, no motion */
         .retro-win { position: absolute; z-index: 80; width: min(560px, 90%); max-height: 76%;
           display: flex; flex-direction: column; background: var(--bg); color: var(--ink);
-          border: 1.5px solid var(--ink); box-shadow: 4px 4px 0 var(--ink);
-          /* the project's colour runs along the top edge, the one bit of colour on the window */
-          border-top: 5px solid color-mix(in srgb, var(--accent) 80%, var(--ink)); }
+          border: 2px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); }
         @media (max-width: 860px), (hover: none) and (pointer: coarse) { .retro-win { position: fixed; } }
-        .retro-title { position: relative; flex-shrink: 0; height: 26px; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 7px;
-          border-bottom: 1.5px solid var(--ink); touch-action: none; }
-        .retro-title span { font-family: var(--font-mono); font-size: 0.85rem; line-height: 1; color: inherit; }
-        .retro-name { flex: 1; min-width: 0; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .retro-spacer { width: 15px; flex-shrink: 0; }
-        .retro-close { flex-shrink: 0; width: 15px; height: 15px; padding: 0;
-          display: flex; align-items: center; justify-content: center; color: var(--ink); background: var(--bg); border: 1.5px solid var(--ink); }
-        .retro-close:hover { background: var(--ink); color: var(--bg); }
+        .retro-title { touch-action: none; padding: 0 42px; }
+        .retro-name { min-width: 0; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .retro-win { container-type: inline-size; }
+        .retro-title:has(.retro-action) { padding-inline: 158px; }
+        @container (max-width: 530px) {
+          .retro-title:has(.retro-action) { padding-inline: 44px; }
+          .retro-action .retro-newtab { font-size: 0; }
+          .retro-action .retro-newtab::after { content: '↗'; font-size: 16px; }
+        }
+        .retro-title .retro-action { position: absolute; right: 5px; background: var(--bg); }
         .retro-grow { position: absolute; right: 0; bottom: 0; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center;
           color: var(--ink); cursor: nwse-resize !important; touch-action: none; background: var(--bg); }
         .retro-body { flex: 1; min-height: 0; }
@@ -2616,32 +2808,6 @@ export default function Home() {
       `}</style>
   )
 
-  /* ?only=shell: the GUI's Terminal window. Just the shell, working, with
-     its scrollback; nothing else of the site. */
-  if (shellOnly) return (
-    <UrlCtx.Provider value={null}>
-    <div data-theme={theme} className="root-frame term-only" style={{ background: 'var(--bg)', color: 'var(--ink)',
-      ...(award ? ({ '--award': isLight ? forLight(award) : award } as React.CSSProperties) : {}) }}>
-      {pageStyle}
-      {/* a real terminal: lines run on with no gaps, output under its command,
-         the prompt last; the one hint sits in the top right corner */}
-      <style>{`.term-only { height: 100vh; overflow-y: auto !important; padding: 0.7rem 1rem; box-sizing: border-box; font-family: var(--font-mono); }
-        .term-only .term-log { gap: 0; padding: 0; }
-        .term-only .term-entry .bio-prompt, .term-only .shell-line { margin: 0; line-height: 1.45; }
-        .term-only .bio-prompt { color: var(--ink); }
-        .term-only .bio-prompt > span { color: var(--ink); }
-        .term-only .term-out, .term-only .shell-out { margin: 0; line-height: 1.45; }
-        .term-only .term-out p, .term-only .term-doc p { margin: 0 0 0.45em; line-height: 1.45; }
-        .term-only .help { gap: 0 2ch; }
-        .term-hint { color: var(--award); }
-        .term-login { line-height: 1.45; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 2ch; }`}</style>
-      <div className="term-login shell-out"><span>Last login: {new Date().toString().slice(0, 16)}on ttys001</span>{!framed && <span className="term-hint">type help · tab for options</span>}</div>
-      {termLog && <TermLog entries={termLog} />}
-      <Shell api={shellApi} standalone boot={boot ?? undefined} />
-    </div>
-    </UrlCtx.Provider>
-  )
-
   return (
     <UrlCtx.Provider value={openUrl}>
     <EntryCtx.Provider value={entry}>
@@ -2663,7 +2829,7 @@ export default function Home() {
       {pageStyle}
 
       {/* ── NAME STRIP ── */}
-      {!centred && (
+      {!lab && !centred && (
       <div className="name-strip" style={{ position: 'relative', zIndex: 310, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.45rem 1.75rem', borderBottom: '1px solid var(--hairline)', background: 'var(--bg)', gap: '1rem' }}>
         <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.85rem', minWidth: 0 }}>
           <h1 style={{ fontSize: 'clamp(0.95rem,1.5vw,1.15rem)', fontWeight: 500, letterSpacing: '-0.01em', lineHeight: 1, color: 'var(--ink)', whiteSpace: 'nowrap' }}>
@@ -2688,16 +2854,32 @@ export default function Home() {
       )}
 
       {/* One continuous canvas; each option arranges windows and text over it */}
-      <div ref={zoneRef} className="canvas-zone" style={{ position: 'relative', flex: 1, minHeight: 0, background: 'var(--bg)', overflow: 'hidden' }}
+      <div ref={zoneRef} className={lab ? "lab-zone no-open" : "canvas-zone"} style={{ position: 'relative', flex: 1, minHeight: 0, background: 'var(--bg)', overflow: 'hidden' }}
         onMouseDown={e => {
           const t = e.target as HTMLElement
-          if (t.closest('.no-open') || t.closest('.panel')) return
+          if (lab || t.closest('.no-open') || t.closest('.panel')) return
           e.stopPropagation()
           setWxOpen(!wxOpen)
         }}
         onMouseMove={e => { const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`); e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`) }}
         onTouchMove={e => { const r = e.currentTarget.getBoundingClientRect(); const t = e.touches[0]; e.currentTarget.style.setProperty('--mx', `${t.clientX - r.left}px`); e.currentTarget.style.setProperty('--my', `${t.clientY - r.top}px`) }}
         onMouseLeave={e => { e.currentTarget.style.setProperty('--mx', '-999px'); e.currentTarget.style.setProperty('--my', '-999px') }}>
+        {shellOnly ? (
+          <section className="term-only lab-console lab-floating" aria-label="Terminal"
+            style={{ height: '100%', ['--terminal-accent' as string]: award ?? '#b9a6f5' }}>
+            <Shell key={shellId} api={shellApi} standalone boot={boot ?? undefined} />
+          </section>
+        ) : lab ? (
+          <LayoutLab key={lab} layout={lab} change={changeLayout} projects={PROJECTS} tidbits={TIDBITS}
+            openItem={item => openLink(browserPath(item.href), item.name)}
+            openTerminal={restoreTerminal} minimized={minimized} region={labRegion}
+            field={<AsciiCanvas region={labRegion} breathe={motion === 'breathe'} motion={motion} render={render} hover={hover}
+              lightMode={isLight} chars="▓▒░" color={color ?? undefined} message={`Defne Genç. ${BIO}`} rest={0.18} />}
+            reading={sky} shuffle={shuffle} busy={wxOpen || contactOpen || winsRef.current.length > 0}
+            weather={{ term: true, theme, setTheme, override: wx, setOverride: setWx, live, place: sky?.place,
+              open: wxOpen, setOpen: setWxOpen }}
+            terminal={<Shell key={shellId} api={shellApi} standalone />} />
+        ) : <>
         <div className="field-main" style={{ width: '100%', height: '100%', opacity: look ? 1 : 0, transition: 'opacity .6s ease' }}>
         <AsciiCanvas breathe={motion === 'breathe'} motion={motion} render={render} hover={hover} region={fieldRegion} lightMode={isLight} chars='▓▒░' color={color ?? undefined}
           message={`Defne Genç. ${BIO} Work: ${PROJECTS.map(p => p.name + (p.award ? ` (${p.award}, ${p.awardNote.replace(/[()]/g, '')})` : '')).join(', ')}.`} />
@@ -2775,17 +2957,29 @@ export default function Home() {
         </OpenCtx.Provider>
         </NameCtx.Provider>
         </IconStyleCtx.Provider>
+        </>}
 
         {/* the window style: About over the field */}
         {wins.map(w => {
+          if (w.id === 'terminal') return (
+            <div key={w.id} hidden={minimized}>
+              <RetroWindow title="Terminal" accent="var(--award)" flush
+                n={w.n} z={w.z} onClose={() => closeWin(w.id)} onFocus={() => focusWin(w.id)}
+                initSize={{ w: Math.min(900, window.innerWidth - 32), h: Math.min(504, window.innerHeight * 0.76) }}>
+                <section ref={setTerminalHost} className="lab-console lab-floating" aria-label="Terminal"
+                  style={{ ['--terminal-accent' as string]: award ?? '#b9a6f5' }} />
+              </RetroWindow>
+            </div>
+          )
           if (w.id.startsWith('url:')) {
             const href = w.id.slice(4)
-            const newTab = <a href={href} target="_blank" rel="noreferrer" className="retro-newtab">Open in new tab ↗</a>
+            const title = urlTitles.current[href] ?? hostOf(href)
+            const newTab = <a href={href} target="_blank" rel="noreferrer" className="retro-newtab" title="Open in new tab" aria-label="Open in new tab">Open in new tab ↗</a>
             return (
-              <RetroWindow key={w.id} title={`${urlTitles.current[href] ?? hostOf(href)} · ${hostOf(href)}`} accent="var(--award)" flush action={newTab}
+              <RetroWindow key={w.id} title={lab && href.startsWith('/') ? title : `${title} · ${hostOf(href)}`} accent="var(--award)" flush action={newTab}
                 n={w.n} z={w.z} onClose={() => closeWin(w.id)} onFocus={() => focusWin(w.id)}
                 initSize={{ w: Math.min(980, window.innerWidth - 32), h: Math.min(640, Math.round(window.innerHeight * 0.72)) }}>
-                <iframe className="retro-frame" src={embedOf(href)} title={urlTitles.current[href] ?? href} />
+                <iframe className="retro-frame" src={embedOf(href)} title={title} />
               </RetroWindow>
             )
           }
@@ -2803,17 +2997,17 @@ export default function Home() {
       </div>
 
       {/* a thin footer for the ways to reach me, mirroring the name strip */}
-      {!centred && (
+      {!lab && !centred && (
       <footer className="foot">
         <Links setContact={setContact} />
         <StarCredit />
       </footer>
       )}
-      {centred && <div className="star-credit-float"><StarCredit /></div>}
+      {!lab && centred && <div className="star-credit-float"><StarCredit /></div>}
       {/* the way to the desktop, exactly where the desk keeps "Switch to CLI" */}
-      {centred && entry === 'icon' && <a className="bar-gui" href="/gui" onClick={e => { e.preventDefault(); toGui([]) }} title="The same site as a desktop"><StarWin /><span>Switch to GUI</span></a>}
+      {!lab && centred && entry === 'icon' && <a className="bar-gui" href="/gui" onClick={e => { e.preventDefault(); toGui([]) }} title="The same site as a desktop"><StarWin /><span>Switch to GUI</span></a>}
 
-      {isLocal && (
+      {isLocal && !lab && (
         <div className="v-switch no-open">
           <button onClick={() => setSwitchOpen(v => !v)} style={{ alignSelf: 'flex-start' }}>{switchOpen ? 'Hide' : 'Options'}</button>
           {switchOpen && <>

@@ -1,0 +1,85 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ABOUT_LINKS } from '@/components/aboutContent'
+import { scramble } from '@/components/scramble'
+
+const meanings = {
+  HCI: 'Human-Computer Interaction',
+  GUI: 'Graphical User Interface',
+  CLI: 'Command-Line Interface',
+  LLMs: 'Large Language Models',
+}
+
+function Meaning({ text }: { text: string }) {
+  const label = useRef<HTMLSpanElement>(null)
+  const [display, setDisplay] = useState(text)
+
+  useLayoutEffect(() => {
+    const el = label.current!
+    const position = () => {
+      const anchor = el.parentElement!.getBoundingClientRect()
+      const width = el.offsetWidth
+      const center = anchor.left + anchor.width / 2 - width / 2
+      el.style.left = Math.max(10, Math.min(center, window.innerWidth - width - 10)) - anchor.left + 'px'
+      el.style.top = anchor.top < el.offsetHeight + 12 ? 'calc(100% + 5px)' : ''
+    }
+    position()
+    window.addEventListener('resize', position)
+    return () => window.removeEventListener('resize', position)
+  }, [])
+
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    let resolved = 0
+    const tick = () => {
+      setDisplay(text.slice(0, resolved) + scramble(text.length - resolved))
+      if (resolved === text.length) window.clearInterval(timer)
+      resolved = Math.min(text.length, resolved + 2)
+    }
+    const timer = window.setInterval(tick, 40)
+    tick()
+    return () => window.clearInterval(timer)
+  }, [text])
+
+  return <span ref={label} className="bio-meaning" aria-hidden>{display}</span>
+}
+
+export function DecodeLabel({ term, meaning }: { term: string; meaning: string }) {
+  const [active, setActive] = useState(false)
+  const firstTap = useRef(false)
+  const events = {
+    'aria-label': term + ', ' + meaning,
+    onPointerEnter: (e: React.PointerEvent) => { if (e.pointerType === 'mouse') setActive(true) },
+    onPointerLeave: (e: React.PointerEvent) => { if (e.pointerType === 'mouse') setActive(false) },
+    onPointerDown: (e: React.PointerEvent) => { firstTap.current = e.pointerType === 'touch' && !active },
+    onFocus: () => setActive(true),
+    onBlur: () => setActive(false),
+    onKeyDown: (e: React.KeyboardEvent) => {
+      firstTap.current = false
+      if (e.key === 'Escape') setActive(false)
+    },
+    onClick: (e: React.MouseEvent) => {
+      if (firstTap.current) e.preventDefault()
+      firstTap.current = false
+      setActive(true)
+    },
+  }
+
+  return (
+    <span className="bio-acronym">
+      {term === 'GUI'
+        ? <a {...events} href={ABOUT_LINKS.GUI} target="_blank" rel="noopener">{term}</a>
+        : <button type="button" {...events}>{term}</button>}
+      {active && <Meaning text={meaning} />}
+    </span>
+  )
+}
+
+export default function BioParagraph({ text, className }: { text: string; className?: string }) {
+  const words = text.replace(/\[(GUI|CLI)\]/g, '$1').split(/\b(HCI|GUI|CLI|LLMs)\b/)
+  return (
+    <p className={className}>{words.map((word, i) => {
+      if (i % 2 === 0) return word
+      return <DecodeLabel key={i} term={word} meaning={meanings[word as keyof typeof meanings]} />
+    })}</p>
+  )
+}

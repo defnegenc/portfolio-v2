@@ -5,6 +5,9 @@
    buttons, pictorial tiles with the name inside, a property sheet with
    inverted choices. One window is the live field in full colour. */
 
+import { useDesktopIcons } from './useDesktopIcons'
+import FieldActions from './FieldActions'
+import WindowClose from '@/components/WindowClose'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import AsciiCanvas from '@/components/AsciiCanvas'
 import { useAmbient, LOOKS, periodOf, type Period, type Sky } from '@/components/ambient'
@@ -109,7 +112,7 @@ const SOURCES: { title: string; by: string; url: string }[] = [
 
 /* The desktop: object icons in a grid down the right, each with its name
    under it. Projects open as folders, tidbits as documents. */
-type Shape = 'doc' | 'folder' | 'tool'
+
 const PG = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.4 }
 const PICTS: Record<string, React.ReactNode> = {
   field: <svg width="22" height="18" viewBox="0 0 22 18" {...PG}><path d="M1 1h20v16H1z" /><path d="M5 5h2v2H5zM10 5h2v2h-2zM15 9h2v2h-2zM5 11h2v2H5zM10 9h2v2h-2zM15 13h2v2h-2z" fill="currentColor" stroke="none" /></svg>,
@@ -150,46 +153,6 @@ const DESK_ICON: Record<string, React.ReactNode> = {
   field: <svg viewBox="0 0 44 44" {...OB}><rect x="3" y="5" width="38" height="28" rx="1" className="ob" /><path d="M16 39h12M22 33v6" /><path d="M8 10h4v4H8zM16 10h4v4h-4zM24 14h4v4h-4zM32 10h4v4h-4zM8 20h4v4H8zM20 22h4v4h-4zM28 22h4v4h-4z" fill="currentColor" stroke="none" /></svg>,
 }
 
-/* Icons can be dragged anywhere on the desk and dropped; a click without a
-   drag opens them. Where you left each one is remembered. */
-type Offsets = Record<string, { x: number; y: number }>
-function StarIcon({ pict, label, pressed, title, onClick, at, onMove }: {
-  shape: Shape; pict: React.ReactNode; label: string; pressed: boolean; title: string; onClick: () => void
-  at?: { x: number; y: number }; onMove: (x: number, y: number) => void
-}) {
-  const [dragging, setDragging] = useState(false)
-  const down = (e: React.PointerEvent) => {
-    if (e.button !== 0) return
-    const sx = e.clientX, sy = e.clientY, ox = at?.x ?? 0, oy = at?.y ?? 0
-    let moved = false
-    const move = (ev: PointerEvent) => {
-      const dx = ev.clientX - sx, dy = ev.clientY - sy
-      if (!moved && Math.hypot(dx, dy) < 5) return
-      moved = true; setDragging(true)
-      onMove(ox + dx, oy + dy)
-    }
-    const up = () => {
-      removeEventListener('pointermove', move); removeEventListener('pointerup', up)
-      setDragging(false)
-      if (!moved) onClick()
-    }
-    addEventListener('pointermove', move); addEventListener('pointerup', up)
-  }
-  // the object, then its name under it; the name inverts while open
-  return (
-    <button className={dragging ? 'sicon dragging' : 'sicon'} aria-pressed={pressed} title={title}
-      onPointerDown={down} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick() } }}
-      style={at ? { transform: `translate(${at.x}px, ${at.y}px)` } : undefined}>
-      <span className="sicon-pict">{pict}</span>
-      <span className="sicon-label">{label}</span>
-    </button>
-  )
-}
-
-
-/* A project's Description, set like a page made on the Star: a bold title,
-   the overview beside its first figure, the subtitle in italics, then the
-   highlights in narrow columns and the other figures in a row. */
 function ViewPointDoc({ id, onOpen }: { id: string; onOpen: (url: string, title: string) => void }) {
   const c = CARDS[id]
   const pics = PICTURES[id] ?? []
@@ -265,21 +228,23 @@ function StarWindow({ win, title, buttons = [], end, onClose, onFocus, onMove, o
     onFocus()
     const sx = e.clientX - win.x, sy = e.clientY - win.y
     const move = (ev: PointerEvent) => onMove(ev.clientX - sx, Math.max(0, ev.clientY - sy))
-    const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up) }
+    const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up) }
+    addEventListener('pointercancel', up)
     addEventListener('pointermove', move); addEventListener('pointerup', up)
   }
   const grow = (e: React.PointerEvent) => {
     e.stopPropagation(); onFocus(); userSized.current = true
     const sx = e.clientX, sy = e.clientY, w0 = win.w, h0 = win.h
     const move = (ev: PointerEvent) => onSize(Math.max(260, w0 + ev.clientX - sx), Math.max(160, h0 + ev.clientY - sy))
-    const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up) }
+    const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up) }
+    addEventListener('pointercancel', up)
     addEventListener('pointermove', move); addEventListener('pointerup', up)
   }
-  const cmds: [string, () => void][] = [...(onClose ? [['Close', onClose] as [string, () => void]] : []), ...buttons]
   return (
     <div className="win" style={{ left: win.x, top: win.y, width: win.w, height: win.h, zIndex: win.z }} onPointerDown={onFocus}>
-      <div className="head" onPointerDown={drag}>
-        {cmds.map(([label, fn]) => <button key={label} className="cmd" onPointerDown={e => e.stopPropagation()} onClick={fn}>{label}</button>)}
+      <div className="head window-bar" onPointerDown={drag}>
+        {onClose && <WindowClose label={`Close ${title}`} onClose={onClose} />}
+        {buttons.map(([label, fn]) => <button key={label} className="cmd" onPointerDown={e => e.stopPropagation()} onClick={fn}>{label}</button>)}
         <span className="title">{title}</span>
         {end && <span className="head-end" onPointerDown={e => e.stopPropagation()}>{end}</span>}
       </div>
@@ -412,10 +377,13 @@ function StarDiagram() {
 // the way to the terminal, in the same words as its own "Switch to GUI"
 function ToCli() {
   return (
-    <a className="to-cli" href="/">
-      <svg width="20" height="17" viewBox="0 0 20 17" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden><path d="M1 1h18v15H1zM4.5 5l3 3-3 3M10 11.5h5" /></svg>
-      Switch to CLI
-    </a>
+    <div className="gui-mode">
+      <span><b>GUI</b> · Graphical user interface</span>
+      <a className="to-cli" href="/">
+        <svg width="20" height="17" viewBox="0 0 20 17" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden><path d="M1 1h18v15H1zM4.5 5l3 3-3 3M10 11.5h5" /></svg>
+        Switch to CLI
+      </a>
+    </div>
   )
 }
 
@@ -425,11 +393,17 @@ const DIRECT: Record<string, string> = {
   mydrift: 'https://catchingmydrift.com', learningetal: 'https://www.learningetal.com', dishcovery: '/project/dishcovery',
 }
 
+function folderWindow([name, dir]: string[]) {
+  if (name === 'tidbits') return 'tidbits'
+  if (name !== 'projects') return null
+  const project = ITEMS.find(i => i.kind === 'folder' && dirName(i.id, CARDS[i.id].title) === dir)
+  return project ? 'folder:' + project.id : 'projects'
+}
+
 export default function Star() {
-  const [theme, setTheme] = useTheme('light')
-  const { ambient, sky } = useAmbient('weather')
+  const { sky, daylight } = useAmbient('weather')
+  const [theme, setTheme] = useTheme('light', daylight)
   const [pick, setPick] = useState<{ p: Period; s: Sky } | null>(null)
-  const look = pick ? LOOKS[pick.p][pick.s] : ambient ?? LOOKS[periodOf()].clear
   const curP: Period = pick?.p ?? periodOf()
   const curS: Sky = pick?.s ?? sky?.sky ?? 'clear'
 
@@ -438,21 +412,36 @@ export default function Star() {
   const [fields, setFields] = useState<Record<string, { p: Period; s: Sky; props?: boolean }>>({})
   const fieldN = useRef(0)
   const [mainProps, setMainProps] = useState(false)
-  const newField = () => {
-    fieldN.current += 1
-    const id = `field-${fieldN.current}`
-    setFields(f => ({ ...f, [id]: { p: HOURS[Math.floor(Math.random() * HOURS.length)][0], s: SKIES[Math.floor(Math.random() * SKIES.length)][0] } }))
-    open(id, 460, 380)
-  }
   const z = useRef(10)
   const [wins, setWins] = useState<Win[]>([])
+  const addFields = (count: number) => {
+    const phone = innerWidth < 700
+    const available = innerWidth - (innerWidth >= 980 ? 222 : 16)
+    const columns = Math.min(Math.ceil(Math.sqrt(count)), Math.max(1, Math.floor(available / 306)))
+    const rows = Math.ceil(count / columns)
+    const w = Math.min(460, Math.floor((available - 10) / columns) - 10)
+    const h = Math.min(380, Math.max(140, Math.floor((innerHeight - 32) / rows) - 10))
+    const gapY = Math.min(h + 10, (innerHeight - h - 32) / Math.max(rows - 1, 1))
+    const left = Math.floor((available - columns * (w + 10)) / 2) + 10
+    const top = Math.floor((innerHeight - h - (rows - 1) * gapY) / 2)
+    const choices = HOURS.flatMap(([p]) => SKIES.map(([s]) => ({ p, s })))
+    const added: typeof fields = {}
+    const windows: Win[] = []
+    for (let i = 0; i < count; i++) {
+      const id = 'field-' + ++fieldN.current
+      added[id] = choices.splice(Math.floor(Math.random() * choices.length), 1)[0]
+      const offset = count === 1 ? ((fieldN.current - 1) % 5 - 2) * 20 : 0
+      windows.push({ id, w, h, z: ++z.current,
+        x: phone ? (innerWidth - w) / 2 : Math.max(6, left + (i % columns) * (w + 10) + offset),
+        y: Math.max(6, top + Math.floor(i / columns) * gapY + offset) })
+    }
+    setFields(prev => ({ ...prev, ...added }))
+    setWins(prev => [...prev, ...windows])
+  }
   const [sel, setSel] = useState<string | null>(null)
-  // where each desk icon has been dragged to, kept between visits
-  const [iconAt, setIconAt] = useState<Offsets>({})
-  const iconsLoaded = useRef(false)
-  useEffect(() => { try { setIconAt(JSON.parse(localStorage.getItem('star-icons') ?? '{}')) } catch {} iconsLoaded.current = true }, [])
-  useEffect(() => { if (iconsLoaded.current) localStorage.setItem('star-icons', JSON.stringify(iconAt)) }, [iconAt])
-  // About the Star: the history, or the clickable diagram
+  const icons = useDesktopIcons()
+  const terminalFrame = useRef<HTMLIFrameElement>(null)
+  const [termHidden, setTermHidden] = useState(false)
   /* Going to the terminal and back keeps the desk as you left it: the open
      windows, extra fields, the browser page and the About the Star tab live
      in this tab's session. */
@@ -477,10 +466,13 @@ export default function Star() {
       }
     } catch {}
     restored.current = true
+    const folder = folderWindow((new URLSearchParams(location.search).get('open') ?? '').split('/'))
     if (innerWidth < 700) {
       // phones: the icons take the top, the field the rest
       const top = Math.min(300, Math.round(innerHeight * 0.38))
-      setWins([{ id: 'field', x: 8, y: top, w: innerWidth - 16, h: innerHeight - top - 64, z: 2 }])
+      const first: Win[] = [{ id: 'field', x: 8, y: top, w: innerWidth - 16, h: innerHeight - top - 64, z: 2 }]
+      if (folder) first.push({ id: folder, x: 8, y: 8, w: innerWidth - 16, h: innerHeight - 16, z: 3 })
+      setWins(first)
       z.current = 3
       return
     }
@@ -492,13 +484,7 @@ export default function Star() {
       { id: 'field', x: m, y: m, w: leftW, h: H - m * 2, z: 2 },
       { id: 'about', x: m + leftW + g, y: m, w: rightW, h: 300, z: 4 },
     ]
-    /* ?open=projects/bloom: arriving from the terminal with `open .`, the
-       desktop opens on the folder you were in */
-    const at = (new URLSearchParams(location.search).get('open') ?? '').split('/').filter(Boolean)
-    if (at[0] === 'projects' && at[1]) {
-      const it = ITEMS.find(i => i.kind === 'folder' && dirName(i.id, CARDS[i.id].title) === at[1])
-      if (it) first.push({ id: `folder:${it.id}`, x: 120, y: 140, w: 520, h: 260, z: 4 })
-    }
+    if (folder) first.push({ id: folder, x: 120, y: 140, w: 520, h: 260, z: 5 })
     setWins(first)
     z.current = first.length + 2
   }, [])
@@ -507,7 +493,6 @@ export default function Star() {
   const home = useRef<Record<string, Win>>({})
   const open = (id: string, w = 520, h = 520) => {
     z.current += 1
-    const k = wins.length % 5
     const zz = z.current
     // on a phone every window opens as a full sheet
     if (innerWidth < 700) {
@@ -515,9 +500,14 @@ export default function Star() {
         : [...ws, { id, x: 8, y: 8, w: innerWidth - 16, h: innerHeight - 16, z: zz }])
       return
     }
-    setWins(ws => ws.some(x => x.id === id)
-      ? ws.map(x => (x.id === id ? { ...x, z: zz } : x))
-      : [...ws, home.current[id] ? { ...home.current[id], z: zz } : { id, x: Math.max(20, innerWidth / 2 - w / 2 - 120 + k * 26), y: 60 + k * 26, w, h, z: zz }])
+    setWins(ws => {
+      if (ws.some(x => x.id === id)) return ws.map(x => x.id === id ? { ...x, z: zz } : x)
+      const offset = (ws.length % 5) * 26
+      const position = id === 'term'
+        ? { x: (innerWidth - w) / 2, y: (innerHeight - h) / 2 }
+        : { x: Math.max(20, innerWidth / 2 - w / 2 - 120 + offset), y: 60 + offset }
+      return [...ws, home.current[id] ? { ...home.current[id], z: zz } : { id, ...position, w, h, z: zz }]
+    })
   }
   const close = (id: string) => setWins(ws => ws.filter(x => x.id !== id))
   const focus = (id: string) => { z.current += 1; const zz = z.current; setWins(ws => ws.map(x => (x.id === id ? { ...x, z: zz } : x))) }
@@ -526,10 +516,17 @@ export default function Star() {
   useEffect(() => {
     const esc = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
-      setWins(ws => { if (!ws.length) return ws; const t = ws.reduce((a, b) => (a.z > b.z ? a : b)); return ws.filter(w => w.id !== t.id) })
+      if (icons.selected.length) { icons.clear(); return }
+      setWins(ws => {
+        const visible = ws.filter(w => w.id !== 'term' || !termHidden)
+        if (!visible.length) return ws
+        const top = visible.reduce((a, b) => (a.z > b.z ? a : b))
+        if (top.id.startsWith('web:')) return ws
+        return ws.filter(w => w.id !== top.id)
+      })
     }
     addEventListener('keydown', esc); return () => removeEventListener('keydown', esc)
-  }, [])
+  }, [icons.selected, termHidden])
 
 
   // every page opens in its own browser window, keyed by its address
@@ -544,6 +541,42 @@ export default function Star() {
     if (!restored.current || nested.current) return
     try { sessionStorage.setItem('star-session-6', JSON.stringify({ wins, fields, fieldN: fieldN.current, webTitles })) } catch {}
   }, [wins, fields, webTitles])   // eslint-disable-line react-hooks/exhaustive-deps
+  // Only the embedded terminal can control this desktop's field and window.
+  useEffect(() => {
+    const sendSettings = () => terminalFrame.current?.contentWindow?.postMessage({ action: 'field-settings', pick, theme }, location.origin)
+    sendSettings()
+    const handle = (e: MessageEvent) => {
+      if (e.origin !== location.origin || !terminalFrame.current || e.source !== terminalFrame.current.contentWindow) return
+      const value = e.data?.value
+      switch (e.data?.action) {
+        case 'terminal-ready': sendSettings(); break
+        case 'minimize-terminal': setTermHidden(true); break
+        case 'close-terminal': close('term'); break
+        case 'terminal-theme': if (value === 'light' || value === 'dark') setTheme(value); break
+        case 'terminal-weather':
+          if (value === null || (HOURS.some(([p]) => p === value?.p) && SKIES.some(([s]) => s === value?.s))) setPick(value)
+          break
+        case 'desktop-folder': {
+          if (!Array.isArray(value)) break
+          const folder = folderWindow(value)
+          if (folder) open(folder, 520, 260)
+          else setTermHidden(true)
+          break
+        }
+        case 'field-properties': setMainProps(true); open('field'); break
+      }
+    }
+    window.addEventListener('message', handle)
+    return () => window.removeEventListener('message', handle)
+  }, [pick, theme, setTheme])
+  const openTerminal = () => {
+    setTermHidden(false)
+    open('term', Math.min(900, innerWidth - 32), Math.min(504, innerHeight * 0.76))
+    requestAnimationFrame(() => {
+      terminalFrame.current?.contentWindow?.focus()
+      terminalFrame.current?.contentWindow?.postMessage({ action: 'focus-terminal' }, location.origin)
+    })
+  }
   const content = (w: Win) => {
     const common = { win: w, onFocus: () => focus(w.id), onMove: move(w.id), onSize: size(w.id) }
     /* Every field window works the same way: Close, Properties (its hour,
@@ -563,7 +596,12 @@ export default function Star() {
           title={`Field: ${SKIES.find(x => x[0] === sk)?.[1]}, ${HOURS.find(h => h[0] === p)?.[1].toLowerCase()}${main && !pick && sky?.place ? ` in ${sky.place}` : ''}`}
           onClose={() => { close(w.id); if (!main) setFields(f => { const n = { ...f }; delete n[w.id]; return n }) }}
           buttons={[['Properties', flip]]}
-          end={<button className="cmd cmd-black" onClick={newField} title="New field" >New field <svg width="9" height="9" viewBox="0 0 10 10" aria-hidden><path d="M5 0v10M0 5h10" stroke="currentColor" strokeWidth="2" /></svg></button>}>
+          end={<FieldActions add={addFields} shuffle={() => {
+            const choices = HOURS.flatMap(([hour]) => SKIES.map(([sky]) => ({ hour, sky })))
+              .filter(({ hour, sky }) => LOOKS[hour][sky].color !== lk.color)
+            const next = choices[Math.floor(Math.random() * choices.length)]
+            set(next.hour, next.sky)
+          }} />}>
           <div className="fw">
             <div className="field">
               <AsciiCanvas breathe={lk.motion === 'breathe'} motion={lk.motion} render={lk.render} hover={lk.hover}
@@ -586,19 +624,25 @@ export default function Star() {
                 {/* the classic pixel weather icons belong here, in the GUI */}
                 <div className="seg seg-ic">{SKIES.map(([ks, l]) => { const I = CLASSIC_ICON[ks]; return <button key={ks} aria-pressed={sk === ks} onClick={() => set(p, ks)} aria-label={l} title={l}><I /></button> })}</div>
                 <span className="sheet-k">Display</span>
-                <div className="seg">{(['light', 'dark'] as const).map(t => <button key={t} aria-pressed={theme === t} onClick={() => setTheme(t)}>{t === 'light' ? 'Light' : 'Dark'}</button>)}</div>
+                <div className="seg">
+                  {(['light', 'dark'] as const).map(t => <button key={t} aria-pressed={theme === t} onClick={() => setTheme(t)}>{t === 'light' ? 'Light' : 'Dark'}</button>)}
+                </div>
               </div>
             </div>}
           </div>
         </StarWindow>
       )
     }
-    if (w.id === 'projects') return (
-      <StarWindow key={w.id} {...common} title="Projects" onClose={() => close('projects')}>
+    if (w.id === 'projects' || w.id === 'tidbits') return (
+      <StarWindow key={w.id} {...common} title={w.id === 'projects' ? 'Projects' : 'Tidbits'} onClose={() => close(w.id)}>
         <div className="folder">
           <div className="folder-row folder-head"><span /><span>Name</span><span>Kind</span><span>Year</span></div>
-          {ITEMS.map(it => (
-            <button key={it.id} className="folder-row" aria-pressed={sel === it.id} onClick={() => { setSel(it.id); open(it.kind === 'folder' ? `folder:${it.id}` : it.id, 520, 260) }}>
+          {ITEMS.filter(it => (it.kind === 'folder') === (w.id === 'projects')).map(it => (
+            <button key={it.id} className="folder-row" aria-pressed={sel === it.id} onClick={() => {
+              setSel(it.id)
+              if (it.kind === 'folder') open('folder:' + it.id, 520, 260)
+              else openWeb(DIRECT[it.id], CARDS[it.id].title)
+            }}>
               <span className="folder-ic">{PROJECT_ICON[it.id] ?? SMALL[it.kind]}</span><span>{CARDS[it.id].title}</span><span>{it.type}</span><span>{it.year}</span>
             </button>
           ))}
@@ -633,14 +677,12 @@ export default function Star() {
       )
     }
 
-    // the terminal: defne.io's command line, in a window on its own desk
-    // the terminal: just a shell, working, on its own
-    // a terminal's title bar says how to start, on the right, while there's room
-    const termHint = w.w >= 440 ? <span className="head-hint">type help · tab for options</span> : undefined
     if (w.id === 'term') return (
-      <StarWindow key={w.id} {...common} flush title="Terminal" onClose={() => close('term')} end={termHint}>
-        <div className="web"><iframe src="/cli?only=shell" title="Terminal" /></div>
-      </StarWindow>
+      <div key={w.id} className="desk-terminal" hidden={termHidden}>
+        <StarWindow {...common} flush title="Terminal" onClose={() => close('term')}>
+          <div className="web"><iframe ref={terminalFrame} src="/cli?only=shell" title="Terminal" /></div>
+        </StarWindow>
+      </div>
     )
     // defne.io's command line, in a window on its own desk
     if (w.id === 'cli-site') return (
@@ -666,7 +708,7 @@ export default function Star() {
     // the three documents, set like ViewPoint pages
     // my spiel: a terminal that types cat my-spiel itself, then waits for you
     if (w.id === 'main') return (
-      <StarWindow key={w.id} {...common} flush title="My spiel" onClose={() => close('main')} end={termHint}>
+      <StarWindow key={w.id} {...common} flush title="My spiel" onClose={() => close('main')}>
         <div className="web"><iframe src="/cli?only=shell&boot=spiel" title="My spiel, in a terminal" /></div>
       </StarWindow>
     )
@@ -733,30 +775,33 @@ export default function Star() {
   }
 
   return (
-    <div className="desk-root" data-theme={theme}>
+    <div className="desk-root" data-theme={theme} {...icons.handlers}>
+      {icons.box && <div className="marquee" style={icons.box} aria-hidden />}
       <style>{CSS + FIGURE_CSS}</style>
       {wins.map(content)}
       <ToCli />
       {/* the desktop: an icon for everything, so whatever you close can come back */}
       <div className="desk">
         {[
-          { id: 'about', shape: 'doc' as Shape, label: 'About me', pict: DESK_ICON.about, go: () => open('about', 460, 300) },
-          { id: 'experience', shape: 'doc' as Shape, label: 'Experience', pict: DESK_ICON.experience, go: () => open('experience', 860, 300) },
+          { id: 'about', label: 'About me', pict: DESK_ICON.about, go: () => open('about', 460, 300) },
+          { id: 'experience', label: 'Experience', pict: DESK_ICON.experience, go: () => open('experience', 860, 300) },
           ...ITEMS.map(it => ({
-            id: it.kind === 'folder' ? `folder:${it.id}` : it.id, shape: (it.kind === 'folder' ? 'folder' : 'doc') as Shape,
+            id: it.kind === 'folder' ? `folder:${it.id}` : it.id,
             label: CARDS[it.id].title, pict: DESK_ICON[it.id],
             // the tidbits open themselves, in a browser window on the desk
             go: () => (DIRECT[it.id] ? openWeb(DIRECT[it.id], CARDS[it.id].title) : open(it.kind === 'folder' ? `folder:${it.id}` : it.id, it.kind === 'folder' ? 520 : 560, 260)),
           })),
-          { id: 'history', shape: 'doc' as Shape, label: 'About the Star', pict: DESK_ICON.history, go: () => open('history', 900, Math.min(720, innerHeight - 60)) },
+          { id: 'history', label: 'About the Star', pict: DESK_ICON.history, go: () => open('history', 900, Math.min(720, innerHeight - 60)) },
           // the terminal opens as a window on the desk: the CLI site, running inside the GUI
-          { id: 'site', shape: 'tool' as Shape, label: 'Terminal', pict: DESK_ICON.site, go: () => open('term', 900, Math.min(640, innerHeight - 60)) },
-          { id: 'self', shape: 'tool' as Shape, label: 'defne.io', pict: DESK_ICON.self, go: () => open('cli-site', 900, Math.min(560, innerHeight - 60)) },
-          ...(wins.some(w => w.id === 'field' || w.id.startsWith('field-')) ? [] : [{ id: 'field', shape: 'tool' as Shape, label: 'Field', pict: DESK_ICON.field, go: () => open('field') }]),
+          { id: 'site', label: 'Terminal', pict: DESK_ICON.site, go: openTerminal },
+          { id: 'self', label: 'defne.io', pict: DESK_ICON.self, go: () => open('cli-site', 900, Math.min(560, innerHeight - 60)) },
+          ...(wins.some(w => w.id === 'field' || w.id.startsWith('field-')) ? [] : [{ id: 'field', label: 'Field', pict: DESK_ICON.field, go: () => open('field') }]),
         ].map(ic => (
-          <StarIcon key={ic.id} shape={ic.shape} pict={ic.pict} label={ic.label} pressed={wins.some(w => w.id === ic.id)}
-            title={ic.id === 'site' ? 'Back to the main site' : `Open ${ic.label}`} onClick={ic.go}
-            at={iconAt[ic.id]} onMove={(x, y) => setIconAt(a => ({ ...a, [ic.id]: { x, y } }))} />
+          <button key={ic.id} {...icons.icon(ic.id, ic.go)} title={`Open ${ic.label}`}
+            data-open={ic.id === 'site' ? !termHidden && wins.some(w => w.id === 'term') : wins.some(w => w.id === ic.id)}>
+            <span className="sicon-pict">{ic.pict}</span>
+            <span className="sicon-label">{ic.label}</span>
+          </button>
         ))}
       </div>
     </div>
@@ -774,10 +819,10 @@ const CSS = `
   .desk-root { --desk: #f1f1f1; --dot: #b4b4b4; }
   .desk-root[data-theme="dark"] { --ink: #fff; --paper: #000; --desk: #141414; --dot: #4a4a4a; }
   .desk-root * { cursor: default; }
+  .desk-root button * { cursor: inherit; }
   .desk-root button, .desk-root a { cursor: pointer; font: inherit; color: inherit; }
   .win { position: absolute; display: flex; flex-direction: column; background: var(--paper); border: 2px solid var(--ink); }
-  .head { flex-shrink: 0; height: 26px; display: flex; align-items: center; gap: 6px; padding: 0 6px; border-bottom: 2px solid var(--ink); touch-action: none;
-    background: repeating-linear-gradient(to bottom, var(--ink) 0 1px, var(--paper) 1px 3px); }
+  .head.window-bar { --window-paper: var(--paper); justify-content: flex-start; gap: 6px; padding: 0 6px; touch-action: none; }
   .title { margin: 0 auto; padding: 0 10px; background: var(--paper); font-size: 14px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cmd { height: 20px; padding: 0 8px; border: 1.5px solid var(--ink); border-radius: 4px; background: var(--paper); font-size: 13px !important; line-height: 1; white-space: nowrap; }
   .cmd:hover { background: var(--ink); color: var(--paper) !important; }
@@ -873,7 +918,12 @@ const CSS = `
   .desk-root .sicon { position: relative; z-index: 1; touch-action: none; cursor: grab; }
   .desk-root .sicon.dragging { cursor: grabbing; z-index: 1000; }
   .sicon.dragging .sicon-label { background: var(--ink); color: var(--paper); }
-  .sicon[aria-pressed="true"] .sicon-label { background: var(--ink); color: var(--paper); }
+  .desk-root, .desk { touch-action: pinch-zoom }
+  .desk-root .scroll { touch-action: pan-y pinch-zoom }
+  .marquee { position: absolute; z-index: 1001; pointer-events: none; border: 1px dashed var(--ink); background: color-mix(in srgb, var(--ink) 10%, transparent); }
+  .sicon[aria-pressed="true"] { background: var(--ink); color: var(--paper); outline: 1px dotted var(--ink); outline-offset: 2px; }
+  .sicon[aria-pressed="true"] .sicon-pict svg .ob { fill: var(--ink); }
+  .sicon[data-open="true"] .sicon-label { background: var(--ink); color: var(--paper); }
   /* short windows: smaller pictures, so the last row clears the switch */
   @media (min-width: 700px) and (max-height: 670px) {
     .desk { row-gap: 7px; }
@@ -892,14 +942,40 @@ const CSS = `
     .cmd { padding: 0 6px; }
   }
   /* the switch to the terminal, as wide as the icons above it */
-  .to-cli { position: absolute; right: 20px; bottom: 20px; z-index: 1; width: 190px; height: 40px; display: flex; align-items: center; justify-content: center; gap: 9px;
+  .gui-mode { position: absolute; right: 20px; bottom: 20px; z-index: 1; width: 190px; display: grid; gap: 5px; }
+  .gui-mode > span { background: var(--desk); font-size: 13px; text-align: center; }
+  .to-cli { height: 40px; display: flex; align-items: center; justify-content: center; gap: 9px;
     border: 2px solid var(--ink); background: var(--paper); font-size: 15px !important; font-weight: 500 !important; text-decoration: none; }
-  @media (max-width: 699px) { .to-cli { left: 8px; right: 8px; bottom: 12px; width: auto; } }
+  @media (max-width: 699px) {
+    .gui-mode { left: 8px; right: 8px; bottom: 12px; width: auto; grid-template-columns: 1fr 1fr; align-items: center; }
+    .gui-mode > span { font-size: 12px; text-wrap: balance; }
+    .gui-mode .to-cli { font-size: 14px !important; }
+  }
   .desk-root .to-cli:hover { background: var(--ink); color: var(--paper); }
   /* property sheet */
   /* a black command button at the right end of a title bar */
   .head-end { margin-left: auto; display: flex; }
-  .head-hint { padding: 0 8px; background: var(--paper); font-size: 13px; line-height: 20px; white-space: nowrap; }
+  .desk-terminal .win { box-shadow: 4px 4px var(--ink); }
+  .desk-terminal .title { font: 14px var(--font-mono); }
+  .desk-terminal .window-close { position: absolute; left: 6px; }
+  .desk-terminal .web iframe { min-height: 0; }
+  .win:has(.field-actions) { container-type: inline-size; }
+  .head:has(.field-actions) { z-index: 2; }
+  .field-actions { display: flex; position: relative; }
+  .field-actions .shuffle { display: flex; align-items: center; gap: 4px; margin-right: 6px; }
+  .field-actions .cmd.new-field { border-radius: 4px 0 0 4px; }
+  .field-actions .cmd.batch { min-width: 23px; border-radius: 0 4px 4px 0; border-left: 1px solid var(--paper); padding: 0 5px; }
+  .field-options { position: absolute; top: calc(100% + 4px); right: 0; background: var(--paper); border: 2px solid var(--ink); box-shadow: 3px 3px var(--ink); padding: 2px; }
+  .field-options button { background: var(--paper); width: 100%; border: 0; text-align: left; padding: 6px 12px; font-size: 14px; white-space: nowrap; }
+  .field-options button:is(:hover, :focus-visible) { background: var(--ink); color: var(--paper); }
+  @container (max-width: 459px) {
+    .head:has(.field-actions) .title { display: none; }
+    .head:has(.field-actions) .cmd { padding: 0 5px; }
+  }
+  @container (max-width: 335px) {
+    .head:has(.field-actions) { gap: 3px; padding: 0 4px; }
+    .head:has(.field-actions) .shuffle span { display: none; }
+  }
   .cmd.cmd-black { display: flex; align-items: center; justify-content: center; gap: 5px; background: var(--ink); color: var(--paper) !important; border-color: var(--ink); min-width: 28px; }
   .cmd.cmd-black:hover { background: var(--paper); color: var(--ink) !important; }
   .g-star { --g-bg: var(--paper); --g-ink: var(--ink); --g-accent: var(--ink); }

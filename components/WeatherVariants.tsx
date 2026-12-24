@@ -6,9 +6,10 @@
    live field in its own colour, render and motion, so choosing a combination
    means choosing what you can already see. */
 
+import WindowClose from '@/components/WindowClose'
 import { useContext, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { LOOKS, type Period, type Sky } from '@/components/ambient'
-import { SKY_ICON, IconStyleCtx, CLASSIC_ICON } from '@/components/weatherIcons'
+import { HOUR_ICON, ShuffleIcon, SKY_ICON, IconStyleCtx, CLASSIC_ICON } from '@/components/weatherIcons'
 import type { Override } from '@/components/WeatherControl'
 
 type Look = (typeof LOOKS)['day']['clear']
@@ -220,6 +221,7 @@ export function MiniField({ look, light, cell = 5, seed = 0, still: stillProp = 
 // ── shared bits ───────────────────────────────────────────────────────────
 
 type PanelProps = {
+  shuffle?: () => void
   override: Override
   setOverride: (v: Override) => void
   live: Cell | null
@@ -385,9 +387,11 @@ export function PanelA({ override, setOverride, live, place, light, theme, setTh
 /* The CLI side's weather panel: the same story and grid, as output in a
    shell box (the same box long shell output opens in), so the little fields
    still play. Each part is the command that printed it. */
-export function PanelTerm({ override, setOverride, live, place, light, theme, setTheme, onClose }: PanelProps) {
+export function PanelTerm({ shuffle, override, setOverride, live, place, light, setTheme, onClose }: PanelProps) {
   const cur: Cell | null = override ?? live
   const [hover, setHover] = useState<Cell | null>(null)
+  const ModeIcon = light ? HOUR_ICON.night : HOUR_ICON.day
+  const modeLabel = light ? 'Switch to dark mode' : 'Switch to light mode'
   // a terminal window: drag it by its title bar, anywhere on the page
   const [pos, setPos] = useState({ x: 0, y: 0 })
   const drag = (e: React.PointerEvent) => {
@@ -404,13 +408,9 @@ export function PanelTerm({ override, setOverride, live, place, light, theme, se
         /* opens clear of the field's resize corner, which sits on the right edge */
         .wv-pop.wv-term { right: 2.75rem; }
         @media (max-width: 860px) { .wv-pop.wv-term { right: 0; } }
-        .wv-pop.wv-term { padding: 0; border: 1.5px solid var(--ink); box-shadow: 4px 4px 0 var(--ink); border-radius: 0; animation: none; font-family: var(--font-mono); }
-        .wt-bar { position: sticky; top: 0; z-index: 2; height: 26px; display: flex; align-items: center; justify-content: center; background: var(--bg);
-          border-bottom: 1.5px solid var(--ink); font-size: 0.85rem; cursor: move; touch-action: none; user-select: none; }
-        .wt-body { padding: 0.7rem 0.85rem 0.8rem; }
-        .wt-x { position: absolute; top: 50%; left: 7px; transform: translateY(-50%); width: 15px; height: 15px; padding: 0; display: flex; align-items: center; justify-content: center;
-          color: var(--ink); background: var(--bg); border: 1.5px solid var(--ink); cursor: pointer; }
-        .wt-x:hover { background: var(--ink); color: var(--bg); }
+        .wv-pop.wv-term { padding: 0; border: 2px solid var(--ink); box-shadow: 4px 4px var(--ink); border-radius: 0; animation: none; font-family: var(--font-mono); }
+        .wt-bar { position: sticky; top: 0; z-index: 2; cursor: move; touch-action: none; user-select: none; }
+        .wt-body { padding: 0.55rem 0.85rem 0.8rem; }
         .wt-cmd { font-size: 0.92rem; color: var(--award); margin: 0 0 0.45rem; }
         .wt-cmd > span { color: var(--ink); }
         .wt-cmd + .wt-cmd, * + .wt-cmd { margin-top: 1rem; }
@@ -418,23 +418,44 @@ export function PanelTerm({ override, setOverride, live, place, light, theme, se
         .wv-term .wx-intro { font-family: var(--font-mono); font-size: 0.85rem; line-height: 1.5; }
         .wv-term .wx-intro + .wx-intro { margin-top: 0.5rem !important; }
         .wv-term .wa-grid { margin-top: 0.8rem; gap: 4px; }
-        .wt-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.7rem; margin-top: 0.75rem; }
         .wv-term .wa-row { font-size: 0.86rem; text-transform: lowercase; }
-        .wt-line { display: flex; align-items: center; gap: 0.7rem; font-size: 0.9rem; }
-        .wt-seg { display: inline-flex; border: 1.5px solid var(--ink); }
-        .wt-seg button { height: 26px; padding: 0 10px; border: 0; background: var(--bg); font: inherit; font-size: 0.88rem; cursor: pointer; color: var(--ink); }
-        .wt-seg button + button { border-left: 1.5px solid var(--ink); }
-        .wt-seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
-        .wt-reset { background: none; border: 0; padding: 0; font: inherit; font-size: 0.9rem; color: var(--award); cursor: pointer; text-align: left; }
-        .wt-reset:hover { text-decoration: underline; }
+        .wt-tools {
+          position: absolute; right: 6px; display: flex; align-items: center; gap: 6px;
+        }
+        .wt-tools button {
+          display: grid; place-items: center; position: relative;
+          width: 22px; height: 22px; padding: 0; cursor: pointer;
+          color: var(--ink); background: var(--window-paper);
+          border: 1.5px solid currentColor; outline: 2px solid var(--window-paper);
+        }
+        .wt-tools button::before { content: ''; position: absolute; inset: -4px }
+        .wt-tools button:is(:hover, :focus-visible) {
+          background: var(--ink); color: var(--window-paper); border-color: var(--ink);
+        }
+        @media (pointer: coarse) {
+          .wt-bar.window-bar { height: 38px }
+          .wt-tools { gap: 12px; right: 9px }
+          .wt-tools button { width: 26px; height: 26px }
+          .wt-tools button::before { inset: -7px }
+        }
+        .wv-term .wa-cell[data-live=true]::after {
+          content: ''; position: absolute; right: 2px; bottom: 2px; width: 5px; height: 5px;
+          background: var(--ink); box-shadow: 0 0 0 1px var(--bg);
+        }
       `}</style>
-      <div className="wt-bar" onPointerDown={drag}>
-        {onClose && (
-          <button className="wt-x" aria-label="Close" onClick={onClose}>
-            <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden><path d="M1 1l6 6M7 1L1 7" stroke="currentColor" strokeWidth="1.5" /></svg>
-          </button>
-        )}
-        <span>weather</span>
+      <div className="wt-bar window-bar" onPointerDown={drag}>
+        {onClose && <WindowClose label="Close weather" onClose={onClose} />}
+        <span className="window-caption">weather</span>
+        {(setTheme || shuffle) && <div className="wt-tools">
+          {shuffle && <button className="lab-shuffle" title="Shuffle canvas and switch mode"
+            aria-label="Shuffle canvas and switch mode" onClick={shuffle}>
+            <ShuffleIcon size={15} />
+          </button>}
+          {setTheme && <button className="wt-mode" title={modeLabel}
+            aria-label={modeLabel} onClick={() => setTheme(light ? 'dark' : 'light')}>
+            <ModeIcon size={15} />
+          </button>}
+        </div>}
       </div>
       <div className="wt-body">
       <Story place={place} />
@@ -446,19 +467,9 @@ export function PanelTerm({ override, setOverride, live, place, light, theme, se
         })}
         {ALL_PERIODS.map(p => (
           <Row key={p} p={p} cur={cur} live={live} light={light} hot={hover?.p === p} hover={hover}
-            onPick={c => setOverride(same(c, live) ? null : c)} onHover={setHover} />
+            onPick={c => setOverride(same(c, live) || same(c, override) ? null : c)} onHover={setHover} />
         ))}
       </div>
-      {(setTheme || override) && (
-        <div className="wt-foot">
-          {setTheme ? (
-            <div className="wt-seg">
-              {(['light', 'dark'] as const).map(t => <button key={t} aria-pressed={theme === t} onClick={() => setTheme(t)}>{t}</button>)}
-            </div>
-          ) : <span />}
-          {override && <button className="wt-reset" onClick={() => setOverride(null)}>back to your weather</button>}
-        </div>
-      )}
       </div>
     </div>
   )
@@ -490,10 +501,10 @@ function Row({ p, cur, live, light, hot, hover, onPick, onHover }: {
         const l = LOOKS[p][s]
         const c = { p, s }
         return (
-          <button key={s} className="wa-cell" data-on={same(c, cur) ? 1 : 0}
+          <button key={s} className="wa-cell" data-live={same(c, live)} data-on={same(c, cur) ? 1 : 0}
             style={{ ['--c' as string]: cssColor(l, light) }}
             aria-label={`${ROW_LABEL[p]}, ${SKY_NAME[s]}${same(c, live) ? ' (now)' : ''}`} aria-pressed={same(c, cur)}
-            title={`${ROW_LABEL[p]}, ${SKY_NAME[s].toLowerCase()}`}
+            title={same(c, live) ? 'Your weather' : `${ROW_LABEL[p]}, ${SKY_NAME[s].toLowerCase()}`}
             onMouseEnter={() => onHover(c)} onFocus={() => onHover(c)}
             onClick={() => onPick(c)}>
             {/* only the swatch you're pointing at, and the one in use, move */}

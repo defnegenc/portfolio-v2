@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "test:terminal": "node --test scripts/terminal.test.mjs"
   },
   "dependencies": {
     "geist": "^1.7.2",
@@ -21,6 +22,7 @@
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "playwright": "1.62.1",
     "typescript": "^5"
   }
 }

@@ -1,0 +1,275 @@
+import { useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react'
+import { CLI_BODY, cliHeadline } from '@/components/aboutContent'
+import { dirName } from '@/components/fs'
+import BioParagraph, { DecodeLabel } from './BioParagraph'
+import { LabOptions, readMascot } from './LabOptions'
+import { GuiPeek, GuiTip, WeatherTip, useLabTips, type Face } from './LabTips'
+import WeatherControl from '@/components/WeatherControl'
+import type { WeatherReading } from '@/components/WeatherLine'
+import './lab.css'
+
+const bios = { headline: 'Headline', phd: 'CS PhD', inline: 'Inline', window: 'Window' }
+type BioStyle = keyof typeof bios
+
+const layouts = {
+  index: 'Index',
+  side: 'Side',
+  solo: 'Play Solo',
+}
+export type LabLayout = keyof typeof layouts
+
+export function readLayout() {
+  const params = new URLSearchParams(window.location.search)
+  if (params.get('only') === 'shell') return 'index'
+  const key = params.get('layout') ?? 'index'
+  if (key === 'play') return 'solo'
+  if (key === 'split') return 'side'
+  return key && Object.hasOwn(layouts, key) ? key as LabLayout : 'index'
+}
+
+type Item = { name: string; href: string; year: string; kind: string; award?: string }
+
+function CommandPrefix() {
+  return <span aria-hidden>~ <span className="lab-percent">%</span> </span>
+}
+
+function TerminalButton({ minimized, onClick }: { minimized: boolean; onClick: () => void }) {
+  const label = minimized ? 'Restore terminal' : 'Open terminal'
+  return (
+    <button className="lab-terminal-button" aria-label={label} title={label} onClick={onClick}>
+      <span aria-hidden>&gt;_</span>
+    </button>
+  )
+}
+
+export default function LayoutLab({ layout, change, field, terminal, weather, reading, shuffle, busy, projects, tidbits, openItem, openTerminal, minimized, region }: {
+  layout: LabLayout
+  change: (key: LabLayout) => void
+  minimized: boolean
+  region: React.MutableRefObject<{ x: number; y: number; w: number; h: number } | null>
+  field: ReactNode
+  terminal: ReactNode
+  weather: ComponentProps<typeof WeatherControl>
+  reading: WeatherReading | null
+  shuffle: () => void
+  busy: boolean
+  projects: Item[]
+  tidbits: Item[]
+  openTerminal: () => void
+  openItem: (item: Item) => void
+}) {
+  const [compare, setCompare] = useState<string | null>(null)
+  const comparing = compare !== null
+  const [bioStyle, setBioStyle] = useState<BioStyle>('headline')
+  const [face, setFace] = useState<Face>('happy')
+  const [mascot, setMascot] = useState<ReturnType<typeof readMascot>>('classic')
+  useLayoutEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    setCompare(params.get('compare'))
+    const bio = params.get('bio')
+    if (bio && Object.hasOwn(bios, bio)) setBioStyle(bio as BioStyle)
+    if (params.get('face') === 'smile') setFace('smile')
+    setMascot(readMascot())
+  }, [])
+  const { tip, dismiss, markWeatherSeen, previewGui, guiClosed } = useLabTips(busy, comparing)
+  const scroll = useRef<HTMLDivElement>(null)
+  const solo = layout === 'solo'
+  const guiHref = '/gui'
+  const centeredField = layout !== 'side'
+  const [panel, setPanel] = useState<'about' | 'projects' | 'tidbits' | null>('about')
+  const clip = useRef<HTMLDivElement>(null)
+  // Dragging only moves the edges of the opening over a viewport-sized grid.
+  useLayoutEffect(() => {
+    const frame = clip.current!
+    const surface = frame.firstElementChild!
+    const measure = () => {
+      const box = frame.getBoundingClientRect()
+      const canvas = surface.getBoundingClientRect()
+      region.current = { x: box.left - canvas.left, y: box.top - canvas.top, w: box.width, h: box.height }
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(frame)
+    observer.observe(surface)
+    return () => observer.disconnect()
+  }, [region])
+  const header = useRef<HTMLElement>(null)
+  const [size, setSize] = useState<{ width: number; height: number; top: number }>()
+  const drag = useRef({ x: 0, y: 0, width: 0, height: 0, scale: 1 })
+  // Anchor the sheet while resizing so vertical centering doesn't move the grip.
+  const resize = (width: number, height: number) => setSize({
+    top: size?.top ?? (header.current!.getBoundingClientRect().top - header.current!.parentElement!.getBoundingClientRect().top),
+    width: Math.min(window.innerWidth - 40, Math.max(centeredField ? 360 : 180, width)),
+    height: Math.max(100, Math.min(window.innerHeight, height)),
+  })
+  const terminalButton = <TerminalButton minimized={minimized} onClick={openTerminal} />
+  const work = (title: string, items: Item[]) => (
+    <section className="lab-list" aria-label={title}>
+      <h2><CommandPrefix />ls {title.toLowerCase()}/</h2>
+      {items.map(p => (
+        <button key={p.href} aria-label={`View ${p.name}, ${p.award || p.kind}, ${p.year}`} onClick={() => openItem(p)}>
+          <span>{dirName(p.href, p.name)}{title === 'Projects' && '/'}</span>
+          <small data-award={!!p.award}># {p.award || p.kind}</small>
+          <time>{p.year}</time>
+        </button>
+      ))}
+    </section>
+  )
+  const launch = (
+    <div className="lab-launch">
+      {(['about', 'projects', 'tidbits'] as const).map(id =>
+        <button key={id} aria-pressed={panel === id} onClick={() => setPanel(panel === id ? null : id)}>
+          {id === 'about' ? 'About me' : id === 'projects' ? 'Projects' : 'Tidbits'}
+        </button>)}
+    </div>
+  )
+  const [school, degree, fieldOfStudy] = cliHeadline(bioStyle === 'phd')
+  const bio = (
+    <div className={solo ? 'lab-about' : 'lab-intro'} data-bio={bioStyle}>
+      {bioStyle === 'window'
+        ? <h2 className="window-bar"><span className="window-caption">about-me.txt</span></h2>
+        : !solo && <h2><CommandPrefix />cat about-me</h2>}
+      <div className="lab-story">
+        <p><span className="bio-focus">{school}</span>{degree}<span className="bio-focus">{fieldOfStudy}</span></p>
+        {CLI_BODY.map(text => <BioParagraph key={text} text={text} />)}
+      </div>
+    </div>
+  )
+  const drawer = panel && (
+    <div key={panel} className="lab-drawer">
+      {panel === 'about' && bio}
+      {panel === 'projects' && work('Projects', projects)}
+      {panel === 'tidbits' && work('Tidbits', tidbits)}
+    </div>
+  )
+
+  const toggleWeather = () => {
+    markWeatherSeen()
+    weather.setOpen(!weather.open)
+  }
+  const weatherButton = (
+    <div className="lab-weather" onClickCapture={e => {
+      if ((e.target as Element).closest('.wx-trig')) markWeatherSeen()
+    }}>
+      <WeatherControl {...weather} shuffle={shuffle} />
+      {tip === 'weather' && <WeatherTip reading={reading} dismiss={dismiss} />}
+    </div>
+  )
+
+  return (
+    <div className="lab no-open" data-layout={layout}>
+      <div className="lab-scroll" ref={scroll}>
+        <div className="lab-sheet" style={size && {
+          justifyContent: 'flex-start', paddingTop: 'var(--sheet-top)',
+          ['--sheet-top' as string]: `min(${size.top}px, 24svh)`,
+          width: centeredField ? `min(${size.width}px, 100% - 34px)` : undefined,
+        }}>
+          <header ref={header} className="lab-head">
+            <h1 className="home-title"><DecodeLabel term="Defne Genç" meaning="wassup" /></h1>
+            <BioParagraph className="lab-degree" text="Stanford HCI" />
+            <div className="lab-actions">
+              <a href={guiHref} target="_blank" rel="noopener" title="Switch to the graphical user interface" aria-label="Switch to GUI">GUI<span> ↗</span></a>
+              <a href="https://linkedin.com/in/-defne" target="_blank" rel="noreferrer">LinkedIn<span> ↗</span></a>
+              {solo && terminalButton}
+              {weatherButton}
+            </div>
+          </header>
+          <main className="lab-main" style={size ? { '--field-width': `${size.width}px` } as CSSProperties : undefined}>
+            <div className="lab-field" style={{ height: size?.height }}>
+              {guiClosed && !tip && !busy && <GuiPeek mascot={mascot} onCatch={keyboard => {
+                previewGui()
+                requestAnimationFrame(() => {
+                  const popup = scroll.current?.querySelector('.gui-tip')
+                  popup?.scrollIntoView({ block: 'nearest' })
+                  if (keyboard) popup?.querySelector('a')?.focus()
+                })
+              }} />}
+              <div className="lab-clip" ref={clip} role="button" tabIndex={0} aria-expanded={weather.open}
+                aria-label="Canvas weather and display settings" data-weather-trigger onClick={toggleWeather}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleWeather() }
+                }}>
+                <div className="lab-surface">{field}</div>
+              </div>
+              {tip === 'gui' && <GuiTip href={guiHref} dismiss={dismiss} mascot={mascot} face={face} />}
+              <button className="lab-resize" aria-label="Resize animation" title="Drag the corner or use arrow keys to resize the animation. Double-click to reset."
+                onDoubleClick={() => setSize(undefined)}
+                onClick={e => { if (e.detail === 0) setSize(undefined) }}
+                onKeyDown={e => {
+                  if (e.key === 'Home') { e.preventDefault(); setSize(undefined); return }
+                  if (!e.key.startsWith('Arrow')) return
+                  e.preventDefault()
+                  const { offsetWidth, offsetHeight } = e.currentTarget.parentElement!
+                  resize(offsetWidth + (e.key === 'ArrowLeft' ? -40 : e.key === 'ArrowRight' ? 40 : 0),
+                    offsetHeight + (e.key === 'ArrowUp' ? -40 : e.key === 'ArrowDown' ? 40 : 0))
+                }}
+                onPointerDown={e => {
+                  e.currentTarget.setPointerCapture(e.pointerId)
+                  const { width, height } = e.currentTarget.parentElement!.getBoundingClientRect()
+                  // The split column grows to the right. Centred fields grow on both edges.
+                  const scale = layout === 'side' && window.matchMedia('(min-width: 841px)').matches ? 1 : 2
+                  drag.current = { x: e.clientX, y: e.clientY, width, height, scale }
+                }}
+                onPointerMove={e => {
+                  if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
+                  const { width, height, x, y, scale } = drag.current
+                  resize(width + (e.clientX - x) * scale, height + e.clientY - y)
+                }}>
+                <svg aria-hidden width="22" height="22" viewBox="0 0 22 22" fill="none">
+                  <path d="M2 20L20 2M9 20L20 9M16 20L20 16" stroke="var(--bg)" strokeWidth="4" />
+                  <path d="M2 20L20 2M9 20L20 9M16 20L20 16" stroke="currentColor" strokeWidth="2" />
+                </svg>
+              </button>
+            </div>
+            {solo ? <>{launch}{drawer}{terminal}</> : <div className="lab-copy">
+              {bio}
+              <div className="lab-work">
+                {work('Projects', projects)}
+                {work('Tidbits', tidbits)}
+                <section className="lab-console" aria-label="Command line">{terminal}</section>
+              </div>
+            </div>}
+          </main>
+        </div>
+      </div>
+      {compare === 'about' && <div className="lab-options" id="lab-options">
+        <div role="group" aria-label="About style">
+          <span>About</span>
+          <div>
+            {(Object.keys(bios) as BioStyle[]).map(style => (
+              <button key={style} aria-pressed={style === bioStyle} onClick={() => {
+                const url = new URL(window.location.href)
+                url.searchParams.set('bio', style)
+                window.history.replaceState(null, '', url)
+                setBioStyle(style)
+                setPanel('about')
+                requestAnimationFrame(() => scroll.current?.querySelector('[data-bio]')?.scrollIntoView({ block: 'nearest' }))
+              }}>{bios[style]}</button>
+            ))}
+          </div>
+        </div>
+      </div>}
+      {comparing && compare !== 'about' && <LabOptions mascot={mascot} face={face} pick={(choice, expression) => {
+        const url = new URL(window.location.href)
+        url.searchParams.set('mascot', choice)
+        url.searchParams.set('face', expression)
+        setFace(expression)
+        window.history.replaceState(null, '', url)
+        setMascot(choice)
+        scroll.current?.scrollTo(0, 0)
+        previewGui()
+      }} />}
+      {comparing && <nav className="lab-picker" aria-label="Compare layouts">
+        <select aria-label="Layout" value={layout} onChange={e => change(e.target.value as LabLayout)}>
+          {Object.entries(layouts).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+        <button aria-controls="lab-options" aria-expanded={comparing} onClick={() => {
+          const url = new URL(window.location.href)
+          url.searchParams.delete('compare')
+          window.history.replaceState(null, '', url)
+          setCompare(null)
+        }}>Done</button>
+      </nav>}
+    </div>
+  )
+}

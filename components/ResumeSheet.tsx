@@ -54,6 +54,13 @@ const ROLES = [
 
 const PROJECTS = [
   {
+    name: 'Catching My Drift',
+    period: '2026',
+    note: 'Solo, live at catchingmydrift.com',
+    href: 'https://catchingmydrift.com',
+    body: 'Speak a messy word dump and get a map of your ideas, in your own words. Every idea on the map links back to the exact quote it came from.',
+  },
+  {
     name: 'Learning Et Al.',
     period: '2026 – Present',
     note: 'Solo, live at learningetal.com',

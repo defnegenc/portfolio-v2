@@ -1,26 +1,27 @@
 'use client'
 
-/* One theme for the whole site. Pages own their own state as before, but it is
-   seeded from (and written back to) localStorage so dark mode survives a jump
-   from the homepage to the résumé. */
-
 import { useEffect, useState } from 'react'
 
 export type Theme = 'dark' | 'light'
 
-// a new key, so everyone starts in light mode again; the toggle still remembers
 const KEY = 'theme-v2'
 
-export function useTheme(fallback: Theme = 'light') {
-  const [theme, setTheme] = useState<Theme>(fallback)
+// Weather pages follow daylight on arrival and at the next sunrise or sunset.
+// Pages without a forecast inherit the most recently displayed color.
+export function useTheme(fallback: Theme = 'light', daylight?: boolean) {
+  const [theme, setTheme] = useState(fallback)
 
   useEffect(() => {
-    const saved = window.localStorage.getItem(KEY)
+    if (daylight !== undefined) {
+      setTheme(daylight ? 'light' : 'dark')
+      return
+    }
+    const saved = localStorage.getItem(KEY)
     if (saved === 'dark' || saved === 'light') setTheme(saved)
-  }, [])
+  }, [daylight])
 
   useEffect(() => {
-    window.localStorage.setItem(KEY, theme)
+    localStorage.setItem(KEY, theme)
   }, [theme])
 
   return [theme, setTheme] as const

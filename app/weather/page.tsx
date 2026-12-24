@@ -13,7 +13,9 @@ import Link from 'next/link'
 import AsciiCanvas from '@/components/AsciiCanvas'
 import ThemeToggle from '@/components/ThemeToggle'
 import { useTheme } from '@/components/useTheme'
-import { LOOKS, PERIOD_LABEL, SKY_LABEL, type Period, type Sky } from '@/components/ambient'
+import WeatherLine from '@/components/WeatherLine'
+import { forLight } from '@/components/color'
+import { useAmbient, LOOKS, PERIOD_LABEL, SKY_LABEL, type Period, type Sky } from '@/components/ambient'
 import { HOUR_ICON, SKY_ICON } from '@/components/weatherIcons'
 
 const PERIODS: Period[] = ['dawn', 'day', 'dusk', 'night', 'late']
@@ -27,8 +29,10 @@ const HOURS: Record<Period, string> = {
 const HourIcon = ({ p }: { p: Period }) => { const I = HOUR_ICON[p]; return <I /> }
 
 export default function FieldMatrix() {
-  const [theme, setTheme] = useTheme('light')
+  const { sky, ambient, daylight } = useAmbient('weather')
+  const [theme, setTheme] = useTheme('light', daylight)
   const isLight = theme === 'light'
+  const accent = ambient?.accent || ambient?.color
   const [sel, setSel] = useState<{ p: Period; s: Sky }>({ p: 'day', s: 'clear' })
 
   const look = LOOKS[sel.p][sel.s]
@@ -75,6 +79,9 @@ export default function FieldMatrix() {
             </div>
             <ThemeToggle theme={theme} setTheme={setTheme} />
           </div>
+          {sky && accent && <p style={{ '--award': isLight ? forLight(accent) : accent, marginTop: '1rem' } as React.CSSProperties}>
+            <WeatherLine reading={sky} />
+          </p>}
           <p style={{ fontSize: '0.98rem', lineHeight: 1.6, color: 'var(--ink)', marginTop: '0.7rem' }}>
               I have an obsession with checking the weather, and as a chronic weather checker and lover of
               ambient technology, I wanted this interactive canvas to synchronize with the outside world.

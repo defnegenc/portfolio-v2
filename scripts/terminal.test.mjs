@@ -1,0 +1,138 @@
+// Start the site with npm run dev and install Chromium with npx playwright install chromium.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+
+const base = process.env.PORTFOLIO_URL ?? 'http://localhost:3000'
+const projects = ['bloom', 'catching-my-drift', 'learning-et-al', 'dishcovery']
+
+for (const mode of ['cli', 'gui']) {
+  test(`${mode} terminal`, async t => {
+    const browser = await chromium.launch()
+    t.after(() => browser.close())
+    const page = await browser.newPage()
+    page.setDefaultTimeout(7000)
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    await page.route('https://**', route => route.fulfill({ body: 'External preview' }))
+    await page.route('https://ipwho.is/**', route => route.fulfill({ json: { success: true, latitude: 40.7, longitude: -74, city: 'New York' } }))
+    await page.route('https://api.open-meteo.com/**', route => route.fulfill({ json: { current: { weather_code: 2, wind_speed_10m: 2, is_day: 1 } } }))
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'speechSynthesis', { value: { cancel() {}, speak() {} } })
+      sessionStorage.setItem('lab-tip-gui-closed', 'seen')
+      sessionStorage.setItem('lab-tip-weather', 'seen')
+    })
+    await page.goto(new URL('/' + mode, base).href)
+    const desktop = mode === 'gui'
+    const icon = page.locator('[data-icon=site]')
+    if (desktop) await icon.click()
+    const root = desktop ? page.frameLocator('iframe[title="Terminal"]') : page
+    const input = root.locator('.lab-input')
+    const entries = root.locator('.term-entry')
+    const latest = entries.last()
+    const run = async (cmd, expected) => {
+      await input.fill(cmd)
+      await input.press('Enter')
+      if (expected) assert.match(await latest.locator('.term-out').innerText(), expected, cmd)
+    }
+
+    await run('help', /cat about-me/)
+    assert.doesNotMatch(await latest.innerText(), /neofetch|pmset|caffeinate|resume|résumé/)
+    await root.getByRole('button', { name: 'ls projects', exact: true }).click()
+    assert.match(await latest.innerText(), /catching-my-drift/)
+    await input.fill('cd projects/cat')
+    await input.press('Tab')
+    assert.equal(await input.inputValue(), 'cd projects/catching-my-drift/')
+    await input.press('Enter')
+    await run('ls', /drift-welcome.png/)
+    await run('cat description-txt', /I think you mean cat description\.txt/)
+    const suggestion = root.locator('.term-meant').first()
+    await run('cd ../bloom')
+    await suggestion.click()
+    assert.match(await latest.innerText(), /catchingmydrift.com/)
+    for (const folder of projects) {
+      await run('cd ~/projects/' + folder)
+      await run('ls description.txt', /description\.txt/)
+      await run('cat description-txt', /I think you mean cat description\.txt/)
+      await latest.locator('.term-meant').click()
+      assert.ok((await latest.locator('.cat-doc').innerText()).length > 20)
+      assert.ok((await latest.innerText()).includes('~/projects/' + folder + '/description.txt'))
+    }
+    await run('cd ~/projects/catching-my-drift')
+    await run('cat site.url', /catchingmydrift.com/)
+    await run('cat ../dishcovery/case-study.url', /project\/dishcovery/)
+    await run('imgcat drift-welcome.png')
+    await latest.locator('img').evaluate(image => image.decode())
+    await input.fill('pwd')
+    await input.press('Control+c')
+    if (desktop) {
+      await page.locator('.desk-terminal').waitFor({ state: 'hidden' })
+      await icon.click()
+    } else await page.locator('.lab-work .lab-input').waitFor()
+    assert.equal(await input.inputValue(), 'pwd')
+    await input.press('Enter')
+    assert.match(await latest.innerText(), /Defne-Portfolio\/projects\/catching-my-drift/)
+    await input.press('ArrowUp')
+    assert.equal(await input.inputValue(), 'pwd')
+    await run('cd ~')
+    for (const laugh of ['lmao', 'lmaoo', 'lmaooo', 'LMAOOOO!']) {
+      await run(laugh, /^ik I'm pretty funny$/)
+    }
+    for (const [cmd, expected] of [
+      ['ls projects | wc -l', /4/], ['ls -a', /\.secret/], ['ls -R', /description.txt/],
+      ['tree -L 3', /drift-welcome.png/], ['cat about-me | grep Istanbul', /Istanbul/],
+      ['cat about-me', /human flourishing/], ['git log', /messy word dumps/],
+      ['git status', /working tree clean/], ['neofetch', /Stanford/],
+      ['weather rain night', /make it rain/], ['weather', /night/],
+      ['curl wttr.in', /night/], ['weather --reset', /back to your weather/],
+      ['pmset displaysleepnow', /asleep/], ['caffeinate -d', /awake/],
+      ['whoami', /defne/], ['who', /ttys/], ['date', /\d{4}/], ['finger', /Login/],
+      ['echo $USER', /defne/], ['uname', /Darwin/], ['hostname', /defne.io/],
+      ['cal', /Su Mo Tu/], ['uptime', /Istanbul/], ['which ls', /bin\/ls/],
+      ['env', /USER/], ['ps', /PID/], ['ping localhost', /0.0% packet loss/],
+      ['ssh localhost', /already here/], ['sudo ls', /sudoers/], ['vim .secret', /readonly/],
+      ['cowsay hi', /hi/], ['lolcat hi', /hi/], ['say hi'], ['history', /cowsay hi/],
+    ]) await run(cmd, expected)
+
+    const accent = () => root.locator('.lab-floating').evaluate(el => el.style.getPropertyValue('--terminal-accent'))
+    await run('weather rain day', /make it rain/)
+    let previous = await accent()
+    for (let i = 0; i < 6; i++) {
+      await run('weather rain', /make it rain/)
+      const current = await accent()
+      assert.notEqual(current, previous, 'Repeated rain should change the palette')
+      previous = current
+    }
+    await run('weather', /Rain/)
+    await run('weather --reset')
+    await run('clear')
+    assert.equal(await entries.count(), 0)
+    await run('weather --pick')
+    await page.locator(desktop ? '.sheet' : '.wt-body').waitFor()
+    if (desktop) {
+      await page.getByText('Done', { exact: true }).click()
+      await icon.click()
+    } else await input.press('Escape')
+    await run('mail')
+    await root.locator('form textarea').waitFor()
+    await page.keyboard.press('Escape')
+    for (const [cmd, url] of [['resume', '/defne-genc-resume.pdf'], ['open projects/dishcovery', '/project/dishcovery']]) {
+      await run(cmd)
+      const frame = root.locator('.retro-frame')
+      assert.equal((await frame.getAttribute('src')).split('#')[0], url)
+      await input.press('Escape')
+      assert.ok(await frame.isVisible())
+      await root.locator('.retro-win:has(.retro-frame) .window-close').click()
+      await frame.waitFor({ state: 'detached' })
+    }
+    if (desktop) {
+      await run('cd projects/catching-my-drift')
+      await run('open .')
+      await page.locator('.folder').getByText('Description', { exact: true }).waitFor()
+      await page.getByRole('button', { name: 'Close Catching My Drift' }).click()
+    }
+    await run('exit')
+    await page.locator(desktop ? '.desk-terminal' : '.lab-floating').waitFor({ state: 'detached' })
+    assert.deepEqual(errors, [])
+  })
+}

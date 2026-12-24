@@ -14,7 +14,7 @@ import { PanelA, PanelTerm, Trigger, SHARED_CSS, TRIGGER_CSS, useIsLight } from 
 export type Override = { p: Period; s: Sky } | null
 
 export default function WeatherControl({
-  override, setOverride, live, place, open, setOpen, theme, setTheme, term = false,
+  override, setOverride, live, place, open, setOpen, theme, setTheme, shuffle, term = false,
 }: {
   override: Override
   setOverride: (v: Override) => void
@@ -29,12 +29,13 @@ export default function WeatherControl({
   setTheme?: (t: 'light' | 'dark') => void
   /** the terminal dress: the panel opens as shell output */
   term?: boolean
+  shuffle?: () => void
 }) {
   const box = useRef<HTMLDivElement>(null)
   const light = useIsLight(box)
   useEffect(() => {
     if (!open) return
-    const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
+    const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node) && !(e.target as Element).closest('[data-weather-trigger]')) setOpen(false) }
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
     document.addEventListener('mousedown', away)
     window.addEventListener('keydown', esc)
@@ -80,7 +81,7 @@ export default function WeatherControl({
       {!term && <span className="wx-tip" role="tooltip">What is this?</span>}
 
       {open && (term
-        ? <PanelTerm override={override} setOverride={setOverride} live={live} place={place} light={light} theme={theme} setTheme={setTheme} onClose={() => setOpen(false)} />
+        ? <PanelTerm shuffle={shuffle} override={override} setOverride={setOverride} live={live} place={place} light={light} theme={theme} setTheme={setTheme} onClose={() => setOpen(false)} />
         : <PanelA override={override} setOverride={setOverride} live={live} place={place} light={light} theme={theme} setTheme={setTheme} onClose={() => setOpen(false)} />)}
     </div>
   )

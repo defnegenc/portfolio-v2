@@ -1,0 +1,28 @@
+.page {
+  height: 100%;
+  overflow-y: auto;
+  background: white;
+  color: #181818;
+  cursor: auto;
+  font: 400 clamp(16px, 2.2vw, 20px)/1.5 var(--font-main);
+}
+.page * { cursor: inherit }
+.page article {
+  width: min(100% - 10vw, 840px);
+  margin-inline: auto;
+  padding-block: clamp(24px, 5vw, 64px);
+  display: grid;
+  gap: clamp(24px, 4vw, 44px);
+}
+.page h1 {
+  margin: 0.2em 0 0.35em;
+  font-size: clamp(36px, 6vw, 60px);
+  line-height: 1.05;
+  font-weight: 550;
+  letter-spacing: -0.045em;
+}
+.page p { max-width: 58ch }
+.page header p { margin-bottom: 1em }
+.page img { width: 100%; height: auto }
+.page small { display: block; color: #545454; font-size: 14px }
+.page footer { border-top: 1px solid #ddd; padding-top: 18px }

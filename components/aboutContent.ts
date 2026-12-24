@@ -6,8 +6,18 @@
    the terminal. Each side leaves the word for itself as plain text. */
 export const ABOUT_PARAS = [
   "Computer Science PhD at Stanford, specialising in Human-Computer Interaction.",
-  "HCI is responsible for more than one technological revolution. The thinking that gave us the [GUI], the mouse and the touchscreen came out of it. The chat interface is to LLMs what the [CLI] was to personal computers: still useful, but not the final interface. We need to make the leap to find AI’s GUI.",
-  "I’m a humanist in a field full of people thinking about models. I grew up in Istanbul, Turkey. I’m about to get my third computer science degree from Stanford (or drop out, third time’s the charm), and I’m spending it on the next interface revolution. And maybe finally learning how to code.",
+  "HCI is responsible for more than one technological revolution, including the [GUI], the mouse, and the touchscreen. I think the chat interface is to LLMs what the [CLI] was to personal computers. It’s the first, most obvious way to talk to a new kind of computer (not its final interface!) How might we make the leap to find AI’s [GUI]?",
+  "I grew up in Istanbul, Turkey. I’m about to get my third computer science degree from Stanford (or drop out, third time’s the charm), and I’m spending it on the next interface revolution. And maybe finally learning how to code.",
+]
+
+export function cliHeadline(abbreviated: boolean) {
+  const degree = abbreviated ? 'CS' : 'Computer Science'
+  return ['Stanford', ` ${degree} PhD student studying `, 'human-AI interaction']
+}
+
+export const CLI_BODY = [
+  "I grew up in Istanbul, Turkey. I want technology to be fun, induce play, and make room for human flourishing.",
+  ABOUT_PARAS[1],
 ]
 
 // where each linked word goes

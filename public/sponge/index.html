@@ -127,6 +127,13 @@ dialog.full #preview-img{width:100vw;height:100vh;max-width:none;max-height:none
   .art{height:170px;padding:22px}
   .tabs{gap:24px}
 }
+/* In a landscape window, centre the screen inside the available height.
+   The screen midpoint is 58% of the artwork's height including the aerial. */
+@media(min-width:560px){
+  .hero{height:min(100svh,90vw,720px);align-items:center;padding:0 24px}
+  .tv{width:min(800px,100%,116svh);transform:translateY(-8%)}
+  .hero-bar{padding:16px 20px}
+}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
 
 /* inside defne.io's desk: just the title, the one line, and the icons */

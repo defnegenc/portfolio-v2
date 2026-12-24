@@ -83,8 +83,8 @@
     <use href="#rope" transform="translate(758 149) scale(.65)"/>
     <use href="#rope" x="109" y="185"/><use href="#rope" x="873" y="606"/>
     <use href="#rope" transform="translate(109 606) scale(-1 1)"/><use href="#rope" transform="translate(873 185) scale(-1 1)"/>
-    <use href="#aerial" transform="translate(447 162) rotate(-35)"/>
-    <use href="#aerial" transform="translate(457 162) rotate(37) scale(.96)"/>
+    <use href="#aerial" transform="translate(447 162) rotate(-35) scale(1 .68)"/>
+    <use href="#aerial" transform="translate(457 162) rotate(37) scale(.96 .65)"/>
     <path d="M405 166Q409 112 448 110Q493 110 497 166Q450 176 405 166Z" fill="url(#dial)" stroke="#071e46" stroke-width="6"/>
   </g>
 </svg>
