@@ -74,10 +74,10 @@ export function DecodeLabel({ term, meaning }: { term: string; meaning: string }
   )
 }
 
-export default function BioParagraph({ text, className }: { text: string; className?: string }) {
+export default function BioParagraph({ text }: { text: string }) {
   const words = text.replace(/\[(GUI|CLI)\]/g, '$1').split(/\b(HCI|GUI|CLI|LLMs)\b/)
   return (
-    <p className={className}>{words.map((word, i) => {
+    <p>{words.map((word, i) => {
       if (i % 2 === 0) return word
       return <DecodeLabel key={i} term={word} meaning={meanings[word as keyof typeof meanings]} />
     })}</p>

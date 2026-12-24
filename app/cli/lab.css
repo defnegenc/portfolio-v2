@@ -34,8 +34,8 @@
   margin-bottom: 28px;
 }
 .lab-head h1 { font: var(--term) var(--font-mono); white-space: nowrap }
-.lab-degree { grid-area: 2 / 1; font-size: 14px }
-.lab-degree .bio-acronym, .lab-story .bio-acronym, .lab .lab-percent { color: var(--award) }
+.lab-degree { grid-area: 2 / 1; font-size: clamp(12px, 4.3cqw, 14px) }
+.lab-degree > span, .lab-story .bio-acronym, .lab .lab-percent { color: var(--award) }
 .lab-story { font: 14px/1.46 var(--font-mono); text-wrap: pretty }
 [data-bio] .lab-story p:first-child {
   font: 500 clamp(22px, 3cqw + 10px, 29px)/1.15 var(--font-main);

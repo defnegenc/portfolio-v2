@@ -166,7 +166,7 @@ export default function LayoutLab({ layout, change, field, terminal, weather, re
         }}>
           <header ref={header} className="lab-head">
             <h1 className="home-title"><DecodeLabel term="Defne Genç" meaning="wassup" /></h1>
-            <BioParagraph className="lab-degree" text="Stanford HCI" />
+            <p className="lab-degree"><span>Human-Computer Interaction</span> @ Stanford</p>
             <div className="lab-actions">
               <a href={guiHref} target="_blank" rel="noopener" title="Switch to the graphical user interface" aria-label="Switch to GUI">GUI<span> ↗</span></a>
               <a href="https://linkedin.com/in/-defne" target="_blank" rel="noreferrer">LinkedIn<span> ↗</span></a>
