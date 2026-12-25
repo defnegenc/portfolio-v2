@@ -100,13 +100,50 @@ export default function LayoutLab({ layout, change, field, terminal, controls, w
       window.removeEventListener('resize', close)
     }
   }, [menuOpen])
-  const { tip, dismiss, markWeatherSeen, previewGui, guiClosed } = useLabTips(busy || menuOpen, comparing)
+  const [expanded, setExpanded] = useState(false)
+  const { tip, dismiss, markWeatherSeen, previewGui, guiClosed } = useLabTips(busy || menuOpen || expanded, comparing)
   const scroll = useRef<HTMLDivElement>(null)
   const solo = layout === 'solo'
   const guiHref = '/gui'
   const centeredField = layout !== 'side'
   const [panel, setPanel] = useState<'about' | 'projects' | 'tidbits' | null>('about')
   const clip = useRef<HTMLDivElement>(null)
+  // Expand the crop over the existing field. Only a wheel over the canvas
+  // should take this gesture away from the document or the command history.
+  useEffect(() => {
+    const frame = clip.current!
+    const scroller = scroll.current!
+    const collapse = () => setExpanded(false)
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' || event.key === 'Tab') collapse()
+    }
+    const wheel = (event: WheelEvent) => {
+      if (event.ctrlKey || event.metaKey || !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return
+      if (expanded) {
+        event.preventDefault()
+        if (event.deltaY < 0) collapse()
+        return
+      }
+      if (busy || menuOpen || event.deltaY < 0 || !frame.contains(event.target as Node)
+        || !matchMedia('(min-width: 861px) and (hover: hover)').matches) return
+      event.preventDefault()
+      const box = frame.parentElement!.getBoundingClientRect()
+      const area = scroller.getBoundingClientRect()
+      frame.style.setProperty('--wide-inset', [
+        area.top - box.top, box.right - area.right, box.bottom - area.bottom, area.left - box.left,
+      ].map(n => n + 'px').join(' '))
+      setExpanded(true)
+    }
+    scroller.addEventListener('wheel', wheel, { passive: false })
+    window.addEventListener('resize', collapse)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      scroller.removeEventListener('wheel', wheel)
+      window.removeEventListener('resize', collapse)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [busy, menuOpen, expanded])
+  useEffect(() => { if (busy) setExpanded(false) }, [busy])
   // Dragging only moves the edges of the opening over a viewport-sized grid.
   useLayoutEffect(() => {
     const frame = clip.current!
@@ -123,11 +160,11 @@ export default function LayoutLab({ layout, change, field, terminal, controls, w
     return () => observer.disconnect()
   }, [region])
   const header = useRef<HTMLElement>(null)
-  const [size, setSize] = useState<{ width: number; height: number; top: number }>()
+  const [size, setSize] = useState<{ width: number; height: number }>()
+  const [dragTop, setDragTop] = useState<number>()
   const drag = useRef({ x: 0, y: 0, width: 0, height: 0, scale: 1 })
   // Anchor the sheet while resizing so vertical centering doesn't move the grip.
   const resize = (width: number, height: number) => setSize({
-    top: size?.top ?? (header.current!.getBoundingClientRect().top - header.current!.parentElement!.getBoundingClientRect().top),
     width: Math.min(window.innerWidth - 40, Math.max(centeredField ? 360 : 180, width)),
     height: Math.max(100, Math.min(window.innerHeight, height)),
   })
@@ -177,6 +214,7 @@ export default function LayoutLab({ layout, change, field, terminal, controls, w
   )
 
   const toggleWeather = () => {
+    if (expanded) { setExpanded(false); return }
     markWeatherSeen()
     weather.setOpen(!weather.open)
   }
@@ -190,11 +228,11 @@ export default function LayoutLab({ layout, change, field, terminal, controls, w
   )
 
   return (
-    <div className="lab no-open" data-layout={layout}>
+    <div className="lab no-open" data-layout={layout} data-expanded={expanded}>
       <div className="lab-scroll" ref={scroll}>
         <div className="lab-sheet" style={size && {
-          justifyContent: 'flex-start', paddingTop: 'var(--sheet-top)',
-          ['--sheet-top' as string]: `min(${size.top}px, 24svh)`,
+          justifyContent: dragTop === undefined ? undefined : 'flex-start',
+          paddingTop: dragTop,
           width: centeredField ? `min(${size.width}px, 100% - 34px)` : undefined,
         }}>
           <header ref={header} className="lab-head">
@@ -226,16 +264,13 @@ export default function LayoutLab({ layout, change, field, terminal, controls, w
                   if (keyboard) popup?.querySelector('a')?.focus()
                 })
               }} />}
-              <div className="lab-clip" ref={clip} role="button" tabIndex={0} aria-expanded={weather.open}
-                aria-label="Canvas weather and display settings" data-weather-trigger onClick={toggleWeather}
+              <div className="lab-clip" ref={clip} role="button" tabIndex={0} aria-expanded={expanded || weather.open}
+                aria-label={expanded ? 'Exit full canvas' : 'Canvas weather and display settings'} data-weather-trigger onClick={toggleWeather}
                 onKeyDown={e => {
                   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleWeather() }
                 }}>
                 <div className="lab-surface">{field}</div>
               </div>
-              {controls.changed && <button className="lab-restore-weather" onClick={controls.restoreWeather}>
-                <span aria-hidden>↺ </span>Back to your weather
-              </button>}
               {tip === 'gui' && <GuiTip href={guiHref} dismiss={dismiss} mascot={mascot} face={face} />}
               <button className="lab-resize" aria-label="Resize animation" title="Drag the corner or use arrow keys to resize the animation. Double-click to reset."
                 onDoubleClick={() => setSize(undefined)}
@@ -249,12 +284,15 @@ export default function LayoutLab({ layout, change, field, terminal, controls, w
                     offsetHeight + (e.key === 'ArrowUp' ? -40 : e.key === 'ArrowDown' ? 40 : 0))
                 }}
                 onPointerDown={e => {
+                  const head = header.current!
+                  setDragTop(head.getBoundingClientRect().top - head.parentElement!.getBoundingClientRect().top)
                   e.currentTarget.setPointerCapture(e.pointerId)
                   const { width, height } = e.currentTarget.parentElement!.getBoundingClientRect()
                   // The split column grows to the right. Centred fields grow on both edges.
                   const scale = layout === 'side' && window.matchMedia('(min-width: 841px)').matches ? 1 : 2
                   drag.current = { x: e.clientX, y: e.clientY, width, height, scale }
                 }}
+                onLostPointerCapture={() => setDragTop(undefined)}
                 onPointerMove={e => {
                   if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
                   const { width, height, x, y, scale } = drag.current

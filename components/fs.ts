@@ -8,6 +8,7 @@ export const ITEMS: { id: string; kind: Kind; type: string; year: string }[] = [
   { id: 'mydrift', kind: 'folder', type: 'Website', year: '2026' },
   { id: 'learningetal', kind: 'folder', type: 'Website', year: '2026' },
   { id: 'dishcovery', kind: 'folder', type: 'iOS app', year: '2024' },
+  { id: 'drop-caps', kind: 'doc', type: 'Web toy', year: '2026' },
   { id: 'sponge', kind: 'doc', type: 'Desktop kit', year: '2026' },
   { id: 'kilim', kind: 'doc', type: 'Web toy', year: '2026' },
 ]

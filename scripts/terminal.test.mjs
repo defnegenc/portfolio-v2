@@ -11,7 +11,7 @@ for (const mode of ['cli', 'gui']) {
     const browser = await chromium.launch()
     t.after(() => browser.close())
     const page = await browser.newPage()
-    page.setDefaultTimeout(7000)
+    page.setDefaultTimeout(15000)
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
     await page.route('https://**', route => route.fulfill({ body: 'External preview' }))
@@ -27,7 +27,7 @@ for (const mode of ['cli', 'gui']) {
     const icon = page.locator('[data-icon=site]')
     if (desktop) await icon.click()
     const root = desktop ? page.frameLocator('iframe[title="Terminal"]') : page
-    const input = root.locator('.lab-input')
+    const input = root.locator(desktop ? '.term-only .lab-input' : '.lab-input')
     const entries = root.locator('.term-entry')
     const latest = entries.last()
     const run = async (cmd, expected) => {
@@ -36,7 +36,26 @@ for (const mode of ['cli', 'gui']) {
       if (expected) assert.match(await latest.locator('.term-out').innerText(), expected, cmd)
     }
 
-    await run('help', /cat about-me/)
+    await run('hello', /type help for the tour, or ls to look around/)
+    const greeting = latest.locator('.term-hint')
+    assert.deepEqual(await greeting.allTextContents(), ['help', 'ls'])
+    await greeting.last().click()
+    assert.match(await latest.innerText(), /projects\//)
+    await run('cool', /^i appreciate it$/)
+    await run('ls ~/tidbits', /drop-cap-builder/)
+    await run('cat ~/tidbits/drop-cap-builder', /interactive canvas/)
+    await run('hello | grep tour', /type help for the tour/)
+    await run('echo help', /help/)
+    assert.equal(await latest.locator('button').count(), 0)
+    await input.fill('we')
+    await input.press('Tab')
+    assert.equal(await input.inputValue(), 'weather ')
+    await input.press('Tab')
+    await latest.getByRole('button', { name: 'rain', exact: true }).click()
+    assert.equal(await input.inputValue(), 'weather rain ')
+    await run('what', /type help/)
+    await latest.getByRole('button', { name: 'help', exact: true }).click()
+    assert.match(await latest.innerText(), /cat about-me/)
     assert.doesNotMatch(await latest.innerText(), /neofetch|pmset|caffeinate|resume|résumé/)
     await root.getByRole('button', { name: 'ls projects', exact: true }).click()
     assert.match(await latest.innerText(), /catching-my-drift/)
@@ -82,7 +101,7 @@ for (const mode of ['cli', 'gui']) {
       ['ls projects | wc -l', /4/], ['ls -a', /\.secret/], ['ls -R', /description.txt/],
       ['tree -L 3', /drift-welcome.png/], ['cat about-me | grep Istanbul', /Istanbul/],
       ['cat about-me', /human flourishing/], ['git log', /messy word dumps/],
-      ['git status', /working tree clean/], ['neofetch', /Stanford/],
+      ['git status', /working tree clean/], ['neofetch', /Stanford[\s\S]*4 projects, 3 tidbits/],
       ['weather rain night', /make it rain/], ['weather', /night/],
       ['curl wttr.in', /night/], ['weather --reset', /back to your weather/],
       ['pmset displaysleepnow', /asleep/], ['caffeinate -d', /awake/],

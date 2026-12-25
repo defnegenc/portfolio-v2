@@ -120,6 +120,12 @@
 .lab-main { display: grid; gap: var(--gap); grid-template-columns: minmax(0,1fr) }
 .lab-field { position: relative; width: min(var(--field-width, 100%), 100vw - 40px); justify-self: center }
 .lab-clip { position: absolute; inset: 0; overflow: clip }
+.lab[data-expanded=true] .lab-scroll { overflow: hidden }
+.lab[data-expanded=true] .lab-clip { inset: var(--wide-inset); z-index: 400 }
+.lab[data-expanded=true] :is(.lab-resize, .lab-tip) { visibility: hidden }
+@media (prefers-reduced-motion: no-preference) {
+  .lab-clip { transition: inset 240ms ease-out }
+}
 .lab-surface { position: absolute; top: 0; left: calc(50% - 50vw); width: 100vw; height: 100lvh }
 @media (min-width: 841px) {
   .lab[data-layout=side] .lab-surface { left: 0 }
@@ -247,7 +253,17 @@
 }
 .lab-console .help-cmd { justify-self: start; align-self: start }
 .lab-console .help-row > span { color: color-mix(in srgb, var(--ink) 80%, var(--bg)) }
-.lab-console button:is(.help-cmd, .term-meant, .lab-help):is(:hover, :focus-visible) {
+.term-hint {
+  border: none;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  color: var(--award);
+  text-align: left;
+}
+.term-completion { margin-right: 2ch }
+.lab-console button:is(.help-cmd, .term-meant, .term-hint, .lab-help):is(:hover, :focus-visible) {
   text-decoration: none;
   color: var(--bg);
   background: var(--ink);
@@ -311,7 +327,7 @@
 .lab-floating .help-tip { margin: 0; color: var(--muted) }
 .lab-floating .help-group:not(:first-child) > .help-row:first-child > * { padding-top: 0.5lh }
 .lab-floating .help-row > span { color: #c7cddd }
-.lab-floating .help-cmd { color: var(--ink) }
+.lab-floating .help-cmd { color: var(--award) }
 .lab-floating .lab-input::placeholder { opacity: 0.8 }
 .lab-zone .retro-win:has(.lab-floating) .retro-grow { background: var(--console); color: var(--muted) }
 @container (max-width: 440px) {
@@ -733,12 +749,17 @@
   cursor: pointer;
 }
 .word-action::after { content: ''; position: absolute; inset: -3px }
-.word-rain { --word-color: #82caff }
-.word-pink { --word-color: #ff88b7 }
-[data-theme=light] .word-rain { --word-color: #155cac }
-[data-theme=light] .word-pink { --word-color: #b81561 }
+.word-weather { --word-color: #82caff; min-width: 5ch }
+.lab-story { --pink: #ff88b7 }
+[data-theme=light] .word-weather { --word-color: #155cac }
+[data-theme=light] .lab-story { --pink: #b81561 }
+.lab-story .bio-acronym:is([data-term=CLI], [data-term=GUI]) {
+  --award: var(--pink);
+  color: var(--pink);
+  background: color-mix(in srgb, var(--pink) 16%, var(--bg));
+}
 .word-mode { --word-color: var(--ink); min-width: 5ch }
-.word-mode, .word-action:is(:hover, :focus-visible, [aria-pressed=true]) {
+.word-mode, .word-action:is(:hover, :focus-visible) {
   background: var(--word-color);
   color: var(--bg);
   box-shadow: 2px 0 var(--word-color), -2px 0 var(--word-color);
@@ -777,19 +798,4 @@
 @media (hover: none), (pointer: coarse) {
   .canvas-touch-hint { display: inline }
   .canvas-hover-hint { display: none }
-}
-.lab-restore-weather {
-  position: absolute;
-  bottom: 6px;
-  left: 6px;
-  border: 1px solid var(--ink);
-  background: var(--bg);
-  color: var(--ink);
-  padding: 5px 8px;
-  font: 12px/1.2 var(--font-mono);
-  cursor: pointer;
-}
-.lab-restore-weather:is(:hover, :focus-visible) { background: var(--ink); color: var(--bg) }
-@container (max-width: 222px) {
-  .lab-restore-weather { bottom: -30px }
 }

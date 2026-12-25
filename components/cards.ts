@@ -33,6 +33,11 @@ export const CARDS: Record<string, Card> = {
     points: ['An award-winning project from Stanford\u2019s CS 147 and CS 194H.', 'I did the UI design and the frontend.'],
     link: { href: '/project/dishcovery', label: 'Read more' },
   },
+  'drop-caps': {
+    title: 'Drop Cap Builder', accent: 'var(--award)',
+    text: 'Turn the first letter of each paragraph into a tiny interactive canvas. Save a picture or a webpage, or hide a message in the initials.',
+    link: { href: '/drop-caps', label: 'Open Drop Cap Builder' },
+  },
   sponge: {
     title: 'Sponge OS', accent: 'var(--award)', image: '/sponge/assets/sponge-os-social.png',
     text: 'A little Bikini Bottom for your desktop. Rustic app icons, folder designs and scenic wallpapers to download.',

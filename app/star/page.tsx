@@ -43,6 +43,7 @@ const PROJECT_ICON: Record<string, React.ReactNode> = {
   // a bowl with steam: Dishcovery
   dishcovery: <svg width="22" height="22" viewBox="0 0 22 22" {...PI}><path d="M3 11h16a8 8 0 0 1-16 0z" /><path d="M8 18.5h6" /><path d="M8 8c-1-1.4 1-2 0-3.6M11 8c-1-1.4 1-2 0-3.6M14 8c-1-1.4 1-2 0-3.6" /></svg>,
   // a sponge with holes: Sponge OS
+  'drop-caps': <svg width="22" height="22" viewBox="0 0 22 22" {...PI}><rect x="2" y="3" width="11" height="12" /><path d="M4 13l3.5-8 3.5 8M5 10h5M16 5h4M16 9h4M16 13h4M2 18h18" /></svg>,
   sponge: <svg width="22" height="22" viewBox="0 0 22 22" {...PI}><path d="M4 5h14v13H4z" /><circle cx="8" cy="9" r="1.2" /><circle cx="14" cy="8" r="0.9" /><circle cx="12" cy="13" r="1.4" /><circle cx="7.5" cy="14.5" r="0.8" /><circle cx="15.5" cy="15" r="0.9" /></svg>,
   // a kilim diamond motif: Kilim
   kilim: <svg width="22" height="22" viewBox="0 0 22 22" {...PI}><path d="M3 3h16v16H3z" /><path d="M11 5l5 6-5 6-5-6z" /><path d="M11 8.5l2 2.5-2 2.5-2-2.5z" /><path d="M3 3v-0M3 19" /></svg>,
@@ -141,6 +142,7 @@ const DESK_ICON: Record<string, React.ReactNode> = {
   // a recipe card with a bowl
   dishcovery: <svg viewBox="0 0 44 44" {...OB}><rect x="3" y="8" width="38" height="28" rx="1" className="ob" /><path d="M7 21h14a7 7 0 0 1-14 0z" /><path d="M11 17c-.8-1.2.8-1.8 0-3.2M14 17c-.8-1.2.8-1.8 0-3.2M17 17c-.8-1.2.8-1.8 0-3.2" /><path d="M25 15h12M25 20h12M25 25h12M25 30h8" /></svg>,
   // a screen with a sponge on its desktop
+  'drop-caps': <svg viewBox="0 0 44 44" {...OB}><rect x="5" y="3" width="34" height="38" className="ob" /><rect x="9" y="8" width="16" height="17" /><path d="M11 22h3m6 0h3m-11 0 5-12 5 12M14 18h6M28 9h7m-7 5h7m-7 5h7m-7 5h7M9 30h26M9 35h19" /></svg>,
   sponge: <svg viewBox="0 0 44 44" {...OB}><rect x="3" y="5" width="38" height="26" rx="1" className="ob" /><path d="M16 39h12M22 31v8" /><rect x="15" y="11" width="14" height="13" /><circle cx="19" cy="15" r="1.2" /><circle cx="25" cy="16" r="1" /><circle cx="22" cy="20" r="1.4" /></svg>,
   // a rug with fringe and a motif
   kilim: <svg viewBox="0 0 44 44" {...OB}><rect x="6" y="7" width="32" height="30" className="ob" /><path d="M22 11l8 11-8 11-8-11z" /><path d="M22 17l3.5 5-3.5 5-3.5-5z" /><path d="M9 3v4M14 3v4M19 3v4M24 3v4M29 3v4M34 3v4M9 37v4M14 37v4M19 37v4M24 37v4M29 37v4M34 37v4" /></svg>,
@@ -390,6 +392,7 @@ function ToCli() {
 
 // projects that open as themselves instead of a folder or description
 const DIRECT: Record<string, string> = {
+  'drop-caps': '/drop-caps',
   sponge: '/sponge/index.html?embed=1', kilim: '/kilim/index.html', bloom: 'https://stanfordhci.github.io/Bloom/',
   mydrift: 'https://catchingmydrift.com', learningetal: 'https://www.learningetal.com', dishcovery: '/project/dishcovery',
 }
@@ -470,7 +473,7 @@ export default function Star() {
     const folder = folderWindow((new URLSearchParams(location.search).get('open') ?? '').split('/'))
     if (innerWidth < 700) {
       // phones: the icons take the top, the field the rest
-      const top = Math.min(300, Math.round(innerHeight * 0.38))
+      const top = Math.max(270, Math.min(300, Math.round(innerHeight * 0.38)))
       const first: Win[] = [{ id: 'field', x: 8, y: top, w: innerWidth - 16, h: innerHeight - top - 64, z: 2 }]
       if (folder) first.push({ id: folder, x: 8, y: 8, w: innerWidth - 16, h: innerHeight - 16, z: 3 })
       setWins(first)
@@ -504,7 +507,7 @@ export default function Star() {
     setWins(ws => {
       if (ws.some(x => x.id === id)) return ws.map(x => x.id === id ? { ...x, z: zz } : x)
       const offset = (ws.length % 5) * 26
-      const position = id === 'term'
+      const position = id === 'term' || id === 'web:/drop-caps'
         ? { x: (innerWidth - w) / 2, y: (innerHeight - h) / 2 }
         : { x: Math.max(20, innerWidth / 2 - w / 2 - 120 + offset), y: 60 + offset }
       return [...ws, home.current[id] ? { ...home.current[id], z: zz } : { id, ...position, w, h, z: zz }]
@@ -535,7 +538,8 @@ export default function Star() {
   const openWeb = (url: string, title?: string) => {
     if (!framable(url)) { window.open(url, '_blank'); return }
     if (title) setWebTitles(t => ({ ...t, [url]: title }))
-    open('web:' + url, 820, Math.min(700, innerHeight - 60))
+    if (url === '/drop-caps') open('web:' + url, Math.min(1160, innerWidth - 32), Math.min(780, innerHeight - 60))
+    else open('web:' + url, 820, Math.min(700, innerHeight - 60))
   }
   const browse = (url: string) => (e: React.MouseEvent) => { e.preventDefault(); openWeb(url) }
   useEffect(() => {

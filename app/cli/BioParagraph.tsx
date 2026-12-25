@@ -64,7 +64,7 @@ export function DecodeLabel({ term, meaning }: { term: string; meaning: string }
   }
 
   return (
-    <span className="bio-acronym">
+    <span className="bio-acronym" data-term={term}>
       {term === 'GUI'
         ? <a {...events} href={ABOUT_LINKS.GUI} target="_blank" rel="noopener">{term}</a>
         : <button type="button" {...events}>{term}</button>}

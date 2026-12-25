@@ -77,6 +77,7 @@ const PROJECTS = [
 /* Tidbits: things I make for fun, mostly to be pretty. They sit under the
    projects as their own short list. */
 const TIDBITS = [
+  { name: 'Drop Cap Builder', kind: 'Web toy', year: '2026', href: '/drop-caps', sub: 'Turn the first letter of each paragraph into a tiny interactive canvas' },
   { name: 'Sponge OS', kind: 'Desktop kit', year: '2026', href: '/sponge/', sub: 'Icons, folders and wallpapers for your desktop' },
   { name: 'Kilim',     kind: 'Web toy',     year: '2026', href: '/kilim/', sub: 'Weave an Anatolian rug in your browser' },
 ]
@@ -1211,15 +1212,32 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
   // things people type that aren't commands: greetings, manners, vim panic
   const said = cmd.toLowerCase().replace(/[!?.,]+$/g, '')
   if (/^lmao+$/.test(said)) return "ik I'm pretty funny"
+  // Only make intentional suggestions runnable. Echoed input and file contents stay plain text.
+  const hint = (label: string, command = label) => api.run
+    ? <button type="button" className="term-hint" onClick={() => api.run?.(command)}>{label}</button>
+    : label
+  switch (said) {
+    case 'hi': case 'hello': case 'hey':
+      return <>{said}. type {hint('help')} for the tour, or {hint('ls')} to look around</>
+    case 'yo': return <>yo. type {hint('help')}</>
+    case 'what': case 'what is this': return <>defne.io, as a terminal. type {hint('help')}</>
+    case 'who are you': return <>defne. {hint('cat about-me', 'cat ~/about-me')} for the long version</>
+    case 'hire me': return <>you want to hire defne? try {hint('mail')}, or {hint('resume')}</>
+    case 'hire defne': return <>good idea. try {hint('mail')}</>
+    case 'q': case 'quit': return <>try {hint('exit')}</>
+    case 'how do i exit vim': return <>{hint(':q')}. but you were never in vim</>
+    case 'open sesame': return <>try {hint('ls -a', 'ls -a ~')}</>
+    case 'cls': return <>this is a mac. try {hint('clear')}</>
+    case 'dir': return <>this is a mac. try {hint('ls')}</>
+    case 'ipconfig': return <>this is a mac. try {hint('ifconfig')}</>
+    case 'apt-get': case 'apt': case 'yum': return <>this is a mac. try {hint('brew')}</>
+  }
   const SAID: Record<string, string> = {
-    hi: 'hi. type help for the tour, or ls to look around',
-    hello: 'hello. type help for the tour, or ls to look around',
-    hey: 'hey. type help for the tour, or ls to look around',
     wassup: 'not much. building interfaces. you?',
     sup: 'not much. building interfaces. you?',
-    yo: 'yo. type help',
     'whats up': 'not much. building interfaces. you?',
     "what's up": 'not much. building interfaces. you?',
+    cool: 'i appreciate it',
     thanks: 'anytime', 'thank you': 'anytime', ty: 'anytime',
     please: 'manners noted. still not a command',
     lol: 'ha', haha: 'ha',
@@ -1229,17 +1247,11 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
     coffee: 'BrewBird would be proud', 'make coffee': 'BrewBird would be proud', brew: 'BrewBird would be proud',
     shutdown: 'not on my watch', reboot: 'not on my watch', 'sudo shutdown': 'not on my watch',
     love: '<3', '<3': '<3',
-    'hire me': 'you want to hire defne? try mail, or resume', 'hire defne': 'good idea. try mail',
-    'who are you': 'defne. cat about-me for the long version', 'what is this': 'defne.io, as a terminal. type help', 'what': 'defne.io, as a terminal. type help',
     'i love you': '<3', 'hello world': 'hello, world',
     xyzzy: 'Nothing happens.', '42': 'that\u2019s the answer. what was the question?', 'meaning of life': '42', 'the meaning of life': '42',
     'make me a sandwich': 'what? make it yourself.', 'sudo make me a sandwich': 'okay.',
-    quit: 'try exit', q: 'try exit',
-    'exit vim': 'you were never in vim. you are free', 'how do i exit vim': ':q. but you were never in vim',
-    'open sesame': 'try ls -a',
+    'exit vim': 'you were never in vim. you are free',
     fuck: 'language.',
-    cls: 'this is a mac. try clear', dir: 'this is a mac. try ls', ipconfig: 'this is a mac. try ifconfig',
-    'apt-get': 'this is a mac. try brew', apt: 'this is a mac. try brew', yum: 'this is a mac. try brew',
   }
   if (Object.hasOwn(SAID, said)) return SAID[said]
   switch (name) {
@@ -1291,7 +1303,7 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
       const e = id && FOLDERS[id].find(x => x.file === file)
       if (e && id && e.kind === 'doc') return catDesc(id)
       const pc = findPic(dir, file)
-      if (pc) return 'cat: binary file. Try imgcat ' + arg
+      if (pc) return <>cat: binary file. Try {hint('imgcat ' + arg, 'imgcat ~/' + [...dir, file].join('/'))}</>
       if (e && e.href) return e.href
       return `cat: ${arg || '?'}: No such file or directory`
     }
@@ -1370,7 +1382,7 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
       const words = arg.toLowerCase().split(/\s+/)
       const s = words.map(w => SKY_WORDS[w]).find(Boolean)
       let p = words.map(w => TIME_WORDS[w]).find(Boolean)
-      if (!s && !p) return `weather: try weather --pick, or weather rain night`
+      if (!s && !p) return <>weather: try {hint('weather --pick')}, or {hint('weather rain night')}</>
       const cur = api.weather
       if (s === 'rain' && !p) {
         // Several hours share a rain palette, so filter by color.
@@ -1384,7 +1396,7 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
     case 'curl': case 'wget':
       if (arg.startsWith('wttr.in')) return wttr(api.weather)
       if (/^(https?:\/\/)?(www\.)?defne\.io/.test(arg)) return 'you\u2019re already here'
-      return arg ? `${name}: (6) Could not resolve host: ${arg}` : `${name}: try \u2018curl wttr.in\u2019`
+      return arg ? `${name}: (6) Could not resolve host: ${arg}` : <>{name}: try ‘{hint('curl wttr.in')}’</>
     case 'mail': case 'email': api.openContact(); return ''
     case 'whoami': return 'defne'
     case 'pwd': return `/Users/defne/${HOME_DIR}${cwd.length ? '/' + cwd.join('/') : ''}`
@@ -1398,8 +1410,8 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
       'Login: defne                    Name: Defne Gen\u00e7',
       'Directory: /Users/defne         Shell: /bin/zsh',
       `On since ${new Date().toString().slice(0, 16)}on ttys001`,
-      'Plan:', 'cat about-me',
-    ].join('\n')}</pre>
+      'Plan:', '',
+    ].join('\n')}{hint('cat about-me', 'cat ~/about-me')}</pre>
     case 'who': return 'defne    ttys001    ' + new Date().toString().slice(4, 21)
     case 'fortune': {
       const lines = ['my software goes hard', 'third time\u2019s the charm', 'the chat interface is to LLMs what the CLI was to personal computers', 'we need to make the leap to find AI\u2019s GUI', 'I\u2019m all and none of those things']
@@ -1472,13 +1484,14 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
       if (args[0] === 'branch') return '* main'
       if (args[0] === 'blame') return 'every line: defne'
       if (args[0] === 'clone') return 'it\u2019s public: git clone https://github.com/defnegenc/portfolio-v2'
-      return 'usage: git log | git status'
+      return <>usage: {hint('git log')} | {hint('git status')}</>
     case 'ps': case 'top': return <pre className="term-pre">{['  PID  %CPU  COMMAND', '  101  38.0  cs-phd', '  202  21.5  learning-et-al', '  303  19.0  catching-my-drift', '  404  12.5  bloom', '  505   9.0  thinking-about-interfaces'].join('\n')}</pre>
     case 'neofetch': case 'fastfetch': return <pre className="term-pre">{[
       'defne@defne.io', '--------------',
       'OS: Istanbul → Stanford → New York → San Francisco', 'Host: CS PhD at Stanford',
       'Kernel: HCI, Stanford (B.S., M.S., Ph.D. in progress)', 'Uptime: since 2002',
-      'Shell: zsh, and a GUI at open .', 'Packages: 4 projects, 2 tidbits',
+      'Shell: zsh, and a GUI at ',
+    ].join('\n')}{hint('open .')}{['', `Packages: ${DIRS.length} projects, ${TIDS.length} tidbits`,
       'Theme: bone and ink', 'Awards: CHI 2026 Best Paper',
     ].join('\n')}</pre>
     case 'rm': case 'rmdir': case 'mkdir': case 'touch': case 'mv': case 'cp': case 'chmod': case 'chown':
@@ -1500,14 +1513,14 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
     case 'bash': case 'zsh': case 'sh': return 'you\u2019re already in zsh'
     case 'fish': return 'the fish stay in Bikini Bottom'
     case 'python': case 'python3': case 'node': case 'irb': case 'ghci':
-      return `${name}: this terminal only runs the portfolio. try ls`
+      return <>{name}: this terminal only runs the portfolio. try {hint('ls')}</>
     case 'npm': case 'pnpm': case 'yarn': case 'bun':
       return args[0] ? 'up to date, audited 1 package in 412ms\n\nfound 0 vulnerabilities' : `usage: ${name} install`
     case 'pip': case 'pip3': return args[1] ? `Requirement already satisfied: ${args[1]}` : `usage: ${name} install package`
     case 'brew': return args[1] ? `Warning: ${args[1]} is already installed and up-to-date.` : 'usage: brew install formula'
     case 'vim': case 'vi': case 'nano': case 'emacs': case 'code': {
       // opens the file the way vim draws it: the text, empty lines as ~, a status line
-      if (!arg) return `${name}: this portfolio is read-only. Try ${name} .secret`
+      if (!arg) return <>{name}: this portfolio is read-only. Try {hint(`${name} .secret`, `${name} ~/.secret`)}</>
       const body = runCommandRaw(`cat ${arg}`, api, cwd, cd)
       if (typeof body === 'string' && /^cat: |^usage/.test(body)) return body.replace(/^cat/, name)
       const text = typeof body === 'string' ? body : ''
@@ -1657,7 +1670,14 @@ function Shell({ api, runRef, standalone = false, boot }: { api: ShellApi; runRe
           if (r.options) {
             start()
             if (!windowed) api.guide?.open()
-            const out = r.options.join('  ')
+            // Tab choices may still need arguments. Insert them at the prompt for editing.
+            const prefix = text.slice(0, text.lastIndexOf(' ') + 1)
+            const out = r.options.map(option => (
+              <button key={option} type="button" className="term-hint term-completion" onClick={() => {
+                setText(prefix + option + (option.endsWith('/') ? '' : ' '))
+                input.current?.focus()
+              }}>{option}</button>
+            ))
             api.setLog(l => [...(l ?? []), { at: prompt, cmd: text, out }])
           }
         }
@@ -1871,27 +1891,11 @@ export default function Home() {
   // The ⓘ control can pin a cell of the matrix; otherwise the live reading wins,
   // and the hand picker is the fallback when ambient mode is off.
   const [wx, setWx] = useState<(NonNullable<Override> & { shower?: boolean }) | null>(null)
-  const beforeRain = useRef<Override>(null)
-  const [pink, setPink] = useState(false)
-  const [originalTheme, setOriginalTheme] = useState<typeof theme | null>(null)
-  function restoreWeather() {
-    setWx(null)
-    setPink(false)
-    setTheme(daylight === undefined ? originalTheme ?? theme : daylight ? 'light' : 'dark')
-    setOriginalTheme(null)
-  }
-  function toggleWordTheme() {
-    const next = theme === 'light' ? 'dark' : 'light'
-    setOriginalTheme(previous => previous === next ? null : previous ?? theme)
-    setTheme(next)
-  }
-  const toggleRain = () => {
-    if (wx?.shower) {
-      setWx(beforeRain.current)
-    } else {
-      beforeRain.current = wx
-      setWx({ p: periodOf(), s: 'rain', shower: true })
-    }
+  const [wordColor, setWordColor] = useState<string>()
+  function setWordSky(s: Sky) {
+    // Keep rain as falling marks and snow as falling tiles, even after midnight.
+    const p = s === 'rain' || s === 'snow' ? 'dusk' : periodOf()
+    setWx({ p, s, shower: s === 'rain' || s === 'snow' })
   }
   const [wxOpen, setWxOpen] = useState(false)
   const [full, setFull] = useState(false)
@@ -2167,7 +2171,7 @@ export default function Home() {
     // the résumé opens in a window, like any other file
     openResume: () => openLink('/defne-genc-resume.pdf', 'résumé'),
     openLink,
-    setWeather: v => { setPink(false); setWx(v); sendToDesk('terminal-weather', v) },
+    setWeather: v => { setWordColor(undefined); setWx(v); sendToDesk('terminal-weather', v) },
     log: termLog, setLog: setTermLog,
   }
   /* Clicking a project opens its window. In terminal mode it types the
@@ -2243,19 +2247,19 @@ export default function Home() {
     ?? (waited ? LOOKS[periodOf()].clear : null)
 
   function shuffle() {
-    setPink(false)
+    setWordColor(undefined)
     const choices = ALL_PERIODS.flatMap(p => SKIES.map(s => ({ p, s })))
       .filter(({ p, s }) => LOOKS[p][s].color !== look?.color)
     setWx(choices[Math.floor(Math.random() * choices.length)])
     setTheme(theme === 'light' ? 'dark' : 'light')
   }
 
-  const color = pink ? '#FF79B0' : look?.color ?? null
+  const color = wordColor ?? look?.color ?? null
   const render = look?.render ?? 'tiles'
   const motion = look?.motion ?? 'breathe'
   const hover  = look?.hover  ?? 'rainbow'
   // snow paints in theme ink but still wants a colour for the UI accent
-  const award = pink ? color : look?.accent ?? color
+  const award = wordColor ?? look?.accent ?? color
 
   // Scrolling over the canvas opens the windows: walls thin out, text recedes,
   // and the animation grows into the whole frame. Scrolling back closes them.
@@ -2587,7 +2591,7 @@ export default function Home() {
 
         /* anything you can click shows the old black arrow */
         .root-frame a, .root-frame button, .shell-line, .retro-title { cursor: ${ARROW_CURSOR} !important; }
-        .shell-line { cursor: ${ARROW_CURSOR} !important; }
+        .root-frame :is(a, button) * { cursor: inherit; }
 
         /* the shell: last output, then a live prompt with a blinking block */
         .col-gap { display: flex; flex-direction: column; gap: 1.6rem; }
@@ -2916,12 +2920,12 @@ export default function Home() {
           <LayoutLab key={lab} layout={lab} change={changeLayout} projects={PROJECTS} tidbits={TIDBITS}
             openItem={item => openLink(browserPath(item.href), item.name)}
             openTerminal={restoreTerminal} minimized={minimized} region={labRegion}
-            controls={{ light: isLight, pink, rain: !!wx?.shower, toggleRain, togglePink: () => setPink(value => !value),
-              toggleTheme: toggleWordTheme, restoreWeather, changed: !!wx || pink || !!originalTheme }}
+            controls={{ light: isLight, setSky: setWordSky, setColor: setWordColor,
+              toggleTheme: () => setTheme(isLight ? 'dark' : 'light') }}
             field={<AsciiCanvas rain={wx?.shower} region={labRegion} breathe={motion === 'breathe'} motion={motion} render={render} hover={hover}
               lightMode={isLight} chars="▓▒░" color={color ?? undefined} message={`Defne Genç. ${BIO}`} rest={0.18} />}
             reading={sky} shuffle={shuffle} busy={wxOpen || contactOpen || winsRef.current.length > 0}
-            weather={{ term: true, theme, setTheme, override: wx, setOverride: v => { setPink(false); setWx(v) }, live, place: sky?.place,
+            weather={{ term: true, theme, setTheme, override: wx, setOverride: v => { setWordColor(undefined); setWx(v) }, live, place: sky?.place,
               open: wxOpen, setOpen: setWxOpen }}
             terminal={<Shell key={shellId} api={shellApi} standalone />} />
         ) : <>
@@ -3023,7 +3027,9 @@ export default function Home() {
             return (
               <RetroWindow key={w.id} title={lab && href.startsWith('/') ? title : `${title} · ${hostOf(href)}`} accent="var(--award)" flush action={newTab}
                 n={w.n} z={w.z} onClose={() => closeWin(w.id)} onFocus={() => focusWin(w.id)}
-                initSize={{ w: Math.min(980, window.innerWidth - 32), h: Math.min(640, Math.round(window.innerHeight * 0.72)) }}>
+                initSize={href === '/drop-caps'
+                  ? { w: Math.min(1160, window.innerWidth - 32), h: Math.min(780, window.innerHeight - 42) }
+                  : { w: Math.min(980, window.innerWidth - 32), h: Math.min(640, Math.round(window.innerHeight * 0.72)) }}>
                 <iframe className="retro-frame" src={embedOf(href)} title={title} />
               </RetroWindow>
             )
