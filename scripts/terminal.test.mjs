@@ -36,6 +36,8 @@ for (const mode of ['cli', 'gui']) {
       if (expected) assert.match(await latest.locator('.term-out').innerText(), expected, cmd)
     }
 
+    await run('hi', /^heyyyy$/)
+    await run('Hi!', /^heyyyy$/)
     await run('hello', /type help for the tour, or ls to look around/)
     const greeting = latest.locator('.term-hint')
     assert.deepEqual(await greeting.allTextContents(), ['help', 'ls'])
@@ -100,7 +102,7 @@ for (const mode of ['cli', 'gui']) {
     for (const [cmd, expected] of [
       ['ls projects | wc -l', /4/], ['ls -a', /\.secret/], ['ls -R', /description.txt/],
       ['tree -L 3', /drift-welcome.png/], ['cat about-me | grep Istanbul', /Istanbul/],
-      ['cat about-me', /human flourishing/], ['git log', /messy word dumps/],
+      ['cat about-me', /I grew up in Istanbul, Turkey\.$/], ['git log', /messy word dumps/],
       ['git status', /working tree clean/], ['neofetch', /Stanford[\s\S]*4 projects, 3 tidbits/],
       ['weather rain night', /make it rain/], ['weather', /night/],
       ['curl wttr.in', /night/], ['weather --reset', /back to your weather/],
@@ -113,7 +115,8 @@ for (const mode of ['cli', 'gui']) {
       ['cowsay hi', /hi/], ['lolcat hi', /hi/], ['say hi'], ['history', /cowsay hi/],
     ]) await run(cmd, expected)
 
-    const accent = () => root.locator('.lab-floating').evaluate(el => el.style.getPropertyValue('--terminal-accent'))
+    const accent = () => root.locator(desktop ? '.lab-floating' : '.root-frame')
+      .evaluate((el, key) => el.style.getPropertyValue(key), desktop ? '--terminal-accent' : '--award')
     await run('weather rain day', /make it rain/)
     let previous = await accent()
     for (let i = 0; i < 6; i++) {
@@ -151,7 +154,41 @@ for (const mode of ['cli', 'gui']) {
       await page.getByRole('button', { name: 'Close Catching My Drift' }).click()
     }
     await run('exit')
-    await page.locator(desktop ? '.desk-terminal' : '.lab-floating').waitFor({ state: 'detached' })
+    await page.locator(desktop ? '.desk-terminal' : '.lab-results').waitFor({ state: 'detached' })
     assert.deepEqual(errors, [])
   })
 }
+
+test('compact CLI keeps command history inside the project column', async t => {
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 1360, height: 850 } })
+  page.setDefaultTimeout(10000)
+  await page.addInitScript(() => {
+    sessionStorage.setItem('lab-tip-gui-closed', 'seen')
+    sessionStorage.setItem('lab-tip-weather', 'seen')
+  })
+  await page.route('https://**', route => route.abort())
+  await page.goto(new URL('/cli', base).href)
+  const input = page.locator('.lab-input')
+  const history = page.locator('.lab-history')
+  const prompt = page.getByRole('region', { name: 'Command line' })
+  const bio = page.locator('.lab-intro')
+  await input.waitFor()
+  await page.evaluate(() => document.fonts.ready)
+  const before = [await bio.boundingBox(), await prompt.boundingBox()]
+  await input.fill('help')
+  await input.press('Enter')
+  await history.locator('.help-cmd').first().waitFor()
+  assert.equal(await page.locator('.lab-floating').count(), 0)
+  assert.ok(await history.evaluate(el => el.scrollTop > 0 && el.scrollHeight > el.clientHeight))
+  await history.evaluate(el => { el.scrollTop = el.scrollHeight })
+  assert.deepEqual([await bio.boundingBox(), await prompt.boundingBox()], before)
+  await input.fill('pwd')
+  await input.press('Control+c')
+  await history.locator('.term-log').waitFor({ state: 'detached' })
+  assert.equal(await input.inputValue(), 'pwd')
+  await page.locator('.lab-return').click()
+  await input.press('Enter')
+  assert.match(await history.locator('.term-entry').last().innerText(), /Defne-Portfolio/)
+})

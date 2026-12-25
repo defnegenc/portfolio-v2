@@ -14,7 +14,7 @@ import { PanelA, PanelTerm, Trigger, SHARED_CSS, TRIGGER_CSS, useIsLight } from 
 export type Override = { p: Period; s: Sky } | null
 
 export default function WeatherControl({
-  override, setOverride, live, place, open, setOpen, theme, setTheme, shuffle, term = false,
+  override, setOverride, live, place, open, setOpen, theme, setTheme, shuffle, term = false, showStory = true,
 }: {
   override: Override
   setOverride: (v: Override) => void
@@ -29,6 +29,7 @@ export default function WeatherControl({
   setTheme?: (t: 'light' | 'dark') => void
   /** the terminal dress: the panel opens as shell output */
   term?: boolean
+  showStory?: boolean
   shuffle?: () => void
 }) {
   const box = useRef<HTMLDivElement>(null)
@@ -81,7 +82,7 @@ export default function WeatherControl({
       {!term && <span className="wx-tip" role="tooltip">What is this?</span>}
 
       {open && (term
-        ? <PanelTerm shuffle={shuffle} override={override} setOverride={setOverride} live={live} place={place} light={light} theme={theme} setTheme={setTheme} onClose={() => setOpen(false)} />
+        ? <PanelTerm showStory={showStory} shuffle={shuffle} override={override} setOverride={setOverride} live={live} place={place} light={light} theme={theme} setTheme={setTheme} onClose={() => setOpen(false)} />
         : <PanelA override={override} setOverride={setOverride} live={live} place={place} light={light} theme={theme} setTheme={setTheme} onClose={() => setOpen(false)} />)}
     </div>
   )

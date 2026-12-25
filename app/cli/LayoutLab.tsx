@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react'
-import { ABOUT_PARAS, CLI_BODY, cliHeadline } from '@/components/aboutContent'
+import { ABOUT_PARAS, CLI_BIO, cliHeadline } from '@/components/aboutContent'
 import { dirName } from '@/components/fs'
 import BioParagraph, { DecodeLabel } from './BioParagraph'
 import { LabOptions, readMascot } from './LabOptions'
@@ -7,7 +7,7 @@ import { GuiPeek, GuiTip, WeatherTip, useLabTips, type Face } from './LabTips'
 import WeatherControl from '@/components/WeatherControl'
 import { Trigger } from '@/components/WeatherVariants'
 import type { WeatherReading } from '@/components/WeatherLine'
-import TypeSample, { treatments, type Treatment, type WordControls } from './TypeSample'
+import TypeSample, { openings, typography, treatments, type Treatment, type WordControls } from './TypeSample'
 import './lab.css'
 
 const bios = { ...treatments, hci: 'HCI', headline: 'Headline', phd: 'CS PhD', inline: 'Inline', window: 'Window' }
@@ -44,14 +44,15 @@ function TerminalButton({ minimized, onClick }: { minimized: boolean; onClick: (
   )
 }
 
-export default function LayoutLab({ layout, change, field, terminal, controls, weather, reading, shuffle, busy, projects, tidbits, openItem, openTerminal, minimized, region }: {
+export default function LayoutLab({ layout, change, field, terminal, scrollback, controls, weather, reading, shuffle, busy, projects, tidbits, openItem, openTerminal, minimized, region }: {
   layout: LabLayout
   change: (key: LabLayout) => void
   minimized: boolean
   region: React.MutableRefObject<{ x: number; y: number; w: number; h: number } | null>
   field: ReactNode
   terminal: ReactNode
-  controls: WordControls
+  scrollback?: ReactNode
+  controls: Omit<WordControls, 'play' | 'weatherOpen'>
   weather: ComponentProps<typeof WeatherControl>
   reading: WeatherReading | null
   shuffle: () => void
@@ -63,7 +64,8 @@ export default function LayoutLab({ layout, change, field, terminal, controls, w
 }) {
   const [compare, setCompare] = useState<string | null>(null)
   const comparing = compare !== null
-  const [bioStyle, setBioStyle] = useState<BioStyle>('words')
+  const comparingIntro = compare === 'type' || compare === 'intro'
+  const [bioStyle, setBioStyle] = useState<BioStyle>('original')
   const [face, setFace] = useState<Face>('happy')
   const [mascot, setMascot] = useState<ReturnType<typeof readMascot>>('classic')
   useLayoutEffect(() => {
@@ -71,6 +73,7 @@ export default function LayoutLab({ layout, change, field, terminal, controls, w
     setCompare(params.get('compare'))
     const bio = params.get('bio')
     if (bio && Object.hasOwn(bios, bio)) setBioStyle(bio as BioStyle)
+    else if (params.get('compare') === 'type') setBioStyle('words')
     else if (params.get('compare') === 'about') setBioStyle('hci')
     if (params.get('face') === 'smile') setFace('smile')
     setMascot(readMascot())
@@ -108,56 +111,104 @@ export default function LayoutLab({ layout, change, field, terminal, controls, w
   const centeredField = layout !== 'side'
   const [panel, setPanel] = useState<'about' | 'projects' | 'tidbits' | null>('about')
   const clip = useRef<HTMLDivElement>(null)
-  // Expand the crop over the existing field. Only a wheel over the canvas
-  // should take this gesture away from the document or the command history.
-  useEffect(() => {
+  const exitCanvas = useRef<() => void>(() => {})
+  // Follow the wheel over the field only. Move the mask, never scale the pixels.
+  useLayoutEffect(() => {
     const frame = clip.current!
     const scroller = scroll.current!
-    const collapse = () => setExpanded(false)
+    const desktop = matchMedia('(min-width: 861px) and (hover: hover)')
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+    let gaps: number[] | null = null
+    let progress = 0, target = 0, last = 0
+    let raf = 0, settle = 0
+
+    const reset = () => {
+      cancelAnimationFrame(raf)
+      clearTimeout(settle)
+      raf = last = progress = target = 0
+      if (!gaps) return
+      gaps = null
+      frame.style.removeProperty('inset')
+      frame.style.removeProperty('clip-path')
+      scroller.style.removeProperty('--copy-opacity')
+      setExpanded(false)
+    }
+    const draw = (now: number) => {
+      raf = 0
+      if (!gaps) return
+      const dt = last ? Math.min(50, now - last) : 16
+      last = now
+      progress += (target - progress) * (1 - Math.exp(-dt / 75))
+      if (reduced.matches || Math.abs(target - progress) < 0.001) progress = target
+      if (progress === 0) { reset(); return }
+      frame.style.clipPath = 'inset(' + gaps.map(n => n * (1 - progress) + 'px').join(' ') + ')'
+      scroller.style.setProperty('--copy-opacity', String(Math.max(0, 1 - progress * 3)))
+      if (progress !== target) raf = requestAnimationFrame(draw)
+      else last = 0
+    }
+    const moveTo = (value: number) => {
+      clearTimeout(settle)
+      target = Math.max(0, Math.min(1, value))
+      if (!raf && target !== progress) raf = requestAnimationFrame(draw)
+    }
+    const collapse = () => moveTo(0)
+    exitCanvas.current = collapse
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape' || event.key === 'Tab') collapse()
     }
     const wheel = (event: WheelEvent) => {
       if (event.ctrlKey || event.metaKey || !event.deltaY || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return
-      if (expanded) {
-        event.preventDefault()
-        if (event.deltaY < 0) collapse()
-        return
+      if (!gaps) {
+        if (busy || menuOpen || event.deltaY < 0 || !frame.contains(event.target as Node) || !desktop.matches) return
+        const box = frame.getBoundingClientRect()
+        const area = scroller.getBoundingClientRect()
+        const offsets = [box.top - area.top, area.right - box.right, area.bottom - box.bottom, box.left - area.left]
+        gaps = offsets.map(n => Math.max(0, n))
+        frame.style.clipPath = 'inset(' + gaps.map(n => n + 'px').join(' ') + ')'
+        frame.style.inset = offsets.map(n => -n + 'px').join(' ')
+        setExpanded(true)
       }
-      if (busy || menuOpen || event.deltaY < 0 || !frame.contains(event.target as Node)
-        || !matchMedia('(min-width: 861px) and (hover: hover)').matches) return
       event.preventDefault()
-      const box = frame.parentElement!.getBoundingClientRect()
-      const area = scroller.getBoundingClientRect()
-      frame.style.setProperty('--wide-inset', [
-        area.top - box.top, box.right - area.right, box.bottom - area.bottom, area.left - box.left,
-      ].map(n => n + 'px').join(' '))
-      setExpanded(true)
+      const unit = event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? 900 : event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 32 : 1
+      moveTo(reduced.matches ? (event.deltaY > 0 ? 1 : 0) : target + event.deltaY * unit / 900)
+      // Once the gesture ends, avoid leaving half a paragraph under the canvas.
+      if (target > 0 && target < 1) settle = window.setTimeout(() => moveTo(Math.round(target)), 180)
     }
     scroller.addEventListener('wheel', wheel, { passive: false })
-    window.addEventListener('resize', collapse)
+    window.addEventListener('resize', reset)
     window.addEventListener('keydown', onKey)
     return () => {
+      reset()
       scroller.removeEventListener('wheel', wheel)
-      window.removeEventListener('resize', collapse)
+      window.removeEventListener('resize', reset)
       window.removeEventListener('keydown', onKey)
     }
-  }, [busy, menuOpen, expanded])
-  useEffect(() => { if (busy) setExpanded(false) }, [busy])
-  // Dragging only moves the edges of the opening over a viewport-sized grid.
+  }, [busy, menuOpen])
+
+  // Keep the pixel grid aligned to the viewport while the corner is dragged.
   useLayoutEffect(() => {
     const frame = clip.current!
-    const surface = frame.firstElementChild!
-    const measure = () => {
+    const surface = frame.firstElementChild as HTMLElement
+    const scroller = scroll.current!
+    const update = () => {
       const box = frame.getBoundingClientRect()
-      const canvas = surface.getBoundingClientRect()
-      region.current = { x: box.left - canvas.left, y: box.top - canvas.top, w: box.width, h: box.height }
+      const area = scroller.getBoundingClientRect()
+      const x = Math.max(0, box.left - area.left)
+      const y = Math.max(0, box.top - area.top)
+      surface.style.left = -x + 'px'
+      surface.style.top = -y + 'px'
+      region.current = { x, y, w: box.width, h: box.height }
     }
-    measure()
-    const observer = new ResizeObserver(measure)
+    update()
+    const observer = new ResizeObserver(update)
     observer.observe(frame)
-    observer.observe(surface)
-    return () => observer.disconnect()
+    observer.observe(scroller)
+    observer.observe(frame.closest('.lab-sheet')!)
+    scroller.addEventListener('scroll', update)
+    return () => {
+      observer.disconnect()
+      scroller.removeEventListener('scroll', update)
+    }
   }, [region])
   const header = useRef<HTMLElement>(null)
   const [size, setSize] = useState<{ width: number; height: number }>()
@@ -165,7 +216,7 @@ export default function LayoutLab({ layout, change, field, terminal, controls, w
   const drag = useRef({ x: 0, y: 0, width: 0, height: 0, scale: 1 })
   // Anchor the sheet while resizing so vertical centering doesn't move the grip.
   const resize = (width: number, height: number) => setSize({
-    width: Math.min(window.innerWidth - 40, Math.max(centeredField ? 360 : 180, width)),
+    width: Math.min(window.innerWidth - (window.innerWidth > 840 ? 64 : 40), Math.max(centeredField ? 360 : 180, width)),
     height: Math.max(100, Math.min(window.innerHeight, height)),
   })
   const terminalButton = <TerminalButton minimized={minimized} onClick={openTerminal} />
@@ -189,7 +240,21 @@ export default function LayoutLab({ layout, change, field, terminal, controls, w
         </button>)}
     </div>
   )
+  const toggleWeather = () => {
+    if (expanded) { exitCanvas.current(); return }
+    markWeatherSeen()
+    weather.setOpen(!weather.open)
+  }
+  // The inline play button can still be visible after the header scrolls away.
+  useLayoutEffect(() => {
+    if (!weather.open) return
+    const popup = scroll.current?.querySelector<HTMLElement>('.wv-term')
+    if (!popup) return
+    const top = popup.getBoundingClientRect().top
+    if (top < 12) popup.style.translate = `0 ${12 - top}px`
+  }, [weather.open])
   const typeSample = Object.hasOwn(treatments, bioStyle)
+  const weatherInBio = Object.hasOwn(openings, bioStyle)
   const [school, degree, fieldOfStudy] = cliHeadline(bioStyle === 'phd')
   const bio = (
     <div className={solo ? 'lab-about' : 'lab-intro'} data-bio={bioStyle}>
@@ -197,10 +262,10 @@ export default function LayoutLab({ layout, change, field, terminal, controls, w
         ? <h2 className="window-bar"><span className="window-caption">about-me.txt</span></h2>
         : !solo && <h2><CommandPrefix />cat about-me</h2>}
       <div className="lab-story">
-        {typeSample ? <TypeSample treatment={bioStyle as Treatment} controls={controls} /> : <>
+        {typeSample ? <TypeSample treatment={bioStyle as Treatment} controls={{ ...controls, play: toggleWeather, weatherOpen: weather.open }} /> : <>
           {bioStyle !== 'hci' && <p className="lab-headline"><span className="bio-focus">{school}</span>{degree}<span className="bio-focus">{fieldOfStudy}</span></p>}
           <BioParagraph text={ABOUT_PARAS[1].replace(/^HCI\b/, 'Human-Computer Interaction')} />
-          <BioParagraph text={CLI_BODY[2]} />
+          <BioParagraph text={CLI_BIO.istanbul} />
         </>}
       </div>
     </div>
@@ -213,17 +278,12 @@ export default function LayoutLab({ layout, change, field, terminal, controls, w
     </div>
   )
 
-  const toggleWeather = () => {
-    if (expanded) { setExpanded(false); return }
-    markWeatherSeen()
-    weather.setOpen(!weather.open)
-  }
   const weatherButton = (
     <div className="lab-weather" onClickCapture={e => {
       if ((e.target as Element).closest('.wx-trig')) markWeatherSeen()
     }}>
-      <WeatherControl {...weather} shuffle={shuffle} />
-      {tip === 'weather' && <WeatherTip reading={reading} dismiss={dismiss} />}
+      <WeatherControl {...weather} shuffle={shuffle} showStory={!weatherInBio} />
+      {tip === 'weather' && <WeatherTip reading={reading} dismiss={dismiss} showStory={!weatherInBio} />}
     </div>
   )
 
@@ -307,22 +367,26 @@ export default function LayoutLab({ layout, change, field, terminal, controls, w
             {solo ? <>{launch}{drawer}{terminal}</> : <div className="lab-copy">
               {bio}
               <div className="lab-work">
-                {work('Projects', projects)}
-                {work('Tidbits', tidbits)}
+                <div className="lab-history">
+                  {work('Projects', projects)}
+                  {work('Tidbits', tidbits)}
+                  {scrollback}
+                </div>
                 <section className="lab-console" aria-label="Command line">{terminal}</section>
               </div>
             </div>}
           </main>
         </div>
       </div>
-      {compare === 'type' && <nav className="type-picker" aria-label="Compare bio typography">
+      {comparingIntro && <nav className="type-picker" aria-label="Compare introductions">
         <div role="group" aria-label="Opening style">
-          {Object.entries(treatments).map(([key, name]) => (
+          {Object.entries(compare === 'intro' ? openings : typography).map(([key, name]) => (
             <button key={key} aria-pressed={bioStyle === key} onClick={() => {
               const url = new URL(window.location.href)
               url.searchParams.set('bio', key)
               window.history.replaceState(null, '', url)
               setBioStyle(key as BioStyle)
+              scroll.current?.scrollTo(0, 0)
               setPanel('about')
             }}>{name}</button>
           ))}
@@ -345,7 +409,7 @@ export default function LayoutLab({ layout, change, field, terminal, controls, w
           </div>
         </div>
       </div>}
-      {comparing && compare !== 'type' && compare !== 'about' && <LabOptions mascot={mascot} face={face} pick={(choice, expression) => {
+      {comparing && !comparingIntro && compare !== 'about' && <LabOptions mascot={mascot} face={face} pick={(choice, expression) => {
         const url = new URL(window.location.href)
         url.searchParams.set('mascot', choice)
         url.searchParams.set('face', expression)
@@ -355,7 +419,7 @@ export default function LayoutLab({ layout, change, field, terminal, controls, w
         scroll.current?.scrollTo(0, 0)
         previewGui()
       }} />}
-      {comparing && compare !== 'type' && <nav className="lab-picker" aria-label="Compare layouts">
+      {comparing && !comparingIntro && <nav className="lab-picker" aria-label="Compare layouts">
         <select aria-label="Layout" value={layout} onChange={e => change(e.target.value as LabLayout)}>
           {Object.entries(layouts).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>

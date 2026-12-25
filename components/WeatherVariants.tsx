@@ -8,7 +8,7 @@
 
 import WindowClose from '@/components/WindowClose'
 import { useContext, useEffect, useRef, useState, type CSSProperties } from 'react'
-import { LOOKS, type Period, type Sky } from '@/components/ambient'
+import { LOOKS, weatherColor, type Period, type Sky } from '@/components/ambient'
 import { HOUR_ICON, ShuffleIcon, SKY_ICON, IconStyleCtx, CLASSIC_ICON } from '@/components/weatherIcons'
 import type { Override } from '@/components/WeatherControl'
 
@@ -51,8 +51,9 @@ function hslToRgb(h: number, s: number, l: number): [number, number, number] {
   return [f(0), f(8), f(4)]
 }
 function tintOf(color: string | null, light: boolean): [number, number, number] {
-  if (!color) return light ? [26, 25, 24] : [232, 230, 224]
-  const raw = hexToRgb(color)
+  const tint = weatherColor(color, light)
+  if (!tint) return light ? [26, 25, 24] : [232, 230, 224]
+  const raw = hexToRgb(tint)
   if (!light) return raw
   const [h, s, l] = rgbToHsl(...raw)
   return hslToRgb(h, Math.min(1, s * 1.5), Math.max(0.42, Math.min(l, 0.56)))
@@ -387,7 +388,7 @@ export function PanelA({ override, setOverride, live, place, light, theme, setTh
 /* The CLI side's weather panel: the same story and grid, as output in a
    shell box (the same box long shell output opens in), so the little fields
    still play. Each part is the command that printed it. */
-export function PanelTerm({ shuffle, override, setOverride, live, place, light, setTheme, onClose }: PanelProps) {
+export function PanelTerm({ showStory = true, shuffle, override, setOverride, live, place, light, setTheme, onClose }: PanelProps & { showStory?: boolean }) {
   const cur: Cell | null = override ?? live
   const [hover, setHover] = useState<Cell | null>(null)
   const ModeIcon = light ? HOUR_ICON.night : HOUR_ICON.day
@@ -418,6 +419,7 @@ export function PanelTerm({ shuffle, override, setOverride, live, place, light, 
         .wv-term .wx-intro { font-family: var(--font-mono); font-size: 0.85rem; line-height: 1.5; }
         .wv-term .wx-intro + .wx-intro { margin-top: 0.5rem !important; }
         .wv-term .wa-grid { margin-top: 0.8rem; gap: 4px; }
+        .wv-term .wa-grid:first-child { margin-top: 0; }
         .wv-term .wa-row { font-size: 0.86rem; text-transform: lowercase; }
         .wt-tools {
           position: absolute; right: 6px; display: flex; align-items: center; gap: 6px;
@@ -458,7 +460,7 @@ export function PanelTerm({ shuffle, override, setOverride, live, place, light, 
         </div>}
       </div>
       <div className="wt-body">
-      <Story place={place} />
+      {showStory && <Story place={place} />}
       <div className="wa-grid" onMouseLeave={() => setHover(null)}>
         <span />
         {SKIES.map(s => {

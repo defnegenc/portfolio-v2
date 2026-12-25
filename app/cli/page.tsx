@@ -10,7 +10,7 @@ import AsciiCanvas from '@/components/AsciiCanvas'
 import ThemeToggle from '@/components/ThemeToggle'
 import NavMenu from '@/components/NavMenu'
 import { useTheme } from '@/components/useTheme'
-import { useAmbient, LOOKS, periodOf, type Period, type Sky } from '@/components/ambient'
+import { useAmbient, LOOKS, periodOf, weatherColor, type Period, type Sky } from '@/components/ambient'
 import WeatherLine, { type WeatherReading } from '@/components/WeatherLine'
 import WeatherControl, { type Override } from '@/components/WeatherControl'
 import { ALL_PERIODS, SKIES } from '@/components/WeatherVariants'
@@ -802,7 +802,7 @@ type ShellApi = {
   view: View; goTo: (to: View) => void; setTheme: (t: 'light' | 'dark') => void
   openContact: () => void; openProject: (slug: string) => void
   weather: { place: string | null; period: Period; sky: Sky; reading?: WeatherReading } | null
-  guide?: { embedded: boolean; target: HTMLElement | null; buttonOnly: boolean; open: () => void; weatherPinned: boolean; close: () => void }
+  guide?: { compact: boolean; embedded: boolean; target: HTMLElement | null; buttonOnly: boolean; open: () => void; weatherPinned: boolean; close: () => void }
   openWeather: () => void
   openDesktop: (path: Path) => void
   setWeather: (v: { p: Period; s: Sky } | null) => void
@@ -841,24 +841,32 @@ function revealLatest(log: HTMLElement) {
   }
 }
 
-function TermLog({ entries, windowed }: { entries: LogEntry[]; windowed?: boolean }) {
+function TermLog({ entries, windowed, compact }: { entries: LogEntry[]; windowed?: boolean; compact?: boolean }) {
   const end = useRef<HTMLDivElement>(null)
   const history = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    if (windowed && history.current) revealLatest(history.current)
-  }, [entries.length, windowed])
+    const log = history.current
+    if (!log) return
+    if (windowed) revealLatest(log)
+    // Scroll the project list only. Long results start at the command,
+    // short ones stay just above the pinned input.
+    const column = compact && log.closest<HTMLElement>('.lab-history')
+    if (column && log.lastElementChild) {
+      column.scrollTop += log.lastElementChild.getBoundingClientRect().top - column.getBoundingClientRect().top
+    }
+  }, [entries.length, windowed, compact])
   useEffect(() => {
-    if (!windowed) end.current?.scrollIntoView({ block: 'end' })
-  }, [entries.length, windowed])
+    if (!windowed && !compact) end.current?.scrollIntoView({ block: 'end' })
+  }, [entries.length, windowed, compact])
   return (
-    <div ref={history} className="term-log" role={windowed ? 'log' : undefined}>
+    <div ref={history} className="term-log" role={windowed || compact ? 'log' : undefined}>
       {entries.map((e, i) => (
         <div key={i} className="term-entry">
           <div className="bio-prompt"><ShellPrompt path={e.at} windowed={windowed} /> {e.cmd}</div>
           {e.out !== '' && e.out != null && <div className="shell-out term-out">{e.out}</div>}
         </div>
       ))}
-      {!windowed && <div ref={end} />}
+      {!windowed && !compact && <div ref={end} />}
     </div>
   )
 }
@@ -1217,7 +1225,8 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
     ? <button type="button" className="term-hint" onClick={() => api.run?.(command)}>{label}</button>
     : label
   switch (said) {
-    case 'hi': case 'hello': case 'hey':
+    case 'hi': return 'heyyyy'
+    case 'hello': case 'hey':
       return <>{said}. type {hint('help')} for the tour, or {hint('ls')} to look around</>
     case 'yo': return <>yo. type {hint('help')}</>
     case 'what': case 'what is this': return <>defne.io, as a terminal. type {hint('help')}</>
@@ -1597,6 +1606,7 @@ function Shell({ api, runRef, standalone = false, boot }: { api: ShellApi; runRe
     if ((c === 'exit' || c === 'logout') && api.guide?.close) { setText(''); api.guide.close(); return }
     if (guided && !windowed) {
       api.guide?.open()
+      if (api.guide?.compact) input.current?.focus({ preventScroll: true })
       if (!c) return
     }
     if (c === 'exit' && !standalone) { end(); return }
@@ -1927,6 +1937,8 @@ export default function Home() {
     setWxOpen(false)
   }
   const [shellOnly, setShellOnly] = useState(false)
+  const compact = lab === 'index' && !shellOnly
+  const showingHistory = compact && !minimized && !!termLog?.length
   const [boot, setBoot] = useState<string | null>(null)
   const sendToDesk = (action: string, value?: unknown) => {
     if (shellOnly && window.parent !== window) window.parent.postMessage({ action, value }, location.origin)
@@ -1987,10 +1999,10 @@ export default function Home() {
   winsRef.current = minimized ? wins.filter(w => w.id !== 'terminal') : wins
   const restoreTerminal = () => {
     setMinimized(false)
-    openWin('terminal')
+    if (!compact) openWin('terminal')
   }
   useEffect(() => {
-    if (!lab || minimized || (!shellOnly && !wins.some(w => w.id === 'terminal'))) return
+    if (!lab || minimized || (!showingHistory && !shellOnly && !wins.some(w => w.id === 'terminal'))) return
     const minimize = (e: KeyboardEvent) => {
       if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'c') return
       const target = e.target as HTMLElement
@@ -2000,11 +2012,11 @@ export default function Home() {
       e.stopPropagation()
       if (shellOnly) { sendToDesk('minimize-terminal'); return }
       setMinimized(true)
-      requestAnimationFrame(() => zoneRef.current?.querySelector<HTMLElement>('.lab-terminal-button, .lab-work .lab-input')?.focus())
+      requestAnimationFrame(() => zoneRef.current?.querySelector<HTMLElement>('.lab-terminal-button, .lab-work .lab-input')?.focus({ preventScroll: true }))
     }
     window.addEventListener('keydown', minimize, true)
     return () => window.removeEventListener('keydown', minimize, true)
-  }, [lab, minimized, shellOnly, wins])
+  }, [lab, minimized, shellOnly, showingHistory, wins])
   // the shell types a command when a project is clicked in terminal mode
   const shellRun = useRef<((cmd: string) => void) | null>(null)
   const pendingFrom = useRef<Element | null>(null)
@@ -2158,7 +2170,7 @@ export default function Home() {
     weather: wx ? { place: sky?.place ?? null, period: wx.p, sky: wx.s }
       : sky ? { place: sky.place, period: periodOf(), sky: sky.sky, reading: sky } : null,
     guide: lab ? {
-      embedded: shellOnly,
+      compact, embedded: shellOnly,
       target: minimized ? null : terminalHost, buttonOnly: lab === 'solo', open: restoreTerminal,
       weatherPinned: !!wx, close: () => {
         if (shellOnly && window.parent !== window) sendToDesk('close-terminal')
@@ -2254,7 +2266,7 @@ export default function Home() {
     setTheme(theme === 'light' ? 'dark' : 'light')
   }
 
-  const color = wordColor ?? look?.color ?? null
+  const color = wordColor ?? weatherColor(look?.color ?? null, theme === 'light')
   const render = look?.render ?? 'tiles'
   const motion = look?.motion ?? 'breathe'
   const hover  = look?.hover  ?? 'rainbow'
@@ -2907,10 +2919,7 @@ export default function Home() {
           if (lab || t.closest('.no-open') || t.closest('.panel')) return
           e.stopPropagation()
           setWxOpen(!wxOpen)
-        }}
-        onMouseMove={e => { const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`); e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`) }}
-        onTouchMove={e => { const r = e.currentTarget.getBoundingClientRect(); const t = e.touches[0]; e.currentTarget.style.setProperty('--mx', `${t.clientX - r.left}px`); e.currentTarget.style.setProperty('--my', `${t.clientY - r.top}px`) }}
-        onMouseLeave={e => { e.currentTarget.style.setProperty('--mx', '-999px'); e.currentTarget.style.setProperty('--my', '-999px') }}>
+        }}>
         {shellOnly ? (
           <section className="term-only lab-console lab-floating" aria-label="Terminal"
             style={{ height: '100%', ['--terminal-accent' as string]: award ?? '#b9a6f5' }}>
@@ -2927,7 +2936,15 @@ export default function Home() {
             reading={sky} shuffle={shuffle} busy={wxOpen || contactOpen || winsRef.current.length > 0}
             weather={{ term: true, theme, setTheme, override: wx, setOverride: v => { setWordColor(undefined); setWx(v) }, live, place: sky?.place,
               open: wxOpen, setOpen: setWxOpen }}
-            terminal={<Shell key={shellId} api={shellApi} standalone />} />
+            scrollback={showingHistory && <div className="lab-console lab-results">
+              <TermLog entries={termLog} compact />
+            </div>}
+            terminal={<>
+              {compact && !!termLog?.length && <button className="lab-return" onClick={() => setMinimized(!minimized)}>
+                {minimized ? '↓ history' : '↑ files'}
+              </button>}
+              <Shell key={shellId} api={shellApi} standalone />
+            </>} />
         ) : <>
         <div className="field-main" style={{ width: '100%', height: '100%', opacity: look ? 1 : 0, transition: 'opacity .6s ease' }}>
         <AsciiCanvas breathe={motion === 'breathe'} motion={motion} render={render} hover={hover} region={fieldRegion} lightMode={isLight} chars='▓▒░' color={color ?? undefined}

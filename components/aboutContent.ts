@@ -15,10 +15,19 @@ export function cliHeadline(abbreviated: boolean) {
   return ['Stanford', ` ${degree} PhD student studying `, 'human-AI interaction']
 }
 
+export const CLI_HISTORY = "The idea goes back to the Xerox Alto’s graphical user interface ([GUI]), where what you saw on screen was what you got on paper. I think the chat interface is to LLMs what the [CLI] was to personal computers. We went from typing commands to writing prompts. Now we have agents. If I can see an agent’s plan, why can’t I grab a step and move it? How might we make the leap to find AI’s [GUI]?"
+export const CLI_BIO = {
+  weather: "As a chronic weather checker and lover of ambient technology, I wanted this interactive canvas to synchronize with the outside world.",
+  play: "This is my visual interpretation of the weather in your area. With that being said, you’re more than welcome to play with every configuration. Try to",
+  example: "This website has two representations: the [CLI] (you are here), and the [GUI]. I always say the way we prompt chatbots is like the early days of using the command-line. The first, most obvious way to talk to a new kind of computer. Early designs of the [GUI] make me think about WYSIWYG technology. How might we make the leap to find AI’s [GUI]?",
+  istanbul: "I grew up in Istanbul, Turkey.",
+}
+
 export const CLI_BODY = [
-  "I left a few WYSIWYG breadcrumbs around this site. For example, make it rain, turn the pixels pink, or go dark.",
-  "The idea goes back to the Xerox Alto’s graphical user interface ([GUI]), where what you saw on screen was what you got on paper. I think the chat interface is to LLMs what the [CLI] was to personal computers. We went from typing commands to writing prompts. Now we have agents. If I can see an agent’s plan, why can’t I grab a step and move it? How might we make the leap to find AI’s [GUI]?",
-  "I grew up in Istanbul, Turkey. I want technology to be fun, induce play, and make room for human flourishing.",
+  CLI_BIO.weather,
+  CLI_BIO.play + " make it sunny, turn the pixels plum, or go light. Then hover over the canvas!",
+  ABOUT_PARAS[1],
+  CLI_BIO.istanbul,
 ]
 
 // where each linked word goes

@@ -5,7 +5,7 @@
   display: flex;
   flex-direction: column;
 }
-.lab-scroll { flex: 1; container-type: size; overflow: auto; scrollbar-gutter: stable both-edges }
+.lab-scroll { flex: 1; container-type: size; overflow: hidden auto; scrollbar-gutter: stable both-edges }
 .lab-sheet {
   position: relative;
   width: min(1100px, 89vw);
@@ -119,16 +119,20 @@
 .lab-actions a:hover { color: var(--award) }
 .lab-main { display: grid; gap: var(--gap); grid-template-columns: minmax(0,1fr) }
 .lab-field { position: relative; width: min(var(--field-width, 100%), 100vw - 40px); justify-self: center }
-.lab-clip { position: absolute; inset: 0; overflow: clip }
+.lab-clip { position: absolute; inset: 0; overflow: clip; background: var(--bg) }
 .lab[data-expanded=true] .lab-scroll { overflow: hidden }
-.lab[data-expanded=true] .lab-clip { inset: var(--wide-inset); z-index: 400 }
+.lab[data-expanded=true] .lab-clip { z-index: 400 }
 .lab[data-expanded=true] :is(.lab-resize, .lab-tip) { visibility: hidden }
-@media (prefers-reduced-motion: no-preference) {
-  .lab-clip { transition: inset 240ms ease-out }
+.lab[data-expanded=true] :is(.lab-head, .lab-copy, .lab-launch, .lab-drawer, .gui-peek) {
+  opacity: var(--copy-opacity, 1);
+  pointer-events: none;
 }
-.lab-surface { position: absolute; top: 0; left: calc(50% - 50vw); width: 100vw; height: 100lvh }
-@media (min-width: 841px) {
-  .lab[data-layout=side] .lab-surface { left: 0 }
+.lab-surface {
+  position: absolute;
+  width: 100vw;
+  height: 100lvh;
+  top: 0;
+  left: 0;
 }
 .lab[data-layout=index] .lab-field { width: 100%; height: clamp(120px, 100svh - 630px, 38vh) }
 .root-frame .lab .lab-resize {
@@ -738,8 +742,21 @@
   white-space: nowrap;
 }
 .type-history, .type-question, .lab-story p > span:has(.word-action) { white-space: nowrap }
-.type-history, .lab-story .bio-acronym { color: inherit; text-decoration: none; background: color-mix(in srgb, var(--ink) 9%, transparent) }
+.type-history { color: inherit; text-decoration: none; background: color-mix(in srgb, var(--ink) 9%, transparent) }
+.lab-story .bio-acronym :is(a, button) {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 65%, transparent);
+  text-underline-offset: .18em;
+  text-decoration-thickness: 1px;
+}
 .type-history:is(:hover,:focus-visible) { background: var(--award); color: var(--bg) }
+.bio-desktop-link {
+  color: var(--award);
+  background: color-mix(in srgb, var(--award) 16%, var(--bg));
+  text-decoration: none;
+  white-space: nowrap;
+}
+.bio-desktop-link:is(:hover, :focus-visible) { color: var(--bg); background: var(--award) }
 .word-action {
   border: none;
   background: color-mix(in srgb, var(--word-color) 16%, var(--bg));
@@ -749,17 +766,25 @@
   cursor: pointer;
 }
 .word-action::after { content: ''; position: absolute; inset: -3px }
+.word-play { --word-color: var(--award) }
 .word-weather { --word-color: #82caff; min-width: 5ch }
-.lab-story { --pink: #ff88b7 }
+.word-weather[data-sky=clear] { --word-color: #ffe46b }
+.word-weather[data-sky=snow] { --word-color: #fff }
+.word-weather[data-sky=fog] { --word-color: #c5bcef }
+.word-weather[data-sky=wind] { --word-color: #80cd91 }
 [data-theme=light] .word-weather { --word-color: #155cac }
-[data-theme=light] .lab-story { --pink: #b81561 }
-.lab-story .bio-acronym:is([data-term=CLI], [data-term=GUI]) {
-  --award: var(--pink);
-  color: var(--pink);
-  background: color-mix(in srgb, var(--pink) 16%, var(--bg));
+[data-theme=light] .word-weather[data-sky=clear] { --word-color: #715000; background: #ffeb91 }
+[data-theme=light] .word-weather[data-sky=snow] { --word-color: #394551; background: #fff }
+[data-theme=light] .word-weather[data-sky=fog] { --word-color: #584787 }
+[data-theme=light] .word-weather[data-sky=wind] { --word-color: #226332 }
+.word-mode {
+  --word-color: #fff;
+  min-width: 5ch;
+  background: color-mix(in srgb, var(--word-color) 10%, transparent);
 }
-.word-mode { --word-color: var(--ink); min-width: 5ch }
-.word-mode, .word-action:is(:hover, :focus-visible) {
+[data-theme=light] .word-mode { --word-color: #111 }
+.word-mode:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--word-color) 20%, transparent) }
+.word-action:not(.word-mode):is(:hover, :focus-visible) {
   background: var(--word-color);
   color: var(--bg);
   box-shadow: 2px 0 var(--word-color), -2px 0 var(--word-color);
@@ -792,10 +817,59 @@
 .type-picker button[aria-pressed=true] { color: var(--bg); background: var(--ink) }
 @media(max-width: 480px) {
   .type-picker { font-size: clamp(10px, 3.2vw, 13px); gap: 3px }
-  .type-picker button { padding: 9px 1.6vw }
+  .type-picker button { padding: 9px 1.25vw }
 }
 .canvas-touch-hint { display: none }
 @media (hover: none), (pointer: coarse) {
   .canvas-touch-hint { display: inline }
   .canvas-hover-hint { display: none }
+}
+
+/* The project tree sets the height. New commands extend its scrollable
+   area without changing the height of the sheet or moving the prompt. */
+.lab-history:has(.lab-results) {
+  position: relative;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--muted) transparent;
+}
+.lab-history .lab-results {
+  --term: 14px;
+  position: absolute;
+  inset: 100% 0 auto;
+  margin-top: 12px;
+  padding-right: 8px;
+}
+.lab-results .term-log { display: block }
+.lab-results .term-entry + .term-entry { margin-top: 12px }
+.lab-results .term-entry .bio-prompt { margin-bottom: 4px; white-space: pre-wrap }
+.lab-results .term-out { color: color-mix(in srgb, var(--ink) 86%, var(--bg)) }
+.lab-results .term-pre { white-space: pre-wrap; overflow-wrap: anywhere }
+.lab-results .lab-files { display: grid }
+.lab-results .help-tip { color: var(--muted); margin: 0 0 6px }
+.lab-results .help-cmd { color: var(--award) }
+.lab-results .term-doc p { margin-bottom: .65em; line-height: 1.4 }
+.lab-work > .lab-console:has(.lab-return) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 -1px var(--hairline);
+}
+.lab-work > .lab-console .shell { flex: 1; min-width: 0 }
+.lab-return {
+  order: 1;
+  padding: 0 3px;
+  border: 0;
+  background: none;
+  font: 13px var(--font-mono);
+  color: var(--award);
+  min-height: 32px;
+}
+.lab-return:is(:hover, :focus-visible) { background: var(--award); color: var(--bg) }
+@media (pointer: coarse) {
+  .lab-return { min-height: 44px }
+  .lab-results .touch-hint { display: inline }
+  .lab-results .desktop-hint { display: none }
 }

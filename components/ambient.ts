@@ -34,6 +34,11 @@ export type Ambient = {
 
 type Look = Omit<Ambient, 'caption'>
 
+// The daytime wind green needs less saturation on a dark background.
+export function weatherColor(color: string | null, light: boolean) {
+  return !light && color === '#7EE38A' ? '#80CD91' : color
+}
+
 export const PERIOD_LABEL: Record<Period, string> = {
   dawn: 'Early', day: 'Daytime', dusk: 'Evening', night: 'Night', late: 'Late',
 }

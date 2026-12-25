@@ -11,7 +11,7 @@ import WindowClose from '@/components/WindowClose'
 import TerminalViewport from '@/components/TerminalViewport'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import AsciiCanvas from '@/components/AsciiCanvas'
-import { useAmbient, LOOKS, periodOf, type Period, type Sky } from '@/components/ambient'
+import { useAmbient, LOOKS, periodOf, weatherColor, type Period, type Sky } from '@/components/ambient'
 import { CARDS } from '@/components/cards'
 import { ITEMS, FOLDERS, PICTURES, dirName, type Kind, type Entry } from '@/components/fs'
 import { ABOUT_PARAS } from '@/components/aboutContent'
@@ -610,7 +610,7 @@ export default function Star() {
           <div className="fw">
             <div className="field">
               <AsciiCanvas breathe={lk.motion === 'breathe'} motion={lk.motion} render={lk.render} hover={lk.hover}
-                lightMode={theme === 'light'} chars="▓▒░" color={lk.color ?? undefined} message={SPIEL} />
+                lightMode={theme === 'light'} chars="▓▒░" color={weatherColor(lk.color, theme === 'light') ?? undefined} message={SPIEL} />
             </div>
             {/* a Star property sheet: a titled bar with Done and Reset, labels set
                 right, choices joined into one row with the picked one inverted */}

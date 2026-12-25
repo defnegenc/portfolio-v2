@@ -188,12 +188,13 @@ export function GuiTip({ href, dismiss, mascot, face }: { face: Face; href: stri
   )
 }
 
-export function WeatherTip({ reading, dismiss }: { reading: WeatherReading | null; dismiss: () => void }) {
+export function WeatherTip({ reading, dismiss, showStory }: { reading: WeatherReading | null; dismiss: () => void; showStory: boolean }) {
   return (
     <aside className="lab-tip sky-tip" aria-label="Weather tip">
       <button aria-label="Dismiss weather tip" onClick={dismiss}>×</button>
       {reading && <div><WeatherLine reading={reading} /></div>}
-      Your local weather sets the colors and motion of the animation. Tap the canvas to try a different sky.
+      {showStory && 'Your local weather sets the colors and motion of the animation. '}
+      Tap the canvas to try a different sky.
     </aside>
   )
 }

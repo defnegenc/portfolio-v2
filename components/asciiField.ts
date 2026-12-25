@@ -144,8 +144,10 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     : lightMode ? [0, 0, 0] : [255, 255, 255]
   const tones: [number, number, number][] = [[chR, chG, chB], mono]
   if (rainbow) {
-    const sat = Math.max(0.65, satBase)
-    const lit = lightMode ? Math.min(litBase, 0.45) : Math.max(litBase, 0.7)
+    // Keep muted dark palettes soft even at the brightest part of a stroke.
+    const muted = !lightMode && !inline && satBase < 0.5
+    const sat = muted ? satBase : Math.max(0.65, satBase)
+    const lit = muted ? litBase : lightMode ? Math.min(litBase, 0.45) : Math.max(litBase, 0.7)
     /* A closed loop, so the last tone meets the first and the cycle never
        jumps. Narrower arc than before: the hue drifts around the swatch
        rather than touring the whole wheel. */
@@ -178,7 +180,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   const mouseCell = { c: -1, r: -1 }
 
   // Brush: previous cursor position in cell space
-  const prev = { x: -1, y: -1 }
+  let pen: { x: number; y: number; time: number } | null = null
 
   /* Cursor pool radii are in pixels, which on a phone covers most of a short
      band and hides the shape of the effect. Scale them with the canvas. */
@@ -332,6 +334,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         wi++
       }
     }
+    pen = null
     field = new Float32Array(n)
     hotf  = new Float32Array(n)
     nodes = []; threads = []
@@ -479,47 +482,50 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   }
 
   // ── Brush ────────────────────────────────────────────────
-  function stepBrush(dt: number) {
+  function fadeBrush(dt: number) {
     const k = Math.pow(0.996, dt)
     for (let i = 0; i < field.length; i++) { field[i] *= k; hotf[i] *= k }
-    if (mouseCell.c < 0) { prev.x = -1; return }
-    /* The pen trails the pointer instead of jumping to it, so a fast flick
-       draws a curve rather than straight segments with corners. */
-    const tx = mouse.x / cellW, ty = mouse.y / cellH
-    if (prev.x < 0) { prev.x = tx; prev.y = ty; return }
-    const follow = 1 - Math.pow(1 - 0.35, dt)
-    const x = prev.x + (tx - prev.x) * follow, y = prev.y + (ty - prev.y) * follow
+  }
+
+  // Lay ink down as each sample arrives, even for a turn or an entire stroke
+  // between two animation frames. Only the width depends on pointer speed.
+  function brushPoint(px: number, py: number, time: number) {
+    const x = px / cellW - 0.5, y = py / cellH - 0.5
+    const prev = pen
+    pen = { x, y, time }
+    if (!prev) {
+      const c = Math.round(x), r = Math.round(y)
+      if (c >= 0 && c < cols && r >= 0 && r < rows) deposit(r * cols + c, 0.75, 1)
+      return
+    }
     const ddx = x - prev.x, ddy = y - prev.y
     const len = Math.hypot(ddx, ddy)
     if (len < 0.01) return
-    {
-      // Slow = fat and wet, fast = thin and dry. Bristles are parallel lines with their own weight.
-      const w = Math.max(2.5, 9 / (1 + len / 1.2)) * cursorScale
-      const nx = -ddy / len, ny = ddx / len
-      const bristles = Math.max(3, Math.round(w * 1.4))
-      const steps = Math.max(1, Math.ceil(len * 1.5))
-      for (let b = 0; b < bristles; b++) {
-        const off = (b / (bristles - 1) - 0.5) * w
-        const edge = 1 - Math.abs(off) / (w / 2)
-        const hb = Math.sin(b * 12.9898) * 43758.5453
-        const weight = 0.45 + (hb - Math.floor(hb)) * 0.55
-        /* each point of a bristle is shared between the four cells around
-           it, by how close it is to each, so strokes come out smooth
-           instead of stepping from cell to cell */
-        const ink = Math.min(1, (0.35 + edge * 0.5) * weight + 0.2)
-        for (let s2 = 0; s2 <= steps; s2++) {
-          const f = s2 / steps
-          const fx = prev.x + ddx * f + nx * off, fy = prev.y + ddy * f + ny * off
-          const c0 = Math.floor(fx), r0 = Math.floor(fy), tx = fx - c0, ty = fy - r0
-          for (let q = 0; q < 4; q++) {
-            const c = c0 + (q & 1), r = r0 + (q >> 1)
-            const share = ((q & 1) ? tx : 1 - tx) * ((q >> 1) ? ty : 1 - ty)
-            if (share > 0.05 && c >= 0 && c < cols && r >= 0 && r < rows) deposit(r * cols + c, ink * Math.min(1, share * 1.6), 1)
-          }
+    const speed = len * (1000 / 60) / Math.max(1, Math.min(32, time - prev.time))
+    const w = Math.max(2.5, 9 / (1 + speed / 1.2)) * cursorScale
+    const nx = -ddy / len, ny = ddx / len
+    const bristles = Math.max(3, Math.round(w * 1.4))
+    const steps = Math.max(1, Math.ceil(len * 1.5))
+    for (let b = 0; b < bristles; b++) {
+      const off = (b / (bristles - 1) - 0.5) * w
+      const edge = 1 - Math.abs(off) / (w / 2)
+      const hb = Math.sin(b * 12.9898) * 43758.5453
+      const weight = 0.45 + (hb - Math.floor(hb)) * 0.55
+      /* each point of a bristle is shared between the four cells around
+         it, by how close it is to each, so strokes come out smooth
+         instead of stepping from cell to cell */
+      const ink = Math.min(1, (0.35 + edge * 0.5) * weight + 0.2)
+      for (let s2 = 0; s2 <= steps; s2++) {
+        const f = s2 / steps
+        const fx = prev.x + ddx * f + nx * off, fy = prev.y + ddy * f + ny * off
+        const c0 = Math.floor(fx), r0 = Math.floor(fy), tx = fx - c0, ty = fy - r0
+        for (let q = 0; q < 4; q++) {
+          const c = c0 + (q & 1), r = r0 + (q >> 1)
+          const share = ((q & 1) ? tx : 1 - tx) * ((q >> 1) ? ty : 1 - ty)
+          if (share > 0.05 && c >= 0 && c < cols && r >= 0 && r < rows) deposit(r * cols + c, ink * Math.min(1, share * 1.6), 1)
         }
       }
     }
-    prev.x = x; prev.y = y
   }
 
   /* The phase is eased before it is quantised, so tones linger near the ends
@@ -580,7 +586,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       for (let i = 0; i < field.length; i++) { field[i] *= k; hotf[i] *= k }
       stepWeb()
     } else if (lightning) stepLightning(dt)
-    else if (brush) stepBrush(dt)
+    else if (brush) fadeBrush(dt)
     else if (water) stepDrops(dt)
 
     // draw only the cells that can be seen
@@ -599,7 +605,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
         const dx = px - mouse.x
         const dy = py - mouse.y
-        const dist = Math.sqrt(dx * dx + dy * dy)
+        const dist = water ? 0 : Math.sqrt(dx * dx + dy * dy)
 
         if (letters) {
           // Hidden message: letters sit faintly on the grid and read out where the light is
@@ -717,6 +723,22 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     animId = requestAnimationFrame(draw)
   }
 
+  const paint = (event: PointerEvent) => {
+    if (!event.isPrimary || !cellW || !cellH) return
+    const rect = canvas.getBoundingClientRect()
+    const samples = event.getCoalescedEvents?.()
+    if (samples?.length) {
+      for (const point of samples) brushPoint(point.clientX - rect.left, point.clientY - rect.top, point.timeStamp)
+    } else {
+      brushPoint(event.clientX - rect.left, event.clientY - rect.top, event.timeStamp)
+    }
+  }
+  const lift = (event: PointerEvent) => {
+    if (!event.isPrimary) return
+    if (pen && event.type === 'pointerleave' && event.relatedTarget) paint(event)
+    pen = null
+  }
+
   const setMouse = (clientX: number, clientY: number) => {
     const rect = canvas!.getBoundingClientRect()
     mouse.x = clientX - rect.left
@@ -747,11 +769,18 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   const wake = () => { if (!document.hidden) resize() }
   window.addEventListener('pageshow', wake)
   document.addEventListener('visibilitychange', wake)
-  container.addEventListener('mousemove', onMouseMove)
-  container.addEventListener('mouseleave', onMouseLeave)
-  container.addEventListener('touchstart', onTouchStart, { passive: true })
-  container.addEventListener('touchmove', onTouchMove, { passive: true })
-  container.addEventListener('touchend', onTouchEnd)
+  if (brush) {
+    container.addEventListener('pointerenter', paint)
+    container.addEventListener('pointermove', paint)
+    container.addEventListener('pointerleave', lift)
+    container.addEventListener('pointercancel', lift)
+  } else {
+    container.addEventListener('mousemove', onMouseMove)
+    container.addEventListener('mouseleave', onMouseLeave)
+    container.addEventListener('touchstart', onTouchStart, { passive: true })
+    container.addEventListener('touchmove', onTouchMove, { passive: true })
+    container.addEventListener('touchend', onTouchEnd)
+  }
   resize()
   if (apiRef) apiRef.current = {
     glow(x, y, w, h, int) {
@@ -783,10 +812,17 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     document.removeEventListener('visibilitychange', wake)
     ro.disconnect()
     window.removeEventListener('resize', resize)
-    container.removeEventListener('mousemove', onMouseMove)
-    container.removeEventListener('mouseleave', onMouseLeave)
-    container.removeEventListener('touchstart', onTouchStart)
-    container.removeEventListener('touchmove', onTouchMove)
-    container.removeEventListener('touchend', onTouchEnd)
+    if (brush) {
+      container.removeEventListener('pointerenter', paint)
+      container.removeEventListener('pointermove', paint)
+      container.removeEventListener('pointerleave', lift)
+      container.removeEventListener('pointercancel', lift)
+    } else {
+      container.removeEventListener('mousemove', onMouseMove)
+      container.removeEventListener('mouseleave', onMouseLeave)
+      container.removeEventListener('touchstart', onTouchStart)
+      container.removeEventListener('touchmove', onTouchMove)
+      container.removeEventListener('touchend', onTouchEnd)
+    }
   }
 }
