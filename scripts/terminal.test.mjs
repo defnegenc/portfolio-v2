@@ -154,7 +154,23 @@ for (const mode of ['cli', 'gui']) {
     await run('mail')
     await root.locator('form textarea').waitFor()
     await page.keyboard.press('Escape')
-    for (const [cmd, url] of [['resume', '/defne-genc-resume.pdf'], ['open projects/dishcovery', '/project/dishcovery']]) {
+    if (!desktop) {
+      // projects take the canvas's place, right away, and hand the keys back when they close
+      const open = root.locator('.lab-fill')
+      await run('open projects/dishcovery')
+      await open.getByRole('heading', { name: 'Dishcovery' }).waitFor()
+      assert.equal(await root.locator('.retro-win').count(), 0)
+      await page.keyboard.press('n')
+      await open.getByRole('heading', { name: 'Word-to-Visual Canvas' }).waitFor()
+      await page.keyboard.press('q')
+      await open.waitFor({ state: 'detached' })
+      const row = root.locator('[data-slug=bloom]')
+      await row.click()
+      assert.equal(await row.getAttribute('aria-current'), 'true')
+      await row.click()
+      assert.equal(await open.count(), 0)
+    }
+    for (const [cmd, url] of [['resume', '/defne-genc-resume.pdf'], ...desktop ? [['open projects/dishcovery', '/project/dishcovery']] : []]) {
       await run(cmd)
       const frame = root.locator('.retro-frame')
       assert.equal((await frame.getAttribute('src')).split('#')[0], url)
@@ -225,4 +241,24 @@ test('compact CLI keeps command history inside the project column', async t => {
   await input.press('Enter')
   await page.keyboard.press('Escape')
   await files.click({ trial: true })
+})
+
+test('on a phone, projects and the about text take turns', async t => {
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await browser.newPage({ viewport: { width: 390, height: 664 }, isMobile: true, hasTouch: true })
+  await page.goto(base)
+  const [projects, about] = await page.locator('.lab-halves button').all()
+  await page.locator('[data-slug=bloom]').waitFor()
+  assert.equal(await page.locator('.lab-story').isVisible(), false)
+  const top = (await projects.boundingBox()).y
+  await about.tap()
+  await page.locator('.lab-story').waitFor()
+  assert.equal(await page.locator('[data-slug=bloom]').isVisible(), false)
+  assert.equal((await projects.boundingBox()).y, top)
+  // an answer brings the lists back, since it shows under them
+  await page.locator('.lab-input').fill('whoami')
+  await page.locator('.lab-input').press('Enter')
+  await page.locator('.lab-results').waitFor()
+  assert.equal(await projects.getAttribute('aria-pressed'), 'true')
 })

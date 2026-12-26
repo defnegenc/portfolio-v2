@@ -32,7 +32,8 @@ const patterns: Record<string, Look> = {
   Love: { render: 'tiles', motion: 'brush', hover: 'rainbow', color: '#b3707f', hues: '#eba6b4,#d4647f,#9e2b42,#cb3a50' },
   // paper in the colors of the homepage, over quiet tiles
   Confetti: { render: 'tiles', motion: 'confetti', hover: 'rainbow', color: '#F2B26B', hues: '#F26A4B,#F5C04B,#7FA8F5,#F08AA8,#93B573,#B9A6F5', rest: 0.2 },
-  Code: { ...LOOKS.late.rain, chars: '01' },
+  // numbers that light up here and there. They never fall, that's the rain
+  Code: { ...LOOKS.late.rain, motion: 'brush', rain: false, shape: 'twinkle', chars: '01', rest: 0.42 },
   Sunset: LOOKS.dusk.clear,
   Night: LOOKS.night.clear,
   Cloud: { ...LOOKS.dawn.cloud, render: 'glyphs', chars: '·:°oO', color: '#e5a05a' },

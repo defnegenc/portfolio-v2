@@ -4,7 +4,7 @@ export type Render = 'glyphs' | 'tiles' | 'cipher' | 'letters'
 export type Motion = 'breathe' | 'trickle' | 'geometric' | 'lightning' | 'brush' | SecretMotion | GlistenMotion
 export type Hover  = 'mono' | 'rainbow'
 /** The cursor's light on tiles + breathe: one pool, or slices that slide past each other. */
-export type Shape = 'sun' | 'slices'
+export type Shape = 'sun' | 'slices' | 'twinkle'
 
 /** Imperative hooks for driving the field from outside (pixel coords). Only the
  *  cursor-driven motions read the field, so pair this with e.g. motion="brush". */
@@ -12,6 +12,9 @@ export type CanvasApi = {
   glow: (x: number, y: number, w: number, h: number, int: number) => void
   line: (x0: number, y0: number, x1: number, y1: number, int: number) => void
 }
+
+type Box = { x: number; y: number; w: number; h: number }
+export type Region = Box & { hidden?: Box }
 
 export interface FieldProps {
   inline?: boolean
@@ -57,7 +60,8 @@ export interface FieldProps {
   apiRef?: { current: CanvasApi | null }
   /** The part of the canvas that's actually on screen, in CSS px. Cells
    *  outside it aren't drawn, and the cursor's reach is sized to it. */
-  region?: { current: { x: number; y: number; w: number; h: number } | null }
+  // `hidden` is a part of the region that something opaque covers
+  region?: { current: Region | null }
 }
 
 function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
@@ -203,6 +207,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let strikeAcc = 0, nextStrike = 0.3
   let flash = 0
   const slices = shape === 'slices' && tiles && breathe
+  const twinkle = shape === 'twinkle' && cipher
   // Rainbow everywhere except the original glyph breathe, which stays as it was
   const rainbow = hover === 'rainbow' && !(render === 'glyphs' && motion === 'breathe')
   // "soft" = the breathe/water family (vs. the legacy trail/default looks)
@@ -962,6 +967,13 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     for (let k = 0; k < at.length; k++) ink32[from + at[k]] = cover[k] === 255 ? full : (rgb | ((a * cover[k] / 255) << 24)) >>> 0
   }
 
+  // The columns to jump over on a row, where the field is covered.
+  function skip(r: number): [number, number] {
+    const h = region?.current?.hidden
+    if (!h || r * cellH < h.y || (r + 1) * cellH > h.y + h.h) return [-1, -1]
+    return [Math.ceil(h.x / cellW), Math.floor((h.x + h.w) / cellW)]
+  }
+
   function drawSim(dt: number) {
     const vis = region?.current
     ptr.view = { x: (vis?.x ?? 0) / cellW, y: (vis?.y ?? 0) / cellW, w: (vis?.w ?? width) / cellW, h: (vis?.h ?? height) / cellW }
@@ -996,7 +1008,9 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     ink32.fill(0, r0 * stampH * plate.width, r1 * stampH * plate.width)
     for (let r = r0; r < r1; r++) {
       const sr = Math.min(simRows - 1, Math.round((r + 0.5) * tall - 0.5))
+      const [from, to] = skip(r)
       for (let c = c0; c < c1; c++) {
+        if (c >= from && c < to) { c = to - 1; continue }
         const i = r * cols + c
         const j = sr * cols + c
         const val = v[j], light = lit[j] > 1 ? 1 : lit[j]
@@ -1137,7 +1151,9 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     const r0 = vr ? Math.max(0, Math.floor(vr.y / cellH) - 1) : 0
     const r1 = vr ? Math.min(rows, Math.ceil((vr.y + vr.h) / cellH) + 1) : rows
     for (let r = r0; r < r1; r++) {
+      const [from, to] = skip(r)
       for (let c = c0; c < c1; c++) {
+        if (c >= from && c < to) { c = to - 1; continue }
         const px = c * cellW + cellW / 2
         const py = r * cellH + cellH / 2
         const nx = c / cols
@@ -1170,6 +1186,14 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           if (water) {
             val = Math.max(restLevel + grain[i] * restLevel * 0.6, field[i] + flash)
             hot = hotf[i]
+            if (twinkle) {
+              // each one lights up on its own, in its own time, and nothing travels
+              const h = Math.sin(c * 91.17 + r * 47.31) * 43758.5453, own = h - Math.floor(h)
+              const lit = Math.max(0, Math.sin(time * (1.7 + own * 1.3) + own * 97) - 0.72) / 0.28
+              const glow = lit * lit * (3 - 2 * lit)
+              val = Math.max(val, restLevel + glow * (0.9 - restLevel))
+              hot = Math.max(hot, glow * 0.9)
+            }
           } else {
             const influence = Math.max(0, 1 - dist / (130 * reach))
             val = Math.max(0, Math.min(1, cipherPattern(c, r) + influence * 0.9))

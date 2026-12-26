@@ -7,7 +7,7 @@ import { useState, useEffect, useLayoutEffect, useRef, useCallback, createContex
 import { createPortal } from 'react-dom'
 import LayoutLab, { readLayout, type LabLayout } from './LayoutLab'
 import AsciiCanvas from '@/components/AsciiCanvas'
-import type { FieldProps } from '@/components/asciiField'
+import type { FieldProps, Region } from '@/components/asciiField'
 import { secretLook, secretOf } from '@/components/secretWords'
 import type { SecretMotion } from '@/components/fieldMotions'
 import ThemeToggle from '@/components/ThemeToggle'
@@ -861,6 +861,8 @@ function TermLog({ entries, windowed, compact }: { entries: LogEntry[]; windowed
     const column = compact && log.closest<HTMLElement>('.lab-history')
     const back = column && column.querySelector('.lab-return')
     if (column && back && log.lastElementChild) {
+      // opening a project shows it in the canvas, so the list it came from stays put
+      if (entries[entries.length - 1].cmd.startsWith('open ') && column.scrollTop < 8) { column.setAttribute('data-top', ''); return }
       column.scrollTop += log.lastElementChild.getBoundingClientRect().top - column.getBoundingClientRect().top - back.clientHeight - 9
     }
   }, [entries.length, windowed, compact])
@@ -1657,6 +1659,11 @@ function Shell({ api, runRef, standalone = false, boot }: { api: ShellApi; runRe
     if (!runRef) return
     let t = 0
     runRef.current = (cmd: string) => {
+      if (guided) {
+        // projects open from home, wherever the terminal has moved to
+        submitRef.current?.(cwdRef.current.length ? cmd.replace(/^open (?!~)/, 'open ~/') : cmd)
+        return
+      }
       let i = 0
       const step = () => {
         i += 1
@@ -1669,7 +1676,7 @@ function Shell({ api, runRef, standalone = false, boot }: { api: ShellApi; runRe
       window.clearTimeout(t); step()
     }
     return () => { window.clearTimeout(t); if (runRef.current) runRef.current = null }
-  }, [runRef])
+  }, [runRef, guided])
   const commandInput = (
     <input ref={input} className={guided ? 'lab-input' : 'shell-input'} autoCorrect="off" enterKeyHint="go" placeholder={!guided || (windowed && api.log?.length) ? undefined : api.log?.length ? `try ${untried[0]}` : 'type help'} value={text} aria-label="Type a command" spellCheck={false} autoCapitalize="off" autoComplete="off"
       onSelect={guided ? e => syncCursor(e.currentTarget) : undefined}
@@ -2207,7 +2214,20 @@ export default function Home() {
     if (v === 'line') u.searchParams.delete('i'); else u.searchParams.set('i', v)
     window.history.replaceState(null, '', u)
   }
+  // a project opens inside the canvas instead of in a window
+  const fillRef = useRef<((href: string) => boolean) | null>(null)
+  const typeRef = useRef<((cmd: string) => void) | null>(null)
+  const slugFor = (href: string) => {
+    const at = browserPath(href)
+    return Object.keys(CARDS).find(key => key === slugOf(href) || browserPath(CARDS[key].link.href) === at)
+  }
+  const toFill = (href: string) => {
+    const slug = slugFor(href), at = browserPath(href)
+    const path = slug && `${FOLDERS[slug] ? 'projects' : 'tidbits'}/${dirName(slug, CARDS[slug].title)}`
+    return slug && path ? { slug, name: CARDS[slug].title, path, embed: framable(at) ? embedOf(at) : null } : null
+  }
   const openLink = (href: string, title: string) => {
+    if (fillRef.current?.(href)) return
     // part of this site, so it opens in the same place and has a way back. The desk still has windows
     if (['/word2visual', '/drop-caps'].includes(href) && window.parent === window) { location.assign(href); return }
     if (!framable(href)) window.open(href, '_blank', 'noopener'); else openUrl(href, title)
@@ -2252,7 +2272,7 @@ export default function Home() {
      widens to the whole screen while the text steps back. */
   const zoneRef = useRef<HTMLDivElement>(null)
   // the part of the field on screen, so the canvas only draws there
-  const labRegion = useRef<{ x: number; y: number; w: number; h: number } | null>(null)
+  const labRegion = useRef<Region | null>(null)
   const fieldRegion = useRef<{ x: number; y: number; w: number; h: number } | null>(null)
   const [hole, setHole] = useState<{ l: number; t: number; w: number; h: number; W: number; H: number } | null>(null)
   fieldRegion.current = centred && hole
@@ -2348,6 +2368,8 @@ export default function Home() {
       if (e.key === 'Escape') {
         if (wxOpen || contactOpen) { setWxOpen(false); setContact(false); return }
         setNavOpen(false)
+        // an open project closes first, on its own
+        if (document.querySelector('.lab[data-filled]')) return
         const ws = winsRef.current
         if (ws.length) {
           const top = ws.reduce((a, b) => (a.z > b.z ? a : b))
@@ -2979,7 +3001,7 @@ export default function Home() {
         ) : lab ? (
           <LayoutLab key={lab} layout={lab} change={changeLayout} projects={PROJECTS} tidbits={TIDBITS}
             openItem={item => openLink(browserPath(item.href), item.name)}
-            openTerminal={restoreTerminal} minimized={minimized} region={labRegion}
+            openTerminal={restoreTerminal} minimized={minimized} region={labRegion} slugFor={slugFor} toFill={toFill} fillRef={fillRef} typeRef={typeRef}
             controls={{ light: isLight, sky: (wx ?? live)?.s, color: award, area: written, travel, setSky: setWordSky, setColor: setWordColor,
               toggleTheme: () => setTheme(isLight ? 'dark' : 'light'),
               words: {
@@ -3005,7 +3027,7 @@ export default function Home() {
             scrollback={showingOutput && <div className="lab-console lab-results">
               <TermLog entries={termLog} compact />
             </div>}
-            terminal={<Shell key={shellId} api={shellApi} standalone />} />
+            terminal={<Shell key={shellId} api={shellApi} runRef={typeRef} standalone />} />
         ) : <>
         <div className="field-main" style={{ width: '100%', height: '100%', opacity: look ? 1 : 0, transition: 'opacity .6s ease' }}>
         <AsciiCanvas breathe={motion === 'breathe'} motion={motion} render={render} hover={hover} region={fieldRegion} lightMode={isLight} chars='▓▒░' color={color ?? undefined}
