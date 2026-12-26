@@ -20,7 +20,7 @@ for (const mode of ['cli', 'gui']) {
     await page.addInitScript(() => {
       Object.defineProperty(window, 'speechSynthesis', { value: { cancel() {}, speak() {} } })
       sessionStorage.setItem('lab-tip-gui-closed', 'seen')
-      sessionStorage.setItem('lab-tip-weather', 'seen')
+      sessionStorage.setItem('lab-tip-write', 'seen')
     })
     await page.goto(new URL('/' + mode, base).href)
     const desktop = mode === 'gui'
@@ -36,6 +36,9 @@ for (const mode of ['cli', 'gui']) {
       if (expected) assert.match(await latest.locator('.term-out').innerText(), expected, cmd)
     }
 
+    // the site text says you are on the side you are on
+    const here = desktop ? /the CLI, and the GUI \(you are here\)\./ : /the CLI \(you are here\), and the GUI\./
+    for (const cmd of ['about', 'cat about', 'cat ~/about']) await run(cmd, here)
     await run('hi', /^heyyyy$/)
     await run('Hi!', /^heyyyy$/)
     await run('hello', /type help for the tour, or ls to look around/)
@@ -44,8 +47,8 @@ for (const mode of ['cli', 'gui']) {
     await greeting.last().click()
     assert.match(await latest.innerText(), /projects\//)
     await run('cool', /^i appreciate it$/)
-    await run('ls ~/tidbits', /drop-cap-builder/)
-    await run('cat ~/tidbits/drop-cap-builder', /interactive canvas/)
+    await run('ls ~/tidbits', /word-to-visual-canvas/)
+    await run('cat ~/tidbits/word-to-visual-canvas', /responds to your words/)
     await run('hello | grep tour', /type help for the tour/)
     await run('echo help', /help/)
     assert.equal(await latest.locator('button').count(), 0)
@@ -102,10 +105,10 @@ for (const mode of ['cli', 'gui']) {
     for (const [cmd, expected] of [
       ['ls projects | wc -l', /4/], ['ls -a', /\.secret/], ['ls -R', /description.txt/],
       ['tree -L 3', /drift-welcome.png/], ['cat about-me | grep Istanbul', /Istanbul/],
-      ['cat about-me', /I grew up in Istanbul, Turkey\.[\s\S]*more for play\.$/],
-      ['about-me', /Istanbul[\s\S]*more for play\.$/],
+      ['cat about-me', /I grew up in Istanbul, Turkey\.[\s\S]*play more with our software\.$/],
+      ['about-me', /Istanbul[\s\S]*play more with our software\.$/],
       ['cat about', /^As a chronic weather checker[\s\S]*two versions[\s\S]*not its final interface!\)[\s\S]*AI’s GUI\?$/], ['about', /two versions/], ['ls', /about\s+about-me/], ['git log', /messy word dumps/],
-      ['git status', /working tree clean/], ['neofetch', /Stanford[\s\S]*4 projects, 3 tidbits/],
+      ['git status', /working tree clean/], ['neofetch', /Stanford[\s\S]*4 projects, 4 tidbits/],
       ['weather rain night', /make it rain/], ['weather', /night/],
       ['curl wttr.in', /night/], ['weather --reset', /back to your weather/],
       ['pmset displaysleepnow', /asleep/], ['caffeinate -d', /awake/],
@@ -179,7 +182,7 @@ test('compact CLI keeps command history inside the project column', async t => {
   page.setDefaultTimeout(10000)
   await page.addInitScript(() => {
     sessionStorage.setItem('lab-tip-gui-closed', 'seen')
-    sessionStorage.setItem('lab-tip-weather', 'seen')
+    sessionStorage.setItem('lab-tip-write', 'seen')
   })
   await page.route('https://**', route => route.abort())
   await page.goto(new URL('/cli', base).href)

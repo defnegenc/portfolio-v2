@@ -39,6 +39,12 @@ export function forTheme(hex: string, isLight: boolean) {
   return '#' + [r, g, b].map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('')
 }
 
+/* The same for a highlighted word on black: only colors too dark to read are lifted. */
+export function forDark(hex: string) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
+  return r * 0.3 + g * 0.59 + b * 0.11 < 115 ? forTheme(hex, false) : hex
+}
+
 /* True when two colours would read as the same one: their hues sit close
    together on the wheel. */
 export function similarHue(a: string, b: string) {

@@ -1,0 +1,129 @@
+import { secretWords } from '@/components/secretWords'
+
+/* What each word brings to mind. This is the list to edit: add a word between
+   the bars and it works everywhere. A trailing s is matched too. A color after
+   the canvas tints it, so blood is the rain, in red. */
+export type Canvas = 'Rain' | 'Puddle' | 'Foil' | 'Aurora' | 'Love' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Code' | 'Cipher' | 'Letters' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'Stardust' | 'Slices' | 'pixels' | 'site'
+
+export const associations: [Canvas, string | null, string][] = [
+  ['Threads', '#4f9e3a', 'leaf|leaves|foliage|tea|matcha|salad|basil|plant|vine|ivy|garden|gardener|flower|root|jungle|forest|tree|branch|branches|seed|sprout|grow|grows|growing|grew|bloom|blooming|blossom|weed|moss|fern|meadow|orchard|wilderness|nature|botanical|greenhouse|spring|springtime|picnic'],
+  ['Threads', '#e05a8a', 'bouquet|tulip|peony|peonies|cherry blossom|valentine'],
+  ['Threads', '#d9702b', 'autumn|october|november|maple|harvest'],
+  ['Brush', '#f26a4b', 'bird|seagull|gull|flock|fly|flies|flying|flew|flight|wing|feather|nest|migrate|migration|sparrow|swallows|geese|goose|pigeon|crow|robin|airplane|plane|freedom|escape|kite|poem|poetry|poet'],
+
+  ['Rain', null, 'rain|rains|rained|rainy|raining|rainfall|raindrop|drizzle|shower|trickle|downpour|tears|cry|cries|crying|cried|weep|weeping|sad|sadness|sorrow|grief|melancholy|heartbreak|heartbroken|goodbye|umbrella|faucet|leak|waterfall|river|stream|monday'],
+  // hidden ones, the same words as in the terminal. They keep the color the canvas already has
+  ['Puddle', null, secretWords.puddle],
+  ['Foil', null, secretWords.foil + '|shiny|shinier|shiniest|glossy|gleaming|polished'],
+  ['Aurora', null, secretWords.aurora],
+  // light on the tiles. These come after the hidden ones, so ethereal and heavenly are the aurora only in the terminal
+  ['Glisten', null, 'glisten|glistened|glistening|sparkle|sparkled|sparkling|sparkly|twinkle|twinkled|twinkling|glimmer|glimmering|glint|glittery|glittering'],
+  ['Sheen', null, 'shine|shined|shining|shone|sheen|shimmer|shimmered|shimmering|shimmery|silk|silky|satin|velvet|pearly|opal|lustrous|god|godly'],
+  ['Rays', '#f5b83d', 'ray|sun|sunny|sunshine|sunlight|sunray|sunbeam|ray of light|sun ray'],
+  ['Rays', '#9a9fff', 'heaven|heavens|heavenly|angel|angelic|divine|holy|sacred|blessed|blessing|cathedral|church|prayer'],
+  ['Stardust', null, 'ethereal|stardust|fairy|fairies|fairy dust|pixie|pixie dust|firefly|fireflies|wish|wishes|wishing|dreamy|enchanted|enchanting|starry|starlight'],
+  // the tiles in bands that slide past each other
+  ['Slices', null, 'slice|sliced|slicing|slide|sliding|slid|drift|drifted|drifting|shift|shifted|shifting|glitch|glitchy|layer|layered|stripe|striped|strip|blinds|shutters|collage|torn|shredded|vhs|rewind|sandwich|toast|lasagna'],
+
+  ['Rain', '#d0213a', 'blood|bleed|bleeding|wound|vampire'],
+  ['Storm', null, 'storm|stormed|stormy|thunder|lightning|thunderstorm|bolt|electric|electricity|electrical|energy|spark|shock|shocked|zap|flash|power|powerful|idea|eureka|genius|adrenaline|caffeine|panic|panicked|headache|migraine|pain|painful|hurt|hurting|hurtful|ache|aching|agony|agonizing|anguish|anguished|turmoil|torment|tormented|torture|tortured|suffer|suffering|suffered|despair|distress|distressed|misery|miserable|trauma|traumatic|crisis|upheaval|unrest|conflict|struggle|struggling|violence|violent|terror|horror|nightmare|stress|stressed|stressful|tension|frustrated|frustration|overwhelmed|overwhelming|restless|tumult|turbulent|turbulence|chaos|chaotic|anxiety|anxious'],
+  ['Storm', '#f2341d', 'anger|angry|rage|fury|furious|scream|screaming|danger|dangerous|alarm|war'],
+  ['Snow', null, 'snow|snowed|snowy|snowing|snowfall|snowflake|blizzard|flurries|winter|december|january|cold|ice|icy|frost|frozen|freeze|freezing|glacier|igloo|penguin|dust|ash|ashes|dandruff'],
+  ['Snow', '#e03a3a', 'christmas|santa|holiday'],
+  ['Cloud', null, 'cloud|cloudy|overcast|mist|misty|haze|hazy|smoke|steam|breath|sigh|fluffy|cotton|marshmallow|pillow|blanket|daydream|bubble|foam|soda|champagne|boba|fizz|soup|latte|cappuccino'],
+  ['Sunset', null, 'sunset|dusk|evening|golden hour|summer|july|august|heat|warmth|desert|mars|romance|romantic|tequila'],
+  ['Sunset', '#f2541d', 'fire|flame|burn|burning|burnt|ember|lava|volcano|campfire|candle|bonfire|hell'],
+  ['Night', null, 'night|nighttime|midnight|moon|moonlight|star|dream|dreaming|asleep|sleep|sleepy|sleeping|insomnia|lullaby|lonely|loneliness|shadow|jazz|blues'],
+  ['Night', '#8a6cf0', 'space|outer space|galaxy|galaxies|universe|cosmos|cosmic|planet|astronaut'],
+  ['Night', '#2fa3c7', 'ocean|sea|wave|tide|beach|swim|swimming|underwater|whale|dolphin|mermaid|lake|bosphorus|bosporus'],
+
+  ['Night', '#f5b83d', 'an entire city|entire city|city|cities|skyline|building|skyscraper|downtown|street|traffic|subway|taxi|apartment|rooftop|architecture|new york|manhattan|brooklyn|san francisco|istanbul|london|paris|tokyo|chicago|office|metropolis'],
+
+  ['Tiles', null, 'tile|square|grid|blocks|breathe|breathing|peace|tender|morning|dawn|sunrise|mosaic|quilt|checkerboard|chess|bathroom|lego|minecraft|tetris|meditate|meditation|yoga'],
+  ['Brush', null, 'brush|brushes|paint|painting|painter|painted|stroke|bristle|art|artist|draw|drawing|drew|sketch|sketching|ink|calligraphy|handwriting|mess|messy|doodle|graffiti|mascara|makeup|grass|hair|dance|dancing|dancer|music|song|melody|rainbow|colorful'],
+  ['Threads', null, 'thread|web|geometric|lines|string|wind|windy|breeze|spider|spiderweb|cobweb|network|connect|connected|connection|constellation|knot|sew|sewing|knit|knitting|crochet|weave|weaving|yarn|fabric|textile|friend|friendship|together|community|family|families|relationship|memory|memories|nostalgia|brain|mind|neuron|thought|map|tangled'],
+  ['Love', null, 'love|loved|lover|loving|heart|crush|kiss|kisses|hug|soulmate|marriage|wedding'],
+  ['Code', null, 'code|coding|coded|binary|ones and zeros|ones and zeroes|zeros and ones|zero|zeroes|bit|byte|digit|matrix|computer|laptop|software|program|programmer|programming|algorithm|hacker|hacking|robot|machine|data|database|digital|internet|technology|developer|engineer|engineering|terminal|command line|keyboard|screen|bug|debug|ai|artificial intelligence|math|calculator|number|numbers|statistics|spreadsheet|homework|money|taxes'],
+  ['Cipher', null, 'cipher|scramble|scrambled|decrypt|encrypt|symbol|punctuation|fog|foggy|secret|mystery|mysteries|mysterious|riddle|puzzle|puzzled|password|spy|spies|hidden|unknown|confused|confusing|confusion|noise|static|gibberish|nonsense|alien|language|translate|translation|foreign|overthinking|lost'],
+
+  ['Letters', null, 'word|letters|alphabet|writing|typing|spelling'],
+
+  ['Confetti', null, 'confetti|explode|exploded|exploding|explosion|kaboom|firework|yay|yayy|yayyy|yaay|yaaay|hooray|hurray|hurrah|hip hip hooray|woohoo|woo hoo|woo|yippee|congrats|congratulations|congratulate|congratulated|congratulating|celebrate|celebrated|celebrating|celebration|celebratory|party|parties|birthday|happy birthday|anniversary|cheers|bravo|tada|ta-da|graduate|graduated|graduating|graduation|winner|champion|victory|victorious|triumph|triumphant|we did it|you did it|i did it|new year|proud|glitter|sprinkles|piñata|festive|carnival'],
+
+  ['pixels', null, 'shuffle|random|surprise|surprise me|anything|magic|magical|wild|kaleidoscope'],
+  ['site', null, 'my website'],
+]
+
+/* Words that change the letter itself (weight, size, typeface) or how fast things move behind it */
+export const shapes = {
+  bold: 'bold|heavy|strong|thick|brave|muscle',
+  italic: 'italic|slanted|tilt|tilted|lean|leaning|slouch|dizzy|tipsy',
+  big: 'big|huge|giant|enormous|massive|gigantic|elephant|mountain|dinosaur',
+  small: 'tiny|mini|miniature|shy|ant|crumb|atom|microscopic',
+  bigger: 'bigger|biggest|taller|larger|enlarge|enlarged|zoomed in|magnify|expand|maximize|maximise|scale up|zoom|zoom in', smaller: 'smaller|smallest|shrunk|shrank|shrinking|zoomed out|zoom out|shorter|shrink|minimize|minimise|reduce|compress|scale down',
+  // how far apart the pixels are
+  tighter: 'tight|tighter|tightest|tightly|dense|denser|densest|densely|compact|packed|packed in|closer together|squeeze|squeezed|crowded', sparser: 'sparse|sparser|sparsest|sparsely|loose|looser|loosest|loosely|airy|airier|roomy|spacious|spread out|spaced out|scatter|scattered|farther apart|further apart',
+  georgia: 'georgia', arial: 'arial|helvetica|sans serif', courier: 'courier|typewriter', comic: 'comic sans',
+  // sounds and moods are speeds: loud and eager are fast, quiet and tired are slow, silent and stubborn stop
+  stop: 'stubborn|stubbornly|obstinate|defiant|refuse|refused|refusing|won’t budge|won\'t budge|stuck|immovable|paralyzed|procrastinate|procrastinating|procrastination|silence|silent|silently|mute|muted|stop|stopped|stopping|pause|paused|halt|hold still|stand still|red light', go: 'go|continue|continuing|resume|unpause|carry on|keep going|play|green light',
+  slow: 'reluctant|reluctantly|hesitant|hesitate|hesitating|hesitation|patient|patiently|patience|tired|weary|exhausted|lethargic|drowsy|bored|boredom|cautious|cautiously|groggy|quiet|quieter|quietest|quietly|quiet down|calm|calmer|calmest|calmly|calm down|calming|gentle|gentler|gently|peaceful|peacefully|hush|hushed|whisper|whispered|whispering|mellow|soothing|relax|relaxed|relaxing|murmur|slow|slower|slowest|slowly|slowed|slowing|slow down|slower down|slowed down|slowing down|slow it down|slow motion|sluggish|lazy|leisurely|crawl|crawling|linger|lingering|unhurried|turtle|tortoise|snail|sloth|molasses|adagio',
+  fast: 'eager|eagerly|eagerness|excited|excitedly|excitement|enthusiastic|enthusiasm|impatient|impatiently|impatience|keen|hyper|giddy|frantic|frantically|urgent|urgently|energetic|ambitious|zoomies|loud|louder|loudest|loudly|noisy|noisier|blaring|booming|deafening|roar|roaring|rowdy|shout|shouted|shouting|yell|yelling|fast|faster|fastest|sped up|speeding|speeding up|speed it up|quick|quicker|quickly|rapid|rapidly|swift|swiftly|speed|speedy|speed up|hurry|rush|accelerate|sprint|race|racing|turbo|rabbit|cheetah|presto|allegro',
+}
+
+/* Words that move the page around. Only where it can move, since left and right are ordinary words */
+export const layouts = {
+  up: 'up|upwards|above|top', down: 'down|downwards|below|bottom', left: 'left|leftwards', right: 'right|rightwards',
+}
+
+/* Words the canvas answers, in its own words. These don't match a trailing s, since his isn't a greeting */
+export const replies: [string, string, string][] = [
+  ['hi', '#f2b26b', 'hello|hello there|hi|hii|hiii|hi there|hey|heyy|hey there|hiya|howdy|hola|merhaba|greetings'],
+]
+
+/* Words that switch off everything before them. Clicking one again brings it back */
+export const resets = 'reset|start over|back to normal|clean slate'
+
+/* Words that empty the page. The long ones do it as soon as they are written. Clear by itself waits for a click, since the sky can be clear too */
+export const clears = 'clear|clear it|clear all|clear everything|clear the page|clear the paper|clear the canvas|clear the text|clear my poem|start fresh'
+
+/* Words that turn the page's lights off and on */
+export const lights = { dark: 'dark|dim|dimmer|dimmed|dimly|shadow|shadowy|shade|shady|faint|fade|faded|fading|gloom|gloomy|murky|dull|dark mode|go dark|lights off|lights out|turn off the lights', light: 'light|bright|brighter|brighten|brightness|glow|glowing|glowy|radiant|gleam|vivid|illuminate|illuminated|light mode|go light|lights on|turn on the lights' }
+
+const taste = (words: string, color: string) => Object.fromEntries(words.split('|').map(word => [word, color]))
+
+/* Colors people say that CSS doesn't know. Every CSS name works as well, and so
+   do light, dark, pale, deep, bright, neon, dusty and pastel in front of any. */
+export const colorNames: Record<string, string> = {
+  // tastes
+  ...taste('sweet|sweeter|sweetest|sugar|sugary|syrupy|candy|dessert', '#ee9db0'), ...taste('sour|sourer|sourest|tart|tangy|zesty|citrusy|acidic|puckery', '#dcc433'),
+  ...taste('bitter|bitterer|bitterest|burnt coffee|dark chocolate|medicinal', '#8f5f42'), ...taste('salty|saltier|saltiest|salt|salted|briny', '#9db8c9'),
+  ...taste('spicy|spicier|spiciest|spice|peppery|hot sauce', '#d8401f'), ...taste('savory|savoury|umami|smoky|meaty', '#a85f38'), ...taste('bland|tasteless|flavorless', '#a5a198'),
+  pink: '#ff78ac', rose: '#ff78ac', blue: '#697cff', green: '#3fae49', gold: '#f8b445', plum: '#8e4585',
+  mint: '#98dfc0', lilac: '#c8a2c8', peach: '#ffcba4', ruby: '#c81345', lavender: '#b69ce0', emerald: '#2fa866',
+  amber: '#ffbf00', lemon: '#ffeb40', mauve: '#b784a7', sky: '#87ceeb', sage: '#9caf88', scarlet: '#ff2400',
+  blush: '#eeb4b9', periwinkle: '#b9b9f5', burgundy: '#800020', rust: '#b7410e', mustard: '#d9a514', cream: '#faefc8',
+  'baby blue': '#9fd0ff', 'baby pink': '#ffc0d4', 'hot pink': '#ff3f9a', 'sky blue': '#87ceeb', 'ice blue': '#9bdfff',
+  'navy blue': '#14205c', 'royal blue': '#4169e1', 'electric blue': '#2f6bff', 'midnight blue': '#191970', 'steel blue': '#4682b4',
+  'powder blue': '#b0e0e6', 'cornflower blue': '#6495ed', 'cornflower': '#6495ed', 'slate blue': '#6a5acd', 'forest green': '#228b22', 'sea green': '#2e9b67',
+  'mint green': '#98dfc0', 'lime green': '#6fd02c', 'olive green': '#6b7a2a', 'spring green': '#3fe07f', 'golden yellow': '#ffcf38',
+  'rose gold': '#b76e79', 'burnt orange': '#cc5500', 'blood orange': '#ee4423', 'brick red': '#a8322d', 'cherry red': '#d2143a', 'cobalt blue': '#0047ab',
+  cherry: '#d2143a', strawberry: '#f2415a', strawberries: '#f2415a', raspberry: '#d81e63', cranberry: '#a8173f', watermelon: '#fb5a72', apricot: '#fbb079', tangerine: '#f78a1d',
+  clementine: '#f58220', mandarin: '#f37a22', pumpkin: '#ee7a1a', carrot: '#ee7f2a', mango: '#fdb02f', papaya: '#ff8f52', pineapple: '#f7cf3a', banana: '#ffe14f', honey: '#eca61f',
+  butter: '#fbe48a', vanilla: '#f5e4b0', custard: '#f7dd7c', caramel: '#c67f3a', cinnamon: '#b1632d', ginger: '#c06a2c', saffron: '#f4b41f', turmeric: '#e0a010', paprika: '#c23a1c',
+  coffee: '#7a4e32', espresso: '#533526', mocha: '#8a6248', cocoa: '#7b4a30', brownie: '#5f3a26', toffee: '#a8692f', chestnut: '#954535', mahogany: '#8a3324', walnut: '#74543a',
+  sand: '#d9bf8a', taupe: '#8b7d70', clay: '#c0714c', terracotta: '#cf6a4c', brick: '#b23a30', copper: '#b87333', bronze: '#a97142', brass: '#c4a03c',
+  pistachio: '#a4c97a', avocado: '#789a3a', pickle: '#86963a', lettuce: '#8fce5a', kiwi: '#8fbf3f', pine: '#2a6b4a', jade: '#00a86b', seafoam: '#8fe3bd', chlorophyll: '#4aa83a', spinach: '#3c7a34', grinch: '#7ab82f',
+  cerulean: '#2a7fb8', cobalt: '#0047ab', sapphire: '#0f52ba', ultramarine: '#2b1fa3', denim: '#4a6fa8', blueberry: '#4a5fc4', blueberries: '#4a5fc4', smurf: '#4aa0e8',
+  amethyst: '#9966cc', grape: '#6f2da8', eggplant: '#4b2843', aubergine: '#4b2843', lilacs: '#c8a2c8', ube: '#8a63c8', orchid: '#da70d6', heliotrope: '#c873f0',
+  bubblegum: '#ff83c0', flamingo: '#fc7f98', barbie: '#ea2f92', rouge: '#d63a5e', wine: '#722f37', merlot: '#6a1f33', lipstick: '#d0184a', garnet: '#7b1e2b', cardinal: '#c41e3a', vermilion: '#e34234', ketchup: '#c8261c',
+  ochre: '#cc7722', marigold: '#f4a51c', sunflower: '#ffc822', canary: '#ffec4a', buttercup: '#f9d43c', nude: '#e0b79a', beige: '#d8c8a4',
+  pearl: '#e8e2d4', platinum: '#d8d8d4', charcoal: '#4a4d52', graphite: '#5a5c60', onyx: '#26262a', obsidian: '#1f1b26', jet: '#1c1c1e',
+  // the niche ones: purples, reds, pinks, yellows and browns, greens, blues, grays
+  byzantine: '#bd33a4', byzantium: '#702963', 'tyrian purple': '#66023c', 'royal purple': '#7851a9', 'imperial purple': '#602f6b', eminence: '#6c3082', ultraviolet: '#645394', 'ultra violet': '#645394', 'very peri': '#6667ab', wisteria: '#c9a0dc', iris: '#5a4fcf', mulberry: '#c54b8c', boysenberry: '#873260', amaranth: '#e52b50', puce: '#a95c68', phlox: '#df73d0', heather: '#b299b8', elderberry: '#4c2f4f', fig: '#5b3a4e', beetroot: '#7a1f4b', dragonfruit: '#d6337c', 'dragon fruit': '#d6337c',
+  cerise: '#de3163', carmine: '#960018', oxblood: '#5a0a12', claret: '#7f1734', bordeaux: '#6d071a', sangria: '#92000a', currant: '#7c1c2e', cochineal: '#a11f3a', rosewood: '#65000b', cordovan: '#893f45', auburn: '#922724', russet: '#80461b', persimmon: '#ec5800', 'burnt sienna': '#c8603c', umber: '#635147', 'burnt umber': '#8a3324', 'raw umber': '#826644', sepia: '#704214', henna: '#a0522d', pomegranate: '#b0203c', 'viva magenta': '#bb2649', 'living coral': '#ff6f61', cinnabar: '#d9381e',
+  'shocking pink': '#fc0fc0', 'salmon pink': '#ff91a4', 'millennial pink': '#f3cfc6', 'cotton candy': '#ffbcd9', carnation: '#ffa6c9', 'tea rose': '#f4c2c2', 'rose quartz': '#f7caca', 'dusty rose': '#c4868f', 'old rose': '#c08081', 'ballet pink': '#f3c9cf', 'bubblegum pink': '#ff83c0', 'fuchsia pink': '#ff55c8', 'magenta pink': '#cc338b',
+  citrine: '#e4d00a', gamboge: '#e49b0f', maize: '#fbec5d', jasmine: '#f8de7e', flax: '#eedc82', straw: '#e4d96f', 'goldenrod yellow': '#daa520', dijon: '#c49a2c', camel: '#c19a6b', fawn: '#e5aa70', tawny: '#b5651d', cognac: '#9a463d', whiskey: '#b5702a', hazel: '#8e7618', ecru: '#c2b280', oatmeal: '#d8c9ae', greige: '#b8ad9e', mushroom: '#b9a99a', eggshell: '#f0ead6', alabaster: '#edeae0', bone: '#e3dac9', 'off white': '#f5f1e6', 'off-white': '#f5f1e6',
+  celadon: '#ace1af', viridian: '#40826d', verdigris: '#43b3ae', malachite: '#0bba51', myrtle: '#317873', 'hunter green': '#355e3b', 'british racing green': '#004225', 'bottle green': '#0b5345', 'kelly green': '#4cbb17', shamrock: '#009e60', 'emerald green': '#2fa866', 'sage green': '#9caf88', 'moss green': '#8a9a5b', 'army green': '#4b5320', 'pea green': '#8eab12', pear: '#d1e231', asparagus: '#87a96b', artichoke: '#8f9779', eucalyptus: '#7fa99b', absinthe: '#b9cf4a', 'chartreuse green': '#7fff00', 'neon green': '#39ff14',
+  petrol: '#005f6a', peacock: '#00677c', 'tiffany blue': '#0abab5', 'robin egg blue': '#7fdbd4', "robin's egg blue": '#7fdbd4', 'robin’s egg blue': '#7fdbd4', 'duck egg blue': '#c3ddd6', 'prussian blue': '#003153', prussian: '#003153', 'oxford blue': '#002147', 'cambridge blue': '#a3c1ad', 'klein blue': '#002fa7', 'yves klein blue': '#002fa7', 'egyptian blue': '#1034a6', 'persian blue': '#1c39bb', 'delft blue': '#1f305e', 'carolina blue': '#4b9cd3', 'cornflour blue': '#6495ed', 'periwinkle blue': '#a4a8f0', lapis: '#26619c', 'lapis lazuli': '#26619c', 'indigo blue': '#3f2a8c', 'azure blue': '#2f86e0', 'french blue': '#0072bb', glaucous: '#6082b6', 'cyan blue': '#00b4d8', 'aqua blue': '#35d0dc',
+  slate: '#708090', gunmetal: '#2a3439', pewter: '#96a0a0', ebony: '#2b2724', 'battleship gray': '#848482', 'battleship grey': '#848482', "payne's gray": '#536878', 'payne’s gray': '#536878', 'paynes gray': '#536878', "payne's grey": '#536878', 'payne’s grey': '#536878',
+}

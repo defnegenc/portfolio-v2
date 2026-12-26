@@ -13,7 +13,7 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import AsciiCanvas from '@/components/AsciiCanvas'
 import { secretLook, secretWords } from '@/components/secretWords'
 import type { SecretMotion } from '@/components/fieldMotions'
-import { useAmbient, LOOKS, periodOf, weatherColor, type Period, type Sky } from '@/components/ambient'
+import { useAmbient, LOOKS, periodOf, type Period, type Sky } from '@/components/ambient'
 import { CARDS } from '@/components/cards'
 import { ITEMS, FOLDERS, PICTURES, dirName, type Kind, type Entry } from '@/components/fs'
 import { ABOUT_PARAS } from '@/components/aboutContent'
@@ -45,6 +45,7 @@ const PROJECT_ICON: Record<string, React.ReactNode> = {
   // a bowl with steam: Dishcovery
   dishcovery: <svg width="22" height="22" viewBox="0 0 22 22" {...PI}><path d="M3 11h16a8 8 0 0 1-16 0z" /><path d="M8 18.5h6" /><path d="M8 8c-1-1.4 1-2 0-3.6M11 8c-1-1.4 1-2 0-3.6M14 8c-1-1.4 1-2 0-3.6" /></svg>,
   // a sponge with holes: Sponge OS
+  'word2visual': <svg width="22" height="22" viewBox="0 0 22 22" {...PI}><path d="M2 4v2M2 10v2M2 16v2M20 4v2M20 10v2M20 16v2" /><rect x="6" y="2" width="10" height="18" /><path d="M8.5 6h5M8.5 9.5h5M8.5 13h3" /></svg>,
   'drop-caps': <svg width="22" height="22" viewBox="0 0 22 22" {...PI}><rect x="2" y="3" width="11" height="12" /><path d="M4 13l3.5-8 3.5 8M5 10h5M16 5h4M16 9h4M16 13h4M2 18h18" /></svg>,
   sponge: <svg width="22" height="22" viewBox="0 0 22 22" {...PI}><path d="M4 5h14v13H4z" /><circle cx="8" cy="9" r="1.2" /><circle cx="14" cy="8" r="0.9" /><circle cx="12" cy="13" r="1.4" /><circle cx="7.5" cy="14.5" r="0.8" /><circle cx="15.5" cy="15" r="0.9" /></svg>,
   // a kilim diamond motif: Kilim
@@ -144,6 +145,7 @@ const DESK_ICON: Record<string, React.ReactNode> = {
   // a recipe card with a bowl
   dishcovery: <svg viewBox="0 0 44 44" {...OB}><rect x="3" y="8" width="38" height="28" rx="1" className="ob" /><path d="M7 21h14a7 7 0 0 1-14 0z" /><path d="M11 17c-.8-1.2.8-1.8 0-3.2M14 17c-.8-1.2.8-1.8 0-3.2M17 17c-.8-1.2.8-1.8 0-3.2" /><path d="M25 15h12M25 20h12M25 25h12M25 30h8" /></svg>,
   // a screen with a sponge on its desktop
+  'word2visual': <svg viewBox="0 0 44 44" {...OB}><rect x="3" y="5" width="38" height="34" className="ob" /><path d="M7 10v3M7 18v3M7 26v3M7 34v1M11 13v3M11 22v3M11 31v3M33 13v3M33 22v3M33 31v3M37 10v3M37 18v3M37 26v3M37 34v1" /><rect x="15" y="9" width="14" height="26" /><path d="M18 15h8M18 20h8M18 25h5" /></svg>,
   'drop-caps': <svg viewBox="0 0 44 44" {...OB}><rect x="5" y="3" width="34" height="38" className="ob" /><rect x="9" y="8" width="16" height="17" /><path d="M11 22h3m6 0h3m-11 0 5-12 5 12M14 18h6M28 9h7m-7 5h7m-7 5h7m-7 5h7M9 30h26M9 35h19" /></svg>,
   sponge: <svg viewBox="0 0 44 44" {...OB}><rect x="3" y="5" width="38" height="26" rx="1" className="ob" /><path d="M16 39h12M22 31v8" /><rect x="15" y="11" width="14" height="13" /><circle cx="19" cy="15" r="1.2" /><circle cx="25" cy="16" r="1" /><circle cx="22" cy="20" r="1.4" /></svg>,
   // a rug with fringe and a motif
@@ -390,7 +392,7 @@ function ToCli() {
 
 // projects that open as themselves instead of a folder or description
 const DIRECT: Record<string, string> = {
-  'drop-caps': '/drop-caps',
+  'word2visual': '/word2visual', 'drop-caps': '/drop-caps',
   sponge: '/sponge/index.html?embed=1', kilim: '/kilim/index.html', bloom: 'https://stanfordhci.github.io/Bloom/',
   mydrift: 'https://catchingmydrift.com', learningetal: 'https://www.learningetal.com', dishcovery: '/project/dishcovery',
 }
@@ -509,7 +511,7 @@ export default function Star() {
     setWins(ws => {
       if (ws.some(x => x.id === id)) return ws.map(x => x.id === id ? { ...x, z: zz } : x)
       const offset = (ws.length % 5) * 26
-      const position = id === 'term' || id === 'web:/drop-caps'
+      const position = id === 'term' || id === 'web:/word2visual' || id === 'web:/drop-caps'
         ? { x: (innerWidth - w) / 2, y: (innerHeight - h) / 2 }
         : { x: Math.max(20, innerWidth / 2 - w / 2 - 120 + offset), y: 60 + offset }
       return [...ws, home.current[id] ? { ...home.current[id], z: zz } : { id, ...position, w, h, z: zz }]
@@ -540,7 +542,7 @@ export default function Star() {
   const openWeb = (url: string, title?: string) => {
     if (!framable(url)) { window.open(url, '_blank'); return }
     if (title) setWebTitles(t => ({ ...t, [url]: title }))
-    if (url === '/drop-caps') open('web:' + url, Math.min(1160, innerWidth - 32), Math.min(780, innerHeight - 60))
+    if (url === '/word2visual' || url === '/drop-caps') open('web:' + url, Math.min(1160, innerWidth - 32), Math.min(780, innerHeight - 60))
     else open('web:' + url, 820, Math.min(700, innerHeight - 60))
   }
   const browse = (url: string) => (e: React.MouseEvent) => { e.preventDefault(); openWeb(url) }
@@ -613,7 +615,7 @@ export default function Star() {
           <div className="fw">
             <div className="field">
               <AsciiCanvas breathe={lk.motion === 'breathe'} motion={lk.motion} render={lk.render} hover={lk.hover}
-                lightMode={theme === 'light'} chars="▓▒░" color={weatherColor(lk.color, theme === 'light') ?? undefined} message={SPIEL} {...(main && secret && secretLook(secret))} />
+                lightMode={theme === 'light'} chars="▓▒░" color={lk.color ?? undefined} message={SPIEL} {...(main && secret && secretLook(secret))} />
             </div>
             {/* a Star property sheet: a titled bar with Done and Reset, labels set
                 right, choices joined into one row with the picked one inverted */}
@@ -792,30 +794,20 @@ export default function Star() {
       {/* the desktop: an icon for everything, so whatever you close can come back */}
       <div className="desk">
         {([
-          ['Me', [
-            { id: 'about', label: 'About me', pict: DESK_ICON.about, go: () => open('about', 460, 300) },
-            { id: 'experience', label: 'Experience', pict: DESK_ICON.experience, go: () => open('experience', 860, 300) },
-          ]],
-          ['Projects', ITEMS.filter(it => it.kind === 'folder').map(deskItem)],
-          ['Tidbits', [...ITEMS.filter(it => it.kind !== 'folder').map(deskItem),
-            ...(wins.some(w => w.id === 'field' || w.id.startsWith('field-')) ? [] : [{ id: 'field', label: 'Field', pict: DESK_ICON.field, go: () => open('field') }]),
-          ]],
-          ['This site', [
-            // the same terminal as the CLI side, in a window on the desk
-            { id: 'site', label: 'Terminal', pict: DESK_ICON.site, go: openTerminal },
-            { id: 'history', label: 'About the Star', pict: DESK_ICON.history, go: () => open('history', 900, Math.min(720, innerHeight - 60)) },
-          ]],
-        ] as [string, DeskItem[]][]).map(([group, items]) => (
-          <section key={group} aria-label={group}>
-            <h2>{group}</h2>
-            {items.map(ic => (
-              <button key={ic.id} {...icons.icon(ic.id, ic.go)} title={ic.title ?? `Open ${ic.label}`}
-                data-open={ic.id === 'site' ? !termHidden && wins.some(w => w.id === 'term') : wins.some(w => w.id === ic.id)}>
-                <span className="sicon-pict">{ic.pict}</span>
-                <span className="sicon-label">{ic.label}</span>
-              </button>
-            ))}
-          </section>
+          { id: 'about', label: 'About me', pict: DESK_ICON.about, go: () => open('about', 460, 300) },
+          { id: 'experience', label: 'Experience', pict: DESK_ICON.experience, go: () => open('experience', 860, 300) },
+          ...ITEMS.filter(it => it.kind === 'folder').map(deskItem),
+          ...ITEMS.filter(it => it.kind !== 'folder').map(deskItem),
+          // the same terminal as the CLI side, in a window on the desk
+          { id: 'site', label: 'Terminal', pict: DESK_ICON.site, go: openTerminal },
+          { id: 'history', label: 'About the Star', pict: DESK_ICON.history, go: () => open('history', 900, Math.min(720, innerHeight - 60)) },
+          ...(wins.some(w => w.id === 'field' || w.id.startsWith('field-')) ? [] : [{ id: 'field', label: 'Field', pict: DESK_ICON.field, go: () => open('field') }]),
+        ] as DeskItem[]).map(ic => (
+          <button key={ic.id} {...icons.icon(ic.id, ic.go)} title={ic.title ?? `Open ${ic.label}`}
+            data-open={ic.id === 'site' ? !termHidden && wins.some(w => w.id === 'term') : wins.some(w => w.id === ic.id)}>
+            <span className="sicon-pict">{ic.pict}</span>
+            <span className="sicon-label">{ic.label}</span>
+          </button>
         ))}
       </div>
     </div>
@@ -920,9 +912,7 @@ const CSS = `
   .fw-picks { flex-shrink: 0; display: flex; flex-direction: column; gap: 5px; padding: 7px 24px 7px 8px; border-top: 2px solid var(--ink); background: var(--paper); }
   .choice.sm { height: 21px; padding: 0 7px; font-size: 12px !important; }
   /* the desktop: Star icons in a grid down the right */
-  .desk { position: absolute; right: 20px; top: 72px; display: grid; gap: 12px; }
-  .desk section { display: grid; grid-template-columns: repeat(2, 92px); gap: 8px 6px; }
-  .desk h2 { grid-column: 1 / -1; font-size: 14px; font-weight: 700; line-height: 1.3; justify-self: start; margin-left: 4px; background: var(--desk); }
+  .desk { position: absolute; right: 20px; top: 80px; display: grid; grid-template-columns: repeat(2, 92px); gap: 20px 6px; }
   /* desk icons: the object on its own, its name under it */
   .sicon { width: 92px; padding: 2px; border: 0; background: none; color: var(--ink); display: flex; flex-direction: column; align-items: center; gap: 5px; }
   .sicon-pict { width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; }
@@ -940,18 +930,16 @@ const CSS = `
   .sicon[aria-pressed="true"] { background: var(--ink); color: var(--paper); outline: 1px dotted var(--ink); outline-offset: 2px; }
   .sicon[aria-pressed="true"] .sicon-pict svg .ob { fill: var(--ink); }
   .sicon[data-open="true"] .sicon-label { background: var(--ink); color: var(--paper); }
-  /* short windows: smaller pictures, so the last row clears the switch */
+  /* short windows: smaller pictures, so every row fits */
   @media (min-width: 700px) and (max-height: 775px) {
-    .desk { top: 60px; row-gap: 4px; }
-    .desk section { row-gap: 3px; }
+    .desk { top: 64px; row-gap: 8px; }
     .to-cli { top: 12px !important; }
     .sicon { gap: 3px; }
     .sicon-pict, .sicon-pict svg { width: 46px; height: 46px; }
   }
   /* phones */
   @media (max-width: 699px) {
-    .desk { left: 8px; right: 8px; top: 62px; }
-    .desk section { grid-template-columns: repeat(4, 1fr); gap: 8px 4px; }
+    .desk { left: 8px; right: 8px; top: 62px; grid-template-columns: repeat(4, 1fr); gap: 10px 4px; }
     .sicon { width: auto; }
     .sicon-pict, .sicon-pict svg { width: 42px; height: 42px; }
     .sicon-label { font-size: 11px; }

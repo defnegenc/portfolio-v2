@@ -1,7 +1,8 @@
 import { useState, type CSSProperties } from 'react'
-import { MINT, weatherColor, type Sky } from '@/components/ambient'
+import { GREEN, type Sky } from '@/components/ambient'
 import { forLight, similarHue } from '@/components/color'
 import { CLI_BIO, CLI_HISTORY, CLI_SITE } from '@/components/aboutContent'
+import type { CanvasWords } from './EditableBio'
 import BioParagraph, { DecodeLabel } from './BioParagraph'
 
 export const openings = { original: 'Original', example: 'Draft', question: 'Question', modes: 'Site', weather: 'Weather' }
@@ -18,9 +19,9 @@ const weather = [
   { word: 'windy', sky: 'wind' }, { word: 'foggy', sky: 'fog' },
 ] as const
 const colors = [
-  { word: 'mint', hex: MINT }, { word: 'pink', hex: '#FF79B0' },
+  { word: 'mint', hex: '#8CC7B0' }, { word: 'pink', hex: '#FF79B0' },
   { word: 'blue', hex: '#7FA8F5' }, { word: 'gold', hex: '#FCCD5C' },
-  { word: 'lime', hex: '#A6E25E' }, { word: 'plum', hex: '#CB99FF' },
+  { word: 'sage', hex: GREEN }, { word: 'plum', hex: '#CB99FF' },
 ]
 
 /* The word on offer: the next one in the list that would change something.
@@ -39,21 +40,25 @@ export type WordControls = {
   color?: string | null
   /** the visitor's city, or "your area" */
   area: string
+  /** another of Defne's cities, with the weather there */
+  travel: () => void
   play: () => void
   weatherOpen: boolean
   setSky: (sky: Sky) => void
   setColor: (color: string) => void
   toggleTheme: () => void
+  words: CanvasWords
 }
 
 export default function TypeSample({ treatment, controls }: { treatment: Treatment; controls: WordControls }) {
   const { light, setColor, setSky, toggleTheme, play } = controls
   const original = treatment === 'original'
-  const [beforePlay, afterPlay] = (original ? CLI_SITE.canvas(controls.area) : CLI_BIO.play).split('play')
+  const [beforePlay, afterPlay] = (original ? CLI_SITE.canvas(controls.area) : CLI_BIO.play).split('play with')
+  const [beforeArea, afterArea] = beforePlay.split(controls.area)
   const historical = treatment === 'words' || treatment === 'mono'
   const [forecast, nextForecast] = useOffer(weather, item => item.sky === controls.sky)
   const [tint, nextTint] = useOffer(colors, item => !!controls.color && similarHue(item.hex, controls.color))
-  const swatch = { '--word-color': light ? forLight(tint.hex) : weatherColor(tint.hex, light) } as CSSProperties
+  const swatch = { '--word-color': light ? forLight(tint.hex) : tint.hex } as CSSProperties
   const examples = <>
     make it <span><button className="word-action word-weather" data-sky={forecast.sky} onClick={() => {
       setSky(forecast.sky)
@@ -73,8 +78,8 @@ export default function TypeSample({ treatment, controls }: { treatment: Treatme
       </p>}
       {historical ? <BioParagraph text={CLI_HISTORY} /> : <>
         {!original && <p>{CLI_BIO.weather}</p>}
-        <p>{beforePlay}<button className="word-action word-play" title="Open weather settings" data-weather-trigger aria-expanded={controls.weatherOpen} onClick={play}>play</button>{afterPlay} {examples}{' '}
-          <span className="canvas-hover-hint">Then hover over the canvas!</span>
+        <p>{beforeArea}{afterArea !== undefined && <button className="word-action word-mode" onClick={controls.travel}>{controls.area}</button>}{afterArea}<button className="word-action word-play" title="Open weather settings" data-weather-trigger aria-expanded={controls.weatherOpen} onClick={play}>play</button> with{afterPlay} {examples}{' '}
+          <span className="canvas-hover-hint">Then hover over the canvas, or click into this text and type!</span>
           <span className="canvas-touch-hint">Then swipe across the canvas!</span>
         </p>
         {(treatment === 'modes' || treatment === 'question') && <BioParagraph text={intro[treatment]} />}

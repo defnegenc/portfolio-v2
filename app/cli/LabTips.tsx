@@ -1,8 +1,7 @@
 import WindowClose from '@/components/WindowClose'
 import { useEffect, useRef, useState } from 'react'
-import WeatherLine, { type WeatherReading } from '@/components/WeatherLine'
 
-type Tip = 'gui' | 'weather'
+type Tip = 'write' | 'gui'
 
 function remembered(key: string) {
   try { return sessionStorage.getItem(key) === 'seen' }
@@ -14,22 +13,24 @@ function remember(key: string) {
 }
 
 const guiClosedKey = 'lab-tip-gui-closed'
-const weatherKey = 'lab-tip-weather'
+const writeKey = 'lab-tip-write'
+// a mouse can click into the text, a finger can't, and in a narrow window the text waits behind a toggle
+const canWrite = () => matchMedia('(hover: hover) and (min-width: 841px)').matches
 
-// Show one hint at a time. A link with ?tip=gui or ?tip=weather previews it again.
+// Show one hint at a time: first that the text can be changed, then the GUI. A link with ?tip=write or ?tip=gui previews it again.
 export function useLabTips(busy: boolean, comparing: boolean) {
   const [tip, setTip] = useState<Tip | null>(null)
   const [guiClosed, setGuiClosed] = useState<boolean | null>(null)
   useEffect(() => { setGuiClosed(remembered(guiClosedKey)) }, [])
   useEffect(() => {
     if (guiClosed === null || busy || window.self !== window.top) {
-      if (tip === 'weather') setTip(null)
+      if (tip === 'write') setTip(null)
       return
     }
     const url = new URL(window.location.href)
     const preview = url.searchParams.get('tip')
-    const next = preview === 'gui' || preview === 'weather' ? preview
-      : !guiClosed ? 'gui' : !remembered(weatherKey) ? 'weather' : null
+    const next = preview === 'gui' || preview === 'write' ? preview
+      : canWrite() && !remembered(writeKey) ? 'write' : !guiClosed ? 'gui' : null
     if (!next || tip || (comparing && !preview)) return
     const show = () => {
       if (document.activeElement?.closest('input, textarea') || document.querySelector('.lab-resize:active')) {
@@ -40,14 +41,15 @@ export function useLabTips(busy: boolean, comparing: boolean) {
         url.searchParams.delete('tip')
         window.history.replaceState(null, '', url)
       }
-      if (next === 'weather') remember(weatherKey)
+      if (next === 'write') remember(writeKey)
       setTip(next)
     }
-    let timer = window.setTimeout(show, preview ? 100 : next === 'gui' ? 12_000 : 4500)
+    let timer = window.setTimeout(show, preview ? 100 : next === 'gui' ? 8000 : 4500)
     return () => window.clearTimeout(timer)
   }, [busy, comparing, tip, guiClosed])
   useEffect(() => {
-    if (tip !== 'weather') return
+    if (tip !== 'write') return
+    const long = window.setTimeout(() => setTip(null), 15_000)
     const away = (e: Event) => {
       if (!(e.target as Element).closest('.lab-tip')) setTip(null)
     }
@@ -58,6 +60,7 @@ export function useLabTips(busy: boolean, comparing: boolean) {
     window.addEventListener('focusin', away)
     window.addEventListener('keydown', key)
     return () => {
+      window.clearTimeout(long)
       window.removeEventListener('pointerdown', away)
       window.removeEventListener('focusin', away)
       window.removeEventListener('keydown', key)
@@ -72,7 +75,7 @@ export function useLabTips(busy: boolean, comparing: boolean) {
   }
   return {
     tip, dismiss, guiClosed,
-    markWeatherSeen: () => remember(weatherKey),
+    markWritten: () => { remember(writeKey); setTip(null) },
     previewGui: () => setTip('gui'),
   }
 }
@@ -188,13 +191,11 @@ export function GuiTip({ href, dismiss, mascot, face }: { face: Face; href: stri
   )
 }
 
-export function WeatherTip({ reading, dismiss, showStory }: { reading: WeatherReading | null; dismiss: () => void; showStory: boolean }) {
+export function WriteTip({ write, dismiss }: { write: () => void; dismiss: () => void }) {
   return (
-    <aside className="lab-tip sky-tip" aria-label="Weather tip">
-      <button aria-label="Dismiss weather tip" onClick={dismiss}>×</button>
-      {reading && <div><WeatherLine reading={reading} /></div>}
-      {showStory && 'Your local weather sets the colors and motion of the animation. '}
-      Tap the canvas to try a different sky.
+    <aside className="lab-tip write-tip" aria-label="Writing tip">
+      <button aria-label="Dismiss writing tip" onClick={dismiss}>×</button>
+      <button onClick={write}>Click into this text and type a word, like snow.</button>
     </aside>
   )
 }

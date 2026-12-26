@@ -42,7 +42,7 @@ export type Filled = { slug: string; name: string; path: string; embed: string |
 // Pictures composed for this space. The canvas can be any shape, so each one is
 // shown whole, and its own flat color carries on to the edges.
 const ground: Record<string, string> = {
-  bloom: '#d9f0c2', mydrift: '#f9f8f4', learningetal: '#fff', dishcovery: '#dd5b2f', 'drop-caps': '#fff', kilim: '#0c0b09',
+  bloom: '#d9f0c2', mydrift: '#f9f8f4', learningetal: '#fff', dishcovery: '#dd5b2f', 'drop-caps': '#f4f2ec', kilim: '#0c0b09',
 }
 const preview = (slug: string) => `/previews/${slug}.jpg`
 // these move: a short silent loop instead of a still
