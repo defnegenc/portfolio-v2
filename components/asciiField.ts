@@ -495,7 +495,6 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // a last row that would show as a sliver is left out
     rows = Math.max(1, Math.ceil((height - (inline ? 3 : 0)) / cellH))
     canvas.dataset.row = String(cellH)
-    canvas.dataset.tile = `rgb(${chR} ${chG} ${chB})`
     cursorScale = window.matchMedia('(max-width: 860px)').matches ? 0.55 : 1
     const rw = vis ? vis.w : width, rh = vis ? vis.h : height
     reach = Math.max(0.35, Math.min(0.6, Math.min(rw, rh * 1.6) / 900)) * cursorScale

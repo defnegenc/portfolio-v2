@@ -137,12 +137,10 @@
 }
 .lab[data-layout=index] { --field: round(down, clamp(126px, 100svh - 564px, 56vh), 21px) }
 .lab[data-layout=index] .lab-field { width: 100%; height: var(--field) }
-/* ROOM in ProjectFill.tsx */
+/* a project needs this much; a whole number of 7px tiles */
 @media (min-width: 841px) {
-  .lab-field[data-settling] { transition: height .55s cubic-bezier(.3, 0, .2, 1) }
   .lab[data-layout=index] .lab-field[data-grown] { height: max(var(--rest, var(--field)), 301px) !important }
 }
-@media (prefers-reduced-motion: reduce) { .lab-field { transition: none !important } }
 /* The header keeps its place however tall the field is dragged. */
 @media (min-width: 841px) {
   .lab[data-layout=index] .lab-sheet {
@@ -919,97 +917,43 @@
 .lab-history[data-top] > .lab-return { visibility: hidden }
 .lab-return:is(:hover, :focus-visible) span { background: var(--award); color: var(--bg) }
 
-/* A project filling the canvas. Framed, the live tiles stay visible around its edge. */
-.lab-fill { position: absolute; inset: 0; pointer-events: none; z-index: 1 }
-.lab-fill[data-size=tall] { z-index: 6 }
-.lab-fill[data-size=full] { z-index: 401 }
-.lab[data-filled=tall] .lab-clip { z-index: 5 }
-.lab[data-filled=full] .lab-clip { z-index: 400 }
-.lab:is([data-filled=tall], [data-filled=full]) .lab-scroll { overflow: hidden }
-.lab:is([data-filled=tall], [data-filled=full]) :is(.lab-copy, .lab-launch, .lab-drawer, .lab-console, .lab-resize) { visibility: hidden }
-.lab[data-filled=full] .lab-head { visibility: hidden }
-.lab-fill[data-shown=true] { pointer-events: auto }
-.fill-tiles { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none }
-.lab-fill[data-size=place] { overflow: clip }
-.fill-page { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 14px }
-.lab-fill:not([data-size=place]) .fill-page { padding-top: 0 }
-.fill-page iframe { flex: 1; min-height: 0; width: 100%; border: 0; background: #fff }
-.fill-bar { flex: none; height: 49px; display: flex; align-items: center; justify-content: space-between }
-.lab-fill :is(.fill-back, a) {
-  color: var(--award);
-  background: var(--bg);
-  border: 0;
-  font: 14px/1.4 var(--font-mono);
-  text-decoration: none;
-}
-.fill-bar :is(.fill-back, a) { color: var(--ink); padding: 6px 12px }
-.lab-fill :is(.fill-back, a):is(:hover, :focus-visible) { background: var(--award); color: var(--bg) }
-.fill-card { flex: 1; min-height: 0; display: flex; background: var(--bg) }
-.fill-text { flex: 1; min-width: 0; padding: 18px 28px 18px 22px; overflow: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; font: 14px/1.6 var(--font-mono) }
+/* A project in the canvas's place. The outline is the color of the text, like
+   the site's windows, so it reads the same in light and dark. */
+.lab-fill { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; overflow: clip; background: var(--bg) }
+.lab-fill[data-tall] { z-index: 6 }
+.lab[data-filled=tall] .lab-scroll { overflow: hidden }
+.lab[data-filled=tall] :is(.lab-copy, .lab-launch, .lab-drawer, .lab-console, .lab-resize) { visibility: hidden }
+.lab-fill iframe { flex: 1; min-height: 0; width: 100%; border: 0; background: #fff }
+/* the canvas can be dragged to any height, and the text follows it */
+.fill-card { flex: 1; min-height: 0; display: flex; border: 2.5px solid var(--ink); container-type: size }
+.fill-text { flex: 1; min-width: 0; padding: 22px 28px 22px 24px; overflow: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; border-right: 2.5px solid var(--ink); font: 14px/1.6 var(--font-mono) }
 .fill-text h2 { font: 500 24px/1.2 var(--font-mono); letter-spacing: -0.03em }
 .fill-text p { text-wrap: pretty; max-width: 52ch }
-[data-size=place] .fill-text h2 { margin-top: auto }
-.fill-pic { flex: none; width: 62%; min-height: 0; overflow: hidden }
+/* when it is short, the picture narrows with it and the words get the room */
+.fill-pic { flex: none; width: min(62%, 210cqh); min-height: 0; overflow: hidden }
 .fill-pic > * { display: block; width: 100%; height: 100%; object-fit: contain }
 /* a pattern has no edges, so it fills */
 .fill-pic[data-pattern] > * { object-fit: cover }
-/* The canvas can be dragged to any height. When it is short, the picture
-   narrows with it and the words get the room. */
-[data-size=place] .fill-card { container-type: size }
-[data-size=place] .fill-pic { width: min(62%, 210cqh) }
-.lab-fill:not([data-size=place]) .fill-text { padding: 28px 36px; justify-content: center }
-/* with room to spare, the card is as tall as its picture */
-.lab-fill:not([data-size=place]) .fill-card { flex: 0 1 auto }
-.lab-fill:not([data-size=place]) .fill-pic { aspect-ratio: 1400 / 692 }
 .lab-list button[aria-current=true] span { background: var(--award); color: var(--bg) }
-@media (max-width: 840px) {
-  .fill-card, .lab-fill:not([data-size=place]) .fill-card { flex-direction: column-reverse; align-items: stretch; justify-content: flex-end }
-  .lab-fill:not([data-size=place]) .fill-pic { width: 100% }
-  .lab-fill:not([data-size=place]) .fill-text { flex: 0 1 auto; padding: 18px 16px }
-  .fill-bar :is(.fill-back, a) { min-height: 36px; display: flex; align-items: center }
-}
-
-/* Unframed: the project replaces the canvas, lined up with the text column. */
-.lab-fill:not([data-look=frame]) .fill-page { padding: 0; background: var(--bg) }
-.lab-fill:not([data-look=frame]) .fill-bar { height: 42px; gap: 28px }
-.lab-fill:not([data-look=frame]) .fill-bar :is(.fill-back, a) { padding: 6px 0; color: var(--award) }
-.lab-fill:not([data-look=frame]) .fill-bar :is(.fill-back, a):is(:hover, :focus-visible) { color: var(--bg) }
-.lab-fill:not([data-look=frame])[data-size=full] .fill-bar { padding: 0 20px }
-/* a summary sits in an outline the color of the text, like the site's windows,
-   so it reads the same in light and dark; the line between is a pane split */
-.lab-fill:not([data-look=frame]) .fill-card { border: 2.5px solid var(--ink) }
-.lab-fill:not([data-look=frame]) .fill-card > .fill-text { border-right: 2.5px solid var(--ink) }
-@media (max-width: 840px) { .lab-fill:not([data-look=frame]) .fill-card > .fill-text { border-right: 0; border-top: 2.5px solid var(--ink) } }
-.lab-fill:not([data-look=frame])[data-size=full] .fill-card { margin: 0 20px 20px }
-.lab-fill:not([data-look=frame])[data-size=place] .fill-text { padding: 22px 28px 22px 24px }
-.lab-fill:not([data-look=frame]) .fill-text :is(.fill-back, a):not(:hover, :focus-visible) { background: none }
-/* clear of the canvas's resize corner */
-.lab-fill[data-size=place] .fill-status { padding-right: 24px }
-[data-size=place] .fill-text .fill-back { margin-bottom: 14px }
-.lab-fill:not([data-look=frame])[data-size=place] .fill-text h2 { margin-top: 0 }
-/* short canvases, last so they win */
+/* with room to spare, the card is as tall as its picture and words */
+[data-tall] .fill-card { flex: 0 1 auto; flex-direction: column-reverse; justify-content: flex-end; container-type: normal }
+[data-tall] .fill-pic { width: 100%; aspect-ratio: 1400 / 692 }
+[data-tall] .fill-text { flex: 0 1 auto; padding: 18px 16px; border-right: 0; border-top: 2.5px solid var(--ink) }
 @container (max-height: 230px) {
-  .lab-fill[data-size=place]:not([data-look=frame]) .fill-text { padding: 12px 24px; gap: 6px }
-  [data-size=place] .fill-text p { max-width: none }
-  .lab-fill[data-size=place] .fill-text .fill-back { margin-bottom: 0 }
+  .lab-fill:not([data-tall]) .fill-text { padding: 12px 24px; gap: 6px }
+  .lab-fill:not([data-tall]) .fill-text p { max-width: none }
 }
 @container (max-height: 110px) {
-  .lab-fill[data-size=place]:not([data-look=frame]) .fill-text { padding: 7px 24px; gap: 2px }
-  [data-size=place] .fill-text h2 { font-size: 20px }
+  .lab-fill:not([data-tall]) .fill-text { padding: 7px 24px; gap: 2px }
+  .lab-fill:not([data-tall]) .fill-text h2 { font-size: 20px }
 }
-/* output prints a line at a time, from the top */
-[data-printed=false] :is(iframe, .fill-pic > *, .fill-text > :not(.fill-back)) { visibility: hidden }
-[data-printed=true] :is(iframe, .fill-pic > *, .fill-text > :not(.fill-back)) { animation: fill-print .45s steps(14) }
-@keyframes fill-print { from { clip-path: inset(0 0 100%) } to { clip-path: inset(0) } }
-@media (prefers-reduced-motion: reduce) { [data-printed=true] * { animation: none !important } }
-.fill-status { flex: none; display: flex; align-items: center; gap: 4px; min-height: 34px; padding: 0 4px 0 12px; background: var(--ink); color: var(--bg); font: 14px/1.4 var(--font-mono) }
-.fill-bar :is(.fill-back, a) { white-space: nowrap; flex: none }
-.lab-fill[data-size=place] .fill-status { padding-left: 24px }
+/* the right side stays clear of the canvas's resize corner */
+.fill-status { flex: none; display: flex; align-items: center; gap: 4px; min-height: 34px; padding: 0 24px; background: var(--ink); color: var(--bg); font: 14px/1.4 var(--font-mono) }
 .fill-status > span { margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.lab-fill .fill-status :is(button, a) { display: flex; align-items: center; gap: 1ch; min-height: 34px; padding: 0 10px; border: 0; background: none; color: inherit; font: inherit; white-space: nowrap }
+.lab-fill .fill-status :is(button, a) { display: flex; align-items: center; gap: 1ch; min-height: 34px; padding: 0 10px; border: 0; background: none; color: inherit; font: inherit; text-decoration: none; white-space: nowrap }
 .fill-status b { font-weight: 600; text-decoration: underline; text-underline-offset: 3px }
 .lab-fill .fill-status :is(button, a):is(:hover, :focus-visible) { background: var(--award); color: var(--bg) }
 @media (max-width: 520px) {
   .fill-status > span { display: none }
-  .fill-status { justify-content: space-between }
+  .fill-status { justify-content: space-between; padding: 0 4px 0 12px }
 }

@@ -1659,16 +1659,17 @@ function Shell({ api, runRef, standalone = false, boot }: { api: ShellApi; runRe
     if (!runRef) return
     let t = 0
     runRef.current = (cmd: string) => {
-      // projects open from home, wherever the terminal has moved to
-      if (guided && cwdRef.current.length) cmd = cmd.replace(/^open (?!~)/, 'open ~/')
-      const pace = guided ? Math.min(30, 480 / cmd.length) : 38
+      if (guided) {
+        // projects open from home, wherever the terminal has moved to
+        submitRef.current?.(cwdRef.current.length ? cmd.replace(/^open (?!~)/, 'open ~/') : cmd)
+        return
+      }
       let i = 0
       const step = () => {
         i += 1
         setText(cmd.slice(0, i))
-        if (i < cmd.length) { t = window.setTimeout(step, pace); return }
+        if (i < cmd.length) { t = window.setTimeout(step, 38); return }
         t = window.setTimeout(() => {
-          if (guided) { submitRef.current?.(cmd); return }
           setOut(runCommand(cmd, apiRef.current, cwdRef.current, setCwd)); hist.current.push(cmd); at.current = hist.current.length; setText('')
         }, 180)
       }
@@ -2213,7 +2214,7 @@ export default function Home() {
     if (v === 'line') u.searchParams.delete('i'); else u.searchParams.set('i', v)
     window.history.replaceState(null, '', u)
   }
-  // a project can fill the canvas instead of opening a window (?fill=)
+  // a project opens inside the canvas instead of in a window
   const fillRef = useRef<((href: string) => boolean) | null>(null)
   const typeRef = useRef<((cmd: string) => void) | null>(null)
   const slugFor = (href: string) => {
