@@ -4,10 +4,12 @@ import { dirName } from '@/components/fs'
 import BioParagraph, { DecodeLabel } from './BioParagraph'
 import { LabOptions, readMascot } from './LabOptions'
 import { GuiPeek, GuiTip, WeatherTip, useLabTips, type Face } from './LabTips'
+import type { Region } from '@/components/asciiField'
 import WeatherControl from '@/components/WeatherControl'
 import { Trigger } from '@/components/WeatherVariants'
 import type { WeatherReading } from '@/components/WeatherLine'
 import TypeSample, { openings, typography, treatments, type Treatment, type WordControls } from './TypeSample'
+import ProjectFill, { fills, looks, readFill, readLook, type Fill, type Filled, type Look } from './ProjectFill'
 import './lab.css'
 
 const bios = { ...treatments, hci: 'HCI', headline: 'Headline', phd: 'CS PhD', inline: 'Inline', window: 'Window' }
@@ -44,11 +46,11 @@ function TerminalButton({ minimized, onClick }: { minimized: boolean; onClick: (
   )
 }
 
-export default function LayoutLab({ layout, change, field, terminal, back, scrollback, controls, weather, reading, shuffle, busy, projects, tidbits, openItem, openTerminal, minimized, region }: {
+export default function LayoutLab({ layout, change, field, terminal, back, scrollback, controls, weather, reading, shuffle, busy, projects, tidbits, openItem, openTerminal, minimized, region, slugFor, toFill, fillRef, typeRef }: {
   layout: LabLayout
   change: (key: LabLayout) => void
   minimized: boolean
-  region: React.MutableRefObject<{ x: number; y: number; w: number; h: number } | null>
+  region: React.MutableRefObject<Region | null>
   field: ReactNode
   terminal: ReactNode
   back?: ReactNode
@@ -62,6 +64,13 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
   tidbits: Item[]
   openTerminal: () => void
   openItem: (item: Item) => void
+  slugFor: (href: string) => string | undefined
+  // a project's address, ready to show inside the canvas
+  toFill: (href: string) => Filled | null
+  // lets commands typed in the terminal open projects the same way
+  fillRef: React.MutableRefObject<((href: string) => boolean) | null>
+  // types a command into the terminal and runs it
+  typeRef: React.MutableRefObject<((cmd: string) => void) | null>
 }) {
   const [compare, setCompare] = useState<string | null>(null)
   const comparing = compare !== null
@@ -79,6 +88,40 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
     if (params.get('face') === 'smile') setFace('smile')
     setMascot(readMascot())
   }, [])
+  const [fill, setFill] = useState<Fill>('window')
+  const [project, setProject] = useState<Filled | null>(null)
+  const [filled, setFilled] = useState<'place' | 'tall' | 'full' | null>(null)
+  const clicked = useRef<{ x: number; y: number } | null>(null)
+  const [look, setLook] = useState<Look>('pager')
+  useLayoutEffect(() => { setFill(readFill()); setLook(readLook()) }, [])
+  const nextProject = () => {
+    const all = [...projects, ...tidbits]
+    const at = all.findIndex(item => slugFor(item.href) === project?.slug)
+    clicked.current = null
+    setProject(toFill(all[(at + 1) % all.length].href))
+  }
+  useEffect(() => {
+    fillRef.current = href => {
+      const next = fill === 'window' ? null : toFill(href)
+      if (next) setProject(next)
+      return !!next
+    }
+    return () => { fillRef.current = null }
+  })
+  // focus goes back to the project in the list once the list shows again
+  const lastSlug = useRef<string | null>(null)
+  const closeProject = () => { lastSlug.current = project?.slug ?? null; setProject(null) }
+  useEffect(() => {
+    if (filled || !lastSlug.current) return
+    if (!document.activeElement?.closest('.lab-input')) document.querySelector<HTMLElement>(`[data-slug="${lastSlug.current}"]`)?.focus({ preventScroll: true })
+    lastSlug.current = null
+  }, [filled])
+  useEffect(() => {
+    if (!project) return
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !weather.open) closeProject() }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  })
   const [menuOpen, setMenuOpen] = useState(false)
   const actions = useRef<HTMLDivElement>(null)
   const menuButton = useRef<HTMLButtonElement>(null)
@@ -105,7 +148,7 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
     }
   }, [menuOpen])
   const [expanded, setExpanded] = useState(false)
-  const { tip, dismiss, markWeatherSeen, previewGui, guiClosed } = useLabTips(busy || menuOpen || expanded, comparing)
+  const { tip, dismiss, markWeatherSeen, previewGui, guiClosed } = useLabTips(busy || menuOpen || expanded || !!project, comparing)
   const scroll = useRef<HTMLDivElement>(null)
   const solo = layout === 'solo'
   const guiHref = '/gui'
@@ -203,6 +246,9 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
       surface.style.left = -x + 'px'
       surface.style.top = -top + 'px'
       region.current = { x, y: top, w: box.width, h: box.height }
+      // an open project covers most of the field, so only its edges are drawn
+      const page = scroller.querySelector('.lab-fill[data-shown=true] :is(iframe, .fill-card)')?.getBoundingClientRect()
+      if (page) region.current.hidden = { x: page.left - area.left, y: page.top - area.top - y + top, w: page.width, h: page.height }
     }
     update()
     const observer = new ResizeObserver(update)
@@ -217,22 +263,45 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
       rows.disconnect()
       scroller.removeEventListener('scroll', update)
     }
-  }, [region])
+  }, [region, filled])
   const header = useRef<HTMLElement>(null)
   const [size, setSize] = useState<{ width: number; height: number }>()
   const [dragTop, setDragTop] = useState<number>()
   const drag = useRef({ x: 0, y: 0, width: 0, height: 0, scale: 1 })
+  // A project needs more height than the canvas has on a laptop. The field grows
+  // as the project opens and settles back as it closes; dragging the corner wins.
+  const [roomy, setRoomy] = useState(true)
+  useEffect(() => { if (!project && !filled) setRoomy(true) }, [project, filled])
+  const grown = !!project && fill === 'place' && roomy
   // Anchor the sheet while resizing so vertical centering doesn't move the grip.
-  const resize = (width: number, height: number) => setSize({
-    width: Math.min(window.innerWidth - (window.innerWidth > 840 ? 64 : 40), Math.max(centeredField ? 360 : 180, width)),
-    height: Math.max(100, Math.min(window.innerHeight, height)),
-  })
+  const resize = (width: number, height: number) => {
+    setRoomy(false)
+    setSize({
+      width: Math.min(window.innerWidth - (window.innerWidth > 840 ? 64 : 40), Math.max(centeredField ? 360 : 180, width)),
+      height: Math.max(100, Math.min(window.innerHeight, height)),
+    })
+  }
+  const reset = () => { setSize(undefined); setRoomy(true) }
   const terminalButton = <TerminalButton minimized={minimized} onClick={openTerminal} />
   const work = (title: string, items: Item[]) => (
     <section className="lab-list" aria-label={title}>
       <h2><CommandPrefix />ls {title.toLowerCase()}/</h2>
       {items.map(p => (
-        <button key={p.href} aria-label={`View ${p.name}, ${p.kind}, ${p.year}`} onClick={() => openItem(p)}>
+        <button key={p.href} aria-label={`View ${p.name}, ${p.kind}, ${p.year}`}
+          data-slug={slugFor(p.href)} aria-current={!!project && slugFor(p.href) === project.slug || undefined}
+          onClick={e => {
+            const row = e.currentTarget.getBoundingClientRect()
+            clicked.current = { x: e.clientX || row.left, y: e.clientY || row.top }
+            const next = toFill(p.href)
+            // clicking the open one again puts the canvas back
+            if (next && next.slug === project?.slug) { closeProject(); return }
+            // a click is the same as typing the command, where the terminal is in view
+            if (next && (look === 'prompt' || look === 'pager') && fill !== 'window' && window.matchMedia('(min-width: 841px) and (hover: hover)').matches) {
+              typeRef.current?.(`open ${next.path}`)
+              return
+            }
+            openItem(p)
+          }}>
           <span>{dirName(p.href, p.name)}{title === 'Projects' && '/'}</span>
           <small># {p.kind}</small>
           <time>{p.year}</time>
@@ -296,7 +365,7 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
   )
 
   return (
-    <div className="lab no-open" data-layout={layout} data-expanded={expanded}>
+    <div className="lab no-open" data-layout={layout} data-expanded={expanded} data-filled={filled ?? undefined}>
       <div className="lab-scroll" ref={scroll}>
         <div className="lab-sheet" style={size && {
           justifyContent: dragTop === undefined ? undefined : 'flex-start',
@@ -320,11 +389,13 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
               </nav>
               {solo && terminalButton}
               {weatherButton}
+              {tip === 'gui' && <GuiTip href={guiHref} dismiss={dismiss} mascot={mascot} face={face} />}
             </div>
           </header>
           <main className="lab-main" style={size ? { '--field-width': `${size.width}px` } as CSSProperties : undefined}>
-            <div className="lab-field" style={{ height: size?.height }}>
-              {guiClosed && !tip && !busy && !menuOpen && <GuiPeek mascot={mascot} onCatch={keyboard => {
+            <div className="lab-field" data-grown={grown || undefined} data-settling={(!!project || !!filled) && roomy || undefined}
+              style={{ height: size?.height, '--rest': size ? `${size.height}px` : undefined } as CSSProperties}>
+              {guiClosed && !tip && !busy && !menuOpen && !project && <GuiPeek mascot={mascot} onCatch={keyboard => {
                 previewGui()
                 requestAnimationFrame(() => {
                   if (keyboard) document.querySelector<HTMLElement>('.gui-tip a')?.focus()
@@ -337,11 +408,13 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
                 }}>
                 <div className="lab-surface">{field}</div>
               </div>
+              <ProjectFill project={project} fill={fill} look={look} onNext={nextProject} clip={clip} scroller={scroll} from={clicked}
+                onClose={closeProject} onShown={setFilled} />
               <button className="lab-resize" aria-label="Resize animation" title="Drag the corner or use arrow keys to resize the animation. Double-click to reset."
-                onDoubleClick={() => setSize(undefined)}
-                onClick={e => { if (e.detail === 0) setSize(undefined) }}
+                onDoubleClick={reset}
+                onClick={e => { if (e.detail === 0) reset() }}
                 onKeyDown={e => {
-                  if (e.key === 'Home') { e.preventDefault(); setSize(undefined); return }
+                  if (e.key === 'Home') { e.preventDefault(); reset(); return }
                   if (!e.key.startsWith('Arrow')) return
                   e.preventDefault()
                   const { offsetWidth, offsetHeight } = e.currentTarget.parentElement!
@@ -384,7 +457,6 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
           </main>
         </div>
       </div>
-      {tip === 'gui' && <GuiTip href={guiHref} dismiss={dismiss} mascot={mascot} face={face} />}
       {comparingIntro && <nav className="type-picker" aria-label="Compare introductions">
         <div role="group" aria-label="Opening style">
           {Object.entries(compare === 'intro' ? openings : typography).map(([key, name]) => (
@@ -398,6 +470,21 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
             }}>{name}</button>
           ))}
         </div>
+      </nav>}
+      {compare === 'open' && <nav className="type-picker" aria-label="Compare how projects open">
+        {([['fill', fills, fill, setFill], ['look', looks, look, setLook]] as const).map(([param, choices, picked, set]) => (
+          <div key={param} role="group" aria-label={param === 'fill' ? 'Size' : 'Style'}>
+            {Object.entries(choices).map(([key, name]) => (
+              <button key={key} aria-pressed={picked === key} onClick={() => {
+                const url = new URL(window.location.href)
+                url.searchParams.set(param, key)
+                window.history.replaceState(null, '', url)
+                if (key === 'window') setProject(null)
+                ;(set as (value: string) => void)(key)
+              }}>{name}</button>
+            ))}
+          </div>
+        ))}
       </nav>}
       {compare === 'about' && <div className="lab-options" id="lab-options">
         <div role="group" aria-label="About style">
@@ -416,7 +503,7 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
           </div>
         </div>
       </div>}
-      {comparing && !comparingIntro && compare !== 'about' && <LabOptions mascot={mascot} face={face} pick={(choice, expression) => {
+      {comparing && !comparingIntro && compare !== 'about' && compare !== 'open' && <LabOptions mascot={mascot} face={face} pick={(choice, expression) => {
         const url = new URL(window.location.href)
         url.searchParams.set('mascot', choice)
         url.searchParams.set('face', expression)
@@ -426,7 +513,7 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
         scroll.current?.scrollTo(0, 0)
         previewGui()
       }} />}
-      {comparing && !comparingIntro && <nav className="lab-picker" aria-label="Compare layouts">
+      {comparing && !comparingIntro && compare !== 'open' && <nav className="lab-picker" aria-label="Compare layouts">
         <select aria-label="Layout" value={layout} onChange={e => change(e.target.value as LabLayout)}>
           {Object.entries(layouts).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
         </select>

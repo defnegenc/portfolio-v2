@@ -121,7 +121,7 @@ export const PROJECTS: Record<string, Project> = {
 
   mydrift: {
     slug: 'mydrift',
-    heroWide: { src: '/drift-welcome.png', alt: 'The my drift welcome page: a sample map of three topics, each with the exact quote it came from', ratio: 2 },
+    heroWide: { src: '/drift-welcome.png', alt: 'A sample map about moving to New York, with one idea opened to the exact quote it came from', ratio: 2 },
     no: '02',
     name: 'Catching My Drift',
     tagline: 'A tool to think with. Speak a messy word dump and see your ideas laid out as a map, in your own words.',

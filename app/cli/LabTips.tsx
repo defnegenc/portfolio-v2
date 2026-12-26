@@ -155,8 +155,8 @@ export function GuiTip({ href, dismiss, mascot, face }: { face: Face; href: stri
     return () => window.removeEventListener('resize', reset)
   }, [moved])
   return (
-    <aside ref={tip} className="lab-tip gui-tip" aria-label="Try the GUI"
-      style={position && { ...position, right: 'auto', bottom: 'auto', transform: 'none' }}>
+    <aside ref={tip} className="lab-tip gui-tip" aria-label="Try the GUI" data-moved={moved || undefined}
+      style={position && { ...position, right: 'auto', bottom: 'auto' }}>
       <div className="window-bar"
         onPointerDown={e => {
           if (!e.isPrimary || e.button !== 0 || !tip.current) return
