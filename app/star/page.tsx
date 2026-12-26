@@ -786,30 +786,20 @@ export default function Star() {
       {/* the desktop: an icon for everything, so whatever you close can come back */}
       <div className="desk">
         {([
-          ['Me', [
-            { id: 'about', label: 'About me', pict: DESK_ICON.about, go: () => open('about', 460, 300) },
-            { id: 'experience', label: 'Experience', pict: DESK_ICON.experience, go: () => open('experience', 860, 300) },
-          ]],
-          ['Projects', ITEMS.filter(it => it.kind === 'folder').map(deskItem)],
-          ['Tidbits', [...ITEMS.filter(it => it.kind !== 'folder').map(deskItem),
-            ...(wins.some(w => w.id === 'field' || w.id.startsWith('field-')) ? [] : [{ id: 'field', label: 'Field', pict: DESK_ICON.field, go: () => open('field') }]),
-          ]],
-          ['This site', [
-            // the same terminal as the CLI side, in a window on the desk
-            { id: 'site', label: 'Terminal', pict: DESK_ICON.site, go: openTerminal },
-            { id: 'history', label: 'About the Star', pict: DESK_ICON.history, go: () => open('history', 900, Math.min(720, innerHeight - 60)) },
-          ]],
-        ] as [string, DeskItem[]][]).map(([group, items]) => (
-          <section key={group} aria-label={group}>
-            <h2>{group}</h2>
-            {items.map(ic => (
-              <button key={ic.id} {...icons.icon(ic.id, ic.go)} title={ic.title ?? `Open ${ic.label}`}
-                data-open={ic.id === 'site' ? !termHidden && wins.some(w => w.id === 'term') : wins.some(w => w.id === ic.id)}>
-                <span className="sicon-pict">{ic.pict}</span>
-                <span className="sicon-label">{ic.label}</span>
-              </button>
-            ))}
-          </section>
+          { id: 'about', label: 'About me', pict: DESK_ICON.about, go: () => open('about', 460, 300) },
+          { id: 'experience', label: 'Experience', pict: DESK_ICON.experience, go: () => open('experience', 860, 300) },
+          ...ITEMS.filter(it => it.kind === 'folder').map(deskItem),
+          ...ITEMS.filter(it => it.kind !== 'folder').map(deskItem),
+          // the same terminal as the CLI side, in a window on the desk
+          { id: 'site', label: 'Terminal', pict: DESK_ICON.site, go: openTerminal },
+          { id: 'history', label: 'About the Star', pict: DESK_ICON.history, go: () => open('history', 900, Math.min(720, innerHeight - 60)) },
+          ...(wins.some(w => w.id === 'field' || w.id.startsWith('field-')) ? [] : [{ id: 'field', label: 'Field', pict: DESK_ICON.field, go: () => open('field') }]),
+        ] as DeskItem[]).map(ic => (
+          <button key={ic.id} {...icons.icon(ic.id, ic.go)} title={ic.title ?? `Open ${ic.label}`}
+            data-open={ic.id === 'site' ? !termHidden && wins.some(w => w.id === 'term') : wins.some(w => w.id === ic.id)}>
+            <span className="sicon-pict">{ic.pict}</span>
+            <span className="sicon-label">{ic.label}</span>
+          </button>
         ))}
       </div>
     </div>
@@ -914,9 +904,7 @@ const CSS = `
   .fw-picks { flex-shrink: 0; display: flex; flex-direction: column; gap: 5px; padding: 7px 24px 7px 8px; border-top: 2px solid var(--ink); background: var(--paper); }
   .choice.sm { height: 21px; padding: 0 7px; font-size: 12px !important; }
   /* the desktop: Star icons in a grid down the right */
-  .desk { position: absolute; right: 20px; top: 72px; display: grid; gap: 12px; }
-  .desk section { display: grid; grid-template-columns: repeat(2, 92px); gap: 8px 6px; }
-  .desk h2 { grid-column: 1 / -1; font-size: 14px; font-weight: 700; line-height: 1.3; justify-self: start; margin-left: 4px; background: var(--desk); }
+  .desk { position: absolute; right: 20px; top: 80px; display: grid; grid-template-columns: repeat(2, 92px); gap: 20px 6px; }
   /* desk icons: the object on its own, its name under it */
   .sicon { width: 92px; padding: 2px; border: 0; background: none; color: var(--ink); display: flex; flex-direction: column; align-items: center; gap: 5px; }
   .sicon-pict { width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; }
@@ -934,18 +922,16 @@ const CSS = `
   .sicon[aria-pressed="true"] { background: var(--ink); color: var(--paper); outline: 1px dotted var(--ink); outline-offset: 2px; }
   .sicon[aria-pressed="true"] .sicon-pict svg .ob { fill: var(--ink); }
   .sicon[data-open="true"] .sicon-label { background: var(--ink); color: var(--paper); }
-  /* short windows: smaller pictures, so the last row clears the switch */
+  /* short windows: smaller pictures, so every row fits */
   @media (min-width: 700px) and (max-height: 775px) {
-    .desk { top: 60px; row-gap: 4px; }
-    .desk section { row-gap: 3px; }
+    .desk { top: 64px; row-gap: 8px; }
     .to-cli { top: 12px !important; }
     .sicon { gap: 3px; }
     .sicon-pict, .sicon-pict svg { width: 46px; height: 46px; }
   }
   /* phones */
   @media (max-width: 699px) {
-    .desk { left: 8px; right: 8px; top: 62px; }
-    .desk section { grid-template-columns: repeat(4, 1fr); gap: 8px 4px; }
+    .desk { left: 8px; right: 8px; top: 62px; grid-template-columns: repeat(4, 1fr); gap: 10px 4px; }
     .sicon { width: auto; }
     .sicon-pict, .sicon-pict svg { width: 42px; height: 42px; }
     .sicon-label { font-size: 11px; }
