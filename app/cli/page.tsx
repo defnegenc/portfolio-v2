@@ -7,6 +7,8 @@ import { useState, useEffect, useLayoutEffect, useRef, useCallback, createContex
 import { createPortal } from 'react-dom'
 import LayoutLab, { readLayout, type LabLayout } from './LayoutLab'
 import AsciiCanvas from '@/components/AsciiCanvas'
+import { secretLook, secretOf } from '@/components/secretWords'
+import type { SecretMotion } from '@/components/fieldMotions'
 import ThemeToggle from '@/components/ThemeToggle'
 import NavMenu from '@/components/NavMenu'
 import { useTheme } from '@/components/useTheme'
@@ -808,6 +810,7 @@ type ShellApi = {
   openWeather: () => void
   openDesktop: (path: Path) => void
   setWeather: (v: { p: Period; s: Sky } | null) => void
+  setSecret: (motion: SecretMotion) => void
   openResume?: () => void
   // a link opens the way clicking it does: in a window, or a new tab if the site refuses
   openLink: (href: string, title: string) => void
@@ -1270,6 +1273,8 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
     fuck: 'language.',
   }
   if (Object.hasOwn(SAID, said)) return SAID[said]
+  const secret = secretOf(said)
+  if (secret) { api.setSecret(secret); return '' }
   const more = api.untried ?? EXTRAS
   switch (name) {
     case '': return ''
@@ -1909,6 +1914,9 @@ export default function Home() {
   // and the hand picker is the fallback when ambient mode is off.
   const [wx, setWx] = useState<(NonNullable<Override> & { shower?: boolean }) | null>(null)
   const [wordColor, setWordColor] = useState<string>()
+  // a canvas opened by a secret word, until the weather is changed
+  const [secret, setSecret] = useState<SecretMotion | null>(null)
+  useEffect(() => { setSecret(null) }, [wx])
   function setWordSky(s: Sky) {
     // Keep rain as falling marks and snow as falling tiles, even after midnight.
     const p = s === 'rain' || s === 'snow' ? 'dusk' : periodOf()
@@ -2201,7 +2209,8 @@ export default function Home() {
     // the résumé opens in a window, like any other file
     openResume: () => openLink('/defne-genc-resume.pdf', 'résumé'),
     openLink,
-    setWeather: v => { setWordColor(undefined); setWx(v); sendToDesk('terminal-weather', v) },
+    setWeather: v => { setWordColor(undefined); setSecret(null); setWx(v); sendToDesk('terminal-weather', v) },
+    setSecret: motion => { setSecret(motion); sendToDesk('terminal-secret', motion) },
     log: termLog, setLog: setTermLog,
   }
   /* Clicking a project opens its window. In terminal mode it types the
@@ -2949,9 +2958,9 @@ export default function Home() {
             controls={{ light: isLight, sky: (wx ?? live)?.s, color: award, area, setSky: setWordSky, setColor: setWordColor,
               toggleTheme: () => setTheme(isLight ? 'dark' : 'light') }}
             field={<AsciiCanvas rain={wx?.shower} region={labRegion} breathe={motion === 'breathe'} motion={motion} render={render} hover={hover}
-              lightMode={isLight} chars="▓▒░" color={color ?? undefined} message={`Defne Genç. ${BIO}`} rest={0.18} />}
+              lightMode={isLight} chars="▓▒░" color={color ?? undefined} message={`Defne Genç. ${BIO}`} rest={0.18} {...(secret && secretLook(secret))} />}
             reading={sky} shuffle={shuffle} busy={wxOpen || contactOpen || winsRef.current.length > 0}
-            weather={{ term: true, theme, setTheme, override: wx, setOverride: v => { setWordColor(undefined); setWx(v) }, live, place: sky?.place,
+            weather={{ term: true, theme, setTheme, override: wx, setOverride: v => { setWordColor(undefined); setSecret(null); setWx(v) }, live, place: sky?.place,
               open: wxOpen, setOpen: setWxOpen }}
             back={showingOutput && <button className="lab-return" onClick={showProjects}><span>← back to projects</span></button>}
             scrollback={showingOutput && <div className="lab-console lab-results">
@@ -2961,7 +2970,7 @@ export default function Home() {
         ) : <>
         <div className="field-main" style={{ width: '100%', height: '100%', opacity: look ? 1 : 0, transition: 'opacity .6s ease' }}>
         <AsciiCanvas breathe={motion === 'breathe'} motion={motion} render={render} hover={hover} region={fieldRegion} lightMode={isLight} chars='▓▒░' color={color ?? undefined}
-          message={`Defne Genç. ${BIO} Work: ${PROJECTS.map(p => p.name + (p.award ? ` (${p.award}, ${p.awardNote.replace(/[()]/g, '')})` : '')).join(', ')}.`} />
+          message={`Defne Genç. ${BIO} Work: ${PROJECTS.map(p => p.name + (p.award ? ` (${p.award}, ${p.awardNote.replace(/[()]/g, '')})` : '')).join(', ')}.`} {...(secret && secretLook(secret))} />
 
           {/* phones: drag the bottom edge to make the field taller or shorter */}
           <div className="m-grip no-open" onPointerDown={growPhoneField} aria-hidden><span /></div>

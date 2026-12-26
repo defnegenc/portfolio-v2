@@ -1,5 +1,7 @@
+import { SIMS, type Maker, type Pointer, type SecretMotion, type Sim } from './fieldMotions'
+
 export type Render = 'glyphs' | 'tiles' | 'cipher' | 'letters'
-export type Motion = 'breathe' | 'trickle' | 'geometric' | 'lightning' | 'brush'
+export type Motion = 'breathe' | 'trickle' | 'geometric' | 'lightning' | 'brush' | SecretMotion
 export type Hover  = 'mono' | 'rainbow'
 
 /** Imperative hooks for driving the field from outside (pixel coords). Only the
@@ -94,6 +96,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   const web = motion === 'geometric'
   const brush = motion === 'brush'
   const lightning = motion === 'lightning'
+  const makeSim = SIMS[motion as SecretMotion] as Maker | undefined
+  let sim: Sim | null = null
   let strikeAcc = 0
   let flash = 0
   // Rainbow everywhere except the original glyph breathe, which stays as it was
@@ -293,7 +297,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // only the visible part costs anything, so size the budget to it
     const vis = region?.current
     const area = vis ? vis.w * vis.h : width * height
-    const densityScale = Math.min(1.3, Math.max(1, Math.sqrt(area / (targetCW * baseCellH * 9000))))
+    const densityScale = Math.min(1.3, Math.max(1, Math.sqrt(area / (targetCW * baseCellH * (makeSim ? 14000 : 9000)))))
     cols = Math.max(1, Math.round(width / (targetCW * densityScale)))
     cellW = width / cols
     cellH = tiles ? cellW : cellW * ((trailMode || soft) ? 1.5 : 1.4)
@@ -341,6 +345,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     nodes = []; threads = []
     drops = []
     buildAtlas()
+    if (makeSim) startSim(ratio)
   }
 
   // ── Trickle ──────────────────────────────────────────────────────────
@@ -593,6 +598,149 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     return spatial + shimmer
   }
 
+  // ── The secret words ─────────────────────────────────────────────────
+  /* These want a colour of their own in every cell, more shades than an atlas
+     can hold, and drawing the tiles one by one is slow. So every tile is
+     written into one image, and only that image is drawn. */
+  const shades = new Uint8ClampedArray(256 * 3)
+  const plate = document.createElement('canvas')
+  let plateCtx: CanvasRenderingContext2D
+  let image: ImageData, ink32: Uint32Array
+  // for each variant, the pixels it covers (as offsets into the image) and how much
+  let stamps: { at: Int32Array; cover: Uint8Array }[] = []
+  let greeted = false
+  let simRows = 0, simClock = 0, stampW = 0, stampH = 0
+  const ptr: Pointer = { on: false, x: 0, y: 0, path: [], alone: !!rain, view: { x: 0, y: 0, w: 0, h: 0 } }
+  let trail: number[] = []
+  let knot: { x: number; y: number; mx: number; my: number } | null = null
+
+  function startSim(ratio: number) {
+    sim = null
+    if (!width || !height) return
+    simRows = Math.ceil(height / cellW) + 1
+    sim = makeSim!(cols, simRows)
+    ptr.on = false; ptr.path = []; trail = []; knot = null
+    // a very large canvas is drawn a little less sharp, so it still moves smoothly
+    ratio = Math.min(ratio, Math.sqrt(4e6 / (width * height)))
+    stampW = Math.ceil(cellW * ratio); stampH = Math.ceil(cellH * ratio)
+    plate.width = cols * stampW; plate.height = rows * stampH
+    plateCtx = plate.getContext('2d', { willReadFrequently: true })!
+    image = plateCtx.createImageData(plate.width, plate.height)
+    ink32 = new Uint32Array(image.data.buffer)
+    const shapes = document.createElement('canvas')
+    shapes.width = stampW * nVariants; shapes.height = stampH
+    const a = shapes.getContext('2d', { willReadFrequently: true })!
+    a.font = `${Math.max(8, cellH * 0.9) * ratio}px "Fragment Mono", monospace`
+    a.textAlign = 'center'; a.textBaseline = 'middle'
+    for (let c = 0; c < nVariants; c++) {
+      if (tiles) {
+        const frac = 0.45 + 0.55 * (c / (TILE_VARIANTS - 1)), tw = (stampW - 2 * ratio) * frac, th = (stampH - 2 * ratio) * frac
+        a.fillRect(c * stampW + (stampW - tw) / 2, (stampH - th) / 2, tw, th)
+      } else a.fillText(chars[c], (c + 0.5) * stampW, stampH / 2)
+    }
+    stamps = Array.from({ length: nVariants }, (_, c) => {
+      const { data } = a.getImageData(c * stampW, 0, stampW, stampH), at: number[] = [], cover: number[] = []
+      for (let k = 0; k < stampW * stampH; k++) if (data[k * 4 + 3] > 3) {
+        at.push(Math.floor(k / stampW) * plate.width + k % stampW)
+        cover.push(data[k * 4 + 3])
+      }
+      return { at: Int32Array.from(at), cover: Uint8Array.from(cover) }
+    })
+    for (let i = 0; i < 256; i++) {
+      // green goes soft, where it would be neon. An aurora goes through more of the rainbow
+      const at = (hue + Math.sin(i / 256 * Math.PI * 2) * (motion === 'aurora' ? 0.3 : 0.17) + 1) % 1, sat = Math.min(lightMode ? 0.72 : 0.9, Math.max(0.65, satBase))
+      const green = Math.max(0, Math.min(1, (0.17 - Math.abs(at - 0.35)) / 0.06))
+      const [r, g, b] = hslToRgb(at, sat + (0.38 - sat) * green, lightMode ? Math.max(0.44, Math.min(litBase, 0.5)) : Math.min(0.78, Math.max(litBase, 0.68)))
+      shades.set([r, g, b], i * 3)
+    }
+  }
+
+  /* Points come in a handful at a time. The path bends through the middle of
+     each pair, as the brush does, and is cut into steps under a cell long. */
+  function trace(px: number, py: number) {
+    const x = px / cellW - 0.5, y = py / cellW - 0.5
+    if (!knot) { knot = { x, y, mx: x, my: y }; trail.push(x, y); return }
+    const mx = (knot.x + x) / 2, my = (knot.y + y) / 2
+    const len = Math.hypot(knot.x - knot.mx, knot.y - knot.my) + Math.hypot(mx - knot.x, my - knot.y)
+    if (len < 0.05) return
+    // nothing has drawn for a while, so where it went in the meantime no longer matters
+    if (trail.length > 2000) trail = []
+    const n = Math.ceil(len / 0.8)
+    for (let k = 1; k <= n; k++) {
+      const t = k / n, u = 1 - t
+      trail.push(u * u * knot.mx + 2 * u * t * knot.x + t * t * mx, u * u * knot.my + 2 * u * t * knot.y + t * t * my)
+    }
+    knot = { x, y, mx, my }
+  }
+
+  function stamp(variant: number, c: number, r: number, R: number, G: number, B: number, alpha: number) {
+    const { at, cover } = stamps[variant], from = r * stampH * plate.width + c * stampW
+    const rgb = (B << 16) | (G << 8) | R, a = Math.min(255, alpha * 255), full = (rgb | (a << 24)) >>> 0
+    for (let k = 0; k < at.length; k++) ink32[from + at[k]] = cover[k] === 255 ? full : (rgb | ((a * cover[k] / 255) << 24)) >>> 0
+  }
+
+  function drawSim(dt: number) {
+    const vis = region?.current
+    ptr.view = { x: (vis?.x ?? 0) / cellW, y: (vis?.y ?? 0) / cellW, w: (vis?.w ?? width) / cellW, h: (vis?.h ?? height) / cellW }
+    let on = mouse.x > -999, mx = mouse.x, my = mouse.y
+    if (on) greeted = true
+    // called by its word, it crosses the field once by itself, then waits for the cursor
+    if (rain && !greeted && motion !== 'puddle' && simClock < 3.4) {
+      const go = simClock / 3.4, view = vis ?? { x: 0, y: 0, w: width, h: height }
+      on = true
+      mx = view.x + view.w * (0.12 + 0.76 * go * go * (3 - 2 * go)); my = view.y + view.h * (0.62 + 0.14 * Math.sin(go * 7))
+      trace(mx, my)
+    }
+    const x = mx / cellW - 0.5, y = my / cellW - 0.5
+    if (on) { ptr.x = x; ptr.y = y } else knot = null
+    // the curve stops halfway to the newest point, so finish it: nothing trails behind the cursor
+    if (on && trail.length) trail.push(x, y)
+    ptr.on = on
+    ptr.path = trail; trail = []
+    // a long frame takes more steps instead of bigger ones, so it stays smooth
+    const steps = Math.min(4, Math.max(1, Math.ceil(dt / 60 / 0.034 - 0.01))), each = Math.min(0.034, dt / 60 / steps)
+    for (let k = 0; k < steps; k++) {
+      simClock += each
+      sim!.step(each, simClock, ptr)
+      ptr.path = []
+    }
+
+    const { v, hue: hu, lit } = sim!
+    const tall = cellH / cellW
+    const vr = region?.current
+    const c0 = vr ? Math.max(0, Math.floor(vr.x / cellW) - 1) : 0, c1 = vr ? Math.min(cols, Math.ceil((vr.x + vr.w) / cellW) + 1) : cols
+    const r0 = vr ? Math.max(0, Math.floor(vr.y / cellH) - 1) : 0, r1 = vr ? Math.min(rows, Math.ceil((vr.y + vr.h) / cellH) + 1) : rows
+    ink32.fill(0, r0 * stampH * plate.width, r1 * stampH * plate.width)
+    for (let r = r0; r < r1; r++) {
+      const sr = Math.min(simRows - 1, Math.round((r + 0.5) * tall - 0.5))
+      for (let c = c0; c < c1; c++) {
+        const i = r * cols + c
+        const j = sr * cols + c
+        const val = v[j], light = lit[j] > 1 ? 1 : lit[j]
+        const rest = Math.max(0, restLevel + grain[i] * restLevel * 0.6)
+        const hot = Math.min(1, val * 2.4)
+        const size = Math.max(rest * 1.2, val + (val > 0.03 ? grain[i] * 0.08 : 0))
+        const alpha = Math.max(rest * 2.1, Math.min(1, val * 0.95 + light * 0.2))
+        let R = chR, G = chG, B = chB
+        if (hot > 0) {
+          let eR = chR, eG = chG, eB = chB
+          if (rainbow) { const h = (((hu[j] % 1) + 1) * 256 | 0) & 255; eR = shades[h * 3]; eG = shades[h * 3 + 1]; eB = shades[h * 3 + 2] }
+          const s = rainbow ? light * 0.85 : 0.2 + light * 0.8
+          const [wR, wG, wB] = mono
+          eR += (wR - eR) * s; eG += (wG - eG) * s; eB += (wB - eB) * s
+          R += (eR - R) * hot; G += (eG - G) * hot; B += (eB - B) * hot
+        }
+        if (alpha < 0.015) continue
+        if (cipher && Math.random() < (0.12 + val * 0.6) * dt) cidx[i] = Math.floor(Math.random() * chars.length)
+        const variant = tiles ? Math.min(TILE_VARIANTS - 1, Math.floor(size * TILE_VARIANTS))
+          : cipher || letters ? cidx[i] : Math.floor(Math.abs(size * chars.length * 2) % chars.length)
+        stamp(variant, c, r, R, G, B, alpha)
+      }
+    }
+    plateCtx.putImageData(image, 0, 0, c0 * stampW, r0 * stampH, (c1 - c0) * stampW, (r1 - r0) * stampH)
+    ctx!.drawImage(plate, 0, 0, cols * cellW, rows * cellH)
+  }
+
   function draw() {
     if (document.hidden || !width || !height || !container!.getClientRects().length) {
       last = performance.now()
@@ -601,13 +749,15 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     }
     const alpha = soft ? 0.08 : (trailMode ? 0.2 : 1)
     // Clear previous characters on miniature fields so they never overprint.
-    ctx!.fillStyle = `rgba(${bgR}, ${bgG}, ${bgB}, ${inline ? 1 : water ? 0.2 : alpha})`
+    ctx!.fillStyle = `rgba(${bgR}, ${bgG}, ${bgB}, ${inline ? 1 : sim ? 0.4 : water ? 0.2 : alpha})`
     ctx!.fillRect(0, 0, width, height)
 
     const now = performance.now()
     const dt = Math.min(3, (now - last) / 16.667)
     last = now
     time += (breathe ? 0.009 : water ? 0.009 : (trailMode ? 0.02 : 0.01)) * dt
+
+    if (sim) { drawSim(dt); animId = requestAnimationFrame(draw); return }
 
     if (web) {
       const k = Math.pow(0.985, dt)
@@ -772,12 +922,19 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     const rect = canvas!.getBoundingClientRect()
     mouse.x = clientX - rect.left
     mouse.y = clientY - rect.top
+    if (sim) trace(mouse.x, mouse.y)
     mouseCell.c = Math.floor(mouse.x / cellW)
     mouseCell.r = Math.floor(mouse.y / cellH)
   }
-  const clearMouse = () => { mouse.x = -1000; mouse.y = -1000; mouseCell.c = -1; mouseCell.r = -1 }
+  const clearMouse = () => { mouse.x = -1000; mouse.y = -1000; mouseCell.c = -1; mouseCell.r = -1; knot = null; ptr.on = false }
 
   const onMouseMove = (e: MouseEvent) => setMouse(e.clientX, e.clientY)
+  // the finer trail of points between frames, for the motions that draw
+  const onPointerMove = (e: PointerEvent) => {
+    if (e.pointerType === 'touch') return
+    const all = e.getCoalescedEvents?.()
+    for (const q of all?.length ? all : [e]) setMouse(q.clientX, q.clientY)
+  }
   const onMouseLeave = clearMouse
   /* Never preventDefault here. On mobile the field is something you scroll
      past, not a drawing surface, and swallowing touchmove left the page
@@ -804,7 +961,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     container.addEventListener('pointerleave', lift)
     container.addEventListener('pointercancel', lift)
   } else {
-    container.addEventListener('mousemove', onMouseMove)
+    if (makeSim) container.addEventListener('pointermove', onPointerMove)
+    else container.addEventListener('mousemove', onMouseMove)
     container.addEventListener('mouseleave', onMouseLeave)
     container.addEventListener('touchstart', onTouchStart, { passive: true })
     container.addEventListener('touchmove', onTouchMove, { passive: true })
@@ -827,7 +985,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     },
   }
   // Rebuild once the webfont is in so glyphs aren't cached in the fallback face
-  document.fonts?.ready.then(buildAtlas)
+  document.fonts?.ready.then(() => { buildAtlas(); if (makeSim && !tiles) resize() })
   draw()
 
   return () => {
@@ -848,6 +1006,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       container.removeEventListener('pointercancel', lift)
     } else {
       container.removeEventListener('mousemove', onMouseMove)
+      container.removeEventListener('pointermove', onPointerMove)
       container.removeEventListener('mouseleave', onMouseLeave)
       container.removeEventListener('touchstart', onTouchStart)
       container.removeEventListener('touchmove', onTouchMove)
