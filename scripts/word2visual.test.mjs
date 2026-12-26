@@ -84,11 +84,28 @@ test('clicking a word switches it off, and what was there comes back', async t =
   assert.equal(await theme(), 'dark')
   await word(page, 'dark').click()
   assert.equal(await theme(), 'light')
-  for (const [name, mode] of [['shadow', 'dark'], ['shine', 'light'], ['dim', 'dark'], ['brightness', 'light']]) {
+  for (const [name, mode] of [['shadow', 'dark'], ['glow', 'light'], ['dim', 'dark'], ['brightness', 'light']]) {
     await page.keyboard.type(' ' + name)
     await settle(page)
     assert.equal(await theme(), mode, name)
   }
+  assert.deepEqual(errors, [])
+})
+
+test('a new color keeps what is falling', async t => {
+  const { page, errors } = await open(t)
+  await page.keyboard.type('Rain')
+  await settle(page)
+  await page.locator('.canvas-initial canvas').evaluate(el => { el.first = true })
+  const same = () => page.locator('.canvas-initial canvas').evaluate(el => !!el.first)
+  await page.keyboard.type(' in pink')
+  await settle(page)
+  assert.equal((await looks(page))[0].color, '#ff78ac')
+  assert.ok(await same())
+  await page.keyboard.type(' snow')
+  await settle(page)
+  await shows(page, 'Snow')
+  assert.ok(!await same())
   assert.deepEqual(errors, [])
 })
 
@@ -198,6 +215,9 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['My robot', 'robot', { pattern: 'Code', chars: '01' }],
     ['Is it ai or not', 'ai', { pattern: 'Code', chars: '01' }],
     ['All this anguish', 'anguish', { pattern: 'Storm' }],
+    ['Some byzantine', 'byzantine', { color: '#bd33a4', exact: true }],
+    ['Deep maroon now', 'Deep maroon', { exact: true }],
+    ['Quite chartreuse', 'chartreuse', { color: '#7fff00' }],
     ['So bitter', 'bitter', { color: '#8f5f42' }],
     ['Some words here', 'words', { pattern: 'Letters', chars: 'abcdefghijklmnopqrstuvwxyz' }],
     ['She said: okay', ':', { repeat: ':' }],
@@ -208,6 +228,16 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['It rains, right?', 'rains', { pattern: 'Rain' }],
     ['Oh hello, you', 'hello', { pattern: 'Code', repeat: 'hi' }],
     ['So shiny', 'shiny', { pattern: 'Foil' }],
+    ['They glisten', 'glisten', { pattern: 'Glisten' }],
+    ['Every sparkle', 'sparkle', { pattern: 'Glisten' }],
+    ['You shine', 'shine', { pattern: 'Sheen' }],
+    ['Oh god', 'god', { pattern: 'Sheen' }],
+    ['So godly', 'godly', { pattern: 'Sheen' }],
+    ['The sun', 'sun', { pattern: 'Rays', color: '#f5b83d' }],
+    ['Its rays', 'rays', { pattern: 'Rays', color: '#f5b83d' }],
+    ['How heavenly', 'heavenly', { pattern: 'Rays', color: '#9a9fff' }],
+    ['An ethereal air', 'ethereal', { pattern: 'Stardust' }],
+    ['One slice', 'slice', { pattern: 'Slices', shape: 'slices' }],
     ['Let it explode', 'explode', { pattern: 'Confetti' }],
     ['Rain, sparser', 'sparser', { pattern: 'Rain', apart: 1.35 }],
     ['Snow, tighter then 2x sparser', '2x sparser', { pattern: 'Snow', apart: 2 / 1.35 }],
@@ -464,21 +494,21 @@ test('the about text on the homepage can be rewritten, and undone', async t => {
   await page.locator('.bio-page').waitFor()
   await page.evaluate(() => { const at = getSelection(); at.selectAllChildren(document.querySelector('.bio-page').lastElementChild); at.collapseToEnd() })
   // a rest after each word, which is when it lights up
-  for (const w of ['Plants', 'music', 'bigger', 'faster', 'shine']) {
+  for (const w of ['Plants', 'music', 'bigger', 'faster', 'glow']) {
     await page.keyboard.type(' ' + w)
     await settle(page)
   }
-  assert.equal((await text(page, '.bio-page')).split('\n').pop(), before + ' Plants music bigger faster shine')
+  assert.equal((await text(page, '.bio-page')).split('\n').pop(), before + ' Plants music bigger faster glow')
   const button = name => page.locator('.bio-page').getByRole('button', { name, exact: true })
   const canvas = page.locator('.lab-field canvas').first()
   assert.equal(await page.locator('[data-theme=light]').count() > 0, true)
   assert.equal(await canvas.getAttribute('data-pace'), '1.8')
   assert.ok(await height() > high)
   assert.equal(await button('Plants').getAttribute('aria-pressed'), 'false')
-  await button('shine').click()
+  await button('glow').click()
   await page.keyboard.type(' and')
   await settle(page)
-  assert.equal(await button('shine').getAttribute('aria-pressed'), 'false')
+  assert.equal(await button('glow').getAttribute('aria-pressed'), 'false')
   await button('music').click()
   assert.equal(await button('Plants').getAttribute('aria-pressed'), 'true')
   assert.equal(await page.locator('.lab-input').first().inputValue(), '')
