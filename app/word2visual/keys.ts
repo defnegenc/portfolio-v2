@@ -1,0 +1,49 @@
+import { useEffect, useRef, useState, type RefObject } from 'react'
+
+/* The sound of a real keyboard: single presses cut from "Keyboard Typing 80 WPM"
+   by uncouthtangents (freesound.org/s/721247, public domain). The file holds them
+   one after another, all as long. The first two are the deepest, for the space bar. */
+const PRESSES = 14, LONG = 0.17, LETTERS = PRESSES - 2
+let context: AudioContext | undefined, presses: Promise<AudioBuffer> | undefined
+
+/* Call it from a click, since a browser is silent until there was one. It gives back what plays a key. */
+async function openKeys() {
+  const to = context ??= new AudioContext()
+  void to.resume()
+  presses ??= fetch('/sounds/keys.wav').then(file => { if (!file.ok) throw new Error('No sound'); return file.arrayBuffer() }).then(data => to.decodeAudioData(data))
+  const buffer = await presses.catch(error => { presses = undefined; throw error })
+  let last = -1
+  return (char: string) => {
+    // a letter keeps its own press, except twice in a row
+    let n = /\s/.test(char) ? Math.floor(Math.random() * 2) : 2 + char.toLowerCase().codePointAt(0)! % LETTERS
+    if (n === last && n > 1) n = 2 + (n - 1) % LETTERS
+    last = n
+    const key = to.createBufferSource(), volume = to.createGain()
+    key.buffer = buffer
+    key.playbackRate.value = 0.98 + Math.random() * 0.04
+    volume.gain.value = 0.5 + Math.random() * 0.15
+    key.connect(volume).connect(to.destination)
+    key.start(0, n * LONG, LONG)
+  }
+}
+
+/** The keys, silent until someone asks for them. Then they are heard for whatever is typed on the page. */
+export function useKeys(page: RefObject<HTMLElement | null>) {
+  const [heard, setHeard] = useState(false), key = useRef<(char: string) => void>(null)
+  // without the sound, everything else still works
+  async function listen() { try { key.current = await openKeys(); setHeard(true) } catch {} }
+  const mute = () => { key.current = null; setHeard(false) }
+  useEffect(() => {
+    if (!heard) return
+    // a key that is held down is only pressed once
+    let held = false
+    const events = new AbortController(), options = { signal: events.signal, capture: true }
+    page.current?.addEventListener('keydown', event => { held = event.repeat }, options)
+    page.current?.addEventListener('beforeinput', event => {
+      if (!event.isTrusted || held || !/^(insert(Text|CompositionText|Paragraph|LineBreak)|deleteContentBackward)$/.test(event.inputType)) return
+      key.current?.(event.data?.at(-1) ?? ' ')
+    }, options)
+    return () => events.abort()
+  }, [heard, page])
+  return { heard, key, listen, mute }
+}
