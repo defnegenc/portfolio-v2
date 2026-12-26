@@ -2988,7 +2988,7 @@ export default function Home() {
                 apply: ({ opened, color, pace, light, times, apart }) => {
                   const look = opened.at(-1)?.look
                   if (look) setSecret(null)
-                  setWordLook(look || times !== 1 || apart !== 1 ? { ...look, zoom: Math.max(0.7, times), apart } : null)
+                  setWordLook(look || color || times !== 1 || apart !== 1 ? { ...look, exact: !!color, zoom: Math.max(0.7, times), apart } : null)
                   setWordColor(color ?? look?.color)
                   setPace(pace)
                   // lights off, clicked again, goes back to how it was
