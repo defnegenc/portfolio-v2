@@ -11,6 +11,8 @@ import WindowClose from '@/components/WindowClose'
 import TerminalViewport from '@/components/TerminalViewport'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import AsciiCanvas from '@/components/AsciiCanvas'
+import { secretLook, secretWords } from '@/components/secretWords'
+import type { SecretMotion } from '@/components/fieldMotions'
 import { useAmbient, LOOKS, periodOf, type Period, type Sky } from '@/components/ambient'
 import { CARDS } from '@/components/cards'
 import { ITEMS, FOLDERS, PICTURES, dirName, type Kind, type Entry } from '@/components/fs'
@@ -148,9 +150,7 @@ const DESK_ICON: Record<string, React.ReactNode> = {
   kilim: <svg viewBox="0 0 44 44" {...OB}><rect x="6" y="7" width="32" height="30" className="ob" /><path d="M22 11l8 11-8 11-8-11z" /><path d="M22 17l3.5 5-3.5 5-3.5-5z" /><path d="M9 3v4M14 3v4M19 3v4M24 3v4M29 3v4M34 3v4M9 37v4M14 37v4M19 37v4M24 37v4M29 37v4M34 37v4" /></svg>,
   // the Star itself: a workstation with text on its screen
   history: <svg viewBox="0 0 44 44" {...OB}><rect x="5" y="3" width="34" height="25" rx="1" className="ob" /><text x="22" y="14" textAnchor="middle" fontSize="6.5" fontWeight="700" {...TX}>XEROX</text><path d="M10 19h24M10 23h16" /><path d="M16 28v4h12v-4" /><rect x="3" y="34" width="38" height="7" rx="1" className="ob" /><path d="M7 37.5h30" /></svg>,
-  // a terminal window: back to the command line
-  // defne.io itself: a screen showing this desk
-  self: <svg viewBox="0 0 44 44" {...OB}><rect x="3" y="5" width="38" height="26" rx="1" className="ob" /><path d="M16 39h12M22 31v8" /><rect x="7" y="9" width="18" height="14" /><path d="M7 11.5h18" /><rect x="29" y="9" width="5" height="5" /><rect x="29" y="17" width="5" height="5" /></svg>,
+  // a terminal window
   site: <svg viewBox="0 0 44 44" {...OB}><rect x="3" y="7" width="38" height="30" rx="1" className="ob" /><path d="M3 13h38" /><text x="8" y="25" fontSize="9" {...TX} fontFamily="Menlo, monospace">%</text><path d="M15 25.5h6" /></svg>,
   // the field: a screen of squares
   field: <svg viewBox="0 0 44 44" {...OB}><rect x="3" y="5" width="38" height="28" rx="1" className="ob" /><path d="M16 39h12M22 33v6" /><path d="M8 10h4v4H8zM16 10h4v4h-4zM24 14h4v4h-4zM32 10h4v4h-4zM8 20h4v4H8zM20 22h4v4h-4zM28 22h4v4h-4z" fill="currentColor" stroke="none" /></svg>,
@@ -184,6 +184,7 @@ function ViewPointDoc({ id, onOpen }: { id: string; onOpen: (url: string, title:
   )
 }
 
+type DeskItem = { id: string; label: string; title?: string; pict: React.ReactNode; go: () => void }
 type Win = { id: string; x: number; y: number; w: number; h: number; z: number }
 
 function StarWindow({ win, title, buttons = [], end, onClose, onFocus, onMove, onSize, flush = false, children }: {
@@ -377,16 +378,13 @@ function StarDiagram() {
   )
 }
 
-// the way to the terminal, in the same words as its own "Switch to GUI"
+// the way to the terminal, in the same words and the same corner as its own "Switch to GUI"
 function ToCli() {
   return (
-    <div className="gui-mode">
-      <span><b>GUI</b> · Graphical user interface</span>
-      <a className="to-cli" href="/">
-        <svg width="20" height="17" viewBox="0 0 20 17" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden><path d="M1 1h18v15H1zM4.5 5l3 3-3 3M10 11.5h5" /></svg>
-        Switch to CLI
-      </a>
-    </div>
+    <a className="to-cli" href="/" title="Switch to the command line interface">
+      <svg width="20" height="17" viewBox="0 0 20 17" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden><path d="M1 1h18v15H1zM4.5 5l3 3-3 3M10 11.5h5" /></svg>
+      Switch to CLI
+    </a>
   )
 }
 
@@ -408,6 +406,9 @@ export default function Star() {
   const { sky, daylight } = useAmbient('weather')
   const [theme, setTheme] = useTheme('light', daylight)
   const [pick, setPick] = useState<{ p: Period; s: Sky } | null>(null)
+  // a canvas opened by a secret word in the terminal, until the weather is changed
+  const [secret, setSecret] = useState<SecretMotion | null>(null)
+  useEffect(() => { setSecret(null) }, [pick])
   const curP: Period = pick?.p ?? periodOf()
   const curS: Sky = pick?.s ?? sky?.sky ?? 'clear'
 
@@ -473,8 +474,9 @@ export default function Star() {
     const folder = folderWindow((new URLSearchParams(location.search).get('open') ?? '').split('/'))
     if (innerWidth < 700) {
       // phones: the icons take the top, the field the rest
-      const top = Math.max(270, Math.min(300, Math.round(innerHeight * 0.38)))
-      const first: Win[] = [{ id: 'field', x: 8, y: top, w: innerWidth - 16, h: innerHeight - top - 64, z: 2 }]
+      const icons = document.querySelector('.desk')!.getBoundingClientRect().bottom
+      const h = Math.max(160, innerHeight - icons - 28)
+      const first: Win[] = [{ id: 'field', x: 8, y: innerHeight - h - 12, w: innerWidth - 16, h, z: 2 }]
       if (folder) first.push({ id: folder, x: 8, y: 8, w: innerWidth - 16, h: innerHeight - 16, z: 3 })
       setWins(first)
       z.current = 3
@@ -559,8 +561,9 @@ export default function Star() {
         case 'close-terminal': close('term'); break
         case 'terminal-theme': if (value === 'light' || value === 'dark') setTheme(value); break
         case 'terminal-weather':
-          if (value === null || (HOURS.some(([p]) => p === value?.p) && SKIES.some(([s]) => s === value?.s))) setPick(value)
+          if (value === null || (HOURS.some(([p]) => p === value?.p) && SKIES.some(([s]) => s === value?.s))) { setPick(value); setSecret(null) }
           break
+        case 'terminal-secret': if (typeof value === 'string' && Object.hasOwn(secretWords, value)) setSecret(value as SecretMotion); break
         case 'desktop-folder': {
           if (!Array.isArray(value)) break
           const folder = folderWindow(value)
@@ -610,7 +613,7 @@ export default function Star() {
           <div className="fw">
             <div className="field">
               <AsciiCanvas breathe={lk.motion === 'breathe'} motion={lk.motion} render={lk.render} hover={lk.hover}
-                lightMode={theme === 'light'} chars="▓▒░" color={lk.color ?? undefined} message={SPIEL} />
+                lightMode={theme === 'light'} chars="▓▒░" color={lk.color ?? undefined} message={SPIEL} {...(main && secret && secretLook(secret))} />
             </div>
             {/* a Star property sheet: a titled bar with Done and Reset, labels set
                 right, choices joined into one row with the picked one inverted */}
@@ -618,7 +621,7 @@ export default function Star() {
               <div className="sheet-head">
                 <span>FIELD PROPERTY SHEET</span>
                 <div>
-                  {main && <button className="cmd" onClick={() => setPick(null)} disabled={!pick}>Reset</button>}
+                  {main && <button className="cmd" onClick={() => { setPick(null); setSecret(null) }} disabled={!pick && !secret}>Reset</button>}
                   <button className="cmd" onClick={flip}>Done</button>
                 </div>
               </div>
@@ -690,12 +693,6 @@ export default function Star() {
       </TerminalViewport>
     )
     // defne.io's command line, in a window on its own desk
-    if (w.id === 'cli-site') return (
-      <StarWindow key={w.id} {...common} flush title="defne.io" onClose={() => close('cli-site')}
-        buttons={[['Full screen', () => { location.href = '/' }]]}>
-        <div className="web"><iframe src="/cli" title="defne.io, the command line" /></div>
-      </StarWindow>
-    )
     // a browser window: the page itself, inside the desktop
     if (w.id.startsWith('web:')) {
       const url = w.id.slice(4)
@@ -745,7 +742,7 @@ export default function Star() {
           {/* each figure sits right after the paragraph it illustrates */}
           <div className="vp-cols vp-flow">
             {/* how to get around, in plain words, before anything else */}
-            <p className="vp-guide"><em>You can browse my projects on the right. At the bottom right of the screen you can switch to the CLI.</em></p>
+            <p className="vp-guide"><em>You can browse my projects on the right. At the top right of the screen you can switch to the CLI.</em></p>
             <AboutPara text={ABOUT_PARAS[0]} side="gui" />
             <AboutPara text={ABOUT_PARAS[1]} side="gui" />
             <figure className="g-star g-fig">
@@ -779,6 +776,13 @@ export default function Star() {
     )
   }
 
+  // the tidbits open themselves, in a browser window on the desk
+  const deskItem = (it: (typeof ITEMS)[number]): DeskItem => ({
+    id: it.kind === 'folder' ? `folder:${it.id}` : it.id,
+    label: CARDS[it.id].title, title: `${CARDS[it.id].title}: ${it.type}`, pict: DESK_ICON[it.id],
+    go: () => (DIRECT[it.id] ? openWeb(DIRECT[it.id], CARDS[it.id].title) : open(it.kind === 'folder' ? `folder:${it.id}` : it.id, it.kind === 'folder' ? 520 : 560, 260)),
+  })
+
   return (
     <div className="desk-root" data-theme={theme} {...icons.handlers}>
       {icons.box && <div className="marquee" style={icons.box} aria-hidden />}
@@ -787,26 +791,31 @@ export default function Star() {
       <ToCli />
       {/* the desktop: an icon for everything, so whatever you close can come back */}
       <div className="desk">
-        {[
-          { id: 'about', label: 'About me', pict: DESK_ICON.about, go: () => open('about', 460, 300) },
-          { id: 'experience', label: 'Experience', pict: DESK_ICON.experience, go: () => open('experience', 860, 300) },
-          ...ITEMS.map(it => ({
-            id: it.kind === 'folder' ? `folder:${it.id}` : it.id,
-            label: CARDS[it.id].title, pict: DESK_ICON[it.id],
-            // the tidbits open themselves, in a browser window on the desk
-            go: () => (DIRECT[it.id] ? openWeb(DIRECT[it.id], CARDS[it.id].title) : open(it.kind === 'folder' ? `folder:${it.id}` : it.id, it.kind === 'folder' ? 520 : 560, 260)),
-          })),
-          { id: 'history', label: 'About the Star', pict: DESK_ICON.history, go: () => open('history', 900, Math.min(720, innerHeight - 60)) },
-          // the terminal opens as a window on the desk: the CLI site, running inside the GUI
-          { id: 'site', label: 'Terminal', pict: DESK_ICON.site, go: openTerminal },
-          { id: 'self', label: 'defne.io', pict: DESK_ICON.self, go: () => open('cli-site', 900, Math.min(560, innerHeight - 60)) },
-          ...(wins.some(w => w.id === 'field' || w.id.startsWith('field-')) ? [] : [{ id: 'field', label: 'Field', pict: DESK_ICON.field, go: () => open('field') }]),
-        ].map(ic => (
-          <button key={ic.id} {...icons.icon(ic.id, ic.go)} title={`Open ${ic.label}`}
-            data-open={ic.id === 'site' ? !termHidden && wins.some(w => w.id === 'term') : wins.some(w => w.id === ic.id)}>
-            <span className="sicon-pict">{ic.pict}</span>
-            <span className="sicon-label">{ic.label}</span>
-          </button>
+        {([
+          ['Me', [
+            { id: 'about', label: 'About me', pict: DESK_ICON.about, go: () => open('about', 460, 300) },
+            { id: 'experience', label: 'Experience', pict: DESK_ICON.experience, go: () => open('experience', 860, 300) },
+          ]],
+          ['Projects', ITEMS.filter(it => it.kind === 'folder').map(deskItem)],
+          ['Tidbits', [...ITEMS.filter(it => it.kind !== 'folder').map(deskItem),
+            ...(wins.some(w => w.id === 'field' || w.id.startsWith('field-')) ? [] : [{ id: 'field', label: 'Field', pict: DESK_ICON.field, go: () => open('field') }]),
+          ]],
+          ['This site', [
+            // the same terminal as the CLI side, in a window on the desk
+            { id: 'site', label: 'Terminal', pict: DESK_ICON.site, go: openTerminal },
+            { id: 'history', label: 'About the Star', pict: DESK_ICON.history, go: () => open('history', 900, Math.min(720, innerHeight - 60)) },
+          ]],
+        ] as [string, DeskItem[]][]).map(([group, items]) => (
+          <section key={group} aria-label={group}>
+            <h2>{group}</h2>
+            {items.map(ic => (
+              <button key={ic.id} {...icons.icon(ic.id, ic.go)} title={ic.title ?? `Open ${ic.label}`}
+                data-open={ic.id === 'site' ? !termHidden && wins.some(w => w.id === 'term') : wins.some(w => w.id === ic.id)}>
+                <span className="sicon-pict">{ic.pict}</span>
+                <span className="sicon-label">{ic.label}</span>
+              </button>
+            ))}
+          </section>
         ))}
       </div>
     </div>
@@ -911,7 +920,9 @@ const CSS = `
   .fw-picks { flex-shrink: 0; display: flex; flex-direction: column; gap: 5px; padding: 7px 24px 7px 8px; border-top: 2px solid var(--ink); background: var(--paper); }
   .choice.sm { height: 21px; padding: 0 7px; font-size: 12px !important; }
   /* the desktop: Star icons in a grid down the right */
-  .desk { position: absolute; right: 20px; top: 20px; display: grid; grid-template-columns: repeat(2, 92px); gap: 14px 6px; }
+  .desk { position: absolute; right: 20px; top: 72px; display: grid; gap: 12px; }
+  .desk section { display: grid; grid-template-columns: repeat(2, 92px); gap: 8px 6px; }
+  .desk h2 { grid-column: 1 / -1; font-size: 14px; font-weight: 700; line-height: 1.3; justify-self: start; margin-left: 4px; background: var(--desk); }
   /* desk icons: the object on its own, its name under it */
   .sicon { width: 92px; padding: 2px; border: 0; background: none; color: var(--ink); display: flex; flex-direction: column; align-items: center; gap: 5px; }
   .sicon-pict { width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; }
@@ -930,14 +941,17 @@ const CSS = `
   .sicon[aria-pressed="true"] .sicon-pict svg .ob { fill: var(--ink); }
   .sicon[data-open="true"] .sicon-label { background: var(--ink); color: var(--paper); }
   /* short windows: smaller pictures, so the last row clears the switch */
-  @media (min-width: 700px) and (max-height: 670px) {
-    .desk { row-gap: 7px; }
+  @media (min-width: 700px) and (max-height: 775px) {
+    .desk { top: 60px; row-gap: 4px; }
+    .desk section { row-gap: 3px; }
+    .to-cli { top: 12px !important; }
     .sicon { gap: 3px; }
     .sicon-pict, .sicon-pict svg { width: 46px; height: 46px; }
   }
   /* phones */
   @media (max-width: 699px) {
-    .desk { left: 8px; right: 8px; top: 10px; grid-template-columns: repeat(4, 1fr); gap: 8px 4px; }
+    .desk { left: 8px; right: 8px; top: 62px; }
+    .desk section { grid-template-columns: repeat(4, 1fr); gap: 8px 4px; }
     .sicon { width: auto; }
     .sicon-pict, .sicon-pict svg { width: 42px; height: 42px; }
     .sicon-label { font-size: 11px; }
@@ -946,15 +960,11 @@ const CSS = `
     .head { gap: 4px; padding: 0 4px; }
     .cmd { padding: 0 6px; }
   }
-  /* the switch to the terminal, as wide as the icons above it */
-  .gui-mode { position: absolute; right: 20px; bottom: 20px; z-index: 1; width: 190px; display: grid; gap: 5px; }
-  .gui-mode > span { background: var(--desk); font-size: 13px; text-align: center; }
-  .to-cli { height: 40px; display: flex; align-items: center; justify-content: center; gap: 9px;
-    border: 2px solid var(--ink); background: var(--paper); font-size: 15px !important; font-weight: 500 !important; text-decoration: none; }
+  /* the switch to the terminal, as wide as the icons under it */
+  .desk-root .to-cli { position: absolute; right: 20px; top: 20px; z-index: 1; width: 190px; height: 40px; display: flex; align-items: center; justify-content: center; gap: 9px;
+    border: 2px solid var(--ink); background: var(--paper); font-size: 15px; font-weight: 500; text-decoration: none; }
   @media (max-width: 699px) {
-    .gui-mode { left: 8px; right: 8px; bottom: 12px; width: auto; grid-template-columns: 1fr 1fr; align-items: center; }
-    .gui-mode > span { font-size: 12px; text-wrap: balance; }
-    .gui-mode .to-cli { font-size: 14px !important; }
+    .desk-root .to-cli { left: 8px; right: 8px; top: 10px; width: auto; }
   }
   .desk-root .to-cli:hover { background: var(--ink); color: var(--paper); }
   /* property sheet */

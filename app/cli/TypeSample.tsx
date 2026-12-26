@@ -1,7 +1,7 @@
 import { useState, type CSSProperties } from 'react'
-import type { Sky } from '@/components/ambient'
-import { forLight } from '@/components/color'
-import { ABOUT_PARAS, CLI_BIO, CLI_HISTORY } from '@/components/aboutContent'
+import { GREEN, type Sky } from '@/components/ambient'
+import { forLight, similarHue } from '@/components/color'
+import { CLI_BIO, CLI_HISTORY, CLI_SITE } from '@/components/aboutContent'
 import type { CanvasWords } from './EditableBio'
 import BioParagraph, { DecodeLabel } from './BioParagraph'
 
@@ -15,22 +15,31 @@ const intro = {
 export type Treatment = keyof typeof treatments
 
 const weather = [
-  { word: 'snow', sky: 'snow' }, { word: 'rain', sky: 'rain' },
-  { word: 'sunny', sky: 'clear' }, { word: 'foggy', sky: 'fog' }, { word: 'windy', sky: 'wind' },
+  { word: 'sunny', sky: 'clear' }, { word: 'rain', sky: 'rain' }, { word: 'snow', sky: 'snow' },
+  { word: 'windy', sky: 'wind' }, { word: 'foggy', sky: 'fog' },
 ] as const
 const colors = [
-  { word: 'plum', hex: '#CB99FF' }, { word: 'gold', hex: '#FCCD5C' },
-  { word: 'mint', hex: '#8CC7B0' }, { word: 'blue', hex: '#7FA8F5' },
-  { word: 'sage', hex: '#A3BA7C' }, { word: 'pink', hex: '#FF79B0' },
+  { word: 'mint', hex: '#8CC7B0' }, { word: 'pink', hex: '#FF79B0' },
+  { word: 'blue', hex: '#7FA8F5' }, { word: 'gold', hex: '#FCCD5C' },
+  { word: 'sage', hex: GREEN }, { word: 'plum', hex: '#CB99FF' },
 ]
 
-function another<T>(options: readonly T[], current: T) {
-  const others = options.filter(item => item !== current)
-  return others[Math.floor(Math.random() * others.length)]
+/* The word on offer: the next one in the list that would change something.
+   Going in order means every option comes round again. */
+function useOffer<T>(options: readonly T[], isNow: (option: T) => boolean) {
+  const [from, setFrom] = useState(0)
+  const order = options.map((_, i) => (from + i) % options.length)
+  const at = order.find(i => !isNow(options[i])) ?? from
+  return [options[at], () => setFrom((at + 1) % options.length)] as const
 }
 
 export type WordControls = {
   light: boolean
+  /** what the canvas shows now, so the words never offer it again */
+  sky?: Sky
+  color?: string | null
+  /** the visitor's city, or "your area" */
+  area: string
   play: () => void
   weatherOpen: boolean
   setSky: (sky: Sky) => void
@@ -41,18 +50,19 @@ export type WordControls = {
 
 export default function TypeSample({ treatment, controls }: { treatment: Treatment; controls: WordControls }) {
   const { light, setColor, setSky, toggleTheme, play } = controls
-  const [beforePlay, afterPlay] = CLI_BIO.play.split('play')
+  const original = treatment === 'original'
+  const [beforePlay, afterPlay] = (original ? CLI_SITE.canvas(controls.area) : CLI_BIO.play).split('play')
   const historical = treatment === 'words' || treatment === 'mono'
-  const [forecast, setForecast] = useState<typeof weather[number]>(weather.find(item => item.word === (historical ? 'rain' : 'sunny'))!)
-  const [tint, setTint] = useState(() => colors.find(item => item.word === (historical ? 'pink' : 'plum'))!)
+  const [forecast, nextForecast] = useOffer(weather, item => item.sky === controls.sky)
+  const [tint, nextTint] = useOffer(colors, item => !!controls.color && similarHue(item.hex, controls.color))
   const swatch = { '--word-color': light ? forLight(tint.hex) : tint.hex } as CSSProperties
   const examples = <>
     make it <span><button className="word-action word-weather" data-sky={forecast.sky} onClick={() => {
       setSky(forecast.sky)
-      setForecast(another(weather, forecast))
+      nextForecast()
     }}>{forecast.word}</button>,</span> turn the pixels <span><button className="word-action word-color" style={swatch} onClick={() => {
       setColor(tint.hex)
-      setTint(another(colors, tint))
+      nextTint()
     }}>{tint.word}</button>,</span> or <span>go <button className="word-action word-mode" onClick={toggleTheme}>{light ? 'dark' : 'light'}</button>.</span>
   </>
   return (
@@ -64,17 +74,20 @@ export default function TypeSample({ treatment, controls }: { treatment: Treatme
         <span className="canvas-touch-hint">Try swiping across the canvas, too.</span>
       </p>}
       {historical ? <BioParagraph text={CLI_HISTORY} /> : <>
-        <p>{CLI_BIO.weather}</p>
+        {!original && <p>{CLI_BIO.weather}</p>}
         <p>{beforePlay}<button className="word-action word-play" title="Open weather settings" data-weather-trigger aria-expanded={controls.weatherOpen} onClick={play}>play</button>{afterPlay} {examples}{' '}
           <span className="canvas-hover-hint">Then hover over the canvas!</span>
           <span className="canvas-touch-hint">Then swipe across the canvas!</span>
         </p>
         {(treatment === 'modes' || treatment === 'question') && <BioParagraph text={intro[treatment]} />}
-        {treatment === 'original' && <BioParagraph text={ABOUT_PARAS[1]} />}
+        {original && <>
+          <BioParagraph text={CLI_SITE.versions} />
+          <BioParagraph text={CLI_SITE.metaphor} seen={['CLI', 'GUI']} />
+        </>}
         {treatment === 'example' && <BioParagraph text={CLI_BIO.example} />}
         {treatment === 'weather' && <p>I study human-AI interaction.</p>}
       </>}
-      <BioParagraph text={CLI_BIO.istanbul} />
+      {!original && <BioParagraph text={CLI_BIO.istanbul} />}
     </>
   )
 }

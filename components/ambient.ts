@@ -34,6 +34,9 @@ export type Ambient = {
 
 type Look = Omit<Ambient, 'caption'>
 
+// The one green, for the weather and the bio. Soft and leafy, never neon.
+export const GREEN = '#93B573'
+
 export const PERIOD_LABEL: Record<Period, string> = {
   dawn: 'Early', day: 'Daytime', dusk: 'Evening', night: 'Night', late: 'Late',
 }
@@ -67,13 +70,14 @@ export const LOOKS: Record<Period, Record<Sky, Look>> = {
   /* Rules the matrix follows:
      · every colour is distinct within its row, so no two conditions in the
        same hour ever look alike
-     · cipher never breathes and never strikes; it gets brush or geometric
+     · cipher never breathes and never strikes; it gets the brush
      · lightning only ever lands on tiles, and stays mono: the bolt is the
        event, so hue-cycling on top of it is one thing too many
      · tiles + breathe always hovers rainbow
      · overcast is tiles + breathe like clear, told apart by colour alone
      · glyphs + trickle stays mono; tiles + trickle may go rainbow
-     · fog is cipher + brush; geometric belongs to wind, at dusk and late
+     · fog is cipher + brush, and wind is the brush at every hour: it is the
+       easiest one to draw with
      · snow is theme ink by day and late, when white snow reads best; early
        takes pale rose, evening lavender and night ice blue, so the column is
        not five identical whites */
@@ -93,7 +97,7 @@ export const LOOKS: Record<Period, Record<Sky, Look>> = {
     snow:  { color: null,      accent: '#7FA8F5', render: 'tiles', motion: 'trickle', hover: 'mono' },
     fog:   { color: '#7FA8F5', render: 'cipher', motion: 'brush',     hover: 'mono' },
     storm: { color: '#F5E06B', render: 'tiles',  motion: 'lightning', hover: 'mono'    },
-    wind:  { color: '#93B573', render: 'tiles',  motion: 'brush',     hover: 'rainbow' },
+    wind:  { color: GREEN, render: 'tiles',  motion: 'brush',     hover: 'rainbow' },
   },
   dusk: {
     clear: { color: '#F26A4B', render: 'tiles',  motion: 'breathe',   hover: 'rainbow' },
@@ -102,25 +106,25 @@ export const LOOKS: Record<Period, Record<Sky, Look>> = {
     snow:  { color: '#B9A6F5', render: 'tiles',  motion: 'trickle',   hover: 'mono' },
     fog:   { color: '#F2B26B', render: 'cipher', motion: 'brush',     hover: 'mono' },
     storm: { color: '#6FD7E8', render: 'tiles',  motion: 'lightning', hover: 'mono'    },
-    wind:  { color: '#93B573', render: 'tiles',  motion: 'geometric', hover: 'mono' },
+    wind:  { color: GREEN, render: 'tiles',  motion: 'brush',     hover: 'mono' },
   },
   night: {
     clear: { color: '#7FA8F5', render: 'tiles',  motion: 'breathe',   hover: 'rainbow' },
     cloud: { color: '#B9A6F5', render: 'tiles',  motion: 'breathe',   hover: 'rainbow' },
-    rain:  { color: '#93B573', render: 'glyphs', motion: 'trickle',   hover: 'mono' },
+    rain:  { color: GREEN, render: 'glyphs', motion: 'trickle',   hover: 'mono' },
     snow:  { color: '#A8D8F0', render: 'tiles',  motion: 'trickle',   hover: 'mono' },
     fog:   { color: '#F26A4B', render: 'cipher', motion: 'brush',     hover: 'mono' },
     storm: { color: '#F08AA8', render: 'tiles',  motion: 'lightning', hover: 'mono'    },
     wind:  { color: '#F2B26B', render: 'tiles',  motion: 'brush',     hover: 'mono' },
   },
   late: {
-    clear: { color: '#93B573', render: 'cipher', motion: 'brush',     hover: 'mono' },
+    clear: { color: GREEN, render: 'cipher', motion: 'brush',     hover: 'mono' },
     cloud: { color: '#F2B26B', render: 'tiles',  motion: 'breathe',   hover: 'rainbow' },
     rain:  { color: '#6FD7E8', render: 'cipher', motion: 'trickle',   hover: 'mono' },
     snow:  { color: null,      accent: '#7FA8F5', render: 'cipher', motion: 'trickle', hover: 'mono' },
     fog:   { color: '#B9A6F5', render: 'cipher', motion: 'brush',     hover: 'mono' },
     storm: { color: '#F08AA8', render: 'tiles',  motion: 'lightning', hover: 'mono'    },
-    wind:  { color: '#7FA8F5', render: 'cipher', motion: 'geometric', hover: 'mono' },
+    wind:  { color: '#7FA8F5', render: 'cipher', motion: 'brush',     hover: 'mono' },
   },
 }
 

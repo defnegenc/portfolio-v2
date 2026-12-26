@@ -11,7 +11,7 @@ export default function AboutPara({ text, style, className, side = 'cli' }: { te
         const here = part.toLowerCase() === side
         return here || !ABOUT_LINKS[part]
           ? part
-          : <a key={i} href={ABOUT_LINKS[part]} target={part === 'GUI' ? '_blank' : undefined} rel="noopener" style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: '0.2em' }}>{part}</a>
+          : <a key={i} href={ABOUT_LINKS[part]} target={part === 'GUI' ? '_top' : undefined} style={{ color: 'inherit', textDecoration: 'underline', textUnderlineOffset: '0.2em' }}>{part}</a>
       })}
     </p>
   )

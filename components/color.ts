@@ -44,3 +44,15 @@ export function forDark(hex: string) {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
   return r * 0.3 + g * 0.59 + b * 0.11 < 115 ? forTheme(hex, false) : hex
 }
+
+/* True when two colours would read as the same one: their hues sit close
+   together on the wheel. */
+export function similarHue(a: string, b: string) {
+  const hue = (hex: string) => {
+    const n = parseInt(hex.slice(1), 16)
+    const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255
+    return Math.atan2(Math.sqrt(3) * (g - b), 2 * r - g - b) * 180 / Math.PI
+  }
+  const gap = Math.abs(hue(a) - hue(b)) % 360
+  return Math.min(gap, 360 - gap) < 40
+}

@@ -102,7 +102,9 @@ for (const mode of ['cli', 'gui']) {
     for (const [cmd, expected] of [
       ['ls projects | wc -l', /4/], ['ls -a', /\.secret/], ['ls -R', /description.txt/],
       ['tree -L 3', /drift-welcome.png/], ['cat about-me | grep Istanbul', /Istanbul/],
-      ['cat about-me', /I grew up in Istanbul, Turkey\.$/], ['git log', /messy word dumps/],
+      ['cat about-me', /I grew up in Istanbul, Turkey\.[\s\S]*more for play\.$/],
+      ['about-me', /Istanbul[\s\S]*more for play\.$/],
+      ['cat about', /^As a chronic weather checker[\s\S]*two versions[\s\S]*not its final interface!\)[\s\S]*AI’s GUI\?$/], ['about', /two versions/], ['ls', /about\s+about-me/], ['git log', /messy word dumps/],
       ['git status', /working tree clean/], ['neofetch', /Stanford[\s\S]*4 projects, 3 tidbits/],
       ['weather rain night', /make it rain/], ['weather', /night/],
       ['curl wttr.in', /night/], ['weather --reset', /back to your weather/],
@@ -127,6 +129,17 @@ for (const mode of ['cli', 'gui']) {
     }
     await run('weather', /Rain/)
     await run('weather --reset')
+    // the secret words open a canvas quietly and keep its color
+    const before = await accent()
+    for (const word of ['puddle', 'Water', 'droplets', 'tin foil', 'crinkled', 'northern lights', 'sky']) {
+      await run(word)
+      assert.match(await latest.innerText(), new RegExp(word + '$'))
+      assert.equal(await accent(), before, word)
+    }
+    await run('drop', /command not found/)
+    await run('help')
+    assert.doesNotMatch(await latest.innerText(), /puddle|foil|aurora/)
+    await run('weather --reset', /back to your weather/)
     await run('clear')
     assert.equal(await entries.count(), 0)
     await run('weather --pick')
@@ -181,14 +194,32 @@ test('compact CLI keeps command history inside the project column', async t => {
   await input.press('Enter')
   await history.locator('.help-cmd').first().waitFor()
   assert.equal(await page.locator('.lab-floating').count(), 0)
-  assert.ok(await history.evaluate(el => el.scrollTop > 0 && el.scrollHeight > el.clientHeight))
-  await history.evaluate(el => { el.scrollTop = el.scrollHeight })
+  const back = history.locator('.lab-return')
+  const box = async locator => {
+    const { y, height } = await locator.boundingBox()
+    return { top: y, bottom: y + height }
+  }
+  const last = history.locator('.term-entry').last()
+  const column = await box(history)
+  let shown = await box(last)
+  assert.ok(shown.top >= (await box(back)).bottom - 1 && shown.bottom <= column.bottom + 1, 'help fits without scrolling')
+  await input.fill('whoami')
+  await input.press('Enter')
+  shown = await box(last)
+  assert.ok(Math.abs(shown.bottom - column.bottom) < 2, 'new output ends at the prompt')
+  assert.ok((await box(history.locator('.help-more'))).top > (await box(back)).bottom, 'the output before it stays in view')
   assert.deepEqual([await bio.boundingBox(), await prompt.boundingBox()], before)
   await input.fill('pwd')
   await input.press('Control+c')
   await history.locator('.term-log').waitFor({ state: 'detached' })
   assert.equal(await input.inputValue(), 'pwd')
-  await page.locator('.lab-return').click()
   await input.press('Enter')
   assert.match(await history.locator('.term-entry').last().innerText(), /Defne-Portfolio/)
+  const files = history.getByRole('button', { name: /View Bloom/ })
+  await page.getByRole('button', { name: 'back to projects' }).click()
+  await files.click({ trial: true })
+  await input.fill('help')
+  await input.press('Enter')
+  await page.keyboard.press('Escape')
+  await files.click({ trial: true })
 })

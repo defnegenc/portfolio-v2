@@ -32,7 +32,7 @@ export function readLayout() {
   return key && Object.hasOwn(layouts, key) ? key as LabLayout : 'index'
 }
 
-type Item = { name: string; href: string; year: string; kind: string; award?: string }
+type Item = { name: string; href: string; year: string; kind: string }
 
 function CommandPrefix() {
   return <span aria-hidden>~ <span className="lab-percent">%</span> </span>
@@ -47,13 +47,14 @@ function TerminalButton({ minimized, onClick }: { minimized: boolean; onClick: (
   )
 }
 
-export default function LayoutLab({ layout, change, field, terminal, scrollback, controls, weather, reading, shuffle, busy, projects, tidbits, openItem, openTerminal, minimized, region }: {
+export default function LayoutLab({ layout, change, field, terminal, back, scrollback, controls, weather, reading, shuffle, busy, projects, tidbits, openItem, openTerminal, minimized, region }: {
   layout: LabLayout
   change: (key: LabLayout) => void
   minimized: boolean
   region: React.MutableRefObject<{ x: number; y: number; w: number; h: number } | null>
   field: ReactNode
   terminal: ReactNode
+  back?: ReactNode
   scrollback?: ReactNode
   controls: Omit<WordControls, 'play' | 'weatherOpen'>
   weather: ComponentProps<typeof WeatherControl>
@@ -189,6 +190,7 @@ export default function LayoutLab({ layout, change, field, terminal, scrollback,
   }, [busy, menuOpen])
 
   // Keep the pixel grid aligned to the viewport while the corner is dragged.
+  // It shifts by less than a row so the field at rest opens on a whole one.
   useLayoutEffect(() => {
     const frame = clip.current!
     const surface = frame.firstElementChild as HTMLElement
@@ -198,18 +200,24 @@ export default function LayoutLab({ layout, change, field, terminal, scrollback,
       const area = scroller.getBoundingClientRect()
       const x = Math.max(0, box.left - area.left)
       const y = Math.max(0, box.top - area.top)
+      const row = Number(surface.querySelector('canvas')?.dataset.row) || 1
+      const rest = frame.parentElement!.getBoundingClientRect().top - area.top + scroller.scrollTop
+      const top = y + (row - rest % row) % row
       surface.style.left = -x + 'px'
-      surface.style.top = -y + 'px'
-      region.current = { x, y, w: box.width, h: box.height }
+      surface.style.top = -top + 'px'
+      region.current = { x, y: top, w: box.width, h: box.height }
     }
     update()
     const observer = new ResizeObserver(update)
     observer.observe(frame)
     observer.observe(scroller)
     observer.observe(frame.closest('.lab-sheet')!)
+    const rows = new MutationObserver(update)
+    rows.observe(surface, { subtree: true, childList: true, attributeFilter: ['data-row'] })
     scroller.addEventListener('scroll', update)
     return () => {
       observer.disconnect()
+      rows.disconnect()
       scroller.removeEventListener('scroll', update)
     }
   }, [region])
@@ -227,9 +235,9 @@ export default function LayoutLab({ layout, change, field, terminal, scrollback,
     <section className="lab-list" aria-label={title}>
       <h2><CommandPrefix />ls {title.toLowerCase()}/</h2>
       {items.map(p => (
-        <button key={p.href} aria-label={`View ${p.name}, ${p.award || p.kind}, ${p.year}`} onClick={() => openItem(p)}>
+        <button key={p.href} aria-label={`View ${p.name}, ${p.kind}, ${p.year}`} onClick={() => openItem(p)}>
           <span>{dirName(p.href, p.name)}{title === 'Projects' && '/'}</span>
-          <small data-award={!!p.award}># {p.award || p.kind}</small>
+          <small># {p.kind}</small>
           <time>{p.year}</time>
         </button>
       ))}
@@ -239,7 +247,7 @@ export default function LayoutLab({ layout, change, field, terminal, scrollback,
     <div className="lab-launch">
       {(['about', 'projects', 'tidbits'] as const).map(id =>
         <button key={id} aria-pressed={panel === id} onClick={() => setPanel(panel === id ? null : id)}>
-          {id === 'about' ? 'About me' : id === 'projects' ? 'Projects' : 'Tidbits'}
+          {id === 'about' ? 'About' : id === 'projects' ? 'Projects' : 'Tidbits'}
         </button>)}
     </div>
   )
@@ -278,8 +286,8 @@ export default function LayoutLab({ layout, change, field, terminal, scrollback,
   const bio = (
     <div className={solo ? 'lab-about' : 'lab-intro'} data-bio={bioStyle}>
       {bioStyle === 'window'
-        ? <h2 className="window-bar"><span className="window-caption">about-me.txt</span></h2>
-        : !solo && <h2><CommandPrefix />{writing ? <>nano about-me <button className="word-action word-play" onClick={() => { setWriting(null); setGrown({ size: 0, times: 1 }); controls.words.apply({ lit: [], opened: [], pace: 1, size: 0, times: 1, x: 0, y: 0 }) }}>undo</button></> : 'cat about-me'}</h2>}
+        ? <h2 className="window-bar"><span className="window-caption">about.txt</span></h2>
+        : !solo && <h2><CommandPrefix />{writing ? <>nano about <button className="word-action word-play" onClick={() => { setWriting(null); setGrown({ size: 0, times: 1 }); controls.words.apply({ lit: [], opened: [], pace: 1, size: 0, times: 1, x: 0, y: 0 }) }}>undo</button></> : 'cat about'}</h2>}
       {writing ? <EditableBio {...writing} controls={{ ...controls.words, apply: state => { setGrown({ size: state.size, times: state.times }); controls.words.apply(state) } }} /> : <div className="lab-story" onClick={write}>
         {typeSample ? <TypeSample treatment={bioStyle as Treatment} controls={{ ...controls, play: toggleWeather, weatherOpen: weather.open }} /> : <>
           {bioStyle !== 'hci' && <p className="lab-headline"><span className="bio-focus">{school}</span>{degree}<span className="bio-focus">{fieldOfStudy}</span></p>}
@@ -316,14 +324,14 @@ export default function LayoutLab({ layout, change, field, terminal, scrollback,
         }}>
           <header ref={header} className="lab-head">
             <h1 className="home-title"><DecodeLabel term="Defne Genç" meaning="wassup" /></h1>
-            <p className="lab-degree"><span>Computer Science PhD</span> at Stanford</p>
+            <p className="lab-degree"><span>Computer Science PhD</span> @ Stanford University</p>
             <div className="lab-actions" ref={actions}>
               <button className="lab-menu" ref={menuButton} aria-expanded={menuOpen} aria-controls="portfolio-links"
                 onClick={() => setMenuOpen(!menuOpen)}>
                 Menu <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden><path fill="currentColor" d="M0 0h10v2H8v2H6v2H4V4H2V2H0z" /></svg>
               </button>
               <nav className="lab-links" id="portfolio-links" aria-label="Portfolio" onClick={() => setMenuOpen(false)}>
-                <a href={guiHref} target="_blank" rel="noopener" title="Switch to the graphical user interface" aria-label="Switch to GUI">GUI<span> ↗</span></a>
+                <a href={guiHref} title="Switch to the graphical user interface">Switch to GUI</a>
                 <a href="https://linkedin.com/in/-defne" target="_blank" rel="noreferrer">LinkedIn<span> ↗</span></a>
                 <button className="lab-menu-weather" onClick={toggleWeather}>
                   Weather <Trigger sky={(weather.override ?? weather.live)?.s} />
@@ -338,9 +346,7 @@ export default function LayoutLab({ layout, change, field, terminal, scrollback,
               {guiClosed && !tip && !busy && !menuOpen && <GuiPeek mascot={mascot} onCatch={keyboard => {
                 previewGui()
                 requestAnimationFrame(() => {
-                  const popup = scroll.current?.querySelector('.gui-tip')
-                  popup?.scrollIntoView({ block: 'nearest' })
-                  if (keyboard) popup?.querySelector('a')?.focus()
+                  if (keyboard) document.querySelector<HTMLElement>('.gui-tip a')?.focus()
                 })
               }} />}
               <div className="lab-clip" ref={clip} role="button" tabIndex={0} aria-expanded={expanded || weather.open}
@@ -350,7 +356,6 @@ export default function LayoutLab({ layout, change, field, terminal, scrollback,
                 }}>
                 <div className="lab-surface">{field}</div>
               </div>
-              {tip === 'gui' && <GuiTip href={guiHref} dismiss={dismiss} mascot={mascot} face={face} />}
               <button className="lab-resize" aria-label="Resize animation" title="Drag the corner or use arrow keys to resize the animation. Double-click to reset."
                 onDoubleClick={() => setSize(undefined)}
                 onClick={e => { if (e.detail === 0) setSize(undefined) }}
@@ -386,7 +391,8 @@ export default function LayoutLab({ layout, change, field, terminal, scrollback,
             {solo ? <>{launch}{drawer}{terminal}</> : <div className="lab-copy">
               {bio}
               <div className="lab-work">
-                <div className="lab-history">
+                <div className="lab-history" onScroll={e => e.currentTarget.toggleAttribute('data-top', e.currentTarget.scrollTop < 8)}>
+                  {back}
                   {work('Projects', projects)}
                   {work('Tidbits', tidbits)}
                   {scrollback}
@@ -397,6 +403,7 @@ export default function LayoutLab({ layout, change, field, terminal, scrollback,
           </main>
         </div>
       </div>
+      {tip === 'gui' && <GuiTip href={guiHref} dismiss={dismiss} mascot={mascot} face={face} />}
       {comparingIntro && <nav className="type-picker" aria-label="Compare introductions">
         <div role="group" aria-label="Opening style">
           {Object.entries(compare === 'intro' ? openings : typography).map(([key, name]) => (

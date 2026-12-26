@@ -17,7 +17,7 @@
   padding: var(--gap) 0;
 }
 .lab-head, .lab-launch, .lab-list button {
-  font: 15px/1.4 var(--font-mono);
+  font: 14px/1.4 var(--font-mono);
 }
 .lab :is(.lab-launch, .lab-list) button,
 .lab-resize {
@@ -34,7 +34,7 @@
   margin-bottom: 28px;
 }
 .lab-head h1 { font: var(--term) var(--font-mono); white-space: nowrap }
-.lab-degree { grid-area: 2 / 1; font-size: clamp(12px, 4.3cqw, 14px) }
+.lab-degree { grid-area: 2 / 1; font-size: clamp(12px, 3.5cqw, 14px) }
 .lab-degree > span, .bio-field > span, .lab .lab-percent { color: var(--award) }
 .lab-story { font: 14px/1.46 var(--font-mono); text-wrap: pretty }
 [data-bio=hci] .lab-story p:first-child { container-type: inline-size; padding-top: 5px }
@@ -130,11 +130,28 @@
 .lab-surface {
   position: absolute;
   width: 100vw;
-  height: 100lvh;
+  /* room for the shift that lines the rows up with the field's top edge */
+  height: calc(100lvh + 21px);
   top: 0;
   left: 0;
 }
-.lab[data-layout=index] .lab-field { width: 100%; height: clamp(120px, 100svh - 630px, 38vh) }
+.lab[data-layout=index] { --field: round(down, clamp(126px, 100svh - 564px, 56vh), 21px) }
+.lab[data-layout=index] .lab-field { width: 100%; height: var(--field) }
+/* The header keeps its place however tall the field is dragged. */
+@media (min-width: 841px) {
+  .lab[data-layout=index] .lab-sheet {
+    justify-content: flex-start;
+    padding: max(48px, (100svh - 480px - var(--field)) / 2) 0 24px;
+  }
+}
+/* narrower columns make the text longer, so the field gives up some height */
+@media (min-width: 841px) and (max-width: 1100px) {
+  .lab[data-layout=index] { --field: round(down, clamp(126px, 100svh - 600px, 56vh), 21px) }
+  .lab[data-layout=index] .lab-sheet { padding-top: 48px }
+}
+@media (min-width: 841px) and (max-width: 920px) {
+  .lab[data-layout=index] { --field: round(down, clamp(126px, 100svh - 640px, 56vh), 21px) }
+}
 .root-frame .lab .lab-resize {
   display: grid;
   place-items: center;
@@ -149,7 +166,7 @@
 }
 .lab-resize:hover { color: var(--award) }
 .lab-work { min-width: 0 }
-.lab-copy { --term: 15px; display: grid; grid-template-columns: 1fr 1fr; gap: 5%; min-width: 0 }
+.lab-copy { --term: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 5%; min-width: 0 }
 .lab-intro:not([data-bio=window]) .lab-story { margin-top: 12px }
 .lab-list + .lab-list { margin-top: 18px }
 .lab-intro h2, .lab-list h2 { font: var(--term)/1.4 var(--font-mono); margin-bottom: 6px }
@@ -161,7 +178,7 @@
   align-items: center;
   gap: 14px;
   text-align: left;
-  font: 15px var(--font-mono);
+  font: 14px var(--font-mono);
   min-height: 35px;
   padding: 0 0 0 30px;
   position: relative;
@@ -176,7 +193,7 @@
 }
 .lab-list button:last-child::before { bottom: 50%; background-position: left bottom }
 .lab-list button span { color: var(--award) }
-.lab-list small, .lab-list time { color: var(--muted); font-size: 13px }
+.lab-list small, .lab-list time { color: var(--muted); font-size: inherit }
 .lab-list time { grid-column: 3; color: var(--ink) }
 .lab-list button:is(:hover, :focus-visible) span { background: var(--award); color: var(--bg) }
 .lab-console {
@@ -273,10 +290,9 @@
   background: var(--ink);
 }
 .lab-console .term-meant { text-decoration: none }
+/* narrow: the commands and what they do stay side by side */
 @container (max-width: 390px) {
-  .lab-console .help { display: block }
-  .lab-console .help .help-row { display: grid; gap: 2px; margin-bottom: 8px }
-  .lab-console .help .help-row > span { padding-top: 0 }
+  .lab-console .help { column-gap: 1.2ch }
 }
 .lab-picker { display: flex; gap: 10px; justify-content: center; padding: 4px 0 10px }
 .lab-picker select {
@@ -328,8 +344,6 @@
 .lab-floating :is(.term-doc p, .term-pre, .wttr) { font: inherit; white-space: pre-wrap; max-width: none; margin: 0 }
 .lab-floating .term-doc p + p { margin-top: 1lh }
 .lab-floating .help { gap: 0 3ch }
-.lab-floating .help-tip { margin: 0; color: var(--muted) }
-.lab-floating .help-group:not(:first-child) > .help-row:first-child > * { padding-top: 0.5lh }
 .lab-floating .help-row > span { color: #c7cddd }
 .lab-floating .help-cmd { color: var(--award) }
 .lab-floating .lab-input::placeholder { opacity: 0.8 }
@@ -399,28 +413,19 @@
 @container (min-width: 701px) and (max-width: 1090px) {
   .lab[data-layout=index] .lab-list button { min-height: clamp(35px, 83px - 4.4cqw, 48px) }
 }
-@container (min-width: 701px) {
-  .lab[data-layout=index] .lab-story { line-height: 1.4 }
-}
-@container (min-width: 1040px) {
-  .lab[data-layout=index] .lab-intro:not([data-bio=window]) .lab-story { font-size: 15px }
-}
+.lab[data-layout=index] .lab-story { line-height: 1.6 }
+.lab[data-layout=index] .lab-story p + p { margin-top: 18px }
 @container (max-width: 700px) {
   .lab-copy { grid-template-columns: minmax(0, 1fr); gap: var(--gap) }
 }
 @container (max-width: 460px) {
   .lab .lab-drawer .lab-list button { font-size: 14px; gap: 8px }
-  .lab-list small:not([data-award=true]) { display: none }
-}
-@container (max-width: 340px) {
-  .lab-list small { display: none }
 }
 
 @media (max-width: 1020px) {
   .lab-sheet { width: 92vw }
   .lab-copy { column-gap: 4% }
-  .lab .lab-list button { gap: 10px; font-size: 15px }
-  .lab-list small { font-size: 12px }
+  .lab .lab-list button { gap: 10px }
 }
 @media (max-width: 840px) {
   .lab { --gap: 15px }
@@ -437,11 +442,15 @@
   .lab-intro:not([data-bio=window]) .lab-story { margin-top: 8px }
   .lab .lab-picker { gap: 2px; padding-bottom: max(10px, env(safe-area-inset-bottom)) }
   .lab-launch { justify-content: space-around; gap: 4px }
-  .lab-list button small:not([data-award=true]) { display: none }
   .lab-list button span { white-space: nowrap }
 }
-@media (max-width: 380px) {
-  .lab-list small { display: none }
+/* phones: what each one is goes under its name, and the branch meets the name */
+@media (max-width: 520px) {
+  .lab .lab-list button { grid-template-columns: 1fr auto; gap: 0 10px; min-height: 52px; align-content: center }
+  .lab-list button small { grid-area: 2 / 1 / auto / -1 }
+  .lab-list button time { grid-area: 1 / 2 }
+  .lab-list button::before { background-position: left 17px }
+  .lab-list button:last-child::before { bottom: calc(100% - 18px); background-position: left bottom }
 }
 
 @media (max-width: 840px) {
@@ -537,17 +546,18 @@
 @media (prefers-reduced-motion: reduce) {
   .lab .gui-peek button { animation: none }
 }
-.gui-tip {
-  top: 50%;
-  transform: translateY(-50%);
-  right: clamp(24px, 4cqw, 48px);
-  width: min(336px, 100% - 48px);
+/* A notification: bottom right of the window, clear of the canvas and the lists. */
+.gui-tip { right: 24px; bottom: 24px; width: min(330px, 100% - 32px) }
+@media (max-width: 840px) {
+  .gui-tip { right: 16px; bottom: max(16px, env(safe-area-inset-bottom)) }
+  /* leave the prompt clear while the keyboard is up */
+  .lab:has(.lab-input:focus) .gui-tip { display: none }
 }
-.lab-field:has(.gui-tip) { z-index: 4 }
 .gui-tip .window-bar { cursor: grab; touch-action: none; user-select: none }
 .gui-tip .window-bar:active { cursor: grabbing }
-.gui-tip-body { display: flex; align-items: flex-start; padding: 14px; gap: 14px; font: 14px/1.35 var(--font-mono) }
-.gui-tip-body svg { flex: none }
+.gui-tip-body { display: flex; align-items: flex-start; padding: 12px; gap: 14px; font: 14px/1.35 var(--font-mono) }
+.gui-tip-body svg { flex: none; width: 58px; height: auto }
+.gui-tip-body p { text-wrap: balance }
 .gui-tip-body strong { margin-right: 0.15em; font: italic 850 21px/1.2 "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--award); letter-spacing: -0.035em }
 .gui-tip a {
   display: inline-block;
@@ -555,7 +565,6 @@
   padding: 6px 12px;
   font: 14px var(--font-mono);
   border: 1.5px solid var(--ink);
-  border-radius: 4px;
   text-decoration: none;
   color: var(--bg);
   background: var(--award);
@@ -563,15 +572,6 @@
 }
 .gui-tip a:hover { background: var(--ink); box-shadow: 2px 2px var(--award) }
 .gui-tip a:active { transform: translate(2px, 2px); box-shadow: none }
-@container (max-height: 165px) or (max-width: 380px) {
-  .gui-tip-body { padding: 7px 10px; gap: 10px; font-size: 14px; line-height: 1.2 }
-  .gui-tip-body svg { width: 52px; height: auto }
-  .gui-tip a { font-size: 13px; margin-top: 6px; padding: 5px 8px }
-}
-@container (max-width: 315px) {
-  .gui-tip-body svg { width: 39px }
-  .gui-tip-body { gap: 6px; padding: 6px; font-size: 13px }
-}
 .sky-tip {
   width: min(275px, 100vw - 52px);
   top: calc(100% + 10px);
@@ -680,7 +680,6 @@
   .lab-picker select, .lab-picker button { font-size: 12px; padding-inline: 4px }
 }
 
-.touch-hint { display: none }
 @media (max-width: 699px), (pointer: coarse) and (max-height: 550px) {
   .lab-floating {
     --term: 14px;
@@ -726,11 +725,8 @@
     gap: 0;
   }
   .lab-floating .help { display: block }
-  .lab-floating .help .help-group .help-row:first-child > * { padding-top: 0 }
   .lab-floating button.help-cmd::after { content: ''; position: absolute; inset: 0 }
   .lab-floating .help-row > span { font-size: 13px }
-  .lab-floating .touch-hint { display: inline }
-  .lab-floating .desktop-hint { display: none }
 }
 
 /* Interactive type specimens */
@@ -743,19 +739,15 @@
 }
 .type-history, .type-question, .lab-story p > span:has(.word-action) { white-space: nowrap }
 .type-history { color: inherit; text-decoration: none; background: color-mix(in srgb, var(--ink) 9%, transparent) }
-.lab-story .bio-acronym :is(a, button) {
+/* links in the text stay ink, so the coloured words you can click lead */
+.bio-desktop-link { color: inherit; white-space: nowrap }
+.lab-story :is(.bio-acronym :is(a, button), .bio-desktop-link) {
   text-decoration: underline;
   text-decoration-color: color-mix(in srgb, currentColor 65%, transparent);
   text-underline-offset: .18em;
   text-decoration-thickness: 1px;
 }
 .type-history:is(:hover,:focus-visible) { background: var(--award); color: var(--bg) }
-.bio-desktop-link {
-  color: var(--award);
-  background: color-mix(in srgb, var(--award) 16%, var(--bg));
-  text-decoration: none;
-  white-space: nowrap;
-}
 .bio-desktop-link:is(:hover, :focus-visible) { color: var(--bg); background: var(--award) }
 .word-action {
   border: none;
@@ -783,7 +775,7 @@
 [data-theme=light] .word-weather[data-sky=clear] { --word-color: #715000; background: #ffeb91 }
 [data-theme=light] .word-weather[data-sky=snow] { --word-color: #394551; background: #fff }
 [data-theme=light] .word-weather[data-sky=fog] { --word-color: #584787 }
-[data-theme=light] .word-weather[data-sky=wind] { --word-color: #226332 }
+[data-theme=light] .word-weather[data-sky=wind] { --word-color: #1b6346 }
 .word-mode {
   --word-color: #fff;
   min-width: 5ch;
@@ -832,51 +824,47 @@
   .canvas-hover-hint { display: none }
 }
 
-/* The project tree sets the height. New commands extend its scrollable
-   area without changing the height of the sheet or moving the prompt. */
+/* The project tree sets the height, and is the first thing in the scrollback.
+   Commands extend it below, so the sheet and the prompt never move. */
 .lab-history:has(.lab-results) {
   position: relative;
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow: hidden auto;
   overscroll-behavior-y: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--muted) transparent;
 }
-.lab-history .lab-results {
-  --term: 14px;
-  position: absolute;
-  inset: 100% 0 auto;
-  margin-top: 12px;
-  padding-right: 8px;
-}
+.lab-history .lab-results { position: absolute; inset: 100% 0 auto; margin: 0; padding-top: 12px }
 .lab-results .term-log { display: block }
 .lab-results .term-entry + .term-entry { margin-top: 12px }
-.lab-results .term-entry .bio-prompt { margin-bottom: 4px; white-space: pre-wrap }
+.lab-results .term-entry .bio-prompt { margin-bottom: 6px; white-space: pre-wrap; color: var(--ink) }
 .lab-results .term-out { color: color-mix(in srgb, var(--ink) 86%, var(--bg)) }
+.lab-results .help-more { color: var(--ink) }
+.lab-results .help { row-gap: 5px }
+.lab-results .help-more { margin-top: 10px }
+@media (pointer: coarse) {
+  .lab-results .help { row-gap: 8px }
+}
 .lab-results .term-pre { white-space: pre-wrap; overflow-wrap: anywhere }
 .lab-results .lab-files { display: grid }
-.lab-results .help-tip { color: var(--muted); margin: 0 0 6px }
 .lab-results .help-cmd { color: var(--award) }
 .lab-results .term-doc p { margin-bottom: .65em; line-height: 1.4 }
-.lab-work > .lab-console:has(.lab-return) {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  box-shadow: 0 -1px var(--hairline);
-}
-.lab-work > .lab-console .shell { flex: 1; min-width: 0 }
+.lab-history:has(.lab-results) + .lab-console { box-shadow: 0 -1px var(--hairline) }
+/* pinned over the scrollback, and gone once the projects are back in view */
 .lab-return {
-  order: 1;
-  padding: 0 3px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 30px;
+  margin-bottom: -30px;
+  padding: 0 0 10px;
   border: 0;
-  background: none;
-  font: 13px var(--font-mono);
+  background: var(--bg);
+  box-shadow: 0 1px var(--hairline);
+  font: 14px/20px var(--font-mono);
+  text-align: left;
   color: var(--award);
-  min-height: 32px;
 }
-.lab-return:is(:hover, :focus-visible) { background: var(--award); color: var(--bg) }
-@media (pointer: coarse) {
-  .lab-return { min-height: 44px }
-  .lab-results .touch-hint { display: inline }
-  .lab-results .desktop-hint { display: none }
-}
+.lab-history[data-top] > .lab-return { visibility: hidden }
+.lab-return:is(:hover, :focus-visible) span { background: var(--award); color: var(--bg) }

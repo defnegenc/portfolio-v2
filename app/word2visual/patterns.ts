@@ -14,7 +14,7 @@ const patterns: Record<string, Look> = {
   Letters: { ...LOOKS.late.fog, chars: 'abcdefghijklmnopqrstuvwxyz' },
   Storm: LOOKS.day.storm,
   Snow: LOOKS.night.snow,
-  Threads: { ...LOOKS.dusk.wind, color: '#f26eae' },
+  Threads: { ...LOOKS.dusk.wind, motion: 'geometric', color: '#f26eae' },
   Brush: LOOKS.day.wind,
   // the brush on tiles, with a stroke that goes through pinks and reds
   Love: { render: 'tiles', motion: 'brush', hover: 'rainbow', color: '#b3707f', hues: '#eba6b4,#d4647f,#9e2b42,#cb3a50' },

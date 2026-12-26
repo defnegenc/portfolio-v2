@@ -23,11 +23,22 @@ export const CLI_BIO = {
   istanbul: "I grew up in Istanbul, Turkey.",
 }
 
-export const CLI_BODY = [
-  CLI_BIO.weather,
-  CLI_BIO.play + " make it sunny, turn the pixels plum, or go light. Then hover over the canvas!",
-  ABOUT_PARAS[1],
-  CLI_BIO.istanbul,
+/* The terminal keeps two files. about is the site, and it is what the homepage
+   shows. about-me is Defne, for anyone who types it. */
+export const CLI_SITE = {
+  /** area is the visitor's city once it is known, or "your area" */
+  canvas: (area: string) => `As a chronic weather checker and lover of ambient technology, I wanted this interactive canvas to synchronize with the outside world. This is my visual interpretation of the weather in ${area}. You’re more than welcome to play with it. Try to`,
+  versions: "This website has two versions: the CLI (you are here), and the GUI.",
+  metaphor: "I always say the way we prompt LLMs is like the early days of the command line: the first, most obvious way to talk to a new kind of computer (not its final interface!) HCI research took us from the command line to the GUI. How might we make the leap to find AI’s GUI?",
+}
+export const siteParas = (area: string) => [
+  CLI_SITE.canvas(area) + " make it sunny, turn the pixels plum, or go light. Then hover over the canvas!",
+  CLI_SITE.versions,
+  CLI_SITE.metaphor,
+]
+export const ME_PARAS = [
+  ABOUT_PARAS[0],
+  "I grew up in Istanbul, Turkey. I think computers should be useful, beautiful, and playful, and I want to see us use computing more for play.",
 ]
 
 // where each linked word goes
