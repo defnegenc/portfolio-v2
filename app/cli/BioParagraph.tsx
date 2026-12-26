@@ -68,29 +68,32 @@ export function DecodeLabel({ term, meaning }: { term: string; meaning: string }
   return (
     <span className="bio-acronym" data-term={term}>
       {term === 'GUI'
-        ? <a {...events} href={ABOUT_LINKS.GUI} target="_blank" rel="noopener">{term}</a>
+        ? <a {...events} href={ABOUT_LINKS.GUI} target="_top">{term}</a>
         : <button type="button" {...events}>{term}</button>}
       {active && <Meaning text={meaning} />}
     </span>
   )
 }
 
-export default function BioParagraph({ text }: { text: string }) {
+/* `seen` lists terms an earlier paragraph already underlined, so they print as
+   plain words here. */
+export default function BioParagraph({ text, seen = [] }: { text: string; seen?: string[] }) {
   const words = text.replace(/\[(GUI|CLI)\]/g, '$1').split(/\b(Human-Computer Interaction|Xerox Alto|WYSIWYG|Early designs of the GUI|AI’s GUI|GUI|CLI|HCI|LLMs)\b/)
   return (
     <p>{words.map((word, i) => {
       if (i % 2 === 0) return word
       if (word === 'Early designs of the GUI') return (
-        <a key={i} className="bio-desktop-link" href={ABOUT_LINKS.GUI} target="_blank" rel="noopener"
-          aria-label="Early designs of the GUI, open the desktop in a new tab">
-          {word}<span aria-hidden>&nbsp;↗</span>
+        <a key={i} className="bio-desktop-link" href={ABOUT_LINKS.GUI} target="_top"
+          aria-label="Early designs of the GUI, open the desktop">
+          {word}
         </a>
       )
       if (word === 'Xerox Alto') return <a key={i} className="type-history" href="https://www.computerhistory.org/revolution/input-output/14/347" target="_blank" rel="noopener">{word}</a>
-      if (word === 'AI’s GUI') return <span key={i} className="type-question">AI’s <DecodeLabel term="GUI" meaning={meanings.GUI} /></span>
+      if (word === 'AI’s GUI') return <span key={i} className="type-question">AI’s {seen.includes('GUI') ? 'GUI' : <DecodeLabel term="GUI" meaning={meanings.GUI} />}</span>
       if (word === 'Human-Computer Interaction') {
         return <span className="bio-field" key={i}><span>Human</span>-Computer Interaction</span>
       }
+      if (seen.includes(word)) return word
       return <DecodeLabel key={i} term={word} meaning={meanings[word as keyof typeof meanings]} />
     })}</p>
   )

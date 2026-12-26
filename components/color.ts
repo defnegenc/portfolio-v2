@@ -38,3 +38,15 @@ export function forTheme(hex: string, isLight: boolean) {
   r = f(h + 1/3); g = f(h); b = f(h - 1/3)
   return '#' + [r, g, b].map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('')
 }
+
+/* True when two colours would read as the same one: their hues sit close
+   together on the wheel. */
+export function similarHue(a: string, b: string) {
+  const hue = (hex: string) => {
+    const n = parseInt(hex.slice(1), 16)
+    const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255
+    return Math.atan2(Math.sqrt(3) * (g - b), 2 * r - g - b) * 180 / Math.PI
+  }
+  const gap = Math.abs(hue(a) - hue(b)) % 360
+  return Math.min(gap, 360 - gap) < 40
+}
