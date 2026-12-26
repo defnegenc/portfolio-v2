@@ -7,12 +7,13 @@ import { useState, useEffect, useLayoutEffect, useRef, useCallback, createContex
 import { createPortal } from 'react-dom'
 import LayoutLab, { readLayout, type LabLayout } from './LayoutLab'
 import AsciiCanvas from '@/components/AsciiCanvas'
+import type { FieldProps } from '@/components/asciiField'
 import { secretLook, secretOf } from '@/components/secretWords'
 import type { SecretMotion } from '@/components/fieldMotions'
 import ThemeToggle from '@/components/ThemeToggle'
 import NavMenu from '@/components/NavMenu'
 import { useTheme } from '@/components/useTheme'
-import { useAmbient, LOOKS, periodOf, weatherColor, type Period, type Sky } from '@/components/ambient'
+import { useAmbient, CITIES, LOOKS, periodOf, weatherIn, type Period, type Sky } from '@/components/ambient'
 import WeatherLine, { type WeatherReading } from '@/components/WeatherLine'
 import WeatherControl, { type Override } from '@/components/WeatherControl'
 import { ALL_PERIODS, SKIES } from '@/components/WeatherVariants'
@@ -79,6 +80,7 @@ const PROJECTS = [
 /* Tidbits: things I make for fun, mostly to be pretty. They sit under the
    projects as their own short list. */
 const TIDBITS = [
+  { name: 'Word-to-Visual Canvas', kind: 'Web toy', year: '2026', href: '/word2visual', sub: 'Write, and the canvas responds to your words' },
   { name: 'Drop Cap Builder', kind: 'Web toy', year: '2026', href: '/drop-caps', sub: 'Turn the first letter of each paragraph into a tiny interactive canvas' },
   { name: 'Sponge OS', kind: 'Desktop kit', year: '2026', href: '/sponge/', sub: 'Icons, folders and wallpapers for your desktop' },
   { name: 'Kilim',     kind: 'Web toy',     year: '2026', href: '/kilim/', sub: 'Weave an Anatolian rug in your browser' },
@@ -1589,7 +1591,7 @@ function Shell({ api, runRef, standalone = false, boot }: { api: ShellApi; runRe
   useEffect(() => {
     const fn = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
-      if (t.closest('input, textarea') || e.metaKey || e.ctrlKey || e.altKey) return
+      if (t.closest('input, textarea, [contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return
       if (guided && (e.key === ' ' || t.closest('.retro-win, select') || input.current?.closest('[hidden]'))) return
       if (e.key.length === 1) { input.current?.focus() }
     }
@@ -1914,6 +1916,24 @@ export default function Home() {
   // and the hand picker is the fallback when ambient mode is off.
   const [wx, setWx] = useState<(NonNullable<Override> & { shower?: boolean }) | null>(null)
   const [wordColor, setWordColor] = useState<string>()
+  // a canvas and a speed written into the about text, until the weather is changed some other way
+  const [wordLook, setWordLook] = useState<FieldProps | null>(null)
+  const [pace, setPace] = useState(1)
+  // one of Defne's cities, clicked in the about text, until the canvas goes back to the visitor's weather
+  const [visit, setVisit] = useState<{ place: string; text: string } | null>(null)
+  const trip = useRef(0)
+  async function travel() {
+    const here = visit?.place ?? area, id = ++trip.current
+    const others = [...CITIES.filter(city => city.place !== here && city.place !== area), ...(visit ? [null] : [])]
+    const next = others[Math.floor(Math.random() * others.length)]
+    const there = next && await weatherIn(next)
+    if (id !== trip.current) return
+    setWordColor(undefined)
+    setVisit(there && { place: next.place, text: there.text })
+    setWx(there && { p: there.period, s: there.sky })
+  }
+  const themeBefore = useRef<typeof theme | null>(null)
+  useEffect(() => { setWordLook(null); setPace(1); if (!wx) setVisit(null) }, [wx])
   // a canvas opened by a secret word, until the weather is changed
   const [secret, setSecret] = useState<SecretMotion | null>(null)
   useEffect(() => { setSecret(null) }, [wx])
@@ -2187,7 +2207,12 @@ export default function Home() {
     if (v === 'line') u.searchParams.delete('i'); else u.searchParams.set('i', v)
     window.history.replaceState(null, '', u)
   }
-  const openLink = (href: string, title: string) => { if (!framable(href)) window.open(href, '_blank', 'noopener'); else openUrl(href, title) }
+  const openLink = (href: string, title: string) => {
+    // part of this site, so it opens in the same place and has a way back. The desk still has windows
+    if (['/word2visual', '/drop-caps'].includes(href) && window.parent === window) { location.assign(href); return }
+    if (!framable(href)) window.open(href, '_blank', 'noopener'); else openUrl(href, title)
+  }
+  const written = visit ? `${visit.place} (${visit.text})` : area
   const shellApi: ShellApi = {
     view, goTo: to => goTo(to, true),
     setTheme: t => { setTheme(t); sendToDesk('terminal-theme', t) },
@@ -2285,15 +2310,15 @@ export default function Home() {
   const look = pinned ?? ambient ?? (remembered ? LOOKS[remembered.p]?.[remembered.s] : null)
     ?? (waited ? LOOKS[periodOf()].clear : null)
 
-  function shuffle() {
+  function shuffle(lights = true) {
     setWordColor(undefined)
     const choices = ALL_PERIODS.flatMap(p => SKIES.map(s => ({ p, s })))
       .filter(({ p, s }) => LOOKS[p][s].color !== look?.color)
     setWx(choices[Math.floor(Math.random() * choices.length)])
-    setTheme(theme === 'light' ? 'dark' : 'light')
+    if (lights) setTheme(theme === 'light' ? 'dark' : 'light')
   }
 
-  const color = weatherColor(wordColor ?? look?.color ?? null, theme === 'light')
+  const color = wordColor ?? look?.color ?? null
   const render = look?.render ?? 'tiles'
   const motion = look?.motion ?? 'breathe'
   const hover  = look?.hover  ?? 'rainbow'
@@ -2955,11 +2980,25 @@ export default function Home() {
           <LayoutLab key={lab} layout={lab} change={changeLayout} projects={PROJECTS} tidbits={TIDBITS}
             openItem={item => openLink(browserPath(item.href), item.name)}
             openTerminal={restoreTerminal} minimized={minimized} region={labRegion}
-            controls={{ light: isLight, sky: (wx ?? live)?.s, color: award, area, setSky: setWordSky, setColor: setWordColor,
-              toggleTheme: () => setTheme(isLight ? 'dark' : 'light') }}
+            controls={{ light: isLight, sky: (wx ?? live)?.s, color: award, area: written, travel, setSky: setWordSky, setColor: setWordColor,
+              toggleTheme: () => setTheme(isLight ? 'dark' : 'light'),
+              words: {
+                light: isLight, shuffle: () => shuffle(false), reset: wx, place: written, travel,
+                lights: on => { themeBefore.current = null; setTheme(on ? 'light' : 'dark') },
+                apply: ({ opened, color, pace, light, times, apart }) => {
+                  const look = opened.at(-1)?.look
+                  if (look) setSecret(null)
+                  setWordLook(look || times !== 1 || apart !== 1 ? { ...look, zoom: Math.max(0.7, times), apart } : null)
+                  setWordColor(color ?? look?.color)
+                  setPace(pace)
+                  // lights off, clicked again, goes back to how it was
+                  if (light !== undefined) { themeBefore.current ??= theme; setTheme(light ? 'light' : 'dark') }
+                  else if (themeBefore.current) { setTheme(themeBefore.current); themeBefore.current = null }
+                },
+              } }}
             field={<AsciiCanvas rain={wx?.shower} region={labRegion} breathe={motion === 'breathe'} motion={motion} render={render} hover={hover}
-              lightMode={isLight} chars="▓▒░" color={color ?? undefined} message={`Defne Genç. ${BIO}`} rest={0.18} {...(secret && secretLook(secret))} />}
-            reading={sky} shuffle={shuffle} busy={wxOpen || contactOpen || winsRef.current.length > 0}
+              lightMode={isLight} chars="▓▒░" color={color ?? undefined} message={`Defne Genç. ${BIO}`} rest={0.18} {...wordLook} {...(wordLook && { color: color ?? undefined })} {...(secret && secretLook(secret))} pace={pace} />}
+            shuffle={shuffle} busy={wxOpen || contactOpen || winsRef.current.length > 0}
             weather={{ term: true, theme, setTheme, override: wx, setOverride: v => { setWordColor(undefined); setSecret(null); setWx(v) }, live, place: sky?.place,
               open: wxOpen, setOpen: setWxOpen }}
             back={showingOutput && <button className="lab-return" onClick={showProjects}><span>← back to projects</span></button>}
@@ -3066,7 +3105,7 @@ export default function Home() {
             return (
               <RetroWindow key={w.id} title={lab && href.startsWith('/') ? title : `${title} · ${hostOf(href)}`} accent="var(--award)" flush action={newTab}
                 n={w.n} z={w.z} onClose={() => closeWin(w.id)} onFocus={() => focusWin(w.id)}
-                initSize={href === '/drop-caps'
+                initSize={['/word2visual', '/drop-caps'].includes(href)
                   ? { w: Math.min(1160, window.innerWidth - 32), h: Math.min(780, window.innerHeight - 42) }
                   : { w: Math.min(980, window.innerWidth - 32), h: Math.min(640, Math.round(window.innerHeight * 0.72)) }}>
                 <iframe className="retro-frame" src={embedOf(href)} title={title} />

@@ -34,13 +34,8 @@ export type Ambient = {
 
 type Look = Omit<Ambient, 'caption'>
 
-// The one green: the weather grid and the word “mint” in the bio share it.
-export const MINT = '#64E5B0'
-
-// It needs less saturation on a dark background.
-export function weatherColor(color: string | null, light: boolean) {
-  return !light && color === MINT ? '#7ACDAA' : color
-}
+// The one green, for the weather and the bio. Soft and leafy, never neon.
+export const GREEN = '#93B573'
 
 export const PERIOD_LABEL: Record<Period, string> = {
   dawn: 'Early', day: 'Daytime', dusk: 'Evening', night: 'Night', late: 'Late',
@@ -102,7 +97,7 @@ export const LOOKS: Record<Period, Record<Sky, Look>> = {
     snow:  { color: null,      accent: '#7FA8F5', render: 'tiles', motion: 'trickle', hover: 'mono' },
     fog:   { color: '#7FA8F5', render: 'cipher', motion: 'brush',     hover: 'mono' },
     storm: { color: '#F5E06B', render: 'tiles',  motion: 'lightning', hover: 'mono'    },
-    wind:  { color: MINT, render: 'tiles',  motion: 'brush',     hover: 'rainbow' },
+    wind:  { color: GREEN, render: 'tiles',  motion: 'brush',     hover: 'rainbow' },
   },
   dusk: {
     clear: { color: '#F26A4B', render: 'tiles',  motion: 'breathe',   hover: 'rainbow' },
@@ -111,19 +106,19 @@ export const LOOKS: Record<Period, Record<Sky, Look>> = {
     snow:  { color: '#B9A6F5', render: 'tiles',  motion: 'trickle',   hover: 'mono' },
     fog:   { color: '#F2B26B', render: 'cipher', motion: 'brush',     hover: 'mono' },
     storm: { color: '#6FD7E8', render: 'tiles',  motion: 'lightning', hover: 'mono'    },
-    wind:  { color: MINT, render: 'tiles',  motion: 'brush',     hover: 'mono' },
+    wind:  { color: GREEN, render: 'tiles',  motion: 'brush',     hover: 'mono' },
   },
   night: {
     clear: { color: '#7FA8F5', render: 'tiles',  motion: 'breathe',   hover: 'rainbow' },
     cloud: { color: '#B9A6F5', render: 'tiles',  motion: 'breathe',   hover: 'rainbow' },
-    rain:  { color: MINT, render: 'glyphs', motion: 'trickle',   hover: 'mono' },
+    rain:  { color: GREEN, render: 'glyphs', motion: 'trickle',   hover: 'mono' },
     snow:  { color: '#A8D8F0', render: 'tiles',  motion: 'trickle',   hover: 'mono' },
     fog:   { color: '#F26A4B', render: 'cipher', motion: 'brush',     hover: 'mono' },
     storm: { color: '#F08AA8', render: 'tiles',  motion: 'lightning', hover: 'mono'    },
     wind:  { color: '#F2B26B', render: 'tiles',  motion: 'brush',     hover: 'mono' },
   },
   late: {
-    clear: { color: MINT, render: 'cipher', motion: 'brush',     hover: 'mono' },
+    clear: { color: GREEN, render: 'cipher', motion: 'brush',     hover: 'mono' },
     cloud: { color: '#F2B26B', render: 'tiles',  motion: 'breathe',   hover: 'rainbow' },
     rain:  { color: '#6FD7E8', render: 'cipher', motion: 'trickle',   hover: 'mono' },
     snow:  { color: null,      accent: '#7FA8F5', render: 'cipher', motion: 'trickle', hover: 'mono' },
@@ -181,6 +176,29 @@ async function lookupIp(): Promise<Place | null> {
     return { lat: j.latitude, lon: j.longitude, place }
   } catch {
     return null
+  }
+}
+
+/** the cities Defne moves between */
+export const CITIES = [
+  { place: 'Istanbul', lat: 41.0082, lon: 28.9784, zone: 'Europe/Istanbul' },
+  { place: 'Stanford', lat: 37.4275, lon: -122.1697, zone: 'America/Los_Angeles' },
+  { place: 'San Francisco', lat: HOME.lat, lon: HOME.lon, zone: 'America/Los_Angeles' },
+  { place: 'London', lat: 51.5072, lon: -0.1276, zone: 'Europe/London' },
+]
+const SKY_WORD: Record<Sky, string> = { clear: 'clear', cloud: 'cloudy', rain: 'rainy', snow: 'snowy', fog: 'foggy', storm: 'stormy', wind: 'windy' }
+
+/** What it is like in one of them right now, such as "rainy night". Only the time of day when the weather can't be found. */
+export async function weatherIn({ lat, lon, zone }: (typeof CITIES)[number]) {
+  const hour = Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: zone }).format())
+  const period = periodOf(new Date(2000, 0, 1, hour))
+  const time = period === 'dawn' || period === 'day' && hour < 12 ? 'morning' : period === 'day' ? 'afternoon' : period === 'dusk' ? 'evening' : 'night'
+  try {
+    const { current } = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=weather_code,wind_speed_10m`, { signal: AbortSignal.timeout(4000) }).then(r => r.json())
+    const sky = skyOf(current.weather_code, current.wind_speed_10m ?? 0)
+    return { period, sky, text: `${sky === 'clear' && (time === 'morning' || time === 'afternoon') ? 'sunny' : SKY_WORD[sky]} ${time}` }
+  } catch {
+    return { period, sky: 'clear' as Sky, text: time }
   }
 }
 

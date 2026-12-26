@@ -33,9 +33,14 @@ export const CARDS: Record<string, Card> = {
     points: ['An award-winning project from Stanford\u2019s CS 147 and CS 194H.', 'I did the UI design and the frontend.'],
     link: { href: '/project/dishcovery', label: 'Read more' },
   },
+  'word2visual': {
+    title: 'Word-to-Visual Canvas', accent: 'var(--award)',
+    text: 'A canvas that responds to your words. Write rain and it rains, then make it faster, pink or 2x bigger. Save a picture, or send your poem as a link and it types itself out again.',
+    link: { href: '/word2visual', label: 'Open Word-to-Visual Canvas' },
+  },
   'drop-caps': {
     title: 'Drop Cap Builder', accent: 'var(--award)',
-    text: 'Turn the first letter of each paragraph into a tiny interactive canvas. Save a picture or a webpage, or hide a message in the initials.',
+    text: 'Turn the first letter of each paragraph into a tiny interactive canvas that responds to your words. Save a picture or a webpage, or send it as a link.',
     link: { href: '/drop-caps', label: 'Open Drop Cap Builder' },
   },
   sponge: {

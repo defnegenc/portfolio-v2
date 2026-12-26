@@ -1,0 +1,524 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { chromium } from 'playwright'
+
+const site = process.env.PORTFOLIO_URL ?? 'http://localhost:3000'
+async function open(t, path = '/drop-caps', options = {}) {
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  const page = await (await browser.newContext(options)).newPage()
+  page.setDefaultTimeout(8000)
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.goto(new URL(path, site).href)
+  await page.locator('canvas').first().waitFor()
+  if (path === '/drop-caps') await page.waitForFunction(() => document.activeElement?.matches('article'))
+  return { browser, page, errors }
+}
+const looks = page => page.locator('.initial-art').evaluateAll(els => els.map(el => ({ ...JSON.parse(el.dataset.field), pattern: el.dataset.pattern, pace: el.dataset.pace })))
+const text = (page, box = 'article') => page.locator(box).evaluate(el => [...el.children].map(p => p.textContent).join('\n'))
+const shows = (page, name, n = 0) => page.waitForFunction(([name, n]) => document.querySelectorAll('.initial-art')[n]?.dataset.pattern === name, [name, n])
+const word = (page, name) => page.locator('article').getByRole('button', { name, exact: true })
+const settle = page => page.waitForTimeout(400)   // longer than the pause that finishes a word
+
+test('typing grows first letters, and a word plays once it is finished', async t => {
+  const { page, errors } = await open(t)
+  await page.keyboard.type('H')
+  assert.equal(await page.locator('.initial-ink').textContent(), 'H')
+  await shows(page, 'Quiet')
+  await page.keyboard.type('ere is a city')
+  await shows(page, 'Night')
+  // part of a longer word is not a match, and the letter goes back
+  await page.keyboard.type('scape')
+  await shows(page, 'Quiet')
+  await page.keyboard.type(' with pink birds.')
+  await shows(page, 'Brush')
+  assert.equal((await looks(page))[0].color, '#ff78ac')
+
+  // a new paragraph gets its own letter and leaves the first one alone
+  const canvas = await page.locator('article canvas').elementHandle()
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('A big city')
+  await shows(page, 'Night', 1)
+  assert.equal(await text(page), 'Here is a cityscape with pink birds.\nA big city')
+  assert.ok(await canvas.evaluate(el => el.isConnected))
+
+  // editing keys, in the middle and across paragraphs
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowLeft' : 'Home')
+  await page.keyboard.type('x')
+  assert.match(await text(page), /\nA ?x ?big city$/)
+  await page.keyboard.press('Backspace')
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Delete')
+  assert.equal(await text(page), 'Here is a cityscape with pink birds.A big city')
+  await page.keyboard.press('ControlOrMeta+z')
+  assert.equal(await text(page), 'Here is a cityscape with pink birds.\nA big city')
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Zoë')
+  assert.equal(await text(page), 'Zoë')
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace')
+  assert.equal(await text(page), '')
+  await page.keyboard.type('Again')
+  assert.equal(await text(page), 'Again')
+  assert.deepEqual(errors, [])
+})
+
+test('clicking a word switches it off, and what was there comes back', async t => {
+  const { page, errors } = await open(t)
+  await page.keyboard.type('Some plants and music, pink.')
+  await shows(page, 'Brush')
+  await word(page, 'music').click()
+  await shows(page, 'Threads')
+  assert.equal(await word(page, 'music').getAttribute('aria-pressed'), 'false')
+  await word(page, 'music').click()
+  await shows(page, 'Brush')
+  await word(page, 'pink').click()
+  assert.notEqual((await looks(page))[0].color, '#ff78ac')
+  await word(page, 'music').click()
+  await word(page, 'plants').click()
+  await shows(page, 'Quiet')
+  await page.keyboard.type(' Now dark')
+  const theme = () => page.locator('main').getAttribute('data-theme')
+  await settle(page)
+  assert.equal(await theme(), 'dark')
+  await word(page, 'dark').click()
+  assert.equal(await theme(), 'light')
+  for (const [name, mode] of [['shadow', 'dark'], ['shine', 'light'], ['dim', 'dark'], ['brightness', 'light']]) {
+    await page.keyboard.type(' ' + name)
+    await settle(page)
+    assert.equal(await theme(), mode, name)
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('size and speed words add up', async t => {
+  const { page, errors } = await open(t)
+  const height = async () => (await page.locator('.canvas-initial').boundingBox()).height
+  await page.keyboard.type('Tiles')
+  await settle(page)
+  const plain = await height()
+  await page.keyboard.type(' bigger taller')
+  await settle(page)
+  const tall = await height()
+  assert.ok(tall > plain * 1.4)
+  await page.keyboard.type(' minimize, faster quicker')
+  await settle(page)
+  assert.ok(await height() < tall)
+  const [look] = await looks(page)
+  assert.equal(look.pattern, 'Tiles')
+  assert.ok(Math.abs(look.pace - 1.8 ** 2) < 0.01)
+  await page.keyboard.type(' pause')
+  await page.waitForTimeout(2200)
+  const picture = () => page.locator('article canvas').evaluate(el => el.toDataURL())
+  const still = await picture()
+  await page.waitForTimeout(300)
+  assert.equal(await picture(), still)
+  await page.keyboard.type(' go')
+  await page.waitForTimeout(700)
+  assert.notEqual(await picture(), still)
+  assert.deepEqual(errors, [])
+})
+
+test('a number of times makes size and speed jump', async t => {
+  const { page, errors } = await open(t)
+  await page.keyboard.type('Tiles 100x bigger')
+  await settle(page)
+  let [look] = await looks(page)
+  assert.equal(look.pattern, 'Tiles')
+  assert.equal(look.zoom, 100)
+  await word(page, '100x bigger').click()
+  for (const [written, pace] of [['20 times faster', 20], ['slow down 4x', 5], ['2x louder', 10], ['stubborn', 0], ['5x faster', 5]]) {
+    await page.keyboard.type(' ' + written)
+    await settle(page)
+    assert.equal(await word(page, written).getAttribute('aria-pressed'), 'true')
+    ;[look] = await looks(page)
+    assert.equal(look.zoom, undefined)
+    assert.equal(Number(look.pace), pace)
+  }
+  await page.keyboard.type(' 2.5x')
+  await settle(page)
+  ;[look] = await looks(page)
+  assert.equal(look.zoom, 2.5)
+  // finishing the phrase counts it once
+  await page.keyboard.type(' bigger')
+  await settle(page)
+  ;[look] = await looks(page)
+  assert.equal(look.zoom, 2.5)
+  await word(page, '2.5x bigger').click()
+  await page.keyboard.type(' enlarge by 1,000x')
+  await settle(page)
+  ;[look] = await looks(page)
+  assert.equal(look.zoom, 1000)
+  const box = await page.locator('.canvas-initial').boundingBox(), paper = await page.locator('article').boundingBox()
+  assert.ok(box.width < paper.width * 0.7)
+  assert.deepEqual(errors, [])
+})
+
+test('reset switches everything off, and clicking it brings everything back', async t => {
+  const { page, errors } = await open(t)
+  const size = async () => (await page.locator('.canvas-initial').boundingBox()).height
+  const theme = () => page.locator('main').getAttribute('data-theme')
+  await page.keyboard.type('Some snow')
+  await settle(page)
+  const plain = await size()
+  await page.keyboard.type(', pink bigger bigger dark')
+  await settle(page)
+  const [before] = await looks(page), big = await size()
+  assert.equal(await theme(), 'dark')
+  await page.keyboard.type(' reset')
+  await shows(page, 'Quiet')
+  assert.equal(await size(), plain)
+  assert.equal(await theme(), 'light')
+  // a word can be switched on again by itself
+  await word(page, 'snow').click()
+  await shows(page, 'Snow')
+  assert.equal(await size(), plain)
+  await word(page, 'reset').click()
+  await settle(page)
+  assert.deepEqual((await looks(page))[0], before)
+  assert.equal(await size(), big)
+  assert.equal(await theme(), 'dark')
+  await word(page, 'reset').click()
+  await shows(page, 'Quiet')
+  assert.equal(await theme(), 'light')
+  assert.deepEqual(errors, [])
+})
+
+test('words, numbers, punctuation and colors all mean something', async t => {
+  const { page, errors } = await open(t)
+  const cases = [
+    ['I cried', 'cried', { pattern: 'Rain', chars: '▓▒░' }],
+    ['An autumn day', 'autumn', { pattern: 'Threads', color: '#d9702b' }],
+    ['Oh, istanbul', 'istanbul', { pattern: 'Night' }],
+    ['Cold ice', 'ice', { pattern: 'Snow' }],
+    ['It cost $1,984', '$1,984', { repeat: '$1,984', color: '#3fae49' }],
+    ['Who knows?!', '?!', { repeat: '?!' }],
+    ['All ones and zeros', 'ones and zeros', { pattern: 'Code', chars: '01' }],
+    ['My robot', 'robot', { pattern: 'Code', chars: '01' }],
+    ['Is it ai or not', 'ai', { pattern: 'Code', chars: '01' }],
+    ['All this anguish', 'anguish', { pattern: 'Storm' }],
+    ['So bitter', 'bitter', { color: '#8f5f42' }],
+    ['Some words here', 'words', { pattern: 'Letters', chars: 'abcdefghijklmnopqrstuvwxyz' }],
+    ['She said: okay', ':', { repeat: ':' }],
+    ['One (two', '(', { repeat: '(' }],
+    ['One — two', '—', { repeat: '—' }],
+    ['Try #f80 here', '#f80', { color: '#ff8800' }],
+    ['A dark red door', 'dark red', { color: '#8b0000' }],
+    ['It rains, right?', 'rains', { pattern: 'Rain' }],
+    ['Oh hello, you', 'hello', { pattern: 'Code', repeat: 'hi' }],
+    ['So shiny', 'shiny', { pattern: 'Foil' }],
+    ['Let it explode', 'explode', { pattern: 'Confetti' }],
+    ['Rain, sparser', 'sparser', { pattern: 'Rain', apart: 1.35 }],
+    ['Snow, tighter then 2x sparser', '2x sparser', { pattern: 'Snow', apart: 2 / 1.35 }],
+    ['Do not be mean, season article', null, {}],
+    ['What is his', null, {}],
+  ]
+  await page.keyboard.insertText(cases[0][0])
+  for (const [line] of cases.slice(1)) {
+    await page.keyboard.press('Enter')
+    await page.keyboard.insertText(line)
+  }
+  await settle(page)
+  const got = await looks(page)
+  for (const [i, [, name, expected]] of cases.entries()) {
+    const row = page.locator('article p').nth(i)
+    if (!name) assert.equal(await row.locator('[data-picture]').count(), 0)
+    else assert.equal(await row.getByRole('button', { name, exact: true }).getAttribute('aria-pressed'), 'true', name)
+    for (const key in expected) assert.equal(got[i][key], expected[key], name + ' ' + key)
+  }
+  assert.equal(await page.locator('main').getAttribute('data-theme'), 'light')
+  assert.deepEqual(errors, [])
+})
+
+test('the picture and the offline page are saved', async t => {
+  const { browser, page, errors } = await open(t)
+  await page.keyboard.type('Birds and rain.', { delay: 60 })
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('A pink heart of plants.', { delay: 60 })
+  await settle(page)
+  const save = async name => {
+    const wait = page.waitForEvent('download', { timeout: 12000 })
+    await page.getByRole('button', { name }).click()
+    return readFile(await (await wait).path())
+  }
+  const chosen = await looks(page)
+  assert.ok((await save('Picture')).length > 20_000)
+  const html = await save('Web page')
+
+  const offline = await browser.newPage({ offline: true })
+  offline.on('pageerror', error => errors.push(error.message))
+  await offline.setContent(html.toString())
+  await offline.locator('article canvas').first().waitFor({ timeout: 5000 })
+  assert.deepEqual(await looks(offline), chosen)
+  assert.equal(await offline.locator('[contenteditable]').count(), 0)
+  await word(offline, 'rain').focus()
+  await offline.keyboard.press('Enter')
+  assert.equal((await looks(offline))[0].pattern, 'Brush')
+  assert.deepEqual(errors, [])
+})
+
+test('clear empties the page, and undo brings it all back', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 700, height: 500 } })
+  const box = page.locator('.bio-page'), lit = () => box.locator('[aria-pressed=true]').allTextContents(), undo = page.getByRole('button', { name: 'undo' })
+  await box.focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Snow in pink on a clear night. ', { delay: 30 })
+  await settle(page)
+  // by itself it could be the sky, so it waits for a click
+  const before = [await text(page, '.bio-page'), await lit()]
+  assert.deepEqual(before, ['Snow in pink on a clear night. ', ['pink', 'night']])
+  await box.getByRole('button', { name: 'clear' }).click()
+  assert.equal(await text(page, '.bio-page'), '')
+  assert.equal(await page.getByRole('button', { name: 'Copy link' }).count(), 0)
+  await undo.click()
+  assert.deepEqual([await text(page, '.bio-page'), await lit()], before)
+  assert.equal(await undo.count(), 0)
+  // the whole phrase does it as soon as it is written
+  await page.keyboard.type('Clear the page.', { delay: 30 })
+  await page.waitForFunction(() => !document.querySelector('.bio-page').textContent)
+  await page.keyboard.press('ControlOrMeta+z')
+  assert.match(await text(page, '.bio-page'), /^Snow in pink on a clear night\. Clear the page/)
+
+  await page.goto(new URL('/drop-caps', site).href)
+  await page.locator('article').focus()
+  await page.keyboard.type('Rain, clear', { delay: 30 })
+  await settle(page)
+  await word(page, 'clear').click()
+  assert.equal(await text(page), '')
+  await undo.click()
+  assert.equal(await text(page), 'Rain, clear')
+  await shows(page, 'Rain')
+  assert.deepEqual(errors, [])
+})
+
+test('a letter is printed in the middle of its canvas', async t => {
+  const { page, errors } = await open(t)
+  await page.keyboard.insertText('r')
+  for (const line of ['y', 'R', 'q', 'O']) { await page.keyboard.press('Enter'); await page.keyboard.insertText(line) }
+  await settle(page)
+  const off = await page.locator('.canvas-initial').evaluateAll(all => all.map(el => {
+    // where the ink is, drawn the way the page draws it
+    const ink = el.querySelector('.initial-ink'), box = el.getBoundingClientRect(), range = document.createRange()
+    range.selectNodeContents(ink)
+    const at = range.getBoundingClientRect(), c = document.createElement('canvas').getContext('2d'), style = getComputedStyle(ink)
+    c.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+    const m = c.measureText(ink.textContent), base = at.top + (at.height + m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2
+    return [at.left + (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2 - box.left - box.width / 2, base + (m.actualBoundingBoxDescent - m.actualBoundingBoxAscent) / 2 - box.top - box.height / 2].map(Math.abs)
+  }))
+  for (const at of off.flat()) assert.ok(at < 1.5, JSON.stringify(off))
+  assert.deepEqual(errors, [])
+})
+
+test('paper is saved as a picture, with the canvas around it', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 700, height: 500 } })
+  assert.equal(await page.getByRole('button', { name: 'Picture' }).count(), 0)
+  await page.locator('.bio-page').focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Snow all over town!', { delay: 40 })
+  await settle(page)
+  // the end of a sentence doesn't replace its picture
+  assert.deepEqual(await page.locator('.bio-page [aria-pressed=true]').allTextContents(), ['Snow'])
+  for (const [name, least] of [['Picture', 100_000]]) {
+    const wait = page.waitForEvent('download', { timeout: 12000 })
+    await page.getByRole('button', { name }).click()
+    const file = await wait
+    assert.match(file.suggestedFilename(), /^word2visual\.png$/)
+    assert.ok((await readFile(await file.path())).length > least, name)
+  }
+  assert.equal(await page.locator('footer [role=alert]').count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('a link types itself out, and ends up just as it was sent', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 700, height: 500 } })
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  const copied = async () => {
+    await page.getByRole('button', { name: 'Copy link' }).click()
+    await page.getByRole('button', { name: 'Copied' }).waitFor()
+    return page.evaluate(() => navigator.clipboard.readText())
+  }
+  const read = async link => {
+    const other = await page.context().newPage()
+    other.on('pageerror', error => errors.push(error.message))
+    await other.goto(link)
+    // it starts empty and is typed out, and a click shows the rest
+    const box = other.locator('[data-story]')
+    await other.waitForFunction(() => /^Con/.test(document.querySelector('[data-story]')?.textContent))
+    assert.ok((await box.innerText()).length < 38)
+    await box.click()
+    await other.getByRole('button', { name: 'Play again' }).waitFor()
+    await other.locator('canvas').first().waitFor()
+    await settle(other)
+    assert.equal(await other.locator('[contenteditable=true]').count(), 0)
+    assert.equal(await other.getByRole('navigation').count(), 0)
+    return other
+  }
+  const lit = view => view.locator('.bio-page [aria-pressed=true]').allTextContents()
+  await page.locator('.bio-page').focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Congrats, Ayşe! “Snow” in pink, faster.', { delay: 30 })
+  await settle(page)
+  // one word that was clicked off stays off
+  await page.locator('.bio-page').getByRole('button', { name: 'faster' }).click()
+  const sent = await lit(page), paper = await read(await copied())
+  assert.ok(sent.includes('pink') && !sent.includes('faster'))
+  assert.equal(await text(paper, '.bio-page'), 'Congrats, Ayşe! “Snow” in pink, faster.')
+  assert.deepEqual(await lit(paper), sent)
+  await paper.locator('.bio-page').getByRole('button', { name: 'Congrats' }).click()
+  assert.ok((await lit(paper)).includes('Congrats'))
+  await paper.getByRole('link', { name: 'Write your own' }).click()
+  await paper.locator('.bio-page[contenteditable=true]').waitFor()
+
+  // again, and this time to the end
+  await paper.goBack()
+  await paper.getByRole('button', { name: 'Skip' }).waitFor()
+  await paper.getByRole('button', { name: 'Play again' }).waitFor()
+  assert.deepEqual([await text(paper, '.bio-page'), await lit(paper)], ['Congrats, Ayşe! “Snow” in pink, faster.', sent])
+
+  await page.goto(new URL('/drop-caps', site).href)
+  await page.locator('article').focus()
+  await page.keyboard.type('Congrats, Ayşe! “Snow” in pink, faster.', { delay: 30 })
+  await settle(page)
+  await word(page, 'Congrats').click()
+  await settle(page)
+  const before = await looks(page), caps = await read(await copied())
+  assert.equal(before[0].pattern, 'Confetti')
+  assert.deepEqual(await looks(caps), before)
+
+  await caps.goto(new URL('/word2visual#poem=nonsense', site).href)
+  await caps.getByText('Part of this link is missing').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('secret words open their canvas, and the cursor is a block', async t => {
+  const { page, errors } = await open(t, '/word2visual')
+  await page.locator('.bio-page').focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  for (const secret of ['puddle', 'tin foil', 'northern lights']) {
+    await page.keyboard.type(secret + ' ', { delay: 30 })
+    await settle(page)
+    assert.deepEqual(await page.locator('.bio-page [aria-pressed=true]').allTextContents(), [secret])
+  }
+  const caret = page.locator('.block-caret'), line = await page.locator('.bio-page p').boundingBox(), box = await caret.boundingBox()
+  assert.ok(box.width > 5 && box.y >= line.y - 2 && box.x > line.x + 200)
+  await page.keyboard.press('Home')
+  await page.waitForTimeout(100)
+  assert.equal(await caret.textContent(), 'p')
+  assert.deepEqual(errors, [])
+})
+
+test('one space before the letter does nothing, more of them move the canvas over', async t => {
+  const { browser, page, errors } = await open(t)
+  const place = view => view.locator('article p').evaluateAll(rows => rows.map(row => {
+    const box = row.querySelector('.canvas-initial')?.getBoundingClientRect()
+    return box && Math.round(box.x - row.getBoundingClientRect().x)
+  }))
+  const text = () => page.locator('article').evaluate(el => [...el.children].map(row => row.textContent).join('\n'))
+  for (const line of ['Rain', ' Rain', '      Rain']) {
+    if (line !== 'Rain') await page.keyboard.press('Enter')
+    await page.keyboard.type(line + ' on the roof.', { delay: 30 })
+  }
+  await settle(page)
+  assert.equal(await text(), 'Rain on the roof.\n Rain on the roof.\n      Rain on the roof.')
+  const [none, one, many] = await place(page)
+  assert.deepEqual([none, one], [0, 0])
+  assert.ok(many > 50 && many < 80, String(many))
+  assert.deepEqual((await looks(page)).map(look => look.pattern), ['Rain', 'Rain', 'Rain'])
+  const wait = page.waitForEvent('download', { timeout: 12000 })
+  await page.getByRole('button', { name: 'Web page' }).click()
+  const offline = await browser.newPage({ offline: true })
+  await offline.setContent((await readFile(await (await wait).path())).toString())
+  await offline.locator('article canvas').first().waitFor({ timeout: 5000 })
+  assert.deepEqual((await place(offline)).slice(0, 2), [0, 0])
+  assert.ok((await place(offline))[2] > 50)
+  // however many there are, the canvas stays on the page
+  await page.locator('article').focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type(' '.repeat(120) + 'Rain')
+  await settle(page)
+  const [far] = await place(page), row = await page.locator('article p').boundingBox(), box = await page.locator('.canvas-initial').boundingBox()
+  assert.ok(far > 200 && box.x + box.width <= row.x + row.width && box.y - row.y < 20)
+  assert.deepEqual(errors, [])
+})
+
+test('the page fits a phone and shows nothing to save before anything is written', async t => {
+  const { page, errors } = await open(t, '/drop-caps', { viewport: { width: 390, height: 844 } })
+  assert.equal(await page.getByRole('button', { name: 'Picture' }).count(), 0)
+  await page.keyboard.type('Huge bigger bigger bigger bigger plants')
+  await settle(page)
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390)
+  assert.ok((await page.locator('.canvas-initial').boundingBox()).width <= 390)
+  assert.deepEqual(errors, [])
+})
+
+test('the about text on the homepage can be rewritten, and undone', async t => {
+  const { page, errors } = await open(t, '/', { viewport: { width: 1300, height: 900 } })
+  const last = page.locator('.lab-story p').last()
+  await last.waitFor()
+  await page.waitForTimeout(800)
+  const before = (await last.innerText()).trim(), box = await last.boundingBox()
+  const height = () => page.locator('.lab-field').evaluate(el => Math.round(el.getBoundingClientRect().height))
+  const high = await height()
+  await page.mouse.click(box.x + 262, box.y + 10)
+  await page.locator('.bio-page').waitFor()
+  await page.evaluate(() => { const at = getSelection(); at.selectAllChildren(document.querySelector('.bio-page').lastElementChild); at.collapseToEnd() })
+  // a rest after each word, which is when it lights up
+  for (const w of ['Plants', 'music', 'bigger', 'faster', 'shine']) {
+    await page.keyboard.type(' ' + w)
+    await settle(page)
+  }
+  assert.equal((await text(page, '.bio-page')).split('\n').pop(), before + ' Plants music bigger faster shine')
+  const button = name => page.locator('.bio-page').getByRole('button', { name, exact: true })
+  const canvas = page.locator('.lab-field canvas').first()
+  assert.equal(await page.locator('[data-theme=light]').count() > 0, true)
+  assert.equal(await canvas.getAttribute('data-pace'), '1.8')
+  assert.ok(await height() > high)
+  assert.equal(await button('Plants').getAttribute('aria-pressed'), 'false')
+  await button('shine').click()
+  await page.keyboard.type(' and')
+  await settle(page)
+  assert.equal(await button('shine').getAttribute('aria-pressed'), 'false')
+  await button('music').click()
+  assert.equal(await button('Plants').getAttribute('aria-pressed'), 'true')
+  assert.equal(await page.locator('.lab-input').first().inputValue(), '')
+  await page.getByRole('button', { name: 'back', exact: true }).click()
+  assert.equal((await last.innerText()).trim(), before)
+  assert.equal(await height(), high)
+  assert.equal(await canvas.getAttribute('data-pace'), '1')
+  assert.deepEqual(errors, [])
+})
+
+test('the city in the about text takes you to another one, and go dark turns into go light', async t => {
+  const { browser, page, errors } = await open(t, '/word2visual', { viewport: { width: 700, height: 500 } })
+  await page.context().route('https://ipwho.is/**', route => route.fulfill({ json: { success: true, latitude: 40.7, longitude: -74, city: 'New York City', region: 'New York' } }))
+  await page.context().route('https://api.open-meteo.com/**', route => route.fulfill({ json: { current: { weather_code: 63, wind_speed_10m: 2, is_day: 1 } } }))
+  const cities = /^(Istanbul|Stanford|San Francisco|London) \(rainy (morning|afternoon|evening|night)\)$/
+  // the way back is the same page, not a window
+  await page.getByRole('link', { name: '← back' }).click()
+  await page.setViewportSize({ width: 1300, height: 900 })
+  const city = page.locator('.lab-story').getByRole('button', { name: /New York City|rainy/ })
+  await page.locator('.lab-story').getByRole('button', { name: 'New York City', exact: true }).click()
+  await page.waitForFunction(() => /\(rainy/.test(document.querySelector('.lab-story').textContent))
+  assert.match(await city.innerText(), cities)
+
+  // the tip about writing comes first, and clicking it starts
+  await page.getByRole('button', { name: /^Click into this text/ }).click()
+  const box = page.locator('.bio-page'), theme = () => page.locator('[data-theme]').first().getAttribute('data-theme')
+  await box.waitFor()
+  const first = await box.locator('[data-picture=place]').innerText(), was = await theme()
+  assert.match(first, cities)
+  await box.locator('[data-picture=place]').click()
+  await page.waitForFunction(old => document.querySelector('[data-picture=place]').textContent !== old, first)
+  const [now, next] = was === 'light' ? ['go dark', 'go light'] : ['go light', 'go dark']
+  await box.getByRole('button', { name: now }).click()
+  await box.getByRole('button', { name: next }).waitFor()
+  assert.notEqual(await theme(), was)
+  assert.equal(await box.getByRole('button', { name: 'pixels' }).count(), 0)
+
+  await page.getByRole('button', { name: 'back', exact: true }).click()
+  await page.getByRole('button', { name: /^View Word-to-Visual Canvas/ }).click()
+  await page.waitForURL('**/word2visual')
+  assert.equal(browser.contexts()[0].pages().length, 1)
+  assert.deepEqual(errors, [])
+})
