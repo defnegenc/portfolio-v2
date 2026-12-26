@@ -129,6 +129,17 @@ for (const mode of ['cli', 'gui']) {
     }
     await run('weather', /Rain/)
     await run('weather --reset')
+    // the secret words open a canvas quietly and keep its color
+    const before = await accent()
+    for (const word of ['puddle', 'Water', 'droplets', 'tin foil', 'crinkled', 'northern lights', 'sky']) {
+      await run(word)
+      assert.match(await latest.innerText(), new RegExp(word + '$'))
+      assert.equal(await accent(), before, word)
+    }
+    await run('drop', /command not found/)
+    await run('help')
+    assert.doesNotMatch(await latest.innerText(), /puddle|foil|aurora/)
+    await run('weather --reset', /back to your weather/)
     await run('clear')
     assert.equal(await entries.count(), 0)
     await run('weather --pick')

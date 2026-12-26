@@ -11,6 +11,8 @@ import WindowClose from '@/components/WindowClose'
 import TerminalViewport from '@/components/TerminalViewport'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import AsciiCanvas from '@/components/AsciiCanvas'
+import { secretLook, secretWords } from '@/components/secretWords'
+import type { SecretMotion } from '@/components/fieldMotions'
 import { useAmbient, LOOKS, periodOf, weatherColor, type Period, type Sky } from '@/components/ambient'
 import { CARDS } from '@/components/cards'
 import { ITEMS, FOLDERS, PICTURES, dirName, type Kind, type Entry } from '@/components/fs'
@@ -404,6 +406,9 @@ export default function Star() {
   const { sky, daylight } = useAmbient('weather')
   const [theme, setTheme] = useTheme('light', daylight)
   const [pick, setPick] = useState<{ p: Period; s: Sky } | null>(null)
+  // a canvas opened by a secret word in the terminal, until the weather is changed
+  const [secret, setSecret] = useState<SecretMotion | null>(null)
+  useEffect(() => { setSecret(null) }, [pick])
   const curP: Period = pick?.p ?? periodOf()
   const curS: Sky = pick?.s ?? sky?.sky ?? 'clear'
 
@@ -556,8 +561,9 @@ export default function Star() {
         case 'close-terminal': close('term'); break
         case 'terminal-theme': if (value === 'light' || value === 'dark') setTheme(value); break
         case 'terminal-weather':
-          if (value === null || (HOURS.some(([p]) => p === value?.p) && SKIES.some(([s]) => s === value?.s))) setPick(value)
+          if (value === null || (HOURS.some(([p]) => p === value?.p) && SKIES.some(([s]) => s === value?.s))) { setPick(value); setSecret(null) }
           break
+        case 'terminal-secret': if (typeof value === 'string' && Object.hasOwn(secretWords, value)) setSecret(value as SecretMotion); break
         case 'desktop-folder': {
           if (!Array.isArray(value)) break
           const folder = folderWindow(value)
@@ -607,7 +613,7 @@ export default function Star() {
           <div className="fw">
             <div className="field">
               <AsciiCanvas breathe={lk.motion === 'breathe'} motion={lk.motion} render={lk.render} hover={lk.hover}
-                lightMode={theme === 'light'} chars="▓▒░" color={weatherColor(lk.color, theme === 'light') ?? undefined} message={SPIEL} />
+                lightMode={theme === 'light'} chars="▓▒░" color={weatherColor(lk.color, theme === 'light') ?? undefined} message={SPIEL} {...(main && secret && secretLook(secret))} />
             </div>
             {/* a Star property sheet: a titled bar with Done and Reset, labels set
                 right, choices joined into one row with the picked one inverted */}
@@ -615,7 +621,7 @@ export default function Star() {
               <div className="sheet-head">
                 <span>FIELD PROPERTY SHEET</span>
                 <div>
-                  {main && <button className="cmd" onClick={() => setPick(null)} disabled={!pick}>Reset</button>}
+                  {main && <button className="cmd" onClick={() => { setPick(null); setSecret(null) }} disabled={!pick && !secret}>Reset</button>}
                   <button className="cmd" onClick={flip}>Done</button>
                 </div>
               </div>

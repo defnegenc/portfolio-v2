@@ -13,7 +13,7 @@
 
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import AsciiCanvas from '@/components/AsciiCanvas'
+import AsciiCanvas, { type Hover, type Motion, type Render } from '@/components/AsciiCanvas'
 import { ShellCtx } from '@/components/PageShell'
 import { LOOKS, periodOf, type Period, type Sky } from '@/components/ambient'
 import { forTheme } from '@/components/color'
@@ -29,7 +29,7 @@ type Listing = { slug: string; name: string; kind: string; year: string; award?:
    is the one the visitor just left. A cold landing gets this hour's clear sky
    in the project's own colour. */
 function useField(fallbackAccent: string) {
-  const [look, setLook] = useState<{ color: string | null; render: 'glyphs' | 'tiles' | 'cipher' | 'letters'; motion: 'breathe' | 'trickle' | 'geometric' | 'lightning' | 'brush'; hover: 'mono' | 'rainbow' } | null>(null)
+  const [look, setLook] = useState<{ color: string | null; render: Render; motion: Motion; hover: Hover } | null>(null)
   useEffect(() => {
     let cell = LOOKS[periodOf()].clear
     let color: string | null = null
