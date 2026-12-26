@@ -1234,7 +1234,7 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
   switch (said) {
     case 'hi': return 'heyyyy'
     // the two files open by name too, without the cat
-    case 'about': return shellAbout(siteParas(api.area))
+    case 'about': return shellAbout(siteParas(api.area, api.guide?.embedded))
     case 'about-me': case 'about me': return shellAbout(ME_PARAS)
     case 'hello': case 'hey':
       return <>{said}. type {hint('help')} for the tour, or {hint('ls')} to look around</>
@@ -1305,7 +1305,7 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
       // in a terminal session the files print here; on the page they switch the view
       const inShell = !!api.guide || api.log !== null
       if (at && file === 'about-me') { if (inShell) return shellAbout(ME_PARAS); api.goTo('about'); return '' }
-      if (at && file === 'about') return shellAbout(siteParas(api.area))
+      if (at && file === 'about') return shellAbout(siteParas(api.area, api.guide?.embedded))
       if (at && (file === 'my-spiel' || file === 'spiel')) { if (inShell) return BIO; api.goTo('home'); return '' }
       if (at && file === 'weather.txt') { api.openWeather(); return '' }
       if (at && file === '.secret') return 'my software goes hard'
@@ -1623,7 +1623,7 @@ function Shell({ api, runRef, standalone = false, boot }: { api: ShellApi; runRe
     // in the session, the about files print here instead of switching views
     const r = c === 'history' ? <pre className="term-pre">{hist.current.map((h, i) => `${String(i + 1).padStart(4)}  ${h}`).join('\n')}</pre>
       : c === 'cat about-me' ? shellAbout(ME_PARAS)
-      : c === 'cat about' ? shellAbout(siteParas(api.area))
+      : c === 'cat about' ? shellAbout(siteParas(api.area, api.guide?.embedded))
       // on the desk, the spiel points at the icons
       : c === 'cat my-spiel' || c === 'cat spiel' ? (boot ? `${BIO}\n\nYou can browse my projects on the right.` : BIO)
       : runCommand(cmd, api, cwd, setCwd)
