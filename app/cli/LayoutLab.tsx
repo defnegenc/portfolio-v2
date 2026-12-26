@@ -293,7 +293,7 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
     <div className={solo ? 'lab-about' : 'lab-intro'} data-bio={bioStyle}>
       {bioStyle === 'window'
         ? <h2 className="window-bar"><span className="window-caption">about.txt</span></h2>
-        : !solo && <h2><CommandPrefix />{writing ? <>nano about <button className="word-action word-play" onClick={() => { setWriting(null); setGrown({ size: 0, times: 1 }); controls.words.apply({ lit: [], opened: [], pace: 1, size: 0, times: 1, x: 0, y: 0 }) }}>back</button></> : 'cat about'}</h2>}
+        : !solo && <h2><CommandPrefix />{writing ? <>nano about <button className="word-action word-play" onClick={() => { setWriting(null); setGrown({ size: 0, times: 1 }); controls.words.apply({ lit: [], opened: [], pace: 1, size: 0, times: 1, apart: 1, x: 0, y: 0 }) }}>back</button></> : 'cat about'}</h2>}
       {writing ? <EditableBio {...writing} controls={{ ...controls.words, apply: state => { setGrown({ size: state.size, times: state.times }); controls.words.apply(state) } }} /> : <div ref={story} className="lab-story" onClick={write}>
         {typeSample ? <TypeSample treatment={bioStyle as Treatment} controls={{ ...controls, play: toggleWeather, weatherOpen: weather.open }} /> : <>
           {bioStyle !== 'hci' && <p className="lab-headline"><span className="bio-focus">{school}</span>{degree}<span className="bio-focus">{fieldOfStudy}</span></p>}

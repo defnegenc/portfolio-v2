@@ -208,6 +208,9 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['It rains, right?', 'rains', { pattern: 'Rain' }],
     ['Oh hello, you', 'hello', { pattern: 'Code', repeat: 'hi' }],
     ['So shiny', 'shiny', { pattern: 'Foil' }],
+    ['Let it explode', 'explode', { pattern: 'Confetti' }],
+    ['Rain, sparser', 'sparser', { pattern: 'Rain', apart: 1.35 }],
+    ['Snow, tighter then 2x sparser', '2x sparser', { pattern: 'Snow', apart: 2 / 1.35 }],
     ['Do not be mean, season article', null, {}],
     ['What is his', null, {}],
   ]
@@ -487,12 +490,13 @@ test('the about text on the homepage can be rewritten, and undone', async t => {
 })
 
 test('the city in the about text takes you to another one, and go dark turns into go light', async t => {
-  const { browser, page, errors } = await open(t, '/word2visual', { viewport: { width: 1300, height: 900 } })
+  const { browser, page, errors } = await open(t, '/word2visual', { viewport: { width: 700, height: 500 } })
   await page.context().route('https://ipwho.is/**', route => route.fulfill({ json: { success: true, latitude: 40.7, longitude: -74, city: 'New York City', region: 'New York' } }))
   await page.context().route('https://api.open-meteo.com/**', route => route.fulfill({ json: { current: { weather_code: 63, wind_speed_10m: 2, is_day: 1 } } }))
   const cities = /^(Istanbul|Stanford|San Francisco|London) \(rainy (morning|afternoon|evening|night)\)$/
   // the way back is the same page, not a window
   await page.getByRole('link', { name: '← back' }).click()
+  await page.setViewportSize({ width: 1300, height: 900 })
   const city = page.locator('.lab-story').getByRole('button', { name: /New York City|rainy/ })
   await page.locator('.lab-story').getByRole('button', { name: 'New York City', exact: true }).click()
   await page.waitForFunction(() => /\(rainy/.test(document.querySelector('.lab-story').textContent))

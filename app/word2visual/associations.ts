@@ -18,7 +18,7 @@ export const associations: [Canvas, string | null, string][] = [
   ['Aurora', null, secretWords.aurora],
 
   ['Rain', '#d0213a', 'blood|bleed|bleeding|wound|vampire'],
-  ['Storm', null, 'storm|stormed|stormy|thunder|lightning|thunderstorm|bolt|electric|electricity|electrical|energy|spark|shock|shocked|zap|flash|power|powerful|explode|explosion|idea|eureka|genius|adrenaline|caffeine|panic|panicked|headache|migraine|pain|painful|hurt|hurting|hurtful|ache|aching|agony|agonizing|anguish|anguished|turmoil|torment|tormented|torture|tortured|suffer|suffering|suffered|despair|distress|distressed|misery|miserable|trauma|traumatic|crisis|upheaval|unrest|conflict|struggle|struggling|violence|violent|terror|horror|nightmare|stress|stressed|stressful|tension|frustrated|frustration|overwhelmed|overwhelming|restless|tumult|turbulent|turbulence|chaos|chaotic|anxiety|anxious'],
+  ['Storm', null, 'storm|stormed|stormy|thunder|lightning|thunderstorm|bolt|electric|electricity|electrical|energy|spark|shock|shocked|zap|flash|power|powerful|idea|eureka|genius|adrenaline|caffeine|panic|panicked|headache|migraine|pain|painful|hurt|hurting|hurtful|ache|aching|agony|agonizing|anguish|anguished|turmoil|torment|tormented|torture|tortured|suffer|suffering|suffered|despair|distress|distressed|misery|miserable|trauma|traumatic|crisis|upheaval|unrest|conflict|struggle|struggling|violence|violent|terror|horror|nightmare|stress|stressed|stressful|tension|frustrated|frustration|overwhelmed|overwhelming|restless|tumult|turbulent|turbulence|chaos|chaotic|anxiety|anxious'],
   ['Storm', '#f2341d', 'anger|angry|rage|fury|furious|scream|screaming|danger|dangerous|alarm|war'],
   ['Snow', null, 'snow|snowed|snowy|snowing|snowfall|snowflake|blizzard|flurries|winter|december|january|cold|ice|icy|frost|frozen|freeze|freezing|glacier|igloo|penguin|dust|ash|ashes|dandruff'],
   ['Snow', '#e03a3a', 'christmas|santa|holiday'],
@@ -40,7 +40,7 @@ export const associations: [Canvas, string | null, string][] = [
 
   ['Letters', null, 'word|letters|alphabet|writing|typing|spelling'],
 
-  ['Confetti', null, 'confetti|yay|yayy|yayyy|yaay|yaaay|hooray|hurray|hurrah|hip hip hooray|woohoo|woo hoo|woo|yippee|congrats|congratulations|congratulate|congratulated|congratulating|celebrate|celebrated|celebrating|celebration|celebratory|party|parties|birthday|happy birthday|anniversary|cheers|bravo|tada|ta-da|graduate|graduated|graduating|graduation|winner|champion|victory|victorious|triumph|triumphant|we did it|you did it|i did it|new year|proud|glitter|sprinkles|piñata|festive|carnival'],
+  ['Confetti', null, 'confetti|explode|exploded|exploding|explosion|kaboom|firework|yay|yayy|yayyy|yaay|yaaay|hooray|hurray|hurrah|hip hip hooray|woohoo|woo hoo|woo|yippee|congrats|congratulations|congratulate|congratulated|congratulating|celebrate|celebrated|celebrating|celebration|celebratory|party|parties|birthday|happy birthday|anniversary|cheers|bravo|tada|ta-da|graduate|graduated|graduating|graduation|winner|champion|victory|victorious|triumph|triumphant|we did it|you did it|i did it|new year|proud|glitter|sprinkles|piñata|festive|carnival'],
 
   ['pixels', null, 'shuffle|random|surprise|surprise me|anything|magic|magical|wild|kaleidoscope'],
   ['site', null, 'my website'],
@@ -53,6 +53,8 @@ export const shapes = {
   big: 'big|huge|giant|enormous|massive|gigantic|elephant|mountain|dinosaur',
   small: 'tiny|mini|miniature|shy|ant|crumb|atom|microscopic',
   bigger: 'bigger|biggest|taller|larger|enlarge|enlarged|zoomed in|magnify|expand|maximize|maximise|scale up|zoom|zoom in', smaller: 'smaller|smallest|shrunk|shrank|shrinking|zoomed out|zoom out|shorter|shrink|minimize|minimise|reduce|compress|scale down',
+  // how far apart the pixels are
+  tighter: 'tight|tighter|tightest|tightly|dense|denser|densest|densely|compact|packed|packed in|closer together|squeeze|squeezed|crowded', sparser: 'sparse|sparser|sparsest|sparsely|loose|looser|loosest|loosely|airy|airier|roomy|spacious|spread out|spaced out|scatter|scattered|farther apart|further apart',
   georgia: 'georgia', arial: 'arial|helvetica|sans serif', courier: 'courier|typewriter', comic: 'comic sans',
   // sounds and moods are speeds: loud and eager are fast, quiet and tired are slow, silent and stubborn stop
   stop: 'stubborn|stubbornly|obstinate|defiant|refuse|refused|refusing|won’t budge|won\'t budge|stuck|immovable|paralyzed|procrastinate|procrastinating|procrastination|silence|silent|silently|mute|muted|stop|stopped|stopping|pause|paused|halt|hold still|stand still|red light', go: 'go|continue|continuing|resume|unpause|carry on|keep going|play|green light',

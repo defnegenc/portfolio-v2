@@ -17,10 +17,10 @@ import css from './drop.module.css'
 
 const example = `Make it rain. Make it rain faster. Make it 2.5x bigger.
 Make it snow instead, or fill it with words. Move this page left, right, up or down.
-Make it sweet, sour or bitter. Make it loud, then calm.
+Make it sweet, sour or bitter. Make it loud, then calm. Make it tighter, or sparser.
 Turn it pink. Turn off the lights. Say congratulations.
 Okay, now reset. Or clear the page and write your own.`
-const none: CanvasState = { lit: [], opened: [], pace: 1, size: 0, times: 1, x: 0, y: 0 }
+const none: CanvasState = { lit: [], opened: [], pace: 1, size: 0, times: 1, apart: 1, x: 0, y: 0 }
 const { inline, ...quiet } = fieldPatterns.Quiet
 const plain = Object.entries(fieldPatterns).filter(([name]) => name !== 'Quiet').map(([, { inline, ...look }]) => ({ ...look, rest: 0.18 }))
 
@@ -38,7 +38,7 @@ export default function Paper({ embedded, shared }: Mode) {
 
   return <main ref={page} className={css.page} data-mode="paper" data-shared={shared && ''} data-theme={light ? 'light' : 'dark'}>
     <div ref={behind} className={css.behind}>
-      <AsciiCanvas {...look} zoom={Math.max(0.7, 1.6 ** state.size * state.times)} color={state.color ?? look.color} lightMode={light} pace={state.pace} />
+      <AsciiCanvas {...look} zoom={Math.max(0.7, 1.6 ** state.size * state.times)} apart={state.apart} color={state.color ?? look.color} lightMode={light} pace={state.pace} />
     </div>
     {!shared && !embedded && <Back />}
     {/* as far as the edge of the window, and never over the top of it */}

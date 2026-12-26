@@ -43,7 +43,7 @@ const marks: Record<string, string> = {
   '!': '#f26a4b', '?': '#b38cf5', '&': '#f26eae', '$': '#3fae49', '€': '#3fae49', '£': '#3fae49', '₺': '#3fae49', '@': '#697cff', '♥': '#ff4f8b', '♡': '#ff4f8b', '★': '#f8b445', '☆': '#f8b445', '☀': '#f8b445',
 }
 // 2.5x bigger, 5 times faster, enlarge 2x, enlarge by 2x. 2.5x with nothing after it is bigger too
-const scaled = [...effects].filter(([, { format }]) => ['bigger', 'smaller', 'fast', 'slow'].includes(format!)).map(([word]) => word).sort((a, b) => b.length - a.length).join('|')
+const scaled = [...effects].filter(([, { format }]) => ['bigger', 'smaller', 'fast', 'slow', 'tighter', 'sparser'].includes(format!)).map(([word]) => word).sort((a, b) => b.length - a.length).join('|')
 const many = '(\\d[\\d,]*(?:\\.\\d+)?|\\.\\d+) ?(?:x|×|times)'
 const amount = new RegExp(`^(?:(${many} (${scaled}))|(${scaled}) (?:it |by |it by )?${many}|(\\d[\\d,]*(?:\\.\\d+)?|\\.\\d+)[x×])$`)
 const amounts = `${many.replace('(', '(?:')} (?:${scaled})|(?:${scaled}) (?:it |by |it by )?${many.replace('(', '(?:')}|(?:\\d[\\d,]*(?:\\.\\d+)?|\\.\\d+)[x×]`

@@ -11,6 +11,8 @@ const shades: Record<string, string[]> = {
   Night: ['#7FA8F5', '#8a6cf0', '#2fa3c7'],
   any: ['#7FA8F5', '#F08AA8', '#6FD7E8', '#F2B26B', '#B9A6F5', '#93B573', '#F26A4B', '#F5E06B'],
 }
+/** How far apart the pixels are after another tighter or sparser. Any closer and they would be one flat color. */
+export const spread = (apart: number, format: string, times = 1.35) => Math.max(0.5, Math.min(8, format === 'tighter' ? apart / times : format === 'sparser' ? apart * times : apart))
 /** The marks that belong to a sentence. Yay! is about the yay, so they don't replace a picture by themselves, only when clicked. */
 export const passing = (word: string) => /^[!?"“”‘’'«»():;\-–—]+$/.test(word)
 export function shade(scene: string, own: string, n: number) {
@@ -78,7 +80,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     // a question mark only takes over when it was just written, or there is nothing else
     const selected = chosen ?? scenes.filter(w => !w.dataset.chars).pop() ?? scenes[scenes.length - 1], tintWord = tinted ?? tints[tints.length - 1]
     const shapes = kinds.flatMap(kind => formats.filter(w => kind.includes(w.dataset.format!)).slice(-1))
-    for (const word of words) word.setAttribute('aria-pressed', String(word === selected || word === tintWord || shapes.includes(word) || word.dataset.format === 'reset' || word.dataset.format! in steps || word.dataset.format! in tempo))
+    for (const word of words) word.setAttribute('aria-pressed', String(word === selected || word === tintWord || shapes.includes(word) || word.dataset.format === 'reset' || word.dataset.format! in steps || word.dataset.format! in tempo || spread(1, word.dataset.format!) !== 1))
     const format = shapes.map(w => w.dataset.format!)
     layer.parentElement!.dataset.format = format.join(' ')
     // 2.5x bigger, 5 times faster
@@ -103,6 +105,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     const times = formats.reduce((n, w) => w.dataset.format! in steps && much(w) ? n * much(w) ** steps[w.dataset.format!] : n, 1)
     const rows = formats.reduce((n, w) => n + (much(w) ? 0 : steps[w.dataset.format!] ?? 0), base) * times
     layer.parentElement!.style.setProperty('--initial-size', Math.max(1, Math.min(times > 1 ? 16 : 12, rows)) + 'lh')
+    const apart = formats.reduce((n, w) => spread(n, w.dataset.format!, much(w) || undefined), 1)
     const { picture: scene, chars, ink: own } = selected?.dataset ?? {}
     // each click on pixels is another canvas
     const index = scene === 'pixels' ? Number(data.index ?? 0) + Number(selected!.dataset.number) : 0, ink = own
@@ -116,6 +119,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
       ...patterns[pattern], lightMode, letter,
       ...(chars && { repeat: chars }),
       ...(times > 1 && { zoom: times }),
+      ...(apart !== 1 && { apart }),
       ...(color && { color }),
     })
     // only a letter whose picture really changed starts over

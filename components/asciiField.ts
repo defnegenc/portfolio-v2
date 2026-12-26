@@ -43,6 +43,8 @@ export interface FieldProps {
   rest?: number
   /** How large each cell is, 1 being the usual size. */
   zoom?: number
+  /** How far apart the cells are, 1 being the usual distance. What is drawn in them stays the same size. */
+  apart?: number
   /** A letter standing in the middle of the field, which leaves a thin edge around it. */
   letter?: { text: string; font: string }
   apiRef?: { current: CanvasApi | null }
@@ -157,7 +159,7 @@ function makePainter(): Painter | null {
 export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   inline, rain, chars: charsStr, trailMode = false, breathe: breatheProp = false,
   lightMode = false, color, render = 'glyphs', motion = 'breathe', hover = 'mono',
-  accent, hues, message, repeat, rest: restLevel = 0.05, zoom = 1, letter, apiRef, region,
+  accent, hues, message, repeat, rest: restLevel = 0.05, zoom = 1, apart = 1, letter, apiRef, region,
 }: FieldProps) {
   const container = canvas.parentElement
   if (!container) return
@@ -368,6 +370,9 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       if (SHADES[char].includes(x % 2 + y % 2 * 2)) to.fillRect(left + x * dot, top + y * dot, Math.min(dot, w - x * dot), Math.min(dot, h - y * dot))
     }
   }
+  // type can grow this much before it runs into the next cell
+  const fuller = Math.min(1.2, 1 / apart)
+  const tileSize = (cell: number, gutter: number, frac: number) => Math.min(cell, (cell / apart - gutter) * frac)
   function buildAtlas() {
     dropSheet()
     if (cellW > 40) return
@@ -379,7 +384,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     atlas.width = Math.min(MAX_SIDE, spriteW * nVariants * perRow)
     atlas.height = Math.min(MAX_SIDE, spriteH * LEVELS * bands)
     const a = atlas.getContext('2d')!
-    const fontSize = Math.max(8, cellH * ((trailMode || soft) ? 0.9 : 0.8)) * dpr
+    const fontSize = Math.max(8, cellH * fuller * ((trailMode || soft) ? 0.9 : 0.8)) * dpr
     a.font = `400 ${fontSize}px "Fragment Mono", monospace`
     a.textAlign = 'center'
     a.textBaseline = 'middle'
@@ -395,7 +400,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
             // Soft square: size grows with variant, 1px gutter keeps the grid visible
             a.fillStyle = rgba(alpha)
             const frac = 0.45 + 0.55 * (c / (TILE_VARIANTS - 1))
-            const w = (spriteW - 2 * dpr) * frac, h = (spriteH - 2 * dpr) * frac
+            const w = tileSize(spriteW, 2 * dpr, frac), h = tileSize(spriteH, 2 * dpr, frac)
             if (inline) {
               a.fillRect(x0 + Math.round((spriteW - w) / 2), y0 + Math.round((spriteH - h) / 2), Math.round(w), Math.round(h))
             } else {
@@ -403,7 +408,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
             }
           } else if (inline && SHADES[chars[c]]) {
             a.fillStyle = rgba(alpha)
-            shade(a, chars[c], x0, y0, spriteW, spriteH, 1)
+            const w = Math.round(spriteW / Math.max(1, apart)), h = Math.round(spriteH / Math.max(1, apart))
+            shade(a, chars[c], x0 + ((spriteW - w) >> 1), y0 + ((spriteH - h) >> 1), w, h, 1)
           } else {
             a.fillStyle = rgba(alpha)
             a.fillText(chars[c], x0 + spriteW / 2, y0 + spriteH / 2)
@@ -421,10 +427,11 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     if (cellW > 40) {
       const [r, g, b] = tones[tone], frac = 0.45 + 0.55 * (charIdx / (TILE_VARIANTS - 1))
       ctx!.fillStyle = `rgba(${r}, ${g}, ${b}, ${(l + 1) / LEVELS})`
-      if (tiles) ctx!.fillRect(px - (cellW - 2) * frac / 2, py - (cellH - 2) * frac / 2, (cellW - 2) * frac, (cellH - 2) * frac)
-      else if (inline && SHADES[chars[charIdx]]) shade(ctx!, chars[charIdx], px - cellW / 2, py - cellH / 2, cellW, cellH, 1 / dpr)
+      const w = tiles ? tileSize(cellW, 2, frac) : cellW / Math.max(1, apart), h = tiles ? tileSize(cellH, 2, frac) : cellH / Math.max(1, apart)
+      if (tiles) ctx!.fillRect(px - w / 2, py - h / 2, w, h)
+      else if (inline && SHADES[chars[charIdx]]) shade(ctx!, chars[charIdx], px - w / 2, py - h / 2, w, h, 1 / dpr)
       else {
-        ctx!.font = `400 ${cellH * 0.9}px "Fragment Mono", monospace`
+        ctx!.font = `400 ${cellH * fuller * 0.9}px "Fragment Mono", monospace`
         ctx!.textAlign = 'center'
         ctx!.textBaseline = 'middle'
         ctx!.fillText(chars[charIdx], px, py)
@@ -444,7 +451,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     ctx!.scale(ratio, ratio)
     // small cells, so the field reads as texture on a big monitor too
     // at its largest one cell is the whole canvas
-    const targetCW = Math.min(width || Infinity, zoom * ((cipher || letters) ? 7 : tiles ? 7 : trailMode ? 8 : 6))
+    const targetCW = Math.min(width || Infinity, zoom * apart * ((cipher || letters) ? 7 : tiles ? 7 : trailMode ? 8 : 6))
     // Keep large monitors from multiplying per-frame sprite work without limit.
     const baseCellH = tiles ? targetCW : targetCW * ((trailMode || soft) ? 1.5 : 1.4)
     // only the visible part costs anything, so size the budget to it
@@ -851,11 +858,11 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     const shapes = document.createElement('canvas')
     shapes.width = stampW * nVariants; shapes.height = stampH
     const a = shapes.getContext('2d', { willReadFrequently: true })!
-    a.font = `${Math.max(8, cellH * 0.9) * ratio}px "Fragment Mono", monospace`
+    a.font = `${Math.max(8, cellH * fuller * 0.9) * ratio}px "Fragment Mono", monospace`
     a.textAlign = 'center'; a.textBaseline = 'middle'
     for (let c = 0; c < nVariants; c++) {
       if (tiles) {
-        const frac = 0.45 + 0.55 * (c / (TILE_VARIANTS - 1)), tw = (stampW - 2 * ratio) * frac, th = (stampH - 2 * ratio) * frac
+        const frac = 0.45 + 0.55 * (c / (TILE_VARIANTS - 1)), tw = tileSize(stampW, 2 * ratio, frac), th = tileSize(stampH, 2 * ratio, frac)
         a.fillRect(c * stampW + (stampW - tw) / 2, (stampH - th) / 2, tw, th)
       } else a.fillText(chars[c], (c + 0.5) * stampW, stampH / 2)
     }

@@ -5,7 +5,7 @@ import type { FieldProps } from '@/components/asciiField'
 import { forDark, forLight } from '@/components/color'
 import BlockCaret from './BlockCaret'
 import { borrows, fieldPatterns } from '../word2visual/patterns'
-import { passing, shade } from '../word2visual/story'
+import { passing, shade, spread } from '../word2visual/story'
 import { clear, editable, lines, makeDoc, placeCaret, splice } from '../word2visual/typing'
 import { layouts } from '../word2visual/associations'
 import { parseStory } from '../word2visual/words'
@@ -13,7 +13,7 @@ import { parseStory } from '../word2visual/words'
 /** One canvas a word has opened. */
 export type Opened = { key: string; word: string; look: FieldProps; /** its own color, for when there was none before it */ own?: string }
 /** What the words that are switched on add up to. Nothing on means the canvas that was there before. */
-export type CanvasState = { lit: string[]; opened: Opened[]; color?: string; pace: number; light?: boolean; size: number; times: number
+export type CanvasState = { lit: string[]; opened: Opened[]; color?: string; pace: number; light?: boolean; size: number; times: number; /** how far apart the pixels are */ apart: number
   /** how many steps the page was moved */
   x: number; y: number }
 export type CanvasWords = {
@@ -31,7 +31,7 @@ export type CanvasWords = {
 type Word = ReturnType<typeof parseStory>[number][number] & { end: number; key: string }
 const tempo: Record<string, (pace: number) => number> = { stop: () => 0, go: () => 1, fast: p => Math.min(8, (p || 1) * 1.8), slow: p => (p || 1) / 1.8 }
 const sizes: Record<string, number> = { big: 2, small: -2, bigger: 1, smaller: -1 }
-const works = ({ scene, format }: Partial<Word>) => scene && scene !== 'site' && (scene !== 'format' || format === 'reset' || format! in tempo || format! in sizes || format === 'clear' || format! in layouts)
+const works = ({ scene, format }: Partial<Word>) => scene && scene !== 'site' && (scene !== 'format' || format === 'reset' || format! in tempo || format! in sizes || format === 'clear' || format! in layouts || spread(1, format!) !== 1)
 
 // every word with its place in the text
 function rowsOf(text: string, arranging = false, place?: string): Word[][] {
@@ -64,7 +64,7 @@ function standing(rows: Word[][], active: string[], begin: string[]) {
 }
 
 function addUp(rows: Word[][], active: string[], start: Word[] = []): CanvasState {
-  const words = rows.flat(), state: CanvasState = { lit: [], opened: [], pace: 1, size: 0, times: 1, x: 0, y: 0 }
+  const words = rows.flat(), state: CanvasState = { lit: [], opened: [], pace: 1, size: 0, times: 1, apart: 1, x: 0, y: 0 }
   const isReset = active.some(key => words.some(w => w.key === key && w.format === 'reset'))
   // sizes and speeds add up, but there is one color and one canvas at a time
   const showing = new Map<string, string>()
@@ -77,6 +77,7 @@ function addUp(rows: Word[][], active: string[], start: Word[] = []): CanvasStat
     showing.set(word.color ? 'color' : scene === 'lights' ? 'lights' : !format ? 'canvas' : key, key)
     if (word.color) state.color = word.color
     else if (scene === 'lights') state.light = word.light
+    else if (format && spread(1, format) !== 1) state.apart = spread(state.apart, format, times)
     else if (format) {
       if (times && format in tempo) state.pace = Math.min(60, (state.pace || 1) * (format === 'fast' ? times : 1 / times))
       else if (times) state.times *= format === 'bigger' ? times : 1 / times
