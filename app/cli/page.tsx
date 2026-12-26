@@ -15,7 +15,7 @@ import WeatherLine, { type WeatherReading } from '@/components/WeatherLine'
 import WeatherControl, { type Override } from '@/components/WeatherControl'
 import { ALL_PERIODS, SKIES } from '@/components/WeatherVariants'
 import { IconStyleCtx } from '@/components/weatherIcons'
-import { ABOUT_PARAS, CLI_BODY } from '@/components/aboutContent'
+import { ABOUT_PARAS, ME_PARAS, siteParas } from '@/components/aboutContent'
 import AboutPara from '@/components/AboutPara'
 import { TOGGLES, readToggle, saveToggle, type ToggleStyle } from '@/components/siteToggle'
 import { Timeline, FIGURE_CSS } from '@/components/aboutFigures'
@@ -68,10 +68,10 @@ function TypewriterName({ text }: { text: string }) {
 // ─── Data ─────────────────────────────────────────────────────────────────────
 
 const PROJECTS = [
-  { name: 'Bloom',           kind: 'Research',      year: '2025', href: '/project/bloom',        sub: 'An AI coach for physical activity', award: 'CHI 2026 Best Paper', awardNote: '(Top 1%)' },
-  { name: 'Catching My Drift', kind: 'Website',     year: '2026', href: '/project/mydrift',      sub: 'Turn your messy word dumps into a map' },
-  { name: 'Learning Et Al.', kind: 'Website',       year: '2026', href: '/project/learningetal', sub: 'One question, a daily research digest' },
-  { name: 'Dishcovery',      kind: 'iOS app',       year: '2024', href: '/project/dishcovery',   sub: 'Find recipes from a photo of ingredients' },
+  { name: 'Bloom',           kind: 'Publication, AI fitness coach', year: '2025', href: '/project/bloom',        sub: 'An AI coach for physical activity', award: 'CHI 2026 Best Paper', awardNote: '(Top 1%)' },
+  { name: 'Catching My Drift', kind: 'Tool for thought', year: '2026', href: '/project/mydrift',      sub: 'Turn your messy word dumps into a map' },
+  { name: 'Learning Et Al.', kind: 'Customized research digest', year: '2026', href: '/project/learningetal', sub: 'One question, a daily research digest' },
+  { name: 'Dishcovery',      kind: 'Food and culture app', year: '2024', href: '/project/dishcovery',   sub: 'Find recipes from a photo of ingredients' },
 ]
 
 /* Tidbits: things I make for fun, mostly to be pretty. They sit under the
@@ -801,6 +801,8 @@ function GridWindows({ layout, content, mainChild }: { layout: Layout; content: 
 type ShellApi = {
   view: View; goTo: (to: View) => void; setTheme: (t: 'light' | 'dark') => void
   openContact: () => void; openProject: (slug: string) => void
+  /** the visitor's city, or "your area" until it is known */
+  area: string
   weather: { place: string | null; period: Period; sky: Sky; reading?: WeatherReading } | null
   guide?: { compact: boolean; embedded: boolean; target: HTMLElement | null; buttonOnly: boolean; open: () => void; weatherPinned: boolean; close: () => void }
   openWeather: () => void
@@ -810,14 +812,14 @@ type ShellApi = {
   // a link opens the way clicking it does: in a window, or a new tab if the site refuses
   openLink: (href: string, title: string) => void
   // type and run a command, as if the person had
+  untried?: string[]
   run?: (cmd: string) => void
   /* the terminal session: once you start typing, the text under the field
      gives way to a scrollback of what you ran. null when it's closed. */
   log: LogEntry[] | null
   setLog: React.Dispatch<React.SetStateAction<LogEntry[] | null>>
 }
-function shellAbout(guided: boolean) {
-  const paragraphs = guided ? CLI_BODY : ABOUT_PARAS
+function shellAbout(paragraphs: string[]) {
   return <div className="term-doc">{paragraphs.map((text, i) => <AboutPara key={i} text={text} />)}</div>
 }
 
@@ -848,11 +850,13 @@ function TermLog({ entries, windowed, compact }: { entries: LogEntry[]; windowed
     const log = history.current
     if (!log) return
     if (windowed) revealLatest(log)
-    // Scroll the project list only. Long results start at the command,
-    // short ones stay just above the pinned input.
+    // One scrollback, as in a terminal: the newest output ends at the prompt
+    // with what came before it above. Output taller than the column starts at
+    // its command, just under the way back.
     const column = compact && log.closest<HTMLElement>('.lab-history')
-    if (column && log.lastElementChild) {
-      column.scrollTop += log.lastElementChild.getBoundingClientRect().top - column.getBoundingClientRect().top
+    const back = column && column.querySelector('.lab-return')
+    if (column && back && log.lastElementChild) {
+      column.scrollTop += log.lastElementChild.getBoundingClientRect().top - column.getBoundingClientRect().top - back.clientHeight - 9
     }
   }, [entries.length, windowed, compact])
   useEffect(() => {
@@ -928,30 +932,30 @@ function complete(text: string, cwd: Path = []): { text: string; options?: strin
   parts[parts.length - 1] = common + (hits.length === 1 && !common.endsWith('/') ? ' ' : '')
   return { text: parts.join(' '), options: hits.length > 1 ? hits : undefined }
 }
-/* help: the useful commands first, in groups (named here, not on screen),
-   each one a click away. Every
-   example works as typed from the home folder. */
-const HELP: [string, [string, string][]][] = [
-  ['Read', [
-    ['cat about-me', 'about me'],
-    ['ls projects', 'my projects'],
-    ['open bloom', 'what a project is (any project\u2019s name)'],
-    ['git log', 'my history, as commits'],
-    ['mail', 'write to me'],
-  ]],
-  ['Get around', [
-    ['cd projects/bloom', 'go into a folder, then ls (cd .. goes back)'],
-    ['tree', 'every folder at a glance'],
-    ['open .', 'this folder on the desktop, the GUI'],
-    ['clear', 'start over'],
-  ]],
-  ['The field', [
-    ['weather', 'the weather where you are, which the animation shows'],
-    ['weather --pick', 'change the animation\u2019s weather and time of day'],
-  ]],
+/* help: the commands a visitor needs, each one a click away. Short enough to
+   fit the projects column whole. Every example works as typed from the home
+   folder. */
+const HELP: [string, string][] = [
+  ['cat about-me', 'who I am'],
+  ['cat about', 'what this site is'],
+  ['ls projects', 'list my projects'],
+  ['open bloom', 'open one by name'],
+  ['cd projects/bloom', 'go into its folder'],
+  ['git log', 'my history, as commits'],
+  ['mail', 'write to me'],
 ]
+/* The fun ones. help and the prompt suggest the next few nobody has typed yet,
+   so there is always another one to try. */
+const EXTRAS = ['cowsay hi', 'sl', 'fortune', 'neofetch', 'cmatrix', 'make me a sandwich', 'tree', 'curl wttr.in', 'lolcat hi', 'cal']
+// fortune: things Defne says, never the same one twice in a row
+const FORTUNES = [
+  'my software goes hard', 'computers are fun', 'I <3 my computer', 'grand bazaar',
+  'cute computers', 'play play play', 'messy word dumps', 'third time\u2019s the charm',
+  'life isn\u2019t so serious all the time', 'i\u2019m not just smart, i\u2019m FUN!!!', 'maybe i\u2019ll finally learn how to code',
+]
+let lastFortune = ''
 /* The same files the desktop (/star) shows, walked as a terminal:
-   ~               projects/  tidbits/  my-spiel  about-me
+   ~               projects/  tidbits/  my-spiel  about  about-me
    ~/projects      one folder per project
    ~/projects/x    description.txt, site.url, papers
    ~/tidbits       one file per tidbit */
@@ -960,7 +964,7 @@ const DIRS = ITEMS.filter(i => i.kind === 'folder').map(i => ({ id: i.id, dir: d
 const TIDS = ITEMS.filter(i => i.kind !== 'folder').map(i => ({ id: i.id, file: dirName(i.id, CARDS[i.id].title) }))
 const idOfDir = (d: string) => DIRS.find(x => x.dir === d)?.id
 function listing(p: Path): string[] | null {
-  if (p.length === 0) return ['projects/', 'tidbits/', 'my-spiel', 'about-me']
+  if (p.length === 0) return ['projects/', 'tidbits/', 'my-spiel', 'about', 'about-me']
   if (p.length === 1 && p[0] === 'projects') return DIRS.map(x => x.dir + '/')
   if (p.length === 1 && p[0] === 'tidbits') return TIDS.map(x => x.file)
   if (p.length === 2 && p[0] === 'projects') { const id = idOfDir(p[1]); return id ? [...FOLDERS[id].map(e => e.file), ...(PICTURES[id] ?? []).map(([src]) => picFile(src))] : null }
@@ -1226,6 +1230,9 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
     : label
   switch (said) {
     case 'hi': return 'heyyyy'
+    // the two files open by name too, without the cat
+    case 'about': return shellAbout(siteParas(api.area))
+    case 'about-me': case 'about me': return shellAbout(ME_PARAS)
     case 'hello': case 'hey':
       return <>{said}. type {hint('help')} for the tour, or {hint('ls')} to look around</>
     case 'yo': return <>yo. type {hint('help')}</>
@@ -1263,33 +1270,26 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
     fuck: 'language.',
   }
   if (Object.hasOwn(SAID, said)) return SAID[said]
+  const more = api.untried ?? EXTRAS
   switch (name) {
     case '': return ''
     case 'help': case 'man':
       return (
         <div className="help">
-          {api.guide && <div className="help-tip">
-            <span className="touch-hint">Tap a command to run it.</span>
-            <span className="desktop-hint">Select a project to open it <em>in the browser</em>.</span>
-          </div>}
-          {HELP.map(([group, rows]) => (
-            <div key={group} className="help-group">
-              {group === 'The field' && api.guide && <div className="help-row">
-                <button className="help-cmd" onClick={() => api.run?.(api.guide?.weatherPinned ? 'weather --reset' : 'weather rain')}>
-                  {api.guide.weatherPinned ? 'weather --reset' : 'weather rain'}
-                </button>
-                <span>{api.guide.weatherPinned ? 'reset weather' : 'make it rain'}</span>
-              </div>}
-              {rows.map(([c, d]) => {
-                const example = c.replace(/^(cd|ls) projects/, '$1 ~/projects')
-                return <div key={c} className="help-row">
-                  {api.run ? <button className="help-cmd" onClick={() => api.run?.(example)}>{cwd.length ? example : c}</button> : <span className="help-cmd">{c}</span>}
-                  <span>{d}</span>
-                </div>
-              })}
+          {HELP.map(([c, d]) => {
+            const example = c.replace(/^(cd|ls) projects/, '$1 ~/projects')
+            return <div key={c} className="help-row">
+              {api.run ? <button className="help-cmd" onClick={() => api.run?.(example)}>{cwd.length ? example : c}</button> : <span className="help-cmd">{c}</span>}
+              <span>{d}</span>
             </div>
-          ))}
-          <div className="help-tip desktop-hint">tab finishes a command; there are more to find</div>
+          })}
+          {api.guide && <div className="help-row">
+            <button className="help-cmd" onClick={() => api.run?.(api.guide?.weatherPinned ? 'weather --reset' : 'weather rain')}>
+              {api.guide.weatherPinned ? 'weather --reset' : 'weather rain'}
+            </button>
+            <span>{api.guide.weatherPinned ? 'back to your weather' : 'make it rain'}</span>
+          </div>}
+          <p className="help-more">There are a lot more hidden in here. Try {hint(more[0])}, {hint(more[1])} or {hint(more[2])}, or guess one.</p>
         </div>
       )
     case 'cat': {
@@ -1299,7 +1299,8 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
       const at = dir.length === 0
       // in a terminal session the files print here; on the page they switch the view
       const inShell = !!api.guide || api.log !== null
-      if (at && (file === 'about-me' || file === 'about')) { if (inShell) return shellAbout(!!api.guide); api.goTo('about'); return '' }
+      if (at && file === 'about-me') { if (inShell) return shellAbout(ME_PARAS); api.goTo('about'); return '' }
+      if (at && file === 'about') return shellAbout(siteParas(api.area))
       if (at && (file === 'my-spiel' || file === 'spiel')) { if (inShell) return BIO; api.goTo('home'); return '' }
       if (at && file === 'weather.txt') { api.openWeather(); return '' }
       if (at && file === '.secret') return 'my software goes hard'
@@ -1356,7 +1357,7 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
       if (folder && (arg === '.' || folder.length < 2)) { api.openDesktop(folder); return '' }
       const { dir, file, prefix } = fileArg(cwd, arg)
       if (!dir) return `The file ${arg} does not exist.`
-      if (!dir.length && ['about-me', 'my-spiel', '.secret'].includes(file)) {
+      if (!dir.length && ['about', 'about-me', 'my-spiel', '.secret'].includes(file)) {
         return runCommandRaw('cat ~/' + file, api, cwd, cd)
       }
       const here = dir[0] === 'projects' && dir[1] ? idOfDir(dir[1]) : undefined
@@ -1423,8 +1424,8 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
     ].join('\n')}{hint('cat about-me', 'cat ~/about-me')}</pre>
     case 'who': return 'defne    ttys001    ' + new Date().toString().slice(4, 21)
     case 'fortune': {
-      const lines = ['my software goes hard', 'third time\u2019s the charm', 'the chat interface is to LLMs what the CLI was to personal computers', 'we need to make the leap to find AI\u2019s GUI', 'I\u2019m all and none of those things']
-      return lines[Math.floor(Math.random() * lines.length)]
+      const fresh = FORTUNES.filter(line => line !== lastFortune)
+      return lastFortune = fresh[Math.floor(Math.random() * fresh.length)]
     }
     case 'cowsay': {
       return <pre className="term-pre">{cowsay(args.join(' ') || 'moo')}</pre>
@@ -1530,14 +1531,15 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
     case 'vim': case 'vi': case 'nano': case 'emacs': case 'code': {
       // opens the file the way vim draws it: the text, empty lines as ~, a status line
       if (!arg) return <>{name}: this portfolio is read-only. Try {hint(`${name} .secret`, `${name} ~/.secret`)}</>
+      if (resolve(cwd, arg)) return <>{name}: {arg} is a folder, and {name} opens files. Try {hint(`${name} about`, `${name} ~/about`)}</>
       const body = runCommandRaw(`cat ${arg}`, api, cwd, cd)
       if (typeof body === 'string' && /^cat: |^usage/.test(body)) return body.replace(/^cat/, name)
       const text = typeof body === 'string' ? body : ''
       return (
         <div className="vim">
           <div className="vim-body">{typeof body === 'string' ? body : body}</div>
-          <pre className="term-pre vim-tilde">{Array.from({ length: 4 }, () => '~').join('\n')}</pre>
-          <div className="vim-status"><span>"{arg}" [readonly] {text ? `${text.split('\n').length}L, ${text.length}B` : ''}</span><span>:q</span></div>
+          {name.startsWith('vi') && <pre className="term-pre vim-tilde">{Array.from({ length: 4 }, () => '~').join('\n')}</pre>}
+          <div className="vim-status"><span>"{arg}" [readonly] {text ? `${text.split('\n').length}L, ${text.length}B` : ''}</span><span>{name === 'nano' ? '^X exit' : ':q'}</span></div>
         </div>
       )
     }
@@ -1594,8 +1596,11 @@ function Shell({ api, runRef, standalone = false, boot }: { api: ShellApi; runRe
   const start = () => { if (!session) api.setLog([]) }
   // The standalone shell has no parent page to return to.
   const end = () => { if (standalone) { setText(''); return } api.setLog(null); setText(''); setOut('type help · press tab to see options') }
+  // the fun commands still to try, and round again once they run out
+  const left = EXTRAS.filter(c => !hist.current.includes(c))
+  const untried = [...left, ...EXTRAS.filter(c => !left.includes(c))]
   // a suggestion's click types it in and runs it
-  api = { ...api, run: (c: string) => submitRef.current?.(c) }
+  api = { ...api, untried, run: (c: string) => submitRef.current?.(c) }
   const submitRef = useRef<((c: string) => void) | null>(null)
   const submit = (typed = text) => {
     // !! is the last command again, so sudo !! works the way it does in zsh
@@ -1612,8 +1617,8 @@ function Shell({ api, runRef, standalone = false, boot }: { api: ShellApi; runRe
     if (c === 'exit' && !standalone) { end(); return }
     // in the session, the about files print here instead of switching views
     const r = c === 'history' ? <pre className="term-pre">{hist.current.map((h, i) => `${String(i + 1).padStart(4)}  ${h}`).join('\n')}</pre>
-      : c === 'cat about-me' || c === 'cat about'
-      ? shellAbout(!!api.guide)
+      : c === 'cat about-me' ? shellAbout(ME_PARAS)
+      : c === 'cat about' ? shellAbout(siteParas(api.area))
       // on the desk, the spiel points at the icons
       : c === 'cat my-spiel' || c === 'cat spiel' ? (boot ? `${BIO}\n\nYou can browse my projects on the right.` : BIO)
       : runCommand(cmd, api, cwd, setCwd)
@@ -1659,7 +1664,7 @@ function Shell({ api, runRef, standalone = false, boot }: { api: ShellApi; runRe
     return () => { window.clearTimeout(t); if (runRef.current) runRef.current = null }
   }, [runRef])
   const commandInput = (
-    <input ref={input} className={guided ? 'lab-input' : 'shell-input'} autoCorrect="off" enterKeyHint="go" placeholder={guided && (!windowed || !api.log?.length) ? 'type help' : undefined} value={text} aria-label="Type a command" spellCheck={false} autoCapitalize="off" autoComplete="off"
+    <input ref={input} className={guided ? 'lab-input' : 'shell-input'} autoCorrect="off" enterKeyHint="go" placeholder={!guided || (windowed && api.log?.length) ? undefined : api.log?.length ? `try ${untried[0]}` : 'type help'} value={text} aria-label="Type a command" spellCheck={false} autoCapitalize="off" autoComplete="off"
       onSelect={guided ? e => syncCursor(e.currentTarget) : undefined}
       onScroll={guided ? e => syncCursor(e.currentTarget) : undefined}
       onChange={e => { if (e.target.value) start(); setText(e.target.value) }}
@@ -1895,7 +1900,9 @@ export default function Home() {
 
   // When an ambient mode is on it drives the field; the picker still shows the
   // hand-set values so switching back is where you left off.
-  const { ambient, sky, daylight } = useAmbient('weather')
+  const { ambient, sky, daylight, located } = useAmbient('weather')
+  // "Brooklyn", not "Brooklyn, New York", since it sits inside a sentence
+  const area = (located && sky?.place.split(',')[0]) || 'your area'
   const [theme, setTheme] = useTheme('light', daylight)
 
   // The ⓘ control can pin a cell of the matrix; otherwise the live reading wins,
@@ -1938,7 +1945,16 @@ export default function Home() {
   }
   const [shellOnly, setShellOnly] = useState(false)
   const compact = lab === 'index' && !shellOnly
-  const showingHistory = compact && !minimized && !!termLog?.length
+  const showingOutput = compact && !!termLog?.length
+  // Back from a command's output to the projects. The draft and the up arrow's
+  // commands stay with the prompt.
+  const showProjects = useCallback(() => {
+    setTermLog([])
+    // a phone would open its keyboard
+    if (window.matchMedia('(pointer: fine)').matches) {
+      requestAnimationFrame(() => zoneRef.current?.querySelector<HTMLElement>('.lab-work .lab-input')?.focus({ preventScroll: true }))
+    }
+  }, [])
   const [boot, setBoot] = useState<string | null>(null)
   const sendToDesk = (action: string, value?: unknown) => {
     if (shellOnly && window.parent !== window) window.parent.postMessage({ action, value }, location.origin)
@@ -2002,7 +2018,7 @@ export default function Home() {
     if (!compact) openWin('terminal')
   }
   useEffect(() => {
-    if (!lab || minimized || (!showingHistory && !shellOnly && !wins.some(w => w.id === 'terminal'))) return
+    if (!lab || minimized || (!showingOutput && !shellOnly && !wins.some(w => w.id === 'terminal'))) return
     const minimize = (e: KeyboardEvent) => {
       if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'c') return
       const target = e.target as HTMLElement
@@ -2011,12 +2027,13 @@ export default function Home() {
       e.preventDefault()
       e.stopPropagation()
       if (shellOnly) { sendToDesk('minimize-terminal'); return }
+      if (compact) { showProjects(); return }
       setMinimized(true)
-      requestAnimationFrame(() => zoneRef.current?.querySelector<HTMLElement>('.lab-terminal-button, .lab-work .lab-input')?.focus({ preventScroll: true }))
+      requestAnimationFrame(() => zoneRef.current?.querySelector<HTMLElement>('.lab-terminal-button')?.focus({ preventScroll: true }))
     }
     window.addEventListener('keydown', minimize, true)
     return () => window.removeEventListener('keydown', minimize, true)
-  }, [lab, minimized, shellOnly, showingHistory, wins])
+  }, [lab, compact, minimized, shellOnly, showingOutput, showProjects, wins])
   // the shell types a command when a project is clicked in terminal mode
   const shellRun = useRef<((cmd: string) => void) | null>(null)
   const pendingFrom = useRef<Element | null>(null)
@@ -2167,6 +2184,7 @@ export default function Home() {
     view, goTo: to => goTo(to, true),
     setTheme: t => { setTheme(t); sendToDesk('terminal-theme', t) },
     openContact: () => setContact(true),
+    area,
     weather: wx ? { place: sky?.place ?? null, period: wx.p, sky: wx.s }
       : sky ? { place: sky.place, period: periodOf(), sky: sky.sky, reading: sky } : null,
     guide: lab ? {
@@ -2266,12 +2284,12 @@ export default function Home() {
     setTheme(theme === 'light' ? 'dark' : 'light')
   }
 
-  const color = wordColor ?? weatherColor(look?.color ?? null, theme === 'light')
+  const color = weatherColor(wordColor ?? look?.color ?? null, theme === 'light')
   const render = look?.render ?? 'tiles'
   const motion = look?.motion ?? 'breathe'
   const hover  = look?.hover  ?? 'rainbow'
   // snow paints in theme ink but still wants a colour for the UI accent
-  const award = wordColor ?? look?.accent ?? color
+  const award = (wordColor ? undefined : look?.accent) ?? color
 
   // Scrolling over the canvas opens the windows: walls thin out, text recedes,
   // and the animation grows into the whole frame. Scrolling back closes them.
@@ -2303,12 +2321,13 @@ export default function Home() {
           return
         }
         if (shellOnly) { sendToDesk('close-terminal'); return }
+        if (showingOutput) { if (!document.querySelector('.lab[data-expanded=true]')) showProjects(); return }
         if (viewRef.current === 'about') goTo('home')
       }
     }
     window.addEventListener('keydown', fn)
     return () => window.removeEventListener('keydown', fn)
-  }, [wxOpen, contactOpen, shellOnly])
+  }, [wxOpen, contactOpen, shellOnly, showingOutput, showProjects])
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -2586,12 +2605,10 @@ export default function Home() {
         .back-link { font-family: var(--font-mono); font-size: 0.95rem; color: var(--ink); text-decoration: none; }
         .back-link:hover { color: var(--award); }
         .help { display: grid; grid-template-columns: max-content 1fr; gap: 0.1rem 2ch; }
-        .help-group, .help-row { display: contents; }
-        /* the groups have no headings, just a line's gap between them */
-        .help-group:not(:first-child) > .help-row:first-child > * { padding-top: 0.6rem; }
+        .help-row { display: contents; }
+        .help-more { grid-column: 1 / -1; margin-top: 0.8rem; }
         .help-cmd { color: var(--award); background: none; border: 0; padding: 0; font: inherit; text-align: left; cursor: pointer; }
         button.help-cmd:hover { text-decoration: underline; text-underline-offset: 0.2em; }
-        .help-tip { grid-column: 1 / -1; margin-top: 0.7rem; }
         /* the bar holds the weather panel, which opens down over the field */
         .windows > .panel.bar { overflow: visible !important; position: relative; z-index: 5; }
         /* Centre and Stack: the page colour around the window is one frame with
@@ -2929,22 +2946,18 @@ export default function Home() {
           <LayoutLab key={lab} layout={lab} change={changeLayout} projects={PROJECTS} tidbits={TIDBITS}
             openItem={item => openLink(browserPath(item.href), item.name)}
             openTerminal={restoreTerminal} minimized={minimized} region={labRegion}
-            controls={{ light: isLight, setSky: setWordSky, setColor: setWordColor,
+            controls={{ light: isLight, sky: (wx ?? live)?.s, color: award, area, setSky: setWordSky, setColor: setWordColor,
               toggleTheme: () => setTheme(isLight ? 'dark' : 'light') }}
             field={<AsciiCanvas rain={wx?.shower} region={labRegion} breathe={motion === 'breathe'} motion={motion} render={render} hover={hover}
               lightMode={isLight} chars="▓▒░" color={color ?? undefined} message={`Defne Genç. ${BIO}`} rest={0.18} />}
             reading={sky} shuffle={shuffle} busy={wxOpen || contactOpen || winsRef.current.length > 0}
             weather={{ term: true, theme, setTheme, override: wx, setOverride: v => { setWordColor(undefined); setWx(v) }, live, place: sky?.place,
               open: wxOpen, setOpen: setWxOpen }}
-            scrollback={showingHistory && <div className="lab-console lab-results">
+            back={showingOutput && <button className="lab-return" onClick={showProjects}><span>← back to projects</span></button>}
+            scrollback={showingOutput && <div className="lab-console lab-results">
               <TermLog entries={termLog} compact />
             </div>}
-            terminal={<>
-              {compact && !!termLog?.length && <button className="lab-return" onClick={() => setMinimized(!minimized)}>
-                {minimized ? '↓ history' : '↑ files'}
-              </button>}
-              <Shell key={shellId} api={shellApi} standalone />
-            </>} />
+            terminal={<Shell key={shellId} api={shellApi} standalone />} />
         ) : <>
         <div className="field-main" style={{ width: '100%', height: '100%', opacity: look ? 1 : 0, transition: 'opacity .6s ease' }}>
         <AsciiCanvas breathe={motion === 'breathe'} motion={motion} render={render} hover={hover} region={fieldRegion} lightMode={isLight} chars='▓▒░' color={color ?? undefined}

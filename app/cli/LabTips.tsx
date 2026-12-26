@@ -156,7 +156,7 @@ export function GuiTip({ href, dismiss, mascot, face }: { face: Face; href: stri
   }, [moved])
   return (
     <aside ref={tip} className="lab-tip gui-tip" aria-label="Try the GUI"
-      style={position && { ...position, right: 'auto', transform: 'none' }}>
+      style={position && { ...position, right: 'auto', bottom: 'auto', transform: 'none' }}>
       <div className="window-bar"
         onPointerDown={e => {
           if (!e.isPrimary || e.button !== 0 || !tip.current) return
@@ -180,8 +180,8 @@ export function GuiTip({ href, dismiss, mascot, face }: { face: Face; href: stri
       <div className="gui-tip-body">
         <Computer variant={mascot} face={face} />
         <div>
-          <p><strong>Wait!</strong> Did you know you can switch to the GUI?</p>
-          <a href={href} target="_blank" rel="noopener">Switch to GUI ↗</a>
+          <p><strong>Wait!</strong> Did you know this site has a desktop version?</p>
+          <a href={href}>Switch to GUI</a>
         </div>
       </div>
     </aside>

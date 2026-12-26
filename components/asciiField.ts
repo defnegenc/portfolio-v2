@@ -179,8 +179,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   const lastNode = { x: -1e9, y: -1e9 }
   const mouseCell = { c: -1, r: -1 }
 
-  // Brush: previous cursor position in cell space
-  let pen: { x: number; y: number; time: number } | null = null
+  // Brush: the last point, where the stroke has reached (m) and how wide it is, in cell widths
+  let pen: { x: number; y: number; mx: number; my: number; w: number; time: number } | null = null
 
   /* Cursor pool radii are in pixels, which on a phone covers most of a short
      band and hides the shape of the effect. Scale them with the canvas. */
@@ -304,6 +304,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       cols = Math.ceil(width / cellW)
     }
     rows = Math.ceil(height / cellH)
+    canvas.dataset.row = String(cellH)
     cursorScale = window.matchMedia('(max-width: 860px)').matches ? 0.55 : 1
     const rw = vis ? vis.w : width, rh = vis ? vis.h : height
     reach = Math.max(0.35, Math.min(0.6, Math.min(rw, rh * 1.6) / 900)) * cursorScale
@@ -483,45 +484,72 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
   // ── Brush ────────────────────────────────────────────────
   function fadeBrush(dt: number) {
+    if (pen && performance.now() - pen.time > 50) finishStroke()
     const k = Math.pow(0.996, dt)
     for (let i = 0; i < field.length; i++) { field[i] *= k; hotf[i] *= k }
   }
 
-  // Lay ink down as each sample arrives, even for a turn or an entire stroke
-  // between two animation frames. Only the width depends on pointer speed.
+  /* The pointer reports a handful of points, and joining them with straight
+     lines turned a circle into a polygon. Each new point instead bends the
+     stroke through the middle of the last two, so loops stay round. Positions
+     are in cell widths both ways, or a circle would draw as an oval where the
+     cells are tall. */
   function brushPoint(px: number, py: number, time: number) {
-    const x = px / cellW - 0.5, y = py / cellH - 0.5
-    const prev = pen
-    pen = { x, y, time }
-    if (!prev) {
-      const c = Math.round(x), r = Math.round(y)
-      if (c >= 0 && c < cols && r >= 0 && r < rows) deposit(r * cols + c, 0.75, 1)
+    const x = px / cellW, y = py / cellW
+    if (!pen) {
+      pen = { x, y, mx: x, my: y, w: 2.5 * cursorScale, time }
+      ribbon(x - 0.5, y, x, y, x + 0.5, y, pen.w, pen.w)
       return
     }
-    const ddx = x - prev.x, ddy = y - prev.y
-    const len = Math.hypot(ddx, ddy)
-    if (len < 0.01) return
-    const speed = len * (1000 / 60) / Math.max(1, Math.min(32, time - prev.time))
-    const w = Math.max(2.5, 9 / (1 + speed / 1.2)) * cursorScale
-    const nx = -ddy / len, ny = ddx / len
-    const bristles = Math.max(3, Math.round(w * 1.4))
-    const steps = Math.max(1, Math.ceil(len * 1.5))
-    for (let b = 0; b < bristles; b++) {
-      const off = (b / (bristles - 1) - 0.5) * w
-      const edge = 1 - Math.abs(off) / (w / 2)
-      const hb = Math.sin(b * 12.9898) * 43758.5453
-      const weight = 0.45 + (hb - Math.floor(hb)) * 0.55
-      /* each point of a bristle is shared between the four cells around
-         it, by how close it is to each, so strokes come out smooth
-         instead of stepping from cell to cell */
-      const ink = Math.min(1, (0.35 + edge * 0.5) * weight + 0.2)
-      for (let s2 = 0; s2 <= steps; s2++) {
-        const f = s2 / steps
-        const fx = prev.x + ddx * f + nx * off, fy = prev.y + ddy * f + ny * off
-        const c0 = Math.floor(fx), r0 = Math.floor(fy), tx = fx - c0, ty = fy - r0
+    const len = Math.hypot(x - pen.x, y - pen.y)
+    if (len < 0.4) return
+    // slow strokes are broad, quick ones finer, and the width eases between them
+    const speed = len * (1000 / 60) / Math.max(1, Math.min(32, time - pen.time))
+    const target = Math.max(4, 11 / (1 + speed / 3)) * cursorScale
+    const width = pen.w + (target - pen.w) * Math.min(1, len * 0.12)
+    const mx = (pen.x + x) / 2, my = (pen.y + y) / 2
+    ribbon(pen.mx, pen.my, pen.x, pen.y, mx, my, pen.w, width)
+    pen = { x, y, mx, my, w: width, time }
+  }
+
+  // the last half step, once the pointer rests or leaves
+  function finishStroke() {
+    if (!pen || (pen.mx === pen.x && pen.my === pen.y)) return
+    ribbon(pen.mx, pen.my, pen.x, pen.y, pen.x, pen.y, pen.w, pen.w)
+    pen.mx = pen.x; pen.my = pen.y
+  }
+
+  // A curve from a to b, pulled toward the control point k, laid down in bristles.
+  const BRISTLES = 13
+  function ribbon(ax: number, ay: number, kx: number, ky: number, bx: number, by: number, w0: number, w1: number) {
+    const tall = cellH / cellW
+    const length = Math.hypot(kx - ax, ky - ay) + Math.hypot(bx - kx, by - ky)
+    let turn = Math.abs(Math.atan2(by - ky, bx - kx) - Math.atan2(ky - ay, kx - ax))
+    if (turn > Math.PI) turn = 2 * Math.PI - turn
+    // the outside of a bend is longer than its middle, so it needs more steps
+    const steps = Math.max(1, Math.ceil((length + turn * Math.max(w0, w1) / 2) * 1.5))
+    for (let s2 = 0; s2 <= steps; s2++) {
+      const t = s2 / steps, u = 1 - t
+      let tx = u * (kx - ax) + t * (bx - kx), ty = u * (ky - ay) + t * (by - ky)
+      const l = Math.hypot(tx, ty)
+      if (l < 1e-6) { tx = bx - ax; ty = by - ay }
+      const n = Math.hypot(tx, ty) || 1
+      const x = u * u * ax + 2 * u * t * kx + t * t * bx, y = u * u * ay + 2 * u * t * ky + t * t * by
+      const w = w0 + (w1 - w0) * t
+      for (let b = 0; b < BRISTLES; b++) {
+        const off = b / (BRISTLES - 1) - 0.5
+        const edge = 1 - Math.abs(off) * 2
+        const hb = Math.sin(b * 12.9898) * 43758.5453
+        const weight = 0.45 + (hb - Math.floor(hb)) * 0.55
+        const ink = Math.min(1, (0.35 + edge * 0.5) * weight + 0.2)
+        /* each point of a bristle is shared between the four cells around
+           it, by how close it is to each, so strokes come out smooth
+           instead of stepping from cell to cell */
+        const fx = x - ty / n * off * w - 0.5, fy = (y + tx / n * off * w) / tall - 0.5
+        const c0 = Math.floor(fx), r0 = Math.floor(fy), cx = fx - c0, cy = fy - r0
         for (let q = 0; q < 4; q++) {
           const c = c0 + (q & 1), r = r0 + (q >> 1)
-          const share = ((q & 1) ? tx : 1 - tx) * ((q >> 1) ? ty : 1 - ty)
+          const share = ((q & 1) ? cx : 1 - cx) * ((q >> 1) ? cy : 1 - cy)
           if (share > 0.05 && c >= 0 && c < cols && r >= 0 && r < rows) deposit(r * cols + c, ink * Math.min(1, share * 1.6), 1)
         }
       }
@@ -736,6 +764,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   const lift = (event: PointerEvent) => {
     if (!event.isPrimary) return
     if (pen && event.type === 'pointerleave' && event.relatedTarget) paint(event)
+    finishStroke()
     pen = null
   }
 
