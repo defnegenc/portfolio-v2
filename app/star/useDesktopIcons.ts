@@ -12,7 +12,7 @@ export function useDesktopIcons() {
   const [moving, setMoving] = useState(false)
   const gesture = useRef<Gesture | null>(null)
   useEffect(() => {
-    try { setOffsets(JSON.parse(localStorage.getItem('star-icons') ?? '{}')) } catch {}
+    try { setOffsets(JSON.parse(localStorage.getItem('star-icons-2') ?? '{}')) } catch {}
   }, [])
   const start = (event: PointerEvent, open?: () => void) => {
     if (!event.isPrimary || event.button !== 0) return
@@ -72,7 +72,7 @@ export function useDesktopIcons() {
       if (e.type === 'pointerup') g.open()
       return
     }
-    try { localStorage.setItem('star-icons', JSON.stringify(g.next)) } catch {}
+    try { localStorage.setItem('star-icons-2', JSON.stringify(g.next)) } catch {}
   }
   return {
     box, selected, clear: () => select([]),
