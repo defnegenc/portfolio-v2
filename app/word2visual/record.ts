@@ -31,7 +31,15 @@ export function startRecording(paper: () => HTMLElement | null, behind?: () => H
     const selection = getSelection(), box = article.getBoundingClientRect()
     const at = selection?.isCollapsed && article.contains(selection.anchorNode) ? selection.getRangeAt(0).getClientRects()[0] : undefined
     caret = at ? new DOMRect(at.x - box.x, at.y - box.y, 2, at.height) : null
-    accent = getComputedStyle(article.querySelector('.bio-page') ?? article).caretColor
+    const style = getComputedStyle(article.querySelector('.bio-page') ?? article)
+    accent = style.caretColor
+    // the block at the end of a line is filmed as a block, and on a letter as a thin line
+    const block = article.querySelector<HTMLElement>('.block-caret:not([hidden])')
+    if (block && caret) {
+      accent = style.color
+      const at = block.getBoundingClientRect()
+      if (!block.textContent) caret = new DOMRect(at.x - box.x, at.y - box.y, at.width, at.height)
+    }
     // a sheet that was moved to a side is just as far to that side in the film
     const room = (innerWidth - box.width) / 2
     aside = behind && room > 0 ? Math.max(-1, Math.min(1, (box.x - room) / room)) * (AROUND - 16) : 0

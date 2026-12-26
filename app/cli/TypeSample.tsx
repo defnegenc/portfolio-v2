@@ -40,6 +40,8 @@ export type WordControls = {
   color?: string | null
   /** the visitor's city, or "your area" */
   area: string
+  /** another of Defne's cities, with the weather there */
+  travel: () => void
   play: () => void
   weatherOpen: boolean
   setSky: (sky: Sky) => void
@@ -51,7 +53,8 @@ export type WordControls = {
 export default function TypeSample({ treatment, controls }: { treatment: Treatment; controls: WordControls }) {
   const { light, setColor, setSky, toggleTheme, play } = controls
   const original = treatment === 'original'
-  const [beforePlay, afterPlay] = (original ? CLI_SITE.canvas(controls.area) : CLI_BIO.play).split('play')
+  const [beforePlay, afterPlay] = (original ? CLI_SITE.canvas(controls.area) : CLI_BIO.play).split('play with')
+  const [beforeArea, afterArea] = beforePlay.split(controls.area)
   const historical = treatment === 'words' || treatment === 'mono'
   const [forecast, nextForecast] = useOffer(weather, item => item.sky === controls.sky)
   const [tint, nextTint] = useOffer(colors, item => !!controls.color && similarHue(item.hex, controls.color))
@@ -75,7 +78,7 @@ export default function TypeSample({ treatment, controls }: { treatment: Treatme
       </p>}
       {historical ? <BioParagraph text={CLI_HISTORY} /> : <>
         {!original && <p>{CLI_BIO.weather}</p>}
-        <p>{beforePlay}<button className="word-action word-play" title="Open weather settings" data-weather-trigger aria-expanded={controls.weatherOpen} onClick={play}>play</button>{afterPlay} {examples}{' '}
+        <p>{beforeArea}{afterArea !== undefined && <button className="word-action word-mode" onClick={controls.travel}>{controls.area}</button>}{afterArea}<button className="word-action word-play" title="Open weather settings" data-weather-trigger aria-expanded={controls.weatherOpen} onClick={play}>play</button> with{afterPlay} {examples}{' '}
           <span className="canvas-hover-hint">Then hover over the canvas!</span>
           <span className="canvas-touch-hint">Then swipe across the canvas!</span>
         </p>

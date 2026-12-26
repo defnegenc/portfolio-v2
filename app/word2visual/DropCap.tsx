@@ -53,11 +53,11 @@ export default function DropCap({ text, onText, embedded, shared }: Mode) {
 
   return <main className={css.page} data-theme={light ? 'light' : 'dark'}>
     <h1>Word-to-Visual Canvas</h1>
-    {!shared && <Modes here="drop-cap" />}
+    {!shared && <Modes here="drop-cap" back={!embedded} />}
     <div className={css.sheet} onPointerMove={stir} onClick={event => { stir(event); flip(event) }}>
       <Sheet reading={!!shared} letters={shared?.letters} ref={paper} doc={doc} onChange={next => { setDoc(next); onText(next.text === opening ? undefined : next.text) }} light={light} placeholder={opening} className={css.paper} />
     </div>
-    <Foot home={!embedded} reading={shared && 'drop-cap'} link={() => linkTo('drop-cap', { text: doc.text, letters: lettersOf(paper.current!), light })} saves={written ? {
+    <Foot home={!embedded && !!shared} reading={shared && 'drop-cap'} link={() => linkTo('drop-cap', { text: doc.text, letters: lettersOf(paper.current!), light })} saves={written ? {
       Picture: () => exportImage(paper.current!),
       'Web page': () => exportDocument(paper.current!),
       ...(films && { Recording: async () => { const file = await film.current!.save(); download(file, file.name) } }),

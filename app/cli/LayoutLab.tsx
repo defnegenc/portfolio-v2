@@ -4,10 +4,9 @@ import { dirName } from '@/components/fs'
 import dynamic from 'next/dynamic'
 import BioParagraph, { DecodeLabel } from './BioParagraph'
 import { LabOptions, readMascot } from './LabOptions'
-import { GuiPeek, GuiTip, WeatherTip, useLabTips, type Face } from './LabTips'
+import { GuiPeek, GuiTip, WriteTip, useLabTips, type Face } from './LabTips'
 import WeatherControl from '@/components/WeatherControl'
 import { Trigger } from '@/components/WeatherVariants'
-import type { WeatherReading } from '@/components/WeatherLine'
 import TypeSample, { openings, typography, treatments, type Treatment, type WordControls } from './TypeSample'
 import './lab.css'
 
@@ -47,7 +46,7 @@ function TerminalButton({ minimized, onClick }: { minimized: boolean; onClick: (
   )
 }
 
-export default function LayoutLab({ layout, change, field, terminal, back, scrollback, controls, weather, reading, shuffle, busy, projects, tidbits, openItem, openTerminal, minimized, region }: {
+export default function LayoutLab({ layout, change, field, terminal, back, scrollback, controls, weather, shuffle, busy, projects, tidbits, openItem, openTerminal, minimized, region }: {
   layout: LabLayout
   change: (key: LabLayout) => void
   minimized: boolean
@@ -58,7 +57,6 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
   scrollback?: ReactNode
   controls: Omit<WordControls, 'play' | 'weatherOpen'>
   weather: ComponentProps<typeof WeatherControl>
-  reading: WeatherReading | null
   shuffle: () => void
   busy: boolean
   projects: Item[]
@@ -108,7 +106,8 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
     }
   }, [menuOpen])
   const [expanded, setExpanded] = useState(false)
-  const { tip, dismiss, markWeatherSeen, previewGui, guiClosed } = useLabTips(busy || menuOpen || expanded, comparing)
+  const [writing, setWriting] = useState<{ start: string; caret: number } | null>(null)
+  const { tip, dismiss, markWritten, previewGui, guiClosed } = useLabTips(busy || menuOpen || expanded || !!writing, comparing)
   const scroll = useRef<HTMLDivElement>(null)
   const solo = layout === 'solo'
   const guiHref = '/gui'
@@ -253,7 +252,6 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
   )
   const toggleWeather = () => {
     if (expanded) { exitCanvas.current(); return }
-    markWeatherSeen()
     weather.setOpen(!weather.open)
   }
   // The inline play button can still be visible after the header scrolls away.
@@ -266,10 +264,18 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
   }, [weather.open])
   // Clicking into the about text with a mouse makes it writable, from the place that was clicked.
   const [grown, setGrown] = useState({ size: 0, times: 1 })
-  const [writing, setWriting] = useState<{ start: string; caret: number } | null>(null)
+  // how tall the canvas was before the writing, which is what bigger adds to
+  const tall = useRef(270)
+  const story = useRef<HTMLDivElement>(null)
+  const written = () => Array.from(story.current!.querySelectorAll('p')).map(p => p.innerText.replace(/\s+/g, ' ').trim())
+  function begin(start: string, caret: number) {
+    markWritten()
+    tall.current = scroll.current?.querySelector('.lab-field')?.getBoundingClientRect().height || tall.current
+    setWriting({ start, caret })
+  }
   function write(event: React.MouseEvent<HTMLDivElement>) {
     if ((event.target as Element).closest('a, button') || !matchMedia('(hover: hover)').matches || !getSelection()?.isCollapsed) return
-    const paragraphs = Array.from(event.currentTarget.querySelectorAll('p')), text = paragraphs.map(p => p.innerText.replace(/\s+/g, ' ').trim())
+    const paragraphs = Array.from(event.currentTarget.querySelectorAll('p')), text = written()
     const at = getSelection()!, n = paragraphs.findIndex(p => p.contains(at.anchorNode))
     let caret = text.join('\n').length
     if (n >= 0) {
@@ -278,7 +284,7 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
       range.setEnd(at.anchorNode!, at.anchorOffset)
       caret = text.slice(0, n).join('\n').length + (n ? 1 : 0) + Math.min(range.toString().length, text[n].length)
     }
-    setWriting({ start: text.join('\n'), caret })
+    begin(text.join('\n'), caret)
   }
   const typeSample = Object.hasOwn(treatments, bioStyle)
   const weatherInBio = Object.hasOwn(openings, bioStyle)
@@ -287,14 +293,15 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
     <div className={solo ? 'lab-about' : 'lab-intro'} data-bio={bioStyle}>
       {bioStyle === 'window'
         ? <h2 className="window-bar"><span className="window-caption">about.txt</span></h2>
-        : !solo && <h2><CommandPrefix />{writing ? <>nano about <button className="word-action word-play" onClick={() => { setWriting(null); setGrown({ size: 0, times: 1 }); controls.words.apply({ lit: [], opened: [], pace: 1, size: 0, times: 1, x: 0, y: 0 }) }}>undo</button></> : 'cat about'}</h2>}
-      {writing ? <EditableBio {...writing} controls={{ ...controls.words, apply: state => { setGrown({ size: state.size, times: state.times }); controls.words.apply(state) } }} /> : <div className="lab-story" onClick={write}>
+        : !solo && <h2><CommandPrefix />{writing ? <>nano about <button className="word-action word-play" onClick={() => { setWriting(null); setGrown({ size: 0, times: 1 }); controls.words.apply({ lit: [], opened: [], pace: 1, size: 0, times: 1, x: 0, y: 0 }) }}>back</button></> : 'cat about'}</h2>}
+      {writing ? <EditableBio {...writing} controls={{ ...controls.words, apply: state => { setGrown({ size: state.size, times: state.times }); controls.words.apply(state) } }} /> : <div ref={story} className="lab-story" onClick={write}>
         {typeSample ? <TypeSample treatment={bioStyle as Treatment} controls={{ ...controls, play: toggleWeather, weatherOpen: weather.open }} /> : <>
           {bioStyle !== 'hci' && <p className="lab-headline"><span className="bio-focus">{school}</span>{degree}<span className="bio-focus">{fieldOfStudy}</span></p>}
           <BioParagraph text={ABOUT_PARAS[1].replace(/^HCI\b/, 'Human-Computer Interaction')} />
           <BioParagraph text={CLI_BIO.istanbul} />
         </>}
       </div>}
+      {tip === 'write' && !writing && <WriteTip dismiss={dismiss} write={() => { const text = written(); begin(text.join('\n'), text[0].length) }} />}
     </div>
   )
   const drawer = panel && (
@@ -306,11 +313,8 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
   )
 
   const weatherButton = (
-    <div className="lab-weather" onClickCapture={e => {
-      if ((e.target as Element).closest('.wx-trig')) markWeatherSeen()
-    }}>
+    <div className="lab-weather">
       <WeatherControl {...weather} shuffle={shuffle} showStory={!weatherInBio} />
-      {tip === 'weather' && <WeatherTip reading={reading} dismiss={dismiss} showStory={!weatherInBio} />}
     </div>
   )
 
@@ -342,7 +346,7 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
             </div>
           </header>
           <main className="lab-main" style={size ? { '--field-width': `${size.width}px` } as CSSProperties : undefined}>
-            <div className="lab-field" style={{ height: grown.size || grown.times !== 1 ? Math.max(40, Math.min(window.innerHeight * 0.75, ((size?.height ?? 270) + grown.size * 60) * grown.times)) : size?.height }}>
+            <div className="lab-field" style={{ height: grown.size || grown.times !== 1 ? Math.max(40, Math.min(window.innerHeight * 0.75, ((size?.height ?? tall.current) + grown.size * 60) * grown.times)) : size?.height }}>
               {guiClosed && !tip && !busy && !menuOpen && <GuiPeek mascot={mascot} onCatch={keyboard => {
                 previewGui()
                 requestAnimationFrame(() => {

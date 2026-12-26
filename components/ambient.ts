@@ -179,6 +179,29 @@ async function lookupIp(): Promise<Place | null> {
   }
 }
 
+/** the cities Defne moves between */
+export const CITIES = [
+  { place: 'Istanbul', lat: 41.0082, lon: 28.9784, zone: 'Europe/Istanbul' },
+  { place: 'Stanford', lat: 37.4275, lon: -122.1697, zone: 'America/Los_Angeles' },
+  { place: 'San Francisco', lat: HOME.lat, lon: HOME.lon, zone: 'America/Los_Angeles' },
+  { place: 'London', lat: 51.5072, lon: -0.1276, zone: 'Europe/London' },
+]
+const SKY_WORD: Record<Sky, string> = { clear: 'clear', cloud: 'cloudy', rain: 'rainy', snow: 'snowy', fog: 'foggy', storm: 'stormy', wind: 'windy' }
+
+/** What it is like in one of them right now, such as "rainy night". Only the time of day when the weather can't be found. */
+export async function weatherIn({ lat, lon, zone }: (typeof CITIES)[number]) {
+  const hour = Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: zone }).format())
+  const period = periodOf(new Date(2000, 0, 1, hour))
+  const time = period === 'dawn' || period === 'day' && hour < 12 ? 'morning' : period === 'day' ? 'afternoon' : period === 'dusk' ? 'evening' : 'night'
+  try {
+    const { current } = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=weather_code,wind_speed_10m`, { signal: AbortSignal.timeout(4000) }).then(r => r.json())
+    const sky = skyOf(current.weather_code, current.wind_speed_10m ?? 0)
+    return { period, sky, text: `${sky === 'clear' && (time === 'morning' || time === 'afternoon') ? 'sunny' : SKY_WORD[sky]} ${time}` }
+  } catch {
+    return { period, sky: 'clear' as Sky, text: time }
+  }
+}
+
 export function useAmbient(mode: AmbientMode) {
   const [coords, setCoords] = useState<Coords>(null)   // precise, only if granted
   const [ip, setIp] = useState<Place | null>(null)     // IP-derived, no prompt

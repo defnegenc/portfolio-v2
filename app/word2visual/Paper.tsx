@@ -31,7 +31,7 @@ export default function Paper({ text, onText, embedded, shared }: Mode) {
   const [used, setUsed] = useState(text !== undefined && !shared)
   const sheet = useRef<HTMLDivElement>(null), behind = useRef<HTMLDivElement>(null)
   const film = useRef<ReturnType<typeof startRecording>>(null)
-  const light = state.light ?? true, look = state.opened.at(-1)?.look ?? base
+  const light = state.light ?? true, last = state.opened.at(-1), look = last ? { ...last.look, color: last.look.color ?? last.own } : base
   const back = () => behind.current?.querySelector('canvas') ?? null
 
   // whether it started from the example, whose rain comes back with a reset
@@ -54,12 +54,12 @@ export default function Paper({ text, onText, embedded, shared }: Mode) {
     }
   }, [])
 
-  return <main className={css.page} data-mode="paper" data-theme={light ? 'light' : 'dark'} onPointerMove={() => film.current?.touch()}>
+  return <main className={css.page} data-mode="paper" data-shared={shared && ''} data-theme={light ? 'light' : 'dark'} onPointerMove={() => film.current?.touch()}>
     <h1>Word-to-Visual Canvas</h1>
     <div ref={behind} className={css.behind}>
       <AsciiCanvas {...look} zoom={Math.max(0.7, 1.6 ** state.size * state.times)} color={state.color ?? look.color} lightMode={light} pace={state.pace} />
     </div>
-    {!shared && <Modes here="paper" />}
+    {!shared && <Modes here="paper" back={!embedded} />}
     {/* as far as the edge of the window, and never over the top of it */}
     <div ref={sheet} className={css.sheetOfPaper} style={{ translate: `clamp(50% - 50vw + 16px, ${state.x * 120}px, 50vw - 50% - 16px) ${Math.max(-1, state.y) * 60}px` }}>
       <EditableBio arranging start={text ?? example} reading={!!shared} example={begun ? example : undefined} caret={text !== undefined && !shared && !embedded ? text.length : undefined}
@@ -67,7 +67,7 @@ export default function Paper({ text, onText, embedded, shared }: Mode) {
         onWrite={(text, on) => { now.current = { text, on }; onText(text === example ? undefined : text) }}
         controls={{ light, apply: setState, shuffle: () => setBase(plain[Math.floor(Math.random() * plain.length)]) }} />
     </div>
-    <Foot home={!embedded} reading={shared && 'paper'} link={() => linkTo('paper', { ...now.current, begun })} saves={used ? {
+    <Foot home={!embedded && !!shared} reading={shared && 'paper'} link={() => linkTo('paper', { ...now.current, begun })} saves={used ? {
       Picture: () => exportPaper(sheet.current!, back()!),
       ...(canRecord() && film.current && { Recording: async () => { const file = await film.current!.save(); download(file, file.name) } }),
     } : undefined} />

@@ -131,6 +131,8 @@ function intensity(m: Look['motion'], c: number, r: number, t: number, cols: num
       const b = 1 - Math.min(1, Math.abs(Math.sin((c - r) * 0.45 + t * 0.6)) * 3)
       return Math.max(0.07, Math.min(1, Math.max(a, 0) + Math.max(b, 0)))
     }
+    // the secret ones are never offered as a small preview
+    default: return 0.3
   }
 }
 

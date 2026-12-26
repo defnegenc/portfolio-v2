@@ -59,7 +59,7 @@ function Page({ place }: { place: Place }) {
 
 /* A circle, or any other shape, beside the paragraph it came from, each new one on the other side */
 function Circle({ picture: { state }, n, light }: { picture: Picture; n: number; light: boolean }) {
-  const { look } = state.opened[0], right = state.side ? state.side === 'right' : n % 2 === 1
+  const { look: picked, own } = state.opened[0], look = { ...picked, color: picked.color ?? own }, right = state.side ? state.side === 'right' : n % 2 === 1
   const cut = cuts[state.cut ?? 'circle']
   const size = Math.max(14, Math.max(60, 136 + state.size * 40) * state.times)
   return <span className={css.circle} data-side={right ? 'right' : 'left'} style={{ width: `min(64%, ${size}px)`, marginTop: `calc(9px + ${Math.max(0, state.y)}lh)`,
@@ -70,7 +70,7 @@ function Circle({ picture: { state }, n, light }: { picture: Picture; n: number;
 }
 /* A little window in the sentence, straight after the word that opened it */
 function Pane({ picture: { state }, light }: { picture: Picture; light: boolean }) {
-  const { look } = state.opened[0], height = Math.min(420, Math.max(12, 32 * 1.5 ** state.size * state.times))
+  const { look: picked, own } = state.opened[0], look = { ...picked, color: picked.color ?? own }, height = Math.min(420, Math.max(12, 32 * 1.5 ** state.size * state.times))
   return <span className={css.pane} style={{ height, width: height * 2.6 }}>
     <AsciiCanvas inText {...look} rest={0.45} zoom={Math.max(0.7, height / 46)} color={state.color ?? look.color} lightMode={light} pace={state.pace} />
   </span>

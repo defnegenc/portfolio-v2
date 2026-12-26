@@ -1,7 +1,9 @@
+import { secretWords } from '@/components/secretWords'
+
 /* What each word brings to mind. This is the list to edit: add a word between
    the bars and it works everywhere. A trailing s is matched too. A color after
    the canvas tints it, so blood is the rain, in red. */
-export type Canvas = 'Rain' | 'Love' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Code' | 'Cipher' | 'Letters' | 'Confetti' | 'pixels' | 'site'
+export type Canvas = 'Rain' | 'Puddle' | 'Foil' | 'Aurora' | 'Love' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Code' | 'Cipher' | 'Letters' | 'Confetti' | 'pixels' | 'site'
 
 export const associations: [Canvas, string | null, string][] = [
   ['Threads', '#4f9e3a', 'leaf|leaves|foliage|tea|matcha|salad|basil|plant|vine|ivy|garden|gardener|flower|root|jungle|forest|tree|branch|branches|seed|sprout|grow|grows|growing|grew|bloom|blooming|blossom|weed|moss|fern|meadow|orchard|wilderness|nature|botanical|greenhouse|spring|springtime|picnic'],
@@ -9,7 +11,12 @@ export const associations: [Canvas, string | null, string][] = [
   ['Threads', '#d9702b', 'autumn|october|november|maple|harvest'],
   ['Brush', '#f26a4b', 'bird|seagull|gull|flock|fly|flies|flying|flew|flight|wing|feather|nest|migrate|migration|sparrow|swallows|geese|goose|pigeon|crow|robin|airplane|plane|freedom|escape|kite|poem|poetry|poet'],
 
-  ['Rain', null, 'rain|rains|rainy|raining|rainfall|raindrop|drizzle|shower|trickle|downpour|tears|cry|cries|crying|cried|weep|weeping|sad|sadness|sorrow|grief|melancholy|heartbreak|heartbroken|goodbye|umbrella|puddle|faucet|leak|waterfall|river|stream|monday'],
+  ['Rain', null, 'rain|rains|rainy|raining|rainfall|raindrop|drizzle|shower|trickle|downpour|tears|cry|cries|crying|cried|weep|weeping|sad|sadness|sorrow|grief|melancholy|heartbreak|heartbroken|goodbye|umbrella|faucet|leak|waterfall|river|stream|monday'],
+  // hidden ones, the same words as in the terminal. They keep the color the canvas already has
+  ['Puddle', null, secretWords.puddle],
+  ['Foil', null, secretWords.foil + '|shiny|shinier|shiniest|glossy|glistening|gleaming|polished|sparkly'],
+  ['Aurora', null, secretWords.aurora],
+
   ['Rain', '#d0213a', 'blood|bleed|bleeding|wound|vampire'],
   ['Storm', null, 'storm|stormy|thunder|lightning|thunderstorm|bolt|electric|electricity|electrical|energy|spark|shock|shocked|zap|flash|power|powerful|explode|explosion|idea|eureka|genius|adrenaline|caffeine|panic|panicked|headache|migraine|pain|painful|hurt|hurting|hurtful|ache|aching|agony|agonizing|anguish|anguished|turmoil|torment|tormented|torture|tortured|suffer|suffering|suffered|despair|distress|distressed|misery|miserable|trauma|traumatic|crisis|upheaval|unrest|conflict|struggle|struggling|violence|violent|terror|horror|nightmare|stress|stressed|stressful|tension|frustrated|frustration|overwhelmed|overwhelming|restless|tumult|turbulent|turbulence|chaos|chaotic|anxiety|anxious'],
   ['Storm', '#f2341d', 'anger|angry|rage|fury|furious|scream|screaming|danger|dangerous|alarm|war'],
@@ -20,7 +27,7 @@ export const associations: [Canvas, string | null, string][] = [
   ['Sunset', '#f2541d', 'fire|flame|burn|burning|burnt|ember|lava|volcano|campfire|candle|bonfire|hell'],
   ['Night', null, 'night|nighttime|midnight|moon|moonlight|star|dream|dreaming|asleep|sleep|sleepy|sleeping|insomnia|lullaby|lonely|loneliness|shadow|jazz|blues'],
   ['Night', '#8a6cf0', 'space|outer space|galaxy|galaxies|universe|cosmos|cosmic|planet|astronaut'],
-  ['Night', '#2fa3c7', 'ocean|sea|wave|tide|beach|swim|swimming|underwater|whale|dolphin|mermaid|lake|pool|bosphorus|bosporus'],
+  ['Night', '#2fa3c7', 'ocean|sea|wave|tide|beach|swim|swimming|underwater|whale|dolphin|mermaid|lake|bosphorus|bosporus'],
 
   ['Night', '#f5b83d', 'an entire city|entire city|city|cities|skyline|building|skyscraper|downtown|street|traffic|subway|taxi|apartment|rooftop|architecture|new york|manhattan|brooklyn|san francisco|istanbul|london|paris|tokyo|chicago|office|metropolis'],
 
@@ -35,7 +42,7 @@ export const associations: [Canvas, string | null, string][] = [
 
   ['Confetti', null, 'confetti|yay|yayy|yayyy|yaay|yaaay|hooray|hurray|hurrah|hip hip hooray|woohoo|woo hoo|woo|yippee|congrats|congratulations|congratulate|congratulated|congratulating|celebrate|celebrated|celebrating|celebration|celebratory|party|parties|birthday|happy birthday|anniversary|cheers|bravo|tada|ta-da|graduate|graduated|graduating|graduation|winner|champion|victory|victorious|triumph|triumphant|we did it|you did it|i did it|new year|proud|glitter|sprinkles|piñata|festive|carnival'],
 
-  ['pixels', null, 'pixel|shuffle|random|surprise|surprise me|anything|magic|magical|wild|kaleidoscope'],
+  ['pixels', null, 'shuffle|random|surprise|surprise me|anything|magic|magical|wild|kaleidoscope'],
   ['site', null, 'my website'],
 ]
 
@@ -65,11 +72,16 @@ export const outlines = {
   triangle: 'triangle|pyramid', diamond: 'diamond', star: 'star', heart: 'heart',
 }
 
+/* Words the canvas answers, in its own words. These don't match a trailing s, since his isn't a greeting */
+export const replies: [string, string, string][] = [
+  ['hi', '#f2b26b', 'hello|hello there|hi|hii|hiii|hi there|hey|heyy|hey there|hiya|howdy|hola|merhaba|greetings'],
+]
+
 /* Words that switch off everything before them. Clicking one again brings it back */
 export const resets = 'reset|start over|back to normal|clean slate|clear everything'
 
 /* Words that turn the page's lights off and on */
-export const lights = { dark: 'dark|dim|dimmer|dimmed|dimly|shadow|shadowy|shade|shady|faint|fade|faded|fading|gloom|gloomy|murky|dull|dark mode|go dark|lights off|lights out|turn off the lights', light: 'light|bright|brighter|brighten|brightness|shine|shiny|shining|glow|glowing|glowy|radiant|gleam|gleaming|vivid|illuminate|illuminated|light mode|go light|lights on|turn on the lights' }
+export const lights = { dark: 'dark|dim|dimmer|dimmed|dimly|shadow|shadowy|shade|shady|faint|fade|faded|fading|gloom|gloomy|murky|dull|dark mode|go dark|lights off|lights out|turn off the lights', light: 'light|bright|brighter|brighten|brightness|shine|shining|glow|glowing|glowy|radiant|gleam|vivid|illuminate|illuminated|light mode|go light|lights on|turn on the lights' }
 
 const taste = (words: string, color: string) => Object.fromEntries(words.split('|').map(word => [word, color]))
 

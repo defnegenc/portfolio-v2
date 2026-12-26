@@ -1,8 +1,8 @@
-import { associations, colorNames, layouts, lights, outlines, resets, shapes, type Canvas } from './associations'
+import { associations, colorNames, layouts, lights, outlines, replies, resets, shapes, type Canvas } from './associations'
 import cssColors from './css-colors.json'
 
 /** What a word does: put a canvas behind the letter (in its own color or characters), color it, shape it, or turn the page dark. */
-export type Effect = { scene: Canvas | 'color' | 'format' | 'lights'; light?: boolean; ink?: string; chars?: string; color?: string; format?: string
+export type Effect = { scene: Canvas | 'color' | 'format' | 'lights' | 'place'; light?: boolean; ink?: string; chars?: string; color?: string; format?: string
   /** 2.5 in 2.5x bigger */
   times?: number }
 
@@ -15,6 +15,7 @@ for (const [format, words] of Object.entries(shapes)) add(words, { scene: 'forma
 for (const [format, words] of Object.entries(layouts)) add(words, { scene: 'format', format })
 add(resets, { scene: 'format', format: 'reset' })
 for (const [name, words] of Object.entries(lights)) add(words, { scene: 'lights', light: name === 'light' })
+for (const [chars, ink, words] of replies) for (const word of words.split('|')) effects.set(word, { scene: 'Code', chars, ink })
 
 const cutting = new Map(Object.entries(outlines).flatMap(([format, words]) => words.split('|').map(word => [word, format])))
 
@@ -73,12 +74,16 @@ const keywords = new RegExp(
   "|(?:(?![.,…]|.\\uFE0F|[\\u{10000}-\\u{10FFFF}]|(?<=[\\p{L}\\p{N}])['’-])[\\p{P}\\p{S}]|" +
   '(?<![\\p{L}])\\d+(?:[.,:]\\d+)*(?![\\d.,:]* ?[x×](?![\\p{L}])))+)', 'giu')
 
-export function parseStory(paragraphs: string[], arranging = false, shaping = false) {
+/** `place` is the city in the homepage's text, which is one word however long it is */
+export function parseStory(paragraphs: string[], arranging = false, shaping = false, place?: string) {
   const uses = new Map<string, number>()
   return paragraphs.map(text => {
     const counts = new Map<string, number>()
-    return text.split(keywords).map((word, i) => {
+    const at = place ? text.indexOf(place) : -1
+    const parts = at < 0 ? text.split(keywords) : [...text.slice(0, at).split(keywords), place!, ...text.slice(at + place!.length).split(keywords)]
+    return parts.map((word, i) => {
       if (i % 2 === 0) return { word, occurrence: 0, use: 0 }
+      if (word === place) return { word, scene: 'place' as const, occurrence: 0, use: 0 }
       const outline = cutting.get(word.toLowerCase())
       if (outline && !shaping && !effects.has(word.toLowerCase())) return { word, occurrence: 0, use: 0 }
       const effect: Effect = outline && shaping ? { scene: 'format', format: outline } : effectOf(word)

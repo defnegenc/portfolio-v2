@@ -200,13 +200,16 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['All this anguish', 'anguish', { pattern: 'Storm' }],
     ['So bitter', 'bitter', { color: '#8f5f42' }],
     ['Some words here', 'words', { pattern: 'Letters', chars: 'abcdefghijklmnopqrstuvwxyz' }],
-    ['She said: hi', ':', { repeat: ':' }],
+    ['She said: okay', ':', { repeat: ':' }],
     ['One (two', '(', { repeat: '(' }],
     ['One — two', '—', { repeat: '—' }],
     ['Try #f80 here', '#f80', { color: '#ff8800' }],
     ['A dark red door', 'dark red', { color: '#8b0000' }],
     ['It rains, right?', 'rains', { pattern: 'Rain' }],
+    ['Oh hello, you', 'hello', { pattern: 'Code', repeat: 'hi' }],
+    ['So shiny', 'shiny', { pattern: 'Foil' }],
     ['Do not be mean, season article', null, {}],
+    ['What is his', null, {}],
   ]
   await page.keyboard.insertText(cases[0][0])
   for (const [line] of cases.slice(1)) {
@@ -274,7 +277,7 @@ test('what is written goes along to the other mode, and the old address still wo
 })
 
 test('paper is saved as a picture and a recording, with the canvas around it', async t => {
-  const { page, errors } = await open(t, '/word2visual')
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 700, height: 500 } })
   assert.equal(await page.getByRole('button', { name: 'Picture' }).count(), 0)
   await page.locator('.bio-page').focus()
   await page.keyboard.press('ControlOrMeta+a')
@@ -294,7 +297,7 @@ test('paper is saved as a picture and a recording, with the canvas around it', a
 })
 
 test('a link opens just as it was sent, only to be read', async t => {
-  const { page, errors } = await open(t, '/word2visual')
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 700, height: 500 } })
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   const copied = async () => {
     await page.getByRole('button', { name: 'Copy link' }).click()
@@ -337,6 +340,23 @@ test('a link opens just as it was sent, only to be read', async t => {
 
   await caps.goto(new URL('/word2visual#paper=nonsense', site).href)
   await caps.getByText('Part of this link is missing').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('secret words open their canvas, and the cursor is a block', async t => {
+  const { page, errors } = await open(t, '/word2visual')
+  await page.locator('.bio-page').focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  for (const secret of ['puddle', 'tin foil', 'northern lights']) {
+    await page.keyboard.type(secret + ' ', { delay: 30 })
+    await settle(page)
+    assert.deepEqual(await page.locator('.bio-page [aria-pressed=true]').allTextContents(), [secret])
+  }
+  const caret = page.locator('.block-caret'), line = await page.locator('.bio-page p').boundingBox(), box = await caret.boundingBox()
+  assert.ok(box.width > 5 && box.y >= line.y - 2 && box.x > line.x + 200)
+  await page.keyboard.press('Home')
+  await page.waitForTimeout(100)
+  assert.equal(await caret.textContent(), 'p')
   assert.deepEqual(errors, [])
 })
 
@@ -414,7 +434,7 @@ test('the about text on the homepage can be rewritten, and undone', async t => {
   const high = await height()
   await page.mouse.click(box.x + 262, box.y + 10)
   await page.locator('.bio-page').waitFor()
-  await page.keyboard.press('End')
+  await page.evaluate(() => { const at = getSelection(); at.selectAllChildren(document.querySelector('.bio-page').lastElementChild); at.collapseToEnd() })
   // a rest after each word, which is when it lights up
   for (const w of ['Plants', 'music', 'bigger', 'faster', 'shine']) {
     await page.keyboard.type(' ' + w)
@@ -434,9 +454,42 @@ test('the about text on the homepage can be rewritten, and undone', async t => {
   await button('music').click()
   assert.equal(await button('Plants').getAttribute('aria-pressed'), 'true')
   assert.equal(await page.locator('.lab-input').first().inputValue(), '')
-  await page.getByRole('button', { name: 'undo' }).click()
+  await page.getByRole('button', { name: 'back', exact: true }).click()
   assert.equal((await last.innerText()).trim(), before)
   assert.equal(await height(), high)
   assert.equal(await canvas.getAttribute('data-pace'), '1')
+  assert.deepEqual(errors, [])
+})
+
+test('the city in the about text takes you to another one, and go dark turns into go light', async t => {
+  const { browser, page, errors } = await open(t, '/word2visual', { viewport: { width: 1300, height: 900 } })
+  await page.context().route('https://ipwho.is/**', route => route.fulfill({ json: { success: true, latitude: 40.7, longitude: -74, city: 'New York City', region: 'New York' } }))
+  await page.context().route('https://api.open-meteo.com/**', route => route.fulfill({ json: { current: { weather_code: 63, wind_speed_10m: 2, is_day: 1 } } }))
+  const cities = /^(Istanbul|Stanford|San Francisco|London) \(rainy (morning|afternoon|evening|night)\)$/
+  // the way back is the same page, not a window
+  await page.getByRole('link', { name: '← back' }).click()
+  const city = page.locator('.lab-story').getByRole('button', { name: /New York City|rainy/ })
+  await page.locator('.lab-story').getByRole('button', { name: 'New York City', exact: true }).click()
+  await page.waitForFunction(() => /\(rainy/.test(document.querySelector('.lab-story').textContent))
+  assert.match(await city.innerText(), cities)
+
+  // the tip about writing comes first, and clicking it starts
+  await page.getByRole('button', { name: /^Click into this text/ }).click()
+  const box = page.locator('.bio-page'), theme = () => page.locator('[data-theme]').first().getAttribute('data-theme')
+  await box.waitFor()
+  const first = await box.locator('[data-picture=place]').innerText(), was = await theme()
+  assert.match(first, cities)
+  await box.locator('[data-picture=place]').click()
+  await page.waitForFunction(old => document.querySelector('[data-picture=place]').textContent !== old, first)
+  const [now, next] = was === 'light' ? ['go dark', 'go light'] : ['go light', 'go dark']
+  await box.getByRole('button', { name: now }).click()
+  await box.getByRole('button', { name: next }).waitFor()
+  assert.notEqual(await theme(), was)
+  assert.equal(await box.getByRole('button', { name: 'pixels' }).count(), 0)
+
+  await page.getByRole('button', { name: 'back', exact: true }).click()
+  await page.getByRole('button', { name: /^View Word-to-Visual Canvas/ }).click()
+  await page.waitForURL('**/word2visual')
+  assert.equal(browser.contexts()[0].pages().length, 1)
   assert.deepEqual(errors, [])
 })

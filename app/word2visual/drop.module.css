@@ -8,6 +8,9 @@
 .nav { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; padding: 24px 5vw; font-size: 16px; line-height: 1.72 }
 .nav a { padding: 2px 8px; color: var(--ink); text-decoration: none; background: var(--bg) }
 .nav a:is(:hover, [aria-current]) { background: var(--ink); color: var(--bg) }
+/* the same words and place as in the terminal */
+.nav .back { position: absolute; left: 16px; color: var(--accent) }
+.nav .back:is(:hover, :focus-visible) { background: var(--accent); color: var(--bg); outline: 0 }
 
 .paper { font: 18px/1.72 var(--font-mono); background: var(--bg); color: var(--ink); overflow-wrap: anywhere; cursor: text; outline: 0; caret-color: var(--accent) }
 .paper p { display: flow-root; white-space: pre-wrap }
@@ -19,7 +22,10 @@
 .foot div { margin-left: auto; display: flex; align-items: center; gap: 6px }
 .foot :is(a, button) { padding: 6px 8px; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: none; cursor: pointer }
 .foot > a { margin-left: -8px; color: inherit }
+.foot :is(a, button) { white-space: nowrap }
 .foot .link { margin-left: 16px }
+/* no menu over it, so it sits in the middle */
+.page[data-shared] .sheetOfPaper { margin-block: 72px }
 .broken { max-width: 34em; margin: auto; padding: 24px; font-size: 18px }
 .broken a { color: var(--accent) }
 .foot :is(a, button):is(:hover, :focus-visible), .foot [aria-busy=true] { color: var(--bg); background: var(--accent); outline: 0 }
@@ -39,6 +45,9 @@
 
 @media (max-width: 700px) {
   .sheetOfPaper { padding: 32px 24px 72px }
+  .foot div { flex-wrap: wrap; justify-content: flex-end; gap: 0 4px }
+  .foot :is(a, button) { padding-inline: 5px }
+  .foot .link { margin-left: 4px }
   .paper { font-size: 16px }
   .sheet { padding-top: 28px }
   .nav { padding-block: 12px }

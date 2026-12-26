@@ -38,7 +38,7 @@ export const siteParas = (area: string) => [
 ]
 export const ME_PARAS = [
   ABOUT_PARAS[0],
-  "I grew up in Istanbul, Turkey. I think computers should be useful, beautiful, and playful, and I want to see us use computing more for play.",
+  "I grew up in Istanbul, Turkey. I think we should play more with our software.",
 ]
 
 // where each linked word goes

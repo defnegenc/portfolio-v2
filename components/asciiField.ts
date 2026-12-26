@@ -362,6 +362,15 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     listed = 0
   }
 
+  /* ░, ▒ and ▓ drawn as dots instead of type, so the cells meet and leave no
+     lines between them. Each fills some of every four dots. */
+  const SHADES: Record<string, number[]> = { '░': [0], '▒': [0, 3], '▓': [0, 1, 3] }
+  function shade(to: CanvasRenderingContext2D, char: string, left: number, top: number, w: number, h: number, pixel: number) {
+    const dot = Math.max(1, Math.round(w / pixel / 7)) * pixel
+    for (let y = 0; y * dot < h; y++) for (let x = 0; x * dot < w; x++) {
+      if (SHADES[char].includes(x % 2 + y % 2 * 2)) to.fillRect(left + x * dot, top + y * dot, Math.min(dot, w - x * dot), Math.min(dot, h - y * dot))
+    }
+  }
   function buildAtlas() {
     dropSheet()
     if (cellW > 40) return
@@ -395,6 +404,9 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
             } else {
               a.fillRect(x0 + (spriteW - w) / 2, y0 + (spriteH - h) / 2, w, h)
             }
+          } else if (inline && SHADES[chars[c]]) {
+            a.fillStyle = rgba(alpha)
+            shade(a, chars[c], x0, y0, spriteW, spriteH, 1)
           } else {
             a.fillStyle = rgba(alpha)
             a.fillText(chars[c], x0 + spriteW / 2, y0 + spriteH / 2)
@@ -413,6 +425,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       const [r, g, b] = tones[tone], frac = 0.45 + 0.55 * (charIdx / (TILE_VARIANTS - 1))
       ctx!.fillStyle = `rgba(${r}, ${g}, ${b}, ${(l + 1) / LEVELS})`
       if (tiles) ctx!.fillRect(px - (cellW - 2) * frac / 2, py - (cellH - 2) * frac / 2, (cellW - 2) * frac, (cellH - 2) * frac)
+      else if (inline && SHADES[chars[charIdx]]) shade(ctx!, chars[charIdx], px - cellW / 2, py - cellH / 2, cellW, cellH, 1 / dpr)
       else {
         ctx!.font = `400 ${cellH * 0.9}px "Fragment Mono", monospace`
         ctx!.textAlign = 'center'
@@ -464,9 +477,10 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     if (inline) {
       cellW = Math.round(targetCW * ratio) / ratio
       cellH = Math.round(baseCellH * ratio) / ratio
-      cols = Math.ceil(width / cellW)
+      cols = Math.max(1, Math.ceil((width - 3) / cellW))
     }
-    rows = Math.ceil(height / cellH)
+    // a last row that would show as a sliver is left out
+    rows = Math.max(1, Math.ceil((height - (inline ? 3 : 0)) / cellH))
     canvas.dataset.row = String(cellH)
     cursorScale = window.matchMedia('(max-width: 860px)').matches ? 0.55 : 1
     const rw = vis ? vis.w : width, rh = vis ? vis.h : height
@@ -506,7 +520,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     hotf  = new Float32Array(n)
     nodes = []; threads = []
     drops = []
-    popped = false
+    popped = false; heaps = []
     buildAtlas()
     if (letter && width && height) clearLetter()
     if (makeSim) startSim(ratio)
@@ -559,8 +573,9 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   // ── Confetti ─────────────────────────────────────────────────────────
   // pieces wait at the bottom corners, go up together, and then keep drifting down from the top
   let popped = false
+  let heaps: number[][] = []
   function stepConfetti(dt: number) {
-    const sec = dt / 60, fall = 3 + rows * 0.09, pull = rows * 1.1, enough = Math.min(1400, Math.ceil(cols * rows * 0.022))
+    const sec = dt / 60, fall = 3 + rows * 0.09, pull = rows * 1.1, small = Math.max(0, Math.min(1, (40 - rows) / 20)), enough = Math.min(1400, Math.ceil(cols * rows * (0.03 + 0.3 * small)))
     const piece = (x: number, y: number, vx: number, vy: number) => drops.push({ x, y, vx, vy, int: 0.95, hot: Math.floor(Math.random() * HUE_TONES), ph: Math.random() * Math.PI * 2, life: 0.7 + Math.random() * 0.6 })
     if (!popped) {
       popped = true
@@ -579,7 +594,13 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       d.vx *= Math.pow(0.985, dt)
       d.x += (d.vx + Math.sin(time * 5 + d.ph) * 3) * sec
       d.y += d.vy * sec
-      if (d.y >= rows) { drops.splice(i, 1); continue }
+      const col = Math.max(0, Math.min(cols - 1, Math.round(d.x))), heap = heaps[col] ??= []
+      if (d.y >= rows - (d.vy > 0 ? heap.length : 0)) {
+        // on a small canvas the pieces land in a heap, deeper in some places than others
+        if (small && heap.length < 2.2 * small + Math.sin(col * 0.9) + Math.sin(col * 2.3)) heap.push(1 + d.hot)
+        drops.splice(i, 1)
+        continue
+      }
       // a piece turns as it falls: flat it is two cells wide, on its side it is one
       const turn = Math.sin(time * 11 * d.life + d.ph), c = Math.round(d.x), r = Math.round(d.y)
       for (let k = 0; k < (turn > 0 && rows > 40 ? 2 : 1); k++) if (r >= 0 && c + k >= 0 && c + k < cols) {
@@ -587,6 +608,10 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         hotf[r * cols + c + k] = 1 + d.hot
       }
     }
+    heaps.forEach((heap, c) => heap.forEach((tone, n) => {
+      const i = (rows - 1 - n) * cols + c
+      field[i] = 1; hotf[i] = tone
+    }))
   }
 
   // ── Web ──────────────────────────────────────────────────────────────
@@ -797,30 +822,20 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     return spatial + shimmer
   }
 
-  /* The cells a letter covers, found by drawing it once. The page draws a cut
-     letter at 96% of the width, centered; the others are as large as fits. */
+  /* The page draws a cut letter at 96% of the width, centered; the others are
+     as large as fits. The field stops at a thin even edge around it. */
   const clearing = letter ? document.createElement('canvas') : null
-  // large cells are divided, so a letter is still one at 100 times the size
-  function grid() {
-    const parts = Math.max(1, Math.round(cellW / 9))
-    return { cols: cols * parts, rows: rows * parts, cellW: cellW / parts, cellH: cellH / parts }
-  }
   function clearLetter() {
-    const { cols, rows, cellW, cellH } = grid(), fine = 6, shape = document.createElement('canvas'), c = shape.getContext('2d', { willReadFrequently: true })!
-    shape.width = cols * fine; shape.height = rows * fine
-    c.scale(fine / cellW, fine / cellH)
+    const c = clearing!.getContext('2d')!
+    clearing!.width = canvas.width; clearing!.height = canvas.height
+    c.scale(canvas.width / width, canvas.height / height)
     c.font = letter!.font.replace('1em', width * 0.96 + 'px')
     c.textAlign = 'center'
-    const m = c.measureText(letter!.text)
-    c.fillText(letter!.text, width / 2, height / 2 + (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2)
-    const pixels = c.getImageData(0, 0, shape.width, shape.height).data
-    clearing!.width = cols; clearing!.height = rows
-    const mask = clearing!.getContext('2d')!
-    for (let r = 0; r < rows; r++) for (let col = 0; col < cols; col++) {
-      let ink = 0
-      for (let y = 0; y < fine; y++) for (let x = 0; x < fine; x++) ink += pixels[((r * fine + y) * shape.width + col * fine + x) * 4 + 3]
-      if (ink > 255 * fine * fine * 0.04) mask.fillRect(col, r, 1, 1)
-    }
+    c.lineJoin = 'round'
+    c.lineWidth = width * 0.015 * 2
+    const m = c.measureText(letter!.text), y = height / 2 + (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2
+    c.strokeText(letter!.text, width / 2, y)
+    c.fillText(letter!.text, width / 2, y)
   }
   const started = performance.now()
   // ── The secret words ─────────────────────────────────────────────────
@@ -978,12 +993,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     drawField(pace || 1)
     if (!clearing?.width) return
     ctx!.globalAlpha = 1
-    ctx!.imageSmoothingEnabled = false
     ctx!.globalCompositeOperation = 'destination-out'
-    ctx!.drawImage(clearing, 0, 0, cols * cellW, rows * cellH)
-    ctx!.globalAlpha = 1
-    ctx!.globalCompositeOperation = 'source-over'
-    ctx!.imageSmoothingEnabled = true
+    ctx!.drawImage(clearing, 0, 0, width, height)
     ctx!.globalCompositeOperation = 'source-over'
   }
 

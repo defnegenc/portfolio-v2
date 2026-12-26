@@ -20,7 +20,7 @@ for (const mode of ['cli', 'gui']) {
     await page.addInitScript(() => {
       Object.defineProperty(window, 'speechSynthesis', { value: { cancel() {}, speak() {} } })
       sessionStorage.setItem('lab-tip-gui-closed', 'seen')
-      sessionStorage.setItem('lab-tip-weather', 'seen')
+      sessionStorage.setItem('lab-tip-write', 'seen')
     })
     await page.goto(new URL('/' + mode, base).href)
     const desktop = mode === 'gui'
@@ -102,8 +102,8 @@ for (const mode of ['cli', 'gui']) {
     for (const [cmd, expected] of [
       ['ls projects | wc -l', /4/], ['ls -a', /\.secret/], ['ls -R', /description.txt/],
       ['tree -L 3', /drift-welcome.png/], ['cat about-me | grep Istanbul', /Istanbul/],
-      ['cat about-me', /I grew up in Istanbul, Turkey\.[\s\S]*more for play\.$/],
-      ['about-me', /Istanbul[\s\S]*more for play\.$/],
+      ['cat about-me', /I grew up in Istanbul, Turkey\.[\s\S]*play more with our software\.$/],
+      ['about-me', /Istanbul[\s\S]*play more with our software\.$/],
       ['cat about', /^As a chronic weather checker[\s\S]*two versions[\s\S]*not its final interface!\)[\s\S]*AI’s GUI\?$/], ['about', /two versions/], ['ls', /about\s+about-me/], ['git log', /messy word dumps/],
       ['git status', /working tree clean/], ['neofetch', /Stanford[\s\S]*4 projects, 3 tidbits/],
       ['weather rain night', /make it rain/], ['weather', /night/],
@@ -179,7 +179,7 @@ test('compact CLI keeps command history inside the project column', async t => {
   page.setDefaultTimeout(10000)
   await page.addInitScript(() => {
     sessionStorage.setItem('lab-tip-gui-closed', 'seen')
-    sessionStorage.setItem('lab-tip-weather', 'seen')
+    sessionStorage.setItem('lab-tip-write', 'seen')
   })
   await page.route('https://**', route => route.abort())
   await page.goto(new URL('/cli', base).href)

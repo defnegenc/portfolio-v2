@@ -487,7 +487,7 @@
   font: 15px/1.3 "Helvetica Neue", Helvetica, Arial, sans-serif;
   text-align: left;
 }
-.sky-tip button {
+.write-tip [aria-label] {
   display: grid;
   place-items: center;
   background: var(--bg);
@@ -497,8 +497,8 @@
   font: 18px/1 var(--font-mono);
   border: 1.5px solid currentColor;
 }
-.sky-tip button::before { content: ''; position: absolute; inset: -6px }
-.sky-tip button:hover { color: var(--bg); background: var(--ink) }
+.write-tip [aria-label]::before { content: ''; position: absolute; inset: -6px }
+.write-tip [aria-label]:hover { color: var(--bg); background: var(--ink) }
 .lab-field { container-type: size }
 .gui-peek {
   --enter-x: 0px;
@@ -572,28 +572,24 @@
 }
 .gui-tip a:hover { background: var(--ink); box-shadow: 2px 2px var(--award) }
 .gui-tip a:active { transform: translate(2px, 2px); box-shadow: none }
-.sky-tip {
-  width: min(275px, 100vw - 52px);
-  top: calc(100% + 10px);
-  right: 0;
-  padding: 12px 32px 12px 14px;
-  font-size: 14px;
-  line-height: 1.4;
-}
-.sky-tip::before {
+/* under the first line of the about text, pointing at it */
+.write-tip { left: 24px; bottom: calc(100% + 12px); width: min(290px, 100% - 24px) }
+.write-tip::before {
   content: '';
   position: absolute;
-  right: 13px;
-  top: -8px;
+  left: 20px;
+  bottom: -8px;
   background: var(--bg);
   width: 12px;
   height: 12px;
   transform: rotate(45deg);
-  border-left: 2px solid var(--ink);
-  border-top: 2px solid var(--ink);
+  border-right: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
 }
-.sky-tip button { position: absolute; right: 5px; top: 6px; border: none }
-.sky-tip > div { text-wrap: balance; margin-bottom: 6px; font-weight: 500 }
+.write-tip button { font: inherit; color: inherit; background: none; border: 0; text-align: left; cursor: pointer }
+.write-tip button:not([aria-label]) { padding: 12px 34px 12px 14px }
+.write-tip button:not([aria-label]):hover { text-decoration: underline }
+.write-tip [aria-label] { position: absolute; right: 5px; top: 6px; border: none; z-index: 1 }
 
 .lab-menu, .lab-menu-weather { display: none }
 .lab-links { display: contents }
@@ -630,7 +626,7 @@
   .lab-weather { position: absolute; top: 5px; right: 0; width: 0 }
   .lab-weather .wx { height: 100% }
   .lab-weather .wx-trig { display: none }
-  .lab-weather .wv-pop, .lab-weather .sky-tip { top: calc(100% + 32px) }
+  .lab-weather .wv-pop { top: calc(100% + 32px) }
 }
 .lab-picker { flex: none; align-items: center }
 .lab-picker button {
@@ -761,6 +757,12 @@
 /* the about text while it is being written */
 .bio-page { outline: 0; caret-color: var(--award); cursor: text }
 .bio-page p { white-space: pre-wrap }
+.lab-intro:has(> :is(.block-caret, .lab-tip)), .lab-about:has(> :is(.block-caret, .lab-tip)) { position: relative }
+.bio-page:has(+ .block-caret) { caret-color: transparent }
+.block-caret { position: absolute; left: 0; top: 0; min-width: 1ch; overflow: hidden; color: var(--bg); background: var(--ink); pointer-events: none; animation: blink 1.15s steps(1) infinite }
+.block-caret[hidden] { display: none }
+@keyframes blink { 0%, 100% { opacity: 1 } 50% { opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { .block-caret { animation: none } }
 .bio-page .word-action[aria-pressed=true] { color: var(--bg); background: var(--word-color) }
 /* words that adjust the canvas stay quieter than the ones that fill it */
 .bio-page .word-action[data-quiet] { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, var(--bg)); box-shadow: none }

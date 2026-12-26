@@ -1,5 +1,6 @@
 import { LOOKS } from '@/components/ambient'
 import type { FieldProps } from '@/components/asciiField'
+import { secretLook } from '@/components/secretWords'
 
 type Look = Omit<FieldProps, 'color'> & { color?: string | null }
 
@@ -9,6 +10,9 @@ const patterns: Record<string, Look> = {
   Tiles: LOOKS.dawn.clear,
   // the characters the homepage rains in
   Rain: { ...LOOKS.dusk.rain, chars: '▓▒░', rest: 0.18 },
+  Puddle: { ...secretLook('puddle'), color: '#6FD7E8' },
+  Foil: { ...secretLook('foil'), color: '#F2B26B' },
+  Aurora: { ...secretLook('aurora'), color: '#64c9c0' },
   Cipher: LOOKS.night.fog,
   // the alphabet, shuffling
   Letters: { ...LOOKS.late.fog, chars: 'abcdefghijklmnopqrstuvwxyz' },
@@ -25,6 +29,8 @@ const patterns: Record<string, Look> = {
   Night: LOOKS.night.clear,
   Cloud: { ...LOOKS.dawn.cloud, render: 'glyphs', chars: '·:°oO', color: '#e5a05a' },
 }
+/** On the page these keep the color the canvas already has. Their own is for a drop cap, which has none before. */
+export const borrows = new Set(['Puddle', 'Foil', 'Aurora'])
 export const fieldPatterns: Record<string, FieldProps> = Object.fromEntries(Object.entries(patterns).map(([name, look]) => [name, {
   rest: look.render === 'cipher' ? 0.34 : 0.48, rain: look.motion === 'trickle', breathe: look.motion === 'breathe',
   ...look, color: look.color ?? undefined, inline: true,

@@ -3,14 +3,15 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject, type ReactNode } from 'react'
 import type { FieldProps } from '@/components/asciiField'
 import { forDark, forLight } from '@/components/color'
-import { fieldPatterns } from '../word2visual/patterns'
+import BlockCaret from './BlockCaret'
+import { borrows, fieldPatterns } from '../word2visual/patterns'
 import { passing, shade } from '../word2visual/story'
-import { editable, lines, makeDoc, placeCaret } from '../word2visual/typing'
+import { editable, lines, makeDoc, placeCaret, splice } from '../word2visual/typing'
 import { layouts, outlines } from '../word2visual/associations'
 import { parseStory } from '../word2visual/words'
 
 /** One canvas a word has opened. */
-export type Opened = { key: string; word: string; look: FieldProps; row: number }
+export type Opened = { key: string; word: string; look: FieldProps; row: number; /** its own color, for when there was none before it */ own?: string }
 /** What the words that are switched on add up to. Nothing on means the canvas that was there before. */
 export type Picture = { key: string; row: number; state: CanvasState }
 export type CanvasState = { /** one for every paragraph, where each has its own */ each?: CanvasState[]; /** one for every word, where each word has its own */ pictures?: Picture[]; lit: string[];  opened: Opened[]; color?: string; pace: number; light?: boolean; size: number; times: number; flip?: boolean; /** the shape of the canvas */ cut?: string
@@ -22,6 +23,11 @@ export type CanvasWords = {
   shuffle: () => void
   /** changes when the canvas is changed some other way, which switches every word off */
   reset?: unknown
+  /** the city in the text, and a way to go to another one */
+  place?: string
+  travel?: () => void
+  /** turns the page's lights on or off for good, for a word that says what a click will do */
+  lights?: (on: boolean) => void
 }
 type Word = ReturnType<typeof parseStory>[number][number] & { end: number; key: string; row: number; cut?: string }
 const own: Record<string, Word['scene']> = { heart: 'Love', star: 'Night' }
@@ -30,10 +36,10 @@ const sizes: Record<string, number> = { big: 2, small: -2, bigger: 1, smaller: -
 const works = ({ scene, format }: Partial<Word>) => scene && scene !== 'site' && (scene !== 'format' || format === 'reset' || format! in tempo || format! in sizes || format! in layouts || format! in outlines)
 
 // every word with its place in the text
-function rowsOf(text: string, arranging = false, many = false, shaping = false): Word[][] {
+function rowsOf(text: string, arranging = false, many = false, shaping = false, place?: string): Word[][] {
   let at = 0
   const seen = new Map<string, number>()
-  return parseStory(lines(text), arranging, shaping).map((words, row) => {
+  return parseStory(lines(text), arranging, shaping, place).map((words, row) => {
     const placed = words.map(part => {
       // only several canvases can be flipped or put in rows
       const word = !many && ['flip', 'rows', 'columns'].includes(part.format!) ? { word: part.word, occurrence: 0, use: 0 } : part
@@ -45,7 +51,7 @@ function rowsOf(text: string, arranging = false, many = false, shaping = false):
     return placed
   })
 }
-const inkOf = (word: Word) => word.color ?? (word.scene! in fieldPatterns ? word.ink ?? shade(word.scene!, fieldPatterns[word.scene!].color!, word.use) : undefined)
+const inkOf = (word: Word) => word.color ?? (word.scene! in fieldPatterns && !borrows.has(word.scene!) ? word.ink ?? shade(word.scene!, fieldPatterns[word.scene!].color!, word.use) : undefined)
 
 /* Which words count, in order. Reset goes back to the ones the page opened with,
    and '-word' is one of those that has been clicked off since. */
@@ -87,7 +93,7 @@ function addUp(rows: Word[][], active: string[], many = false, start: Word[] = [
       else if (format in sizes) state.size += sizes[format]
     } else {
       const { inline, ...look } = fieldPatterns[scene!]
-      state.opened.push({ key, word: word.word, row: word.row, look: { ...look, color: inkOf(word), rest: 0.18, repeat: word.chars } })
+      state.opened.push({ key, word: word.word, row: word.row, own: fieldPatterns[scene!].color, look: { ...look, color: inkOf(word) ?? state.opened.at(-1)?.look.color, rest: 0.18, repeat: word.chars } })
     }
   }
   state.lit = [...showing.values()]
@@ -159,7 +165,8 @@ export default function EditableBio({ start, caret, controls, begin = [], many, 
   latest.current = { doc, controls, onWrite }
   const finished = useRef('')
   const pause = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const rows = rowsOf(doc.text, arranging, many || !!each, shaping), [opening] = useState(() => rowsOf(example, arranging, many || !!each, shaping).flat())
+  const read = () => rowsOf(latest.current.doc.text, arranging, many || !!each, shaping, latest.current.controls.place)
+  const rows = read(), [opening] = useState(() => rowsOf(example, arranging, many || !!each, shaping).flat())
   const on = standing(rows, active, begin), state = each === 'word' ? byWord(rows, on) : each ? byParagraph(rows, on) : addUp(rows, on, many, opening), summary = JSON.stringify(state)
 
   const applied = useRef(JSON.stringify(addUp(rows, [])))
@@ -175,19 +182,40 @@ export default function EditableBio({ start, caret, controls, begin = [], many, 
     reset.current = controls.reset
   }, [controls.reset])
 
+  const swap = (at: number, from: string, to: string) => setDoc(doc => splice(doc, at, at + from.length, to))
+  // another city, in the same spot
+  const place = useRef(controls.place)
+  useLayoutEffect(() => {
+    const from = place.current, to = controls.place
+    place.current = to
+    if (!from || !to || from === to) return
+    const at = latest.current.doc.text.indexOf(from)
+    if (at >= 0) swap(at, from, to)
+  }, [controls.place])
+
   function play(word: Word, typed = false) {
-    if (word.scene === 'pixels') { if (each === 'word') return; setActive([]); latest.current.controls.shuffle(); return }
+    if (word.scene === 'place') { if (!typed) latest.current.controls.travel?.(); return }
+    const lamps = (on: string[]) => on.filter(key => read().flat().some(word => word.key === key && word.scene === 'lights'))
+    if (word.scene === 'pixels') { if (each === 'word') return; setActive(lamps); latest.current.controls.shuffle(); return }
     if (typed && passing(word.word) && state.opened.length) return
     const lit = state.lit.includes(word.key)
+    // go dark says what a click does, so after one it says go light
+    if (!typed && !lit && latest.current.controls.lights && /^go (dark|light)$/i.test(word.word)) {
+      latest.current.controls.lights(!!word.light)
+      const off = lamps(active)
+      setActive(on => on.filter(key => !off.includes(key)))
+      swap(word.end - word.word.length, word.word, word.word.slice(0, 3) + (word.light ? 'dark' : 'light'))
+      return
+    }
     setActive(on => {
       const rest = on.filter(key => key !== word.key && key !== '-' + word.key)
       if (!lit || typed) return [...rest, word.key]
       // still on without being asked for, so it came with a reset
-      return standing(rowsOf(latest.current.doc.text, arranging, many || !!each, shaping), rest, begin).includes(word.key) ? [...rest, '-' + word.key] : rest
+      return standing(read(), rest, begin).includes(word.key) ? [...rest, '-' + word.key] : rest
     })
   }
   function playAt(end: number) {
-    const word = rowsOf(latest.current.doc.text, arranging, many || !!each, shaping).flat().find(word => word.end === end && works(word))
+    const word = read().flat().find(word => word.end === end && works(word))
     // once is enough: the space after a word that was switched off leaves it off
     if (word && finished.current !== word.key + word.end) play(word, true)
     finished.current = word ? word.key + word.end : ''
@@ -214,7 +242,7 @@ export default function EditableBio({ start, caret, controls, begin = [], many, 
   // not part of the text, so it can't be typed into or counted
   const draw = (each: Picture, n: number) => <span key={'picture ' + each.key} contentEditable={false} aria-hidden style={{ userSelect: 'none' }}>{picture!.draw(each, n)}</span>
 
-  return <div key={drawn} ref={root} className="lab-story bio-page" data-story contentEditable={!reading} suppressContentEditableWarning
+  return <><div key={drawn} ref={root} className="lab-story bio-page" data-story contentEditable={!reading} suppressContentEditableWarning
     role={reading ? undefined : 'textbox'} aria-multiline={reading ? undefined : true} aria-label={reading ? undefined : 'Editable text'} spellCheck={false}>
     {rows.map((row, i) => <p key={doc.ids[i]}>
       {picture?.place === 'paragraph' && state.pictures?.map((each, n) => each.row === i && draw(each, n))}
@@ -224,10 +252,12 @@ export default function EditableBio({ start, caret, controls, begin = [], many, 
         if (word.end === growing) return [<span key={k}>{word.word}</span>]
         const opened = state.pictures?.find(each => each.key === word.key)?.state.opened[0].look.color
         const ink = inkOf(word) ?? opened, n = picture?.place === 'word' ? state.pictures!.findIndex(each => each.key === word.key) : -1
-        return [<span key={k} role="button" className="word-action" data-picture={word.scene} data-quiet={word.scene === 'format' && !opened || word.scene === 'lights' || undefined} data-key={word.key} aria-pressed={state.lit.includes(word.key)}
-          style={{ '--word-color': ink ? controls.light ? forLight(ink) : forDark(ink) : 'var(--ink)' } as CSSProperties}
+        return [<span key={k} role="button" className="word-action" data-picture={word.scene} data-quiet={word.scene === 'format' && !opened || word.scene === 'lights' || word.scene === 'place' || undefined} data-key={word.key} aria-pressed={state.lit.includes(word.key)}
+          style={{ '--word-color': ink ? controls.light ? forLight(ink) : forDark(ink) : borrows.has(word.scene!) ? 'var(--award)' : 'var(--ink)' } as CSSProperties}
           onClick={() => play(word)}>{word.word}</span>, n >= 0 && draw(state.pictures![n], n)]
       }) : <br />}
     </p>)}
   </div>
+    {!outer && !reading && <BlockCaret key={'caret ' + drawn} root={root} />}
+  </>
 }

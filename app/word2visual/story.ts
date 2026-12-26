@@ -4,6 +4,7 @@ import type { FieldProps, startField } from '@/components/asciiField'
 const shades: Record<string, string[]> = {
   Snow: ['#A8D8F0', '#7FA8F5', '#6FD7E8', '#C9D6E8'],
   Rain: ['#7FA8F5', '#6FD7E8', '#5f8fd0', '#58c4b4'],
+  Puddle: ['#6FD7E8', '#7FA8F5', '#A8D8F0', '#2fa3c7'],
   Sunset: ['#F26A4B', '#F2B26B', '#F08AA8', '#F5C04B'],
   Love: [],
   Confetti: [],
