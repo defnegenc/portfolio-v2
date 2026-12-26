@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 import { startField, type FieldProps } from './asciiField'
 export type { CanvasApi, Render, Motion, Hover } from './asciiField'
 
-export default function AsciiCanvas(props: FieldProps) {
-  const { inline, rain, chars, trailMode, breathe, lightMode, color, render, motion, hover, message, rest, apiRef, region } = props
+export default function AsciiCanvas({ pace, inText, ...props }: FieldProps & { pace?: number; /** inside a paragraph, where only a span may go */ inText?: boolean }) {
+  const { inline, rain, chars, trailMode, breathe, lightMode, color, render, motion, hover, accent, hues, message, repeat, letter, cut, rest, zoom, apiRef, region } = props
   const canvasRef = useRef<HTMLCanvasElement>(null)
   /* A browser can drop a canvas's drawing context (memory pressure, a tab
      left in the background, a phone locking), which leaves the field blank
@@ -17,14 +17,14 @@ export default function AsciiCanvas(props: FieldProps) {
     const canvas = canvasRef.current
     if (!canvas) return
     return startField(canvas, () => setGen(g => g + 1), {
-      inline, rain, chars, trailMode, breathe, lightMode, color, render, motion, hover, message, rest, apiRef, region,
+      inline, rain, chars, trailMode, breathe, lightMode, color, render, motion, hover, accent, hues, message, repeat, letter, cut, rest, zoom, apiRef, region,
     })
-  }, [inline, rain, chars, trailMode, breathe, lightMode, color, render, motion, hover, message, rest, apiRef, region, gen])
+  }, [inline, rain, chars, trailMode, breathe, lightMode, color, render, motion, hover, accent, hues, message, repeat, letter, cut, rest, zoom, apiRef, region, gen])
 
-  const Container = inline ? 'span' : 'div'
+  const Container = inline || inText ? 'span' : 'div'
   return (
     <Container style={{ display: 'block', width: '100%', height: '100%' }}>
-      <canvas key={gen} ref={canvasRef} style={{ display: 'block', width: '100%', height: '100%' }} />
+      <canvas key={gen} ref={canvasRef} data-pace={pace} style={{ display: 'block', width: '100%', height: '100%' }} />
     </Container>
   )
 }

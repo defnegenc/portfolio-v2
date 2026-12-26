@@ -1,3 +1,4 @@
+
 export type Render = 'glyphs' | 'tiles' | 'cipher' | 'letters'
 export type Motion = 'breathe' | 'trickle' | 'geometric' | 'lightning' | 'brush'
 export type Hover  = 'mono' | 'rainbow'
@@ -23,16 +24,29 @@ export interface FieldProps {
   render?: Render
   /** breathe: slow noise field. trickle: rain running down from the cursor.
    *  geometric: threads tied between the points the cursor passes. lightning: bolts strike out from the cursor.
-   *  brush: an inked bristle stroke that follows the cursor. */
-  motion?: Motion
+   *  brush: an inked bristle stroke that follows the cursor. confetti: a burst of `hues`, and then it drifts down. */
+  motion?: Motion | 'confetti'
   /** Cursor glow: same colour family, or hue-cycling. Glyphs are always mono. */
   hover?: Hover
+  /** The highlight color, when it should not be a brighter version of `color`. */
+  accent?: string
+  /** The colors a rainbow hover goes through, as '#hex,#hex', instead of the ones next to `color`. */
+  hues?: string
   /** Text laid across the grid for the letters render (wrapped at word boundaries, repeated to fill). */
   message?: string
+  /** A number or a mark written over and over across the cipher render, instead of scrambling. */
+  repeat?: string
   /** How bright the field sits when the cursor has never touched it, 0..1. The
    *  cursor motions only light what you draw on, so a small band needs a higher
    *  floor than a full-screen one or it reads as empty. */
   rest?: number
+  /** How large each cell is, 1 being the usual size. */
+  zoom?: number
+  /** A letter standing on the field. Cells it touches are left out, so it sits in
+   *  the grid instead of on top of it. */
+  /** Keep to a shape in the middle, in whole cells: its corners, in a square from 0 to 1. */
+  cut?: readonly (readonly [number, number])[]
+  letter?: { text: string; font: string }
   apiRef?: { current: CanvasApi | null }
   /** The part of the canvas that's actually on screen, in CSS px. Cells
    *  outside it aren't drawn, and the cursor's reach is sized to it. */
@@ -63,10 +77,89 @@ function hexToRgb(hex: string): [number, number, number] {
 
 type Drop = { x: number; y: number; vx: number; vy: number; int: number; hot: number; ph: number; life: number }
 
+/* Drawing tens of thousands of characters one by one is what makes a big field
+   slow. The graphics card draws them all in one go: a list of where each one
+   goes and which sprite it is, painted on one hidden canvas that every field
+   on the page shares, and copied from there. Null where a browser can't. */
+type Painter = { lost: boolean; upload: (atlas: HTMLCanvasElement) => WebGLTexture; forget: (texture: WebGLTexture) => void; paint: (sheet: WebGLTexture, list: Float32Array, count: number, size: { w: number; h: number; cellW: number; cellH: number; spriteW: number; spriteH: number; atlasW: number; atlasH: number }) => HTMLCanvasElement }
+let sharedPainter: Painter | null | undefined
+function painterFor(): Painter | null {
+  if (sharedPainter === undefined || sharedPainter?.lost) sharedPainter = makePainter()
+  return sharedPainter
+}
+function makePainter(): Painter | null {
+  const page = document.createElement('canvas')
+  const gl = page.getContext('webgl2', { alpha: true, antialias: false, depth: false, premultipliedAlpha: true, failIfMajorPerformanceCaveat: true })
+  if (!gl) return null
+  const program = gl.createProgram()!
+  for (const [type, source] of [[gl.VERTEX_SHADER, `#version 300 es
+    in vec4 item; uniform vec2 page, cell; out vec2 at; flat out vec2 sprite;
+    void main() {
+      // half a pixel more on every side, for the soft edge
+      vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+      at = corner * (cell + 1.0) - 0.5;
+      sprite = item.zw;
+      vec2 spot = (item.xy + at) / page * 2.0 - 1.0;
+      gl_Position = vec4(spot.x, -spot.y, 0.0, 1.0);
+    }`], [gl.FRAGMENT_SHADER, `#version 300 es
+    precision highp float;
+    in vec2 at; flat in vec2 sprite; uniform vec2 cell, size, sheetSize; uniform sampler2D sheet; out vec4 color;
+    void main() {
+      // how much of this pixel the cell covers, so cells between pixels meet without a seam
+      vec2 cover = clamp(min(at + 0.5, cell) - max(at - 0.5, 0.0), 0.0, 1.0);
+      vec2 inside = clamp(at / cell * size, vec2(0.5), size - 0.5);
+      color = texture(sheet, (sprite + inside) / sheetSize) * cover.x * cover.y;
+    }`]] as const) {
+    const shader = gl.createShader(type)!
+    gl.shaderSource(shader, source)
+    gl.compileShader(shader)
+    gl.attachShader(program, shader)
+  }
+  gl.linkProgram(program)
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null
+  gl.useProgram(program)
+  const uniform = (name: string) => gl.getUniformLocation(program, name)
+  const [pageAt, cellAt, sizeAt, sheetAt] = ['page', 'cell', 'size', 'sheetSize'].map(uniform)
+  const item = gl.getAttribLocation(program, 'item')
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
+  gl.enableVertexAttribArray(item)
+  gl.vertexAttribPointer(item, 4, gl.FLOAT, false, 0, 0)
+  gl.vertexAttribDivisor(item, 1)
+  gl.enable(gl.BLEND)
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
+  const painter: Painter = {
+    lost: false,
+    upload(atlas) {
+      const sheet = gl.createTexture()!
+      gl.bindTexture(gl.TEXTURE_2D, sheet)
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlas)
+      for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, name, value)
+      return sheet
+    },
+    forget: sheet => gl.deleteTexture(sheet),
+    paint(sheet, list, count, { w, h, cellW, cellH, spriteW, spriteH, atlasW, atlasH }) {
+      if (page.width !== w || page.height !== h) { page.width = w; page.height = h }
+      gl.viewport(0, 0, w, h)
+      gl.clear(gl.COLOR_BUFFER_BIT)
+      gl.bindTexture(gl.TEXTURE_2D, sheet)
+      gl.uniform2f(pageAt, w, h)
+      gl.uniform2f(cellAt, cellW, cellH)
+      gl.uniform2f(sizeAt, spriteW, spriteH)
+      gl.uniform2f(sheetAt, atlasW, atlasH)
+      gl.bufferData(gl.ARRAY_BUFFER, list.subarray(0, count * 4), gl.STREAM_DRAW)
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count)
+      return page
+    },
+  }
+  page.addEventListener('webglcontextlost', () => { painter.lost = true })
+  return painter
+}
+
 export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   inline, rain, chars: charsStr, trailMode = false, breathe: breatheProp = false,
   lightMode = false, color, render = 'glyphs', motion = 'breathe', hover = 'mono',
-  message, rest: restLevel = 0.05, apiRef, region,
+  accent, hues, message, repeat, rest: restLevel = 0.05, zoom = 1, letter, cut, apiRef, region,
 }: FieldProps) {
   const container = canvas.parentElement
   if (!container) return
@@ -94,6 +187,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   const web = motion === 'geometric'
   const brush = motion === 'brush'
   const lightning = motion === 'lightning'
+  const confetti = motion === 'confetti'
   let strikeAcc = 0
   let flash = 0
   // Rainbow everywhere except the original glyph breathe, which stays as it was
@@ -101,8 +195,9 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   // "soft" = the breathe/water family (vs. the legacy trail/default looks)
   const soft = breathe || water
 
-  const chars = cipher
-    ? (inline && charsStr || '0123456789/&*.#$%+=<>').split('')
+  const written = cipher && repeat ? repeat + (repeat.length > 1 ? ' ' : '') : ''
+  const chars = written ? written.split('') : cipher
+    ? (charsStr && (inline || !/[▓▒░]/.test(charsStr)) ? charsStr : '0123456789/&*.#$%+=<>').split('')
     : letters
     ? Array.from(new Set(MESSAGE.split('')))
     : charsStr
@@ -113,7 +208,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
   // Color scheme based on mode
   // A charcoal tile keeps the edges of an initial visible on black paper.
-  const dark = inline ? 40 : 10
+  const dark = 10
   const bgR = lightMode ? 244 : dark
   const bgG = lightMode ? 242 : dark
   const bgB = lightMode ? 236 : dark
@@ -127,7 +222,9 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     ? (() => {
         const [h, sa, l] = rgbToHsl(...rawTint)
         if (!lightMode) return hslToRgb(h, sa, Math.max(0.56, l))
-        return hslToRgb(h, Math.min(1, sa * 1.5), Math.max(0.42, Math.min(l, 0.56)))
+        // green turns neon long before any other color does
+        const green = h > 0.2 && h < 0.48
+        return hslToRgb(h, Math.min(1, sa * (green ? 1 : 1.5)), Math.max(0.42, Math.min(l, 0.56)))
       })()
     : rawTint
   const chR = tint ? tint[0] : lightMode ? 26  : 232
@@ -139,21 +236,32 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   // touch more saturated), 2.. = HUE_TONES hue-rotated tones for rainbow hover.
   // fine steps, so neighbouring cells differ by a shade instead of a band
   const HUE_TONES = inline ? 12 : 56
-  const mono: [number, number, number] = tint
+  const mono: [number, number, number] = accent
+    ? hexToRgb(accent)
+    : tint
     ? hslToRgb(hue, Math.min(1, satBase * 1.15), lightMode ? litBase * 0.5 : litBase + (1 - litBase) * 0.55)
     : lightMode ? [0, 0, 0] : [255, 255, 255]
   const tones: [number, number, number][] = [[chR, chG, chB], mono]
   if (rainbow) {
     // Keep muted dark palettes soft even at the brightest part of a stroke.
-    const muted = !lightMode && !inline && satBase < 0.5
+    const muted = satBase < 0.5 && (!lightMode && !inline || satBase > 0.2)
     const sat = muted ? satBase : Math.max(0.65, satBase)
-    const lit = muted ? litBase : lightMode ? Math.min(litBase, 0.45) : Math.max(litBase, 0.7)
+    const lit = lightMode ? Math.min(litBase, 0.45) : muted ? litBase : Math.max(litBase, 0.7)
     /* A closed loop, so the last tone meets the first and the cycle never
        jumps. Narrower arc than before: the hue drifts around the swatch
        rather than touring the whole wheel. */
+    const stops = hues?.split(',').map(hexToRgb)
     for (let i = 0; i < HUE_TONES; i++) {
+      if (stops && confetti) { tones.push(stops[i % stops.length]); continue }
+      if (stops) {
+        const at = i / HUE_TONES * stops.length, from = stops[Math.floor(at)], to = stops[(Math.floor(at) + 1) % stops.length]
+        tones.push(from.map((v, k) => Math.round(v + (to[k] - v) * (at % 1))) as [number, number, number])
+        continue
+      }
       const t = (i / HUE_TONES) * Math.PI * 2
-      tones.push(hslToRgb(hue + Math.sin(t) * 0.17, sat, lit + Math.cos(t) * 0.05))
+      // a stroke that passes through green goes soft there, where it would be neon
+      const at = hue + Math.sin(t) * 0.17, green = Math.max(0, Math.min(1, (0.17 - Math.abs(at - 0.35)) / 0.06))
+      tones.push(hslToRgb(at, sat + (Math.min(sat, 0.38) - sat) * green, lit + Math.cos(t) * 0.05))
     }
   }
 
@@ -178,6 +286,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let threads: Thread[] = []
   const lastNode = { x: -1e9, y: -1e9 }
   const mouseCell = { c: -1, r: -1 }
+
 
   // Brush: previous cursor position in cell space
   let pen: { x: number; y: number; time: number } | null = null
@@ -232,7 +341,28 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     }
   }
 
+  // the sprites of one frame: where each goes, and which it is
+  let list = new Float32Array(0), listed = 0
+  let sheet: { owner: Painter; texture: WebGLTexture } | null = null
+  function dropSheet() {
+    if (sheet && !sheet.owner.lost) sheet.owner.forget(sheet.texture)
+    sheet = null
+  }
+  function flush() {
+    // small fields are quick enough as they are
+    const painter = listed > 10_000 ? painterFor() : null, ratio = canvas.width / width
+    if (painter && !painter.lost) {
+      if (sheet?.owner !== painter) sheet = { owner: painter, texture: painter.upload(atlas) }
+      for (let i = 0; i < listed * 4; i += 4) { list[i] *= ratio; list[i + 1] *= ratio }
+      const page = painter.paint(sheet.texture, list, listed, { w: canvas.width, h: canvas.height, cellW: cellW * ratio, cellH: cellH * ratio, spriteW, spriteH, atlasW: atlas.width, atlasH: atlas.height })
+      ctx!.drawImage(page, 0, 0, width, height)
+    } else for (let i = 0; i < listed * 4; i += 4) ctx!.drawImage(atlas, list[i + 2], list[i + 3], spriteW, spriteH, list[i], list[i + 1], cellW, cellH)
+    listed = 0
+  }
+
   function buildAtlas() {
+    dropSheet()
+    if (cellW > 40) return
     fitAtlas()
     spriteW = Math.ceil(cellW * dpr)
     spriteH = Math.ceil(cellH * dpr)
@@ -242,7 +372,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     atlas.height = Math.min(MAX_SIDE, spriteH * LEVELS * bands)
     const a = atlas.getContext('2d')!
     const fontSize = Math.max(8, cellH * ((trailMode || soft) ? 0.9 : 0.8)) * dpr
-    a.font = `${fontSize}px "Fragment Mono", monospace`
+    a.font = `400 ${fontSize}px "Fragment Mono", monospace`
     a.textAlign = 'center'
     a.textBaseline = 'middle'
     for (let tone = 0; tone < tones.length; tone++) {
@@ -276,10 +406,40 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     const l = Math.min(LEVELS - 1, Math.max(0, Math.round(opacity * LEVELS) - 1))
     const sx = ((tone % perRow) * nVariants + charIdx) * spriteW
     const sy = (Math.floor(tone / perRow) * LEVELS + l) * spriteH
-    ctx!.drawImage(atlas, sx, sy, spriteW, spriteH, px - cellW / 2, py - cellH / 2, cellW, cellH)
+    // a cell the size of a stamp or a screen is drawn directly, there are only a few
+    if (cellW > 40) {
+      const [r, g, b] = tones[tone], frac = 0.45 + 0.55 * (charIdx / (TILE_VARIANTS - 1))
+      ctx!.fillStyle = `rgba(${r}, ${g}, ${b}, ${(l + 1) / LEVELS})`
+      if (tiles) ctx!.fillRect(px - (cellW - 2) * frac / 2, py - (cellH - 2) * frac / 2, (cellW - 2) * frac, (cellH - 2) * frac)
+      else {
+        ctx!.font = `400 ${cellH * 0.9}px "Fragment Mono", monospace`
+        ctx!.textAlign = 'center'
+        ctx!.textBaseline = 'middle'
+        ctx!.fillText(chars[charIdx], px, py)
+      }
+      return
+    }
+    const at = listed++ * 4
+    list[at] = px - cellW / 2; list[at + 1] = py - cellH / 2; list[at + 2] = sx; list[at + 3] = sy
   }
 
+  // which cells are in the shape, worked out once for every size: 1 in, 2 out
+  let keep = new Uint8Array(0)
+  function kept(i: number, px: number, py: number) {
+    if (keep.length !== cols * rows) keep = new Uint8Array(cols * rows)
+    if (!keep[i]) {
+      const side = Math.min(width, height), x = (px - (width - side) / 2) / side, y = (py - (height - side) / 2) / side
+      let is = false
+      cut!.forEach(([ax, ay], n) => {
+        const [bx, by] = cut![(n || cut!.length) - 1]
+        if (ay > y !== by > y && x < (bx - ax) * (y - ay) / (by - ay) + ax) is = !is
+      })
+      keep[i] = is ? 1 : 2
+    }
+    return keep[i] === 1
+  }
   function resize() {
+    keep = new Uint8Array(0)
     width = container!.offsetWidth
     height = container!.offsetHeight
     const ratio = pixelRatio()
@@ -287,7 +447,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     canvas.height = Math.round(height * ratio)
     ctx!.scale(ratio, ratio)
     // small cells, so the field reads as texture on a big monitor too
-    const targetCW = (cipher || letters) ? 7 : tiles ? 7 : trailMode ? 8 : 6
+    // at its largest one cell is the whole canvas
+    const targetCW = Math.min(width || Infinity, zoom * ((cipher || letters) ? 7 : tiles ? 7 : trailMode ? 8 : 6))
     // Keep large monitors from multiplying per-frame sprite work without limit.
     const baseCellH = tiles ? targetCW : targetCW * ((trailMode || soft) ? 1.5 : 1.4)
     // only the visible part costs anything, so size the budget to it
@@ -309,13 +470,16 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     reach = Math.max(0.35, Math.min(0.6, Math.min(rw, rh * 1.6) / 900)) * cursorScale
     const n = cols * rows
     grain = new Float32Array(n)
+    // a cell under the cursor can be drawn twice
+    list = new Float32Array(cellW > 40 ? 0 : n * 8)
+    listed = 0
     cidx  = new Uint8Array(n)
     for (let i = 0; i < n; i++) {
       const c = i % cols, r = (i / cols) | 0
       const h = Math.sin(c * 12.9898 + r * 78.233) * 43758.5453
       const f = h - Math.floor(h)
       grain[i] = f - 0.5
-      cidx[i]  = Math.floor(Math.random() * chars.length)
+      cidx[i]  = written ? (c + r * 3) % chars.length : Math.floor(Math.random() * chars.length)
     }
     if (letters) {
       // Lay the message out like text: wrap at word boundaries, a 2-cell margin, a blank row
@@ -339,7 +503,9 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     hotf  = new Float32Array(n)
     nodes = []; threads = []
     drops = []
+    popped = false
     buildAtlas()
+    if (letter && width && height) clearLetter()
   }
 
   // ── Trickle ──────────────────────────────────────────────────────────
@@ -359,7 +525,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     if (rain) {
       const view = region?.current
       const span = (view?.w ?? width) / cellW
-      const count = Math.floor(span * sec * 0.55 + Math.random())
+      const count = Math.floor(span * sec * (inline ? 1.1 : 0.55) + Math.random())
       for (let n = 0; n < count; n++) {
         spawnTrickle((view?.x ?? 0) / cellW + Math.random() * span, (view?.y ?? 0) / cellH, 0.92, 0.8)
       }
@@ -383,6 +549,39 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         if (rh >= 0 && rh < rows) deposit(rh * cols + c, Math.min(1, d.int + 0.15), d.hot)
       }
       if (d.y >= rows || c < 0 || c >= cols) drops.splice(i, 1)
+    }
+  }
+
+  // ── Confetti ─────────────────────────────────────────────────────────
+  // pieces wait at the bottom corners, go up together, and then keep drifting down from the top
+  let popped = false
+  function stepConfetti(dt: number) {
+    const sec = dt / 60, fall = 3 + rows * 0.09, pull = rows * 1.1, enough = Math.min(1400, Math.ceil(cols * rows * 0.022))
+    const piece = (x: number, y: number, vx: number, vy: number) => drops.push({ x, y, vx, vy, int: 0.95, hot: Math.floor(Math.random() * HUE_TONES), ph: Math.random() * Math.PI * 2, life: 0.7 + Math.random() * 0.6 })
+    if (!popped) {
+      popped = true
+      for (let n = 0; n < enough; n++) {
+        const left = n % 2 === 0
+        piece(left ? 0 : cols - 1, rows - 1, (left ? 1 : -1) * cols * Math.random() ** 0.7 * 0.62, -Math.sqrt(2 * pull * rows) * (0.45 + Math.random() * 0.55))
+      }
+    }
+    // as many come in at the top as leave at the bottom
+    if (drops.length < enough) for (let n = Math.floor(enough * fall / rows * sec + Math.random()); n > 0; n--) piece(Math.random() * cols, -1, 0, fall)
+    if (mouseCell.c >= 0 && drops.length < enough * 2 && Math.random() < 0.5 * dt) piece(mouseCell.c, mouseCell.r, (Math.random() - 0.5) * 30, -Math.random() * 26)
+    field.fill(0); hotf.fill(0)
+    for (let i = drops.length - 1; i >= 0; i--) {
+      const d = drops[i]
+      d.vy = Math.min(fall * d.life, d.vy + pull * sec)
+      d.vx *= Math.pow(0.985, dt)
+      d.x += (d.vx + Math.sin(time * 5 + d.ph) * 3) * sec
+      d.y += d.vy * sec
+      if (d.y >= rows) { drops.splice(i, 1); continue }
+      // a piece turns as it falls: flat it is two cells wide, on its side it is one
+      const turn = Math.sin(time * 11 * d.life + d.ph), c = Math.round(d.x), r = Math.round(d.y)
+      for (let k = 0; k < (turn > 0 && rows > 40 ? 2 : 1); k++) if (r >= 0 && c + k >= 0 && c + k < cols) {
+        field[r * cols + c + k] = 0.62 + 0.38 * Math.abs(turn)
+        hotf[r * cols + c + k] = 1 + d.hot
+      }
     }
   }
 
@@ -540,6 +739,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
      angles and speeds folded together, so the colour pools and swirls
      instead of sweeping across in straight bands, and drifts slowly. */
   function swirl(nx: number, ny: number) {
+    // chosen colors sit closer together, so one stroke goes through all of them
+    if (hues) return 0.5 * Math.sin(nx * 4.2 + time * 0.12 + ny) + 0.25 * Math.sin(ny * 3 - nx * 2 - time * 0.09) + time * 0.02
     // broad, slow waves: wide pools of colour that drift, no visible bands
     return 0.22 * Math.sin(nx * 1.1 + time * 0.12)
       + 0.18 * Math.sin(ny * 0.9 - time * 0.09 + nx * 0.5)
@@ -565,7 +766,53 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     return spatial + shimmer
   }
 
+  /* The cells a letter covers, found by drawing it once. The page draws a cut
+     letter at 96% of the width, centered; the others are as large as fits. */
+  const clearing = letter ? document.createElement('canvas') : null
+  // large cells are divided, so a letter is still one at 100 times the size
+  function grid() {
+    const parts = Math.max(1, Math.round(cellW / 9))
+    return { cols: cols * parts, rows: rows * parts, cellW: cellW / parts, cellH: cellH / parts }
+  }
+  function clearLetter() {
+    const { cols, rows, cellW, cellH } = grid(), fine = 6, shape = document.createElement('canvas'), c = shape.getContext('2d', { willReadFrequently: true })!
+    shape.width = cols * fine; shape.height = rows * fine
+    c.scale(fine / cellW, fine / cellH)
+    c.font = letter!.font.replace('1em', width * 0.96 + 'px')
+    c.textAlign = 'center'
+    const m = c.measureText(letter!.text)
+    c.fillText(letter!.text, width / 2, height / 2 + (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2)
+    const pixels = c.getImageData(0, 0, shape.width, shape.height).data
+    clearing!.width = cols; clearing!.height = rows
+    const mask = clearing!.getContext('2d')!
+    for (let r = 0; r < rows; r++) for (let col = 0; col < cols; col++) {
+      let ink = 0
+      for (let y = 0; y < fine; y++) for (let x = 0; x < fine; x++) ink += pixels[((r * fine + y) * shape.width + col * fine + x) * 4 + 3]
+      if (ink > 255 * fine * fine * 0.04) mask.fillRect(col, r, 1, 1)
+    }
+  }
+  const started = performance.now()
   function draw() {
+    // the page can hold a field still, or change its pace, without starting it over
+    const pace = Number(canvas.dataset.pace ?? 1), now = performance.now()
+    if (!pace && now - started > 1500) {
+      last = now
+      animId = requestAnimationFrame(draw)
+      return
+    }
+    drawField(pace || 1)
+    if (!clearing?.width) return
+    ctx!.globalAlpha = 1
+    ctx!.imageSmoothingEnabled = false
+    ctx!.globalCompositeOperation = 'destination-out'
+    ctx!.drawImage(clearing, 0, 0, cols * cellW, rows * cellH)
+    ctx!.globalAlpha = 1
+    ctx!.globalCompositeOperation = 'source-over'
+    ctx!.imageSmoothingEnabled = true
+    ctx!.globalCompositeOperation = 'source-over'
+  }
+
+  function drawField(pace: number) {
     if (document.hidden || !width || !height || !container!.getClientRects().length) {
       last = performance.now()
       animId = requestAnimationFrame(draw)
@@ -573,11 +820,11 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     }
     const alpha = soft ? 0.08 : (trailMode ? 0.2 : 1)
     // Clear previous characters on miniature fields so they never overprint.
-    ctx!.fillStyle = `rgba(${bgR}, ${bgG}, ${bgB}, ${inline ? 1 : water ? 0.2 : alpha})`
+    ctx!.fillStyle = `rgba(${bgR}, ${bgG}, ${bgB}, ${inline && !rain ? 1 : water ? 0.2 : alpha})`
     ctx!.fillRect(0, 0, width, height)
 
     const now = performance.now()
-    const dt = Math.min(3, (now - last) / 16.667)
+    const dt = Math.min(3, (now - last) / 16.667) * pace
     last = now
     time += (breathe ? 0.009 : water ? 0.009 : (trailMode ? 0.02 : 0.01)) * dt
 
@@ -587,6 +834,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       stepWeb()
     } else if (lightning) stepLightning(dt)
     else if (brush) fadeBrush(dt)
+    else if (confetti) stepConfetti(dt)
     else if (water) stepDrops(dt)
 
     // draw only the cells that can be seen
@@ -599,6 +847,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       for (let c = c0; c < c1; c++) {
         const px = c * cellW + cellW / 2
         const py = r * cellH + cellH / 2
+        if (cut && !kept(r * cols + c, px, py)) continue
         const nx = c / cols
         const ny = r / rows
         const i = r * cols + c
@@ -635,7 +884,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
             hot = influence
           }
           const rate = inline ? 0.045 + hot * 0.15 : 0.12 + val * 0.5 + hot * 0.4
-          if (Math.random() < rate * dt) cidx[i] = Math.floor(Math.random() * chars.length)
+          if (!written && Math.random() < rate * dt) cidx[i] = Math.floor(Math.random() * chars.length)
           const opacity = Math.max(lightMode ? 0.12 : 0.05, Math.min(0.95, (lightMode ? 0.2 : 0.12) + val * (lightMode ? 0.95 : 0.8)))
           glyph(cidx[i], opacity, 0, px, py)
           if (hot > 0.05) glyph(cidx[i], Math.min(1, opacity * hot), rainbow ? rainbowTone(swirl(nx, ny)) : 1, px, py)
@@ -652,7 +901,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
             : Math.floor(Math.abs(val * chars.length * 2) % chars.length)
           const opacity = Math.max(0.03, Math.min(0.95, val * 0.9))
           if (hot > 0.05) {
-            const tone = rainbow ? rainbowTone(swirl(nx, ny)) : 1
+            const tone = confetti ? 1 + hot : rainbow ? rainbowTone(swirl(nx, ny)) : 1
             glyph(charIdx, Math.min(1, opacity + hot * 0.25), tone, px, py)
           } else {
             glyph(charIdx, opacity, 0, px, py)
@@ -719,7 +968,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       }
     }
 
-
+    flush()
     animId = requestAnimationFrame(draw)
   }
 
@@ -804,6 +1053,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   return () => {
     if (apiRef) apiRef.current = null
     cancelAnimationFrame(animId)
+    dropSheet()
     canvas.removeEventListener('contextlost', onLost)
     canvas.removeEventListener('contextrestored', renew)
     window.removeEventListener('pageshow', onShow)

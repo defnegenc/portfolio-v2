@@ -173,7 +173,7 @@ const CARDS: Card[] = [
 
 export default function OgLab() {
   const [accent, setAccent] = useState('#F2B26B')
-  const SWATCH = ['#F2B26B', '#7FA8F5', '#7EE38A', '#B9A6F5', '#F08AA8', '#F26A4B']
+  const SWATCH = ['#F2B26B', '#7FA8F5', '#93B573', '#B9A6F5', '#F08AA8', '#F26A4B']
 
   return (
     <div style={{ position: 'fixed', inset: 0, overflowY: 'auto', background: '#0A0A0A', color: '#E8E6E0', fontFamily: 'var(--font-main)' }}>

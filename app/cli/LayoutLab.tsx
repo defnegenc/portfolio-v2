@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react'
 import { ABOUT_PARAS, CLI_BIO, cliHeadline } from '@/components/aboutContent'
 import { dirName } from '@/components/fs'
+import dynamic from 'next/dynamic'
 import BioParagraph, { DecodeLabel } from './BioParagraph'
 import { LabOptions, readMascot } from './LabOptions'
 import { GuiPeek, GuiTip, WeatherTip, useLabTips, type Face } from './LabTips'
@@ -9,6 +10,8 @@ import { Trigger } from '@/components/WeatherVariants'
 import type { WeatherReading } from '@/components/WeatherLine'
 import TypeSample, { openings, typography, treatments, type Treatment, type WordControls } from './TypeSample'
 import './lab.css'
+
+const EditableBio = dynamic(() => import('./EditableBio'), { ssr: false })
 
 const bios = { ...treatments, hci: 'HCI', headline: 'Headline', phd: 'CS PhD', inline: 'Inline', window: 'Window' }
 type BioStyle = keyof typeof bios
@@ -253,6 +256,22 @@ export default function LayoutLab({ layout, change, field, terminal, scrollback,
     const top = popup.getBoundingClientRect().top
     if (top < 12) popup.style.translate = `0 ${12 - top}px`
   }, [weather.open])
+  // Clicking into the about text with a mouse makes it writable, from the place that was clicked.
+  const [grown, setGrown] = useState({ size: 0, times: 1 })
+  const [writing, setWriting] = useState<{ start: string; caret: number } | null>(null)
+  function write(event: React.MouseEvent<HTMLDivElement>) {
+    if ((event.target as Element).closest('a, button') || !matchMedia('(hover: hover)').matches || !getSelection()?.isCollapsed) return
+    const paragraphs = Array.from(event.currentTarget.querySelectorAll('p')), text = paragraphs.map(p => p.innerText.replace(/\s+/g, ' ').trim())
+    const at = getSelection()!, n = paragraphs.findIndex(p => p.contains(at.anchorNode))
+    let caret = text.join('\n').length
+    if (n >= 0) {
+      const range = document.createRange()
+      range.setStart(paragraphs[n], 0)
+      range.setEnd(at.anchorNode!, at.anchorOffset)
+      caret = text.slice(0, n).join('\n').length + (n ? 1 : 0) + Math.min(range.toString().length, text[n].length)
+    }
+    setWriting({ start: text.join('\n'), caret })
+  }
   const typeSample = Object.hasOwn(treatments, bioStyle)
   const weatherInBio = Object.hasOwn(openings, bioStyle)
   const [school, degree, fieldOfStudy] = cliHeadline(bioStyle === 'phd')
@@ -260,14 +279,14 @@ export default function LayoutLab({ layout, change, field, terminal, scrollback,
     <div className={solo ? 'lab-about' : 'lab-intro'} data-bio={bioStyle}>
       {bioStyle === 'window'
         ? <h2 className="window-bar"><span className="window-caption">about-me.txt</span></h2>
-        : !solo && <h2><CommandPrefix />cat about-me</h2>}
-      <div className="lab-story">
+        : !solo && <h2><CommandPrefix />{writing ? <>nano about-me <button className="word-action word-play" onClick={() => { setWriting(null); setGrown({ size: 0, times: 1 }); controls.words.apply({ lit: [], opened: [], pace: 1, size: 0, times: 1, x: 0, y: 0 }) }}>undo</button></> : 'cat about-me'}</h2>}
+      {writing ? <EditableBio {...writing} controls={{ ...controls.words, apply: state => { setGrown({ size: state.size, times: state.times }); controls.words.apply(state) } }} /> : <div className="lab-story" onClick={write}>
         {typeSample ? <TypeSample treatment={bioStyle as Treatment} controls={{ ...controls, play: toggleWeather, weatherOpen: weather.open }} /> : <>
           {bioStyle !== 'hci' && <p className="lab-headline"><span className="bio-focus">{school}</span>{degree}<span className="bio-focus">{fieldOfStudy}</span></p>}
           <BioParagraph text={ABOUT_PARAS[1].replace(/^HCI\b/, 'Human-Computer Interaction')} />
           <BioParagraph text={CLI_BIO.istanbul} />
         </>}
-      </div>
+      </div>}
     </div>
   )
   const drawer = panel && (
@@ -315,7 +334,7 @@ export default function LayoutLab({ layout, change, field, terminal, scrollback,
             </div>
           </header>
           <main className="lab-main" style={size ? { '--field-width': `${size.width}px` } as CSSProperties : undefined}>
-            <div className="lab-field" style={{ height: size?.height }}>
+            <div className="lab-field" style={{ height: grown.size || grown.times !== 1 ? Math.max(40, Math.min(window.innerHeight * 0.75, ((size?.height ?? 270) + grown.size * 60) * grown.times)) : size?.height }}>
               {guiClosed && !tip && !busy && !menuOpen && <GuiPeek mascot={mascot} onCatch={keyboard => {
                 previewGui()
                 requestAnimationFrame(() => {

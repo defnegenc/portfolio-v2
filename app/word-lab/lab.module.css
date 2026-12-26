@@ -1,0 +1,31 @@
+.page { height: 100dvh; overflow: hidden auto; background: var(--bg); color: var(--ink); --award: var(--accent); font: 18px/1.72 var(--font-mono) }
+.page[data-theme=light] { --bg: #f4f2ec; --ink: #1a1918; --accent: #2b009e; color-scheme: light }
+.page[data-theme=dark] { --bg: #0a0a0a; --ink: #e8e6e0; --accent: #b9a6f5; color-scheme: dark }
+.paper { position: relative; width: min(820px, 89vw); margin: 48px auto 80px }
+.paper p { margin: 0 }
+.paper p + p { margin-top: 1.5em }
+.circle { float: left; aspect-ratio: 1; margin: 0 24px 8px 0; shape-margin: 22px }
+.circle[data-side=right] { float: right; margin: 0 0 8px 24px }
+/* every paragraph keeps its circles to itself, so a circle is always level with its word */
+[data-place=text] .paper p { display: flow-root }
+[data-place=text] .paper { width: min(700px, 89vw) }
+[data-place=line] .paper p { line-height: 2.3 }
+.pane { display: inline-block; max-width: 100%; margin: 4px 0 4px 0.5em; vertical-align: middle }
+
+.page[data-place=sides] .paper { box-sizing: border-box; width: min(660px, 89vw); min-height: calc(100dvh - 176px); margin: 32px auto 64px; padding: 56px 56px 96px; background: var(--bg) }
+/* the page between its two margins, down to the bottom of the window */
+.page.page[data-place=sides] .paper { min-height: calc(100dvh - 112px); margin-bottom: 0 }
+[data-place=sides] .paper p + p { margin-top: 3em }
+.page { position: relative }
+.band { position: absolute; left: 0; right: 0; overflow: hidden }
+
+[data-place=margins] .paper { width: min(620px, 89vw) }
+/* level with the top of the first letters, not of their line */
+.margin { position: absolute; top: 9px; display: flex; flex-direction: column; gap: 24px }
+.margin > div { aspect-ratio: 1; max-width: calc((100vw - 620px) / 2 - 64px) }
+.margin[data-side=left] { right: calc(100% + 40px) }
+.margin[data-side=right] { left: calc(100% + 40px) }
+[data-place=margins] .paper { display: flex; flex-direction: column }
+.margin:is([data-side=up], [data-side=down]) { position: static; flex-flow: row wrap; margin-bottom: 32px }
+.margin[data-side=down] { order: 1; margin: 32px 0 0 }
+.margin:is([data-side=up], [data-side=down]) > div { max-width: 100% }

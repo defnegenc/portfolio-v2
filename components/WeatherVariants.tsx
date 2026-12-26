@@ -8,7 +8,7 @@
 
 import WindowClose from '@/components/WindowClose'
 import { useContext, useEffect, useRef, useState, type CSSProperties } from 'react'
-import { LOOKS, weatherColor, type Period, type Sky } from '@/components/ambient'
+import { LOOKS, type Period, type Sky } from '@/components/ambient'
 import { HOUR_ICON, ShuffleIcon, SKY_ICON, IconStyleCtx, CLASSIC_ICON } from '@/components/weatherIcons'
 import type { Override } from '@/components/WeatherControl'
 
@@ -51,12 +51,11 @@ function hslToRgb(h: number, s: number, l: number): [number, number, number] {
   return [f(0), f(8), f(4)]
 }
 function tintOf(color: string | null, light: boolean): [number, number, number] {
-  const tint = weatherColor(color, light)
-  if (!tint) return light ? [26, 25, 24] : [232, 230, 224]
-  const raw = hexToRgb(tint)
+  if (!color) return light ? [26, 25, 24] : [232, 230, 224]
+  const raw = hexToRgb(color)
   if (!light) return raw
   const [h, s, l] = rgbToHsl(...raw)
-  return hslToRgb(h, Math.min(1, s * 1.5), Math.max(0.42, Math.min(l, 0.56)))
+  return hslToRgb(h, Math.min(1, s * (h > 0.2 && h < 0.48 ? 1 : 1.5)), Math.max(0.42, Math.min(l, 0.56)))
 }
 /** a cell's colour as CSS, adjusted for the theme, for rings and fills */
 export function cssColor(l: Look, light: boolean) {

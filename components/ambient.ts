@@ -34,11 +34,6 @@ export type Ambient = {
 
 type Look = Omit<Ambient, 'caption'>
 
-// The daytime wind green needs less saturation on a dark background.
-export function weatherColor(color: string | null, light: boolean) {
-  return !light && color === '#7EE38A' ? '#80CD91' : color
-}
-
 export const PERIOD_LABEL: Record<Period, string> = {
   dawn: 'Early', day: 'Daytime', dusk: 'Evening', night: 'Night', late: 'Late',
 }
@@ -98,7 +93,7 @@ export const LOOKS: Record<Period, Record<Sky, Look>> = {
     snow:  { color: null,      accent: '#7FA8F5', render: 'tiles', motion: 'trickle', hover: 'mono' },
     fog:   { color: '#7FA8F5', render: 'cipher', motion: 'brush',     hover: 'mono' },
     storm: { color: '#F5E06B', render: 'tiles',  motion: 'lightning', hover: 'mono'    },
-    wind:  { color: '#7EE38A', render: 'tiles',  motion: 'brush',     hover: 'rainbow' },
+    wind:  { color: '#93B573', render: 'tiles',  motion: 'brush',     hover: 'rainbow' },
   },
   dusk: {
     clear: { color: '#F26A4B', render: 'tiles',  motion: 'breathe',   hover: 'rainbow' },
@@ -107,19 +102,19 @@ export const LOOKS: Record<Period, Record<Sky, Look>> = {
     snow:  { color: '#B9A6F5', render: 'tiles',  motion: 'trickle',   hover: 'mono' },
     fog:   { color: '#F2B26B', render: 'cipher', motion: 'brush',     hover: 'mono' },
     storm: { color: '#6FD7E8', render: 'tiles',  motion: 'lightning', hover: 'mono'    },
-    wind:  { color: '#7EE38A', render: 'tiles',  motion: 'geometric', hover: 'mono' },
+    wind:  { color: '#93B573', render: 'tiles',  motion: 'geometric', hover: 'mono' },
   },
   night: {
     clear: { color: '#7FA8F5', render: 'tiles',  motion: 'breathe',   hover: 'rainbow' },
     cloud: { color: '#B9A6F5', render: 'tiles',  motion: 'breathe',   hover: 'rainbow' },
-    rain:  { color: '#7EE38A', render: 'glyphs', motion: 'trickle',   hover: 'mono' },
+    rain:  { color: '#93B573', render: 'glyphs', motion: 'trickle',   hover: 'mono' },
     snow:  { color: '#A8D8F0', render: 'tiles',  motion: 'trickle',   hover: 'mono' },
     fog:   { color: '#F26A4B', render: 'cipher', motion: 'brush',     hover: 'mono' },
     storm: { color: '#F08AA8', render: 'tiles',  motion: 'lightning', hover: 'mono'    },
     wind:  { color: '#F2B26B', render: 'tiles',  motion: 'brush',     hover: 'mono' },
   },
   late: {
-    clear: { color: '#7EE38A', render: 'cipher', motion: 'brush',     hover: 'mono' },
+    clear: { color: '#93B573', render: 'cipher', motion: 'brush',     hover: 'mono' },
     cloud: { color: '#F2B26B', render: 'tiles',  motion: 'breathe',   hover: 'rainbow' },
     rain:  { color: '#6FD7E8', render: 'cipher', motion: 'trickle',   hover: 'mono' },
     snow:  { color: null,      accent: '#7FA8F5', render: 'cipher', motion: 'trickle', hover: 'mono' },

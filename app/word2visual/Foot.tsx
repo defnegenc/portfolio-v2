@@ -1,0 +1,41 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import css from './drop.module.css'
+
+/** The way home, and what can be done with the page once there is something on it. */
+export default function Foot({ home, saves, link, reading }: {
+  home: boolean; saves?: Record<string, () => Promise<unknown>>; /** a link to what is on the page */ link?: () => Promise<string>
+  /** the mode to write in, for someone who was sent this */ reading?: string
+}) {
+  const [saving, setSaving] = useState('')
+  const [error, setError] = useState('')
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const id = setTimeout(() => setCopied(false), 2500)
+    return () => clearTimeout(id)
+  }, [copied])
+  async function save(kind: string) {
+    setSaving(kind)
+    setError('')
+    try { await saves![kind]() }
+    catch { setError(kind === 'Picture' ? 'Couldn’t save the picture. Try a shorter text.' : 'Couldn’t save it. Check your connection and try again.') }
+    finally { setSaving('') }
+  }
+  async function copy() {
+    setError('')
+    try { await navigator.clipboard.writeText(await link!()); setCopied(true) }
+    catch { setError('Couldn’t copy the link. Try again.') }
+  }
+  if (!home && !saves && !reading) return null
+  return <footer className={css.foot}>
+    {home && <a href="/">Home</a>}
+    {error && <p role="alert">{error}</p>}
+    {reading && <div><a href={'#' + reading}>Write your own</a></div>}
+    {saves && <div role="group" aria-label="Save"><span>Save</span>
+      {Object.keys(saves).map(kind => <button key={kind} disabled={!!saving} aria-busy={saving === kind} onClick={() => save(kind)}>{kind}</button>)}
+      {link && <button className={css.link} aria-live="polite" onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>}
+    </div>}
+  </footer>
+}

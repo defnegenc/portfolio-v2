@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from 'react'
 import type { Sky } from '@/components/ambient'
 import { forLight } from '@/components/color'
 import { ABOUT_PARAS, CLI_BIO, CLI_HISTORY } from '@/components/aboutContent'
+import type { CanvasWords } from './EditableBio'
 import BioParagraph, { DecodeLabel } from './BioParagraph'
 
 export const openings = { original: 'Original', example: 'Draft', question: 'Question', modes: 'Site', weather: 'Weather' }
@@ -19,8 +20,8 @@ const weather = [
 ] as const
 const colors = [
   { word: 'plum', hex: '#CB99FF' }, { word: 'gold', hex: '#FCCD5C' },
-  { word: 'mint', hex: '#64E5B0' }, { word: 'blue', hex: '#7FA8F5' },
-  { word: 'lime', hex: '#A6E25E' }, { word: 'pink', hex: '#FF79B0' },
+  { word: 'mint', hex: '#8CC7B0' }, { word: 'blue', hex: '#7FA8F5' },
+  { word: 'sage', hex: '#A3BA7C' }, { word: 'pink', hex: '#FF79B0' },
 ]
 
 function another<T>(options: readonly T[], current: T) {
@@ -35,6 +36,7 @@ export type WordControls = {
   setSky: (sky: Sky) => void
   setColor: (color: string) => void
   toggleTheme: () => void
+  words: CanvasWords
 }
 
 export default function TypeSample({ treatment, controls }: { treatment: Treatment; controls: WordControls }) {

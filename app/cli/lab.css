@@ -766,12 +766,19 @@
   cursor: pointer;
 }
 .word-action::after { content: ''; position: absolute; inset: -3px }
+/* the about text while it is being written */
+.bio-page { outline: 0; caret-color: var(--award); cursor: text }
+.bio-page p { white-space: pre-wrap }
+.bio-page .word-action[aria-pressed=true] { color: var(--bg); background: var(--word-color) }
+/* words that adjust the canvas stay quieter than the ones that fill it */
+.bio-page .word-action[data-quiet] { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, var(--bg)); box-shadow: none }
+.bio-page .word-action[data-quiet]:not(.word-mode):is([aria-pressed=true], :hover, :focus-visible) { color: var(--ink); box-shadow: none; background: color-mix(in srgb, var(--ink) 24%, var(--bg)) }
 .word-play { --word-color: var(--award) }
 .word-weather { --word-color: #82caff; min-width: 5ch }
 .word-weather[data-sky=clear] { --word-color: #ffe46b }
 .word-weather[data-sky=snow] { --word-color: #fff }
 .word-weather[data-sky=fog] { --word-color: #c5bcef }
-.word-weather[data-sky=wind] { --word-color: #80cd91 }
+.word-weather[data-sky=wind] { --word-color: #93b573 }
 [data-theme=light] .word-weather { --word-color: #155cac }
 [data-theme=light] .word-weather[data-sky=clear] { --word-color: #715000; background: #ffeb91 }
 [data-theme=light] .word-weather[data-sky=snow] { --word-color: #394551; background: #fff }
