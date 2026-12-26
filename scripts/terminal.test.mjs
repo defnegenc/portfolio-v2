@@ -36,6 +36,9 @@ for (const mode of ['cli', 'gui']) {
       if (expected) assert.match(await latest.locator('.term-out').innerText(), expected, cmd)
     }
 
+    // the site text says you are on the side you are on
+    const here = desktop ? /the CLI, and the GUI \(you are here\)\./ : /the CLI \(you are here\), and the GUI\./
+    for (const cmd of ['about', 'cat about', 'cat ~/about']) await run(cmd, here)
     await run('hi', /^heyyyy$/)
     await run('Hi!', /^heyyyy$/)
     await run('hello', /type help for the tour, or ls to look around/)

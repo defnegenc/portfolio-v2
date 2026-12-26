@@ -184,7 +184,7 @@ export function GuiTip({ href, dismiss, mascot, face }: { face: Face; href: stri
         <Computer variant={mascot} face={face} />
         <div>
           <p><strong>Wait!</strong> Did you know this site has a desktop version?</p>
-          <a href={href}>Switch to GUI</a>
+          <a href={href}>Switch to GUI ↗</a>
         </div>
       </div>
     </aside>
