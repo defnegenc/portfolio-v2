@@ -4,7 +4,7 @@ import { secretLook } from '@/components/secretWords'
 
 type Look = Omit<FieldProps, 'color'> & { color?: string | null }
 
-// a canvas a word opens moves by itself, and in a rainbow
+// a canvas a word opens moves by itself. The ones made of light keep to lighter shades of their color, the rest go through a rainbow
 const own = { render: 'tiles', hover: 'rainbow', breathe: false, rain: true, rest: 0.18 } as const
 
 const patterns: Record<string, Look> = {
@@ -16,10 +16,10 @@ const patterns: Record<string, Look> = {
   Puddle: { ...secretLook('puddle'), color: '#6FD7E8' },
   Foil: { ...secretLook('foil'), color: '#F2B26B' },
   Aurora: { ...secretLook('aurora'), color: '#64c9c0' },
-  Glisten: { ...own, motion: 'glisten', color: '#7FA8F5' },
-  Sheen: { ...own, motion: 'sheen', color: '#F08AA8' },
-  Rays: { ...own, motion: 'rays', color: '#F5B83D' },
-  Stardust: { ...own, motion: 'stardust', color: '#B9A6F5' },
+  Glisten: { ...own, hover: 'mono', motion: 'glisten', color: '#7FA8F5' },
+  Sheen: { ...own, hover: 'mono', motion: 'sheen', color: '#F08AA8' },
+  Rays: { ...own, hover: 'mono', motion: 'rays', color: '#F5B83D' },
+  Stardust: { ...own, hover: 'mono', motion: 'stardust', color: '#B9A6F5' },
   Slices: { ...own, motion: 'breathe', breathe: true, shape: 'slices', color: '#F26A4B' },
   Cipher: LOOKS.night.fog,
   // the alphabet, shuffling

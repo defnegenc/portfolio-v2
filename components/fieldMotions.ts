@@ -253,7 +253,7 @@ const glisten: Maker = (w, h) => {
   for (let y = 1; y < h; y += 4) for (let x = 1; x < w; x += 4) if (Math.random() < 0.8) dots.push({
     x: x + Math.floor(Math.random() * 4), y: y + Math.floor(Math.random() * 4), arm: Math.random() < 0.16 ? 2 + Math.random() * 2 : Math.random() * 1.2, at: Math.random() * TAU, every: 3.5 + Math.random() * 4.5, tint: Math.random() - 0.5,
   })
-  return { ...o, shines: true, step(dt, t, p) {
+  return { ...o, shines: true, glare: 0.85, step(dt, t, p) {
     const a = hand(p, dt), R = 24 * S
     const near = (x: number, y: number) => a.here * Math.exp(-((x - a.x) ** 2 + ((y - a.y) * 1.25) ** 2) / (R * R))
     // it gathers in slow pools, the way it does on a lake
@@ -328,7 +328,7 @@ const stardust: Maker = (w, h) => {
   const lift = (x: number, y: number, bright: number) => {
     if (motes.length < 700) motes.push({ arm: Math.random() < 0.2 ? 1.5 + Math.random() * 1.5 : Math.random(), x, y, up: 1.2 + Math.random() * 2.4, sway: Math.random() * TAU, age: 0, life: 3 + Math.random() * 3.5, bright, tint: Math.random() - 0.5 })
   }
-  return { ...o, shines: true, step(dt, t, p) {
+  return { ...o, shines: true, glare: 0.85, step(dt, t, p) {
     const a = hand(p, dt), { view } = p
     if (p.alone || p.on) for (due += dt * view.w * view.h / 330; due >= 1; due--) lift(view.x + Math.random() * view.w, view.y + Math.random() * view.h, 0.35 + Math.random() * 0.4)
     const off = () => (Math.random() + Math.random() + Math.random() - 1.5) * 11 * S
