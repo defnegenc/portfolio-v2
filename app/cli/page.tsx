@@ -138,7 +138,7 @@ const ARROW_CURSOR = (() => {
 })()
 
 /* Projects open a window on this page, so they carry a small window glyph.
-   ↗ is kept for links that leave. */
+   ↗ is kept for links that leave the terminal: LinkedIn, or the GUI. */
 function WinGlyph() {
   return (
     <svg className="win-glyph" width="13" height="11" viewBox="0 0 13 11" aria-hidden>
