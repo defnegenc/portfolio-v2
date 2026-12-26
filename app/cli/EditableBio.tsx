@@ -126,8 +126,12 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
   const playing = upTo !== undefined, rows = playing ? rowsOf(doc.text.slice(0, upTo), arranging) : read()
   const [opening] = useState(() => rowsOf(example, arranging).flat())
   // while it is played back, a word comes on once the next letter shows that it was finished
-  const typed = playing && new Set(rows.flat().filter(word => word.end < upTo).map(word => word.key))
-  const on = standing(rows, typed ? active.filter(key => typed.has(key.replace(/^-/, ''))) : active, begin), state = addUp(rows, on, opening), summary = JSON.stringify(state)
+  const typing = upTo === doc.text.length ? undefined : upTo
+  const typed = playing && rows.flat().filter(word => word.end < (typing ?? Infinity)).map(word => word.key)
+  /* Each word gets its turn as it is typed, even when another one was clicked
+     later. What was sent, in the order it was left in, comes back at the end. */
+  const turns = typed ? [...typed.filter(key => active.includes(key)), ...active.filter(key => key[0] === '-' && typed.includes(key.slice(1)))] : active
+  const on = standing(rows, turns, begin), state = addUp(rows, on, opening), summary = JSON.stringify(state)
 
   const applied = useRef(JSON.stringify(addUp(rows, [])))
   useEffect(() => {
@@ -206,7 +210,7 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
       {row.length > 1 || row[0].word ? row.flatMap((word, k): ReactNode[] => {
         if (!works(word) || reading && word.format === 'clear') return [word.word]
         // the same element before and after it lights up, so the caret stays where it is
-        if (word.end === (upTo ?? growing)) return [<span key={k}>{word.word}</span>]
+        if (word.end === (playing ? typing : growing)) return [<span key={k}>{word.word}</span>]
         const ink = inkOf(word)
         return [<span key={k} role="button" className="word-action" data-picture={word.scene} data-quiet={word.scene === 'format' || word.scene === 'lights' || word.scene === 'place' || undefined} data-key={word.key} aria-pressed={state.lit.includes(word.key)}
           style={{ '--word-color': ink ? controls.light ? forLight(ink) : forDark(ink) : borrows.has(word.scene!) ? 'var(--award)' : 'var(--ink)' } as CSSProperties}

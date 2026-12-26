@@ -33,7 +33,7 @@ export function useReplay(text: string, on: boolean) {
       const was = n
       while (n < times.length && times[n] <= now - start) n++
       if (n !== was) setUpTo(ends[n - 1])
-      if (n === times.length && now - start > times[n - 1] + 350) skip()
+      if (n === times.length && now - start > times[n - 1] + 1200) skip()
     }
     frame = requestAnimationFrame(step)
     // a click anywhere shows all of it, and does nothing else

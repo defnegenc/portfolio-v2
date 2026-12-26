@@ -421,6 +421,25 @@ test('a link types itself out, and ends up just as it was sent', async t => {
   assert.deepEqual(errors, [])
 })
 
+test('every word gets its turn in the playback, even when an earlier one was clicked last', async t => {
+  const { page, errors } = await open(t, '/word2visual')
+  await page.evaluate(() => { navigator.clipboard.writeText = async link => { window.sent = link } })
+  await page.locator('.bio-page').focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('$1 or congrats', { delay: 40 })
+  await settle(page)
+  await page.locator('.bio-page').getByRole('button', { name: '$1' }).click()
+  await page.getByRole('button', { name: 'Copy link' }).click()
+  await page.waitForFunction(() => window.sent)
+  const other = await page.context().newPage(), on = name => other.waitForFunction(name => [...document.querySelectorAll('.bio-page [aria-pressed=true]')].map(el => el.textContent).join() === name, name)
+  await other.goto(await page.evaluate(() => window.sent))
+  await on('$1')
+  await on('congrats')
+  await other.getByRole('button', { name: 'Play again' }).waitFor()
+  await on('$1')
+  assert.deepEqual(errors, [])
+})
+
 test('secret words open their canvas, and the cursor is a block', async t => {
   const { page, errors } = await open(t, '/word2visual')
   await page.locator('.bio-page').focus()
