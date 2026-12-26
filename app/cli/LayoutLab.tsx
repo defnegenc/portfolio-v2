@@ -312,7 +312,7 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
                 Menu <svg width="10" height="6" viewBox="0 0 10 6" aria-hidden><path fill="currentColor" d="M0 0h10v2H8v2H6v2H4V4H2V2H0z" /></svg>
               </button>
               <nav className="lab-links" id="portfolio-links" aria-label="Portfolio" onClick={() => setMenuOpen(false)}>
-                <a href={guiHref} title="Switch to the graphical user interface">Switch to GUI</a>
+                <a href={guiHref} title="Switch to the graphical user interface">Switch to GUI<span> ↗</span></a>
                 <a href="https://linkedin.com/in/-defne" target="_blank" rel="noreferrer">LinkedIn<span> ↗</span></a>
                 <button className="lab-menu-weather" onClick={toggleWeather}>
                   Weather <Trigger sky={(weather.override ?? weather.live)?.s} />
