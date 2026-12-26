@@ -9,6 +9,8 @@
      lit   how close it is to white, 0..1 */
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
+/** Ways to glisten, on /suns to choose from. No word opens them yet. */
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust'
 
 export type Pointer = {
   /** on the field right now */
@@ -24,6 +26,10 @@ export type Pointer = {
 
 export type Sim = {
   v: Float32Array; hue: Float32Array; lit: Float32Array
+  /** it is light falling on the sun's breathing field, so it turns tiles white */
+  shines?: boolean
+  /** how far the light goes to white: 1 all the way, less for a lighter tint of the color */
+  glare?: number
   step: (dt: number, t: number, p: Pointer) => void
 }
 
@@ -214,4 +220,134 @@ const aurora: Maker = (w, h) => {
   } }
 }
 
-export const SIMS: Record<SecretMotion, Maker> = { puddle, foil, aurora }
+// ── Glistening ──────────────────────────────────────────────────────────
+/* Four quiet ways to shine. Each runs slowly by itself and answers the cursor
+   by growing brighter around it, never by speeding up. */
+
+/** A small four-pointed light, shared between cells so it can glide. `arm` is how far its points reach. */
+function glint(o: Omit<Sim, 'step'>, w: number, h: number, x: number, y: number, bright: number, arm: number, hue: number) {
+  const n = Math.ceil(arm) + 1, x0 = Math.floor(x), y0 = Math.floor(y)
+  for (let r = Math.max(0, y0 - n); r <= Math.min(h - 1, y0 + n); r++) for (let c = Math.max(0, x0 - n); c <= Math.min(w - 1, x0 + n); c++) {
+    const ax = Math.abs(c - x), ay = Math.abs(r - y)
+    const point = Math.max(clamp(1 - ax) * clamp(1 - ay / (arm + 1)), clamp(1 - ay) * clamp(1 - ax / (arm + 1)))
+    const v = bright * point ** 1.25, i = r * w + c
+    if (v > o.lit[i]) { o.lit[i] = v; o.v[i] = Math.max(o.v[i], v); o.hue[i] = hue }
+  }
+}
+
+/** The cursor, but steadier, and how present it is. */
+function follow() {
+  const at = { x: 0, y: 0, here: 0 }
+  return (p: Pointer, dt: number, rate = 5) => {
+    if (p.on && at.here < 0.02) { at.x = p.x; at.y = p.y }
+    if (p.on) { const k = ease(rate, dt); at.x += (p.x - at.x) * k; at.y += (p.y - at.y) * k }
+    at.here += ((p.on ? 1 : 0) - at.here) * ease(p.on ? 4 : 1.2, dt)
+    return at
+  }
+}
+
+// Light on water: tiles take turns, each one slowly brightening and dimming.
+const glisten: Maker = (w, h) => {
+  const o = blank(w * h), S = scaleOf(h), hand = follow()
+  const dots: { x: number; y: number; at: number; every: number; tint: number; arm: number }[] = []
+  for (let y = 1; y < h; y += 4) for (let x = 1; x < w; x += 4) if (Math.random() < 0.8) dots.push({
+    x: x + Math.floor(Math.random() * 4), y: y + Math.floor(Math.random() * 4), arm: Math.random() < 0.16 ? 2 + Math.random() * 2 : Math.random() * 1.2, at: Math.random() * TAU, every: 3.5 + Math.random() * 4.5, tint: Math.random() - 0.5,
+  })
+  return { ...o, shines: true, step(dt, t, p) {
+    const a = hand(p, dt), R = 24 * S
+    const near = (x: number, y: number) => a.here * Math.exp(-((x - a.x) ** 2 + ((y - a.y) * 1.25) ** 2) / (R * R))
+    // it gathers in slow pools, the way it does on a lake
+    const pool = (x: number, y: number) => clamp(noise(x * 0.028 + t * 0.03, y * 0.05, t * 0.05) * 2.2 - 0.62)
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+      const g = clamp(pool(x, y) * 0.4 + near(x, y))
+      o.v[i] = g * 0.6; o.lit[i] = g * 0.16; o.hue[i] = 0.07 * Math.sin(x * 0.03 + y * 0.05 + t * 0.12)
+    }
+    for (const d of dots) {
+      const s = 0.5 + 0.5 * Math.sin(d.at + t * TAU / d.every), much = clamp(0.12 + pool(d.x, d.y) * 0.8 + near(d.x, d.y) * 1.2)
+      const b = s * s * s * much
+      if (b > 0.06) glint(o, w, h, d.x, d.y, b, d.arm * s, d.tint * 0.14)
+    }
+  } }
+}
+
+// Satin: one broad band of light glides over soft folds. The cursor holds it.
+const sheen: Maker = (w, h) => {
+  const o = blank(w * h), hand = follow()
+  const lean = 0.55, span = w + h * lean, wide = clamp(span * 0.14, 10, 34)
+  let at = -1, mine = 0.14
+  return { ...o, shines: true, glare: 0.55, step(dt, t, p) {
+    const a = hand(p, dt)
+    // by itself it crosses, leaves, and takes its time coming back
+    mine = (mine + dt / 12) % 1
+    const own = (mine * 1.3 - 0.15) * span, want = a.x + a.y * lean
+    if (at < 0 && p.on) at = want
+    const k = a.here * a.here * (3 - 2 * a.here), to = own + (want - own) * k
+    at = a.here > 0.02 ? at + (to - at) * ease(2.4, dt) : own
+    if (p.on || a.here > 0.5) mine = clamp((at / span + 0.15) / 1.3, 0, 0.999)
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+      const u = x + y * lean + (noise(x * 0.018, y * 0.026, t * 0.05) - 0.5) * wide * 1.7
+      const d = (u - at) / wide
+      const fold = 0.5 + 0.5 * Math.sin(u * 0.3 + noise(x * 0.03, y * 0.02, 7) * 6)
+      const band = Math.exp(-d * d) + 0.42 * Math.exp(-((d - 2.1) ** 2) * 2.4) + 0.24 * Math.exp(-((d + 2) ** 2) * 3)
+      o.v[i] = 0.9 * clamp(band * (0.6 + 0.4 * fold))
+      // the crest of each fold catches it, the valley stays in color
+      o.lit[i] = 0.92 * band * band * (0.22 + 0.78 * fold * fold)
+      o.hue[i] = clamp(d, -2, 2) * 0.04
+    }
+  } }
+}
+
+// Light through a high window: long soft shafts that sway. They stay put, and the one you stand in brightens.
+const rays: Maker = (w, h) => {
+  const o = blank(w * h), hand = follow()
+  let from = w * 0.5
+  return { ...o, shines: true, glare: 0.55, step(dt, t, p) {
+    const a = hand(p, dt, 3.5)
+    const rest = w * (0.5 + 0.12 * Math.sin(t * 0.11)), top = -h * 0.42
+    from += (rest + (a.x - rest) * a.here * 0.12 - from) * ease(1.2, dt)
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+      const dy = y - top, turn = (x - from) / dy
+      const n1 = noise(turn * 4.2 + 30, t * 0.07), n2 = noise(turn * 11 + 60 - t * 0.05, t * 0.11)
+      const shaft = clamp(n1 * 1.55 + n2 * 0.8 - 0.72) * Math.exp(-turn * turn * 0.75)
+      const down = y / h
+      // brighter along the shaft the cursor is standing in
+      const near = a.here * Math.exp(-(((x - a.x) / (w * 0.09 + 6)) ** 2))
+      o.v[i] = 0.95 * clamp(shaft * (1.25 - 0.85 * down) * (0.85 + near * 0.6) + near * 0.16 * (1 - down * 0.5))
+      o.lit[i] = clamp(shaft * (1.15 - 0.95 * down) * (0.8 + near * 0.5) + near * 0.12 * (1 - down))
+      o.hue[i] = clamp(turn, -1.5, 1.5) * 0.07 + down * 0.05
+    }
+  } }
+}
+
+// Stardust: motes lift slowly off your path, brighten once, and are gone.
+const stardust: Maker = (w, h) => {
+  const o = blank(w * h), S = scaleOf(h), warm = new Float32Array(w * h)
+  type Mote = { arm: number; x: number; y: number; up: number; sway: number; age: number; life: number; bright: number; tint: number }
+  let motes: Mote[] = [], due = 0, walked = 0
+  const hand = follow()
+  const lift = (x: number, y: number, bright: number) => {
+    if (motes.length < 700) motes.push({ arm: Math.random() < 0.2 ? 1.5 + Math.random() * 1.5 : Math.random(), x, y, up: 1.2 + Math.random() * 2.4, sway: Math.random() * TAU, age: 0, life: 3 + Math.random() * 3.5, bright, tint: Math.random() - 0.5 })
+  }
+  return { ...o, shines: true, step(dt, t, p) {
+    const a = hand(p, dt), { view } = p
+    if (p.alone || p.on) for (due += dt * view.w * view.h / 330; due >= 1; due--) lift(view.x + Math.random() * view.w, view.y + Math.random() * view.h, 0.35 + Math.random() * 0.4)
+    const off = () => (Math.random() + Math.random() + Math.random() - 1.5) * 11 * S
+    for (let k = 0; k < p.path.length; k += 2) if ((walked += 1) % 2 === 0) lift(p.path[k] + off(), p.path[k + 1] + off(), 0.7 + Math.random() * 0.3)
+    if (p.on && Math.random() < dt * 14) lift(a.x + off(), a.y + off(), 0.6 + Math.random() * 0.4)
+    const cool = Math.exp(-dt * 0.9), R = 13 * S
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+      const d2 = ((x - a.x) ** 2 + (y - a.y) ** 2) / (R * R)
+      const g = d2 < 6 ? a.here * Math.exp(-d2) : 0
+      warm[i] = Math.max(warm[i] * cool, g)
+      o.v[i] = warm[i] * 0.7; o.lit[i] = warm[i] * 0.3; o.hue[i] = 0.08 * Math.sin(x * 0.04 - y * 0.05 + t * 0.15)
+    }
+    motes = motes.filter(m => {
+      m.age += dt; m.y -= m.up * dt; m.x += Math.sin(m.sway + t * 0.7) * 0.9 * dt
+      const b = Math.sin(Math.min(1, m.age / m.life) * Math.PI)
+      if (b > 0.05) glint(o, w, h, m.x, m.y, b * m.bright, m.arm * b, m.tint * 0.2)
+      return m.age < m.life && m.y > -2
+    })
+  } }
+}
+
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust }

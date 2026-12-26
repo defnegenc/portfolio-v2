@@ -38,7 +38,7 @@ export default function Paper({ embedded, shared }: Mode) {
 
   return <main ref={page} className={css.page} data-mode="paper" data-shared={shared && ''} data-theme={light ? 'light' : 'dark'}>
     <div ref={behind} className={css.behind}>
-      <AsciiCanvas {...look} zoom={Math.max(0.7, 1.6 ** state.size * state.times)} apart={state.apart} color={state.color ?? look.color} lightMode={light} pace={state.pace} />
+      <AsciiCanvas {...look} zoom={Math.max(0.7, 1.6 ** state.size * state.times)} apart={state.apart} color={state.color ?? look.color} exact={!!state.color} lightMode={light} pace={state.pace} />
     </div>
     {!shared && !embedded && <Back />}
     {/* as far as the edge of the window, and never over the top of it */}

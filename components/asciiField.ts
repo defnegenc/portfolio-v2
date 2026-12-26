@@ -1,8 +1,10 @@
-import { SIMS, type Maker, type Pointer, type SecretMotion, type Sim } from './fieldMotions'
+import { SIMS, type GlistenMotion, type Maker, type Pointer, type SecretMotion, type Sim } from './fieldMotions'
 
 export type Render = 'glyphs' | 'tiles' | 'cipher' | 'letters'
-export type Motion = 'breathe' | 'trickle' | 'geometric' | 'lightning' | 'brush' | SecretMotion
+export type Motion = 'breathe' | 'trickle' | 'geometric' | 'lightning' | 'brush' | SecretMotion | GlistenMotion
 export type Hover  = 'mono' | 'rainbow'
+/** The cursor's light on tiles + breathe: one pool, or slices that slide past each other. */
+export type Shape = 'sun' | 'slices'
 
 /** Imperative hooks for driving the field from outside (pixel coords). Only the
  *  cursor-driven motions read the field, so pair this with e.g. motion="brush". */
@@ -13,6 +15,7 @@ export type CanvasApi = {
 
 export interface FieldProps {
   inline?: boolean
+  /** Plays by itself, and hands over to the cursor when there is one. */
   rain?: boolean
   chars?: string
   trailMode?: boolean
@@ -33,6 +36,10 @@ export interface FieldProps {
   accent?: string
   /** The colors a rainbow hover goes through, as '#hex,#hex', instead of the ones next to `color`. */
   hues?: string
+  /** Show `color` as it is, for one somebody named, instead of as vivid as the page can take. */
+  exact?: boolean
+  /** What the cursor's light looks like on tiles + breathe. */
+  shape?: Shape
   /** Text laid across the grid for the letters render (wrapped at word boundaries, repeated to fill). */
   message?: string
   /** A number or a mark written over and over across the cipher render, instead of scrambling. */
@@ -156,10 +163,13 @@ function makePainter(): Painter | null {
   return painter
 }
 
+/** What can change while a field is running. */
+export type Colors = Pick<FieldProps, 'color' | 'lightMode' | 'exact' | 'accent' | 'hues'>
+
 export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   inline, rain, chars: charsStr, trailMode = false, breathe: breatheProp = false,
   lightMode = false, color, render = 'glyphs', motion = 'breathe', hover = 'mono',
-  accent, hues, message, repeat, rest: restLevel = 0.05, zoom = 1, apart = 1, letter, apiRef, region,
+  accent, hues, message, shape = 'sun', exact, repeat, rest: restLevel = 0.05, zoom = 1, apart = 1, letter, apiRef, region,
 }: FieldProps) {
   const container = canvas.parentElement
   if (!container) return
@@ -188,10 +198,11 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   const brush = motion === 'brush'
   const lightning = motion === 'lightning'
   const confetti = motion === 'confetti'
-  const makeSim = SIMS[motion as SecretMotion] as Maker | undefined
+  const makeSim = SIMS[motion as SecretMotion | GlistenMotion] as Maker | undefined
   let sim: Sim | null = null
-  let strikeAcc = 0
+  let strikeAcc = 0, nextStrike = 0.3
   let flash = 0
+  const slices = shape === 'slices' && tiles && breathe
   // Rainbow everywhere except the original glyph breathe, which stays as it was
   const rainbow = hover === 'rainbow' && !(render === 'glyphs' && motion === 'breathe')
   // "soft" = the breathe/water family (vs. the legacy trail/default looks)
@@ -211,61 +222,68 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   // Color scheme based on mode
   // A charcoal tile keeps the edges of an initial visible on black paper.
   const dark = 10
-  const bgR = lightMode ? 244 : dark
-  const bgG = lightMode ? 242 : dark
-  const bgB = lightMode ? 236 : dark
-  // Primary char color (light mode: dark ink; dark mode: off-white), or a tint.
-  /* On black, a pastel swatch pops on its own. On cream it does not: both are
-     light, so the tiles vanish. Light mode therefore pushes saturation hard
-     and holds lightness in a mid band, which makes the hue read as vivid
-     colour against the paper rather than as a paler shade of it. */
-  const rawTint = color ? hexToRgb(color) : null
-  const tint = rawTint && (lightMode || inline)
-    ? (() => {
-        const [h, sa, l] = rgbToHsl(...rawTint)
-        if (!lightMode) return hslToRgb(h, sa, Math.max(0.56, l))
-        // green turns neon long before any other color does
-        const green = h > 0.2 && h < 0.48
-        return hslToRgb(h, Math.min(1, sa * (green ? 1 : 1.5)), Math.max(0.42, Math.min(l, 0.56)))
-      })()
-    : rawTint
-  const chR = tint ? tint[0] : lightMode ? 26  : 232
-  const chG = tint ? tint[1] : lightMode ? 25  : 230
-  const chB = tint ? tint[2] : lightMode ? 24  : 224
-  const [hue, satBase, litBase] = rgbToHsl(chR, chG, chB)
-
-  // Tone palette: 0 = base, 1 = mono highlight (same family, brighter and a
-  // touch more saturated), 2.. = HUE_TONES hue-rotated tones for rainbow hover.
-  // fine steps, so neighbouring cells differ by a shade instead of a band
   const HUE_TONES = inline ? 12 : 56
-  const mono: [number, number, number] = accent
-    ? hexToRgb(accent)
-    : tint
-    ? hslToRgb(hue, Math.min(1, satBase * 1.15), lightMode ? litBase * 0.5 : litBase + (1 - litBase) * 0.55)
-    : lightMode ? [0, 0, 0] : [255, 255, 255]
-  const tones: [number, number, number][] = [[chR, chG, chB], mono]
-  if (rainbow) {
-    // Keep muted dark palettes soft even at the brightest part of a stroke.
-    const muted = satBase < 0.5 && (!lightMode && !inline || satBase > 0.2)
-    const sat = muted ? satBase : Math.max(0.65, satBase)
-    const lit = lightMode ? Math.min(litBase, 0.45) : muted ? litBase : Math.max(litBase, 0.7)
-    /* A closed loop, so the last tone meets the first and the cycle never
-       jumps. Narrower arc than before: the hue drifts around the swatch
-       rather than touring the whole wheel. */
-    const stops = hues?.split(',').map(hexToRgb)
-    for (let i = 0; i < HUE_TONES; i++) {
-      if (stops && confetti) { tones.push(stops[i % stops.length]); continue }
-      if (stops) {
-        const at = i / HUE_TONES * stops.length, from = stops[Math.floor(at)], to = stops[(Math.floor(at) + 1) % stops.length]
-        tones.push(from.map((v, k) => Math.round(v + (to[k] - v) * (at % 1))) as [number, number, number])
-        continue
+  type RGB = [number, number, number]
+  let bgR = 0, bgG = 0, bgB = 0, chR = 0, chG = 0, chB = 0, hue = 0, satBase = 0, litBase = 0, mono: RGB = [0, 0, 0], tones: RGB[] = []
+  function mixColors() {
+    bgR = lightMode ? 244 : dark
+    bgG = lightMode ? 242 : dark
+    bgB = lightMode ? 236 : dark
+    // Primary char color (light mode: dark ink; dark mode: off-white), or a tint.
+    /* On black, a pastel swatch pops on its own. On cream it does not: both are
+       light, so the tiles vanish. Light mode therefore pushes saturation hard
+       and holds lightness in a mid band, which makes the hue read as vivid
+       colour against the paper rather than as a paler shade of it. */
+    const rawTint = color ? hexToRgb(color) : null
+    const tint = rawTint && (lightMode || inline || exact)
+      ? (() => {
+          const [h, sa, l] = rgbToHsl(...rawTint)
+          // only the palest on cream and the darkest on black move at all, or they couldn't be seen
+          if (exact) return hslToRgb(h, sa, lightMode ? Math.min(l, 0.84) : Math.max(l, 0.3))
+          if (!lightMode) return hslToRgb(h, sa, Math.max(0.56, l))
+          // green turns neon long before any other color does
+          const green = h > 0.2 && h < 0.48
+          return hslToRgb(h, Math.min(1, sa * (green ? 1 : 1.5)), Math.max(0.42, Math.min(l, 0.56)))
+        })()
+      : rawTint
+    chR = tint ? tint[0] : lightMode ? 26  : 232
+    chG = tint ? tint[1] : lightMode ? 25  : 230
+    chB = tint ? tint[2] : lightMode ? 24  : 224
+    ;[hue, satBase, litBase] = rgbToHsl(chR, chG, chB)
+
+    // Tone palette: 0 = base, 1 = mono highlight (same family, brighter and a
+    // touch more saturated), 2.. = HUE_TONES hue-rotated tones for rainbow hover.
+    // fine steps, so neighbouring cells differ by a shade instead of a band
+    mono = accent
+      ? hexToRgb(accent)
+      : tint
+      ? hslToRgb(hue, Math.min(1, satBase * 1.15), lightMode ? litBase * 0.5 : litBase + (1 - litBase) * 0.55)
+      : lightMode ? [0, 0, 0] : [255, 255, 255]
+    tones = [[chR, chG, chB], mono]
+    if (rainbow) {
+      // Keep muted dark palettes soft even at the brightest part of a stroke.
+      const muted = satBase < 0.5 && (!lightMode && !inline || satBase > 0.2)
+      const sat = muted ? satBase : Math.max(0.65, satBase)
+      const lit = lightMode ? Math.min(litBase, 0.45) : muted ? litBase : Math.max(litBase, 0.7)
+      /* A closed loop, so the last tone meets the first and the cycle never
+         jumps. Narrower arc than before: the hue drifts around the swatch
+         rather than touring the whole wheel. */
+      const stops = hues?.split(',').map(hexToRgb)
+      for (let i = 0; i < HUE_TONES; i++) {
+        if (stops && confetti) { tones.push(stops[i % stops.length]); continue }
+        if (stops) {
+          const at = i / HUE_TONES * stops.length, from = stops[Math.floor(at)], to = stops[(Math.floor(at) + 1) % stops.length]
+          tones.push(from.map((v, k) => Math.round(v + (to[k] - v) * (at % 1))) as [number, number, number])
+          continue
+        }
+        const t = (i / HUE_TONES) * Math.PI * 2
+        // a stroke that passes through green goes soft there, where it would be neon
+        const at = hue + Math.sin(t) * 0.17, green = Math.max(0, Math.min(1, (0.17 + (slices ? 0.03 : 0) - Math.abs(at - 0.35)) / 0.06))
+        tones.push(hslToRgb(at, sat + (Math.min(sat, 0.38) - sat) * green, lit + Math.cos(t) * 0.05))
       }
-      const t = (i / HUE_TONES) * Math.PI * 2
-      // a stroke that passes through green goes soft there, where it would be neon
-      const at = hue + Math.sin(t) * 0.17, green = Math.max(0, Math.min(1, (0.17 - Math.abs(at - 0.35)) / 0.06))
-      tones.push(hslToRgb(at, sat + (Math.min(sat, 0.38) - sat) * green, lit + Math.cos(t) * 0.05))
     }
   }
+  mixColors()
 
   // Variants per render: tiles are pre-rendered at TILE_VARIANTS sizes. Four
   // steps made the breathe visibly stair-step, so the ramp is much finer now.
@@ -302,6 +320,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let last = performance.now()
   const mouse = { x: -1000, y: -1000 }
   let animId: number
+  const between = (a: number, b: number) => a + Math.random() * (b - a)
 
   // Glyph atlas: every variant pre-rendered at LEVELS opacities per tone, so
   // the hot loop is drawImage, not fillText.
@@ -420,6 +439,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   }
 
   function glyph(charIdx: number, opacity: number, tone: number, px: number, py: number) {
+    if (exact) opacity = 1 - (1 - opacity) ** 2   // thin paint would let the page through and change it
     const l = Math.min(LEVELS - 1, Math.max(0, Math.round(opacity * LEVELS) - 1))
     const sx = ((tone % perRow) * nVariants + charIdx) * spriteW
     const sy = (Math.floor(tone / perRow) * LEVELS + l) * spriteH
@@ -506,9 +526,10 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     pen = null
     field = new Float32Array(n)
     hotf  = new Float32Array(n)
-    nodes = []; threads = []
+    nodes = []; threads = []; lastNode.x = -1e9
     drops = []
     popped = false; heaps = []
+    if (slices) cutStrips()
     buildAtlas()
     if (letter && width && height) clearLetter()
     if (makeSim) startSim(ratio)
@@ -602,13 +623,27 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     }))
   }
 
+  /* Where the cursor is, or a slow round of its own when the canvas plays by
+     itself. It keeps to the edges, since text often covers the middle. */
+  function lead() {
+    if (mouse.x > -999) return mouse
+    if (!rain) return null
+    const { x, y, w, h } = region?.current ?? { x: 0, y: 0, w: width, h: height }
+    const a = time * (slices ? 0.2 : 0.4) + 1.3, loose = slices ? 0 : 0.06
+    return {
+      x: x + w * (0.5 + 0.42 * Math.sin(a) + loose * Math.sin(a * 4.3)),
+      y: y + h * (0.5 - 0.42 * Math.cos(a) + loose * Math.sin(a * 3.1 + 1)),
+    }
+  }
+
   // ── Web ──────────────────────────────────────────────────────────────
   function stepWeb() {
     // Drop an anchor every few cells of travel; tie it to its nearest neighbours
-    if (mouseCell.c >= 0 && Math.hypot(mouseCell.c - lastNode.x, mouseCell.r - lastNode.y) > 6) {
-      lastNode.x = mouseCell.c; lastNode.y = mouseCell.r
-      const idx = nodes.push({ x: mouseCell.c, y: mouseCell.r }) - 1
-      const near = nodes.slice(0, idx).map((n, j) => ({ j, d: Math.hypot(n.x - mouseCell.c, n.y - mouseCell.r) }))
+    const from = lead(), at = { x: from ? Math.floor(from.x / cellW) : -1, y: from ? Math.floor(from.y / cellH) : -1 }
+    if (at.x >= 0 && Math.hypot(at.x - lastNode.x, at.y - lastNode.y) > Math.min(6, cols / 5)) {
+      lastNode.x = at.x; lastNode.y = at.y
+      const idx = nodes.push({ x: at.x, y: at.y }) - 1
+      const near = nodes.slice(0, idx).map((n, j) => ({ j, d: Math.hypot(n.x - at.x, n.y - at.y) }))
         .filter(o => o.d < 45 * cursorScale).sort((p, q) => p.d - q.d).slice(0, 3)
       if (idx > 0 && !near.some(o => o.j === idx - 1)) near.push({ j: idx - 1, d: 0 })
       for (const o of near) threads.push({ a: o.j, b: idx, born: time, ph: Math.random() * Math.PI * 2 })
@@ -680,7 +715,17 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     const k = Math.pow(0.84, dt)
     for (let i = 0; i < field.length; i++) { field[i] *= k; hotf[i] *= k }
     flash *= k
-    if (mouseCell.c < 0) return
+    if (mouseCell.c < 0) {
+      // by itself it is far-off weather: one bolt from the top every few seconds
+      if (!rain || (nextStrike -= sec) > 0) return
+      nextStrike = 1.6 + Math.random() * 2.6
+      const { x, w } = region?.current ?? { x: 0, w: width }
+      const side = Math.random() < 0.5 ? 0.04 + Math.random() * 0.3 : 0.66 + Math.random() * 0.3
+      const c = (x + w * side) / cellW
+      bolt(c, -1, c + (Math.random() - 0.5) * cols * 0.2, rows * (0.6 + Math.random() * 0.5), 0.9, 0)
+      flash = Math.min(0.35, flash + 0.08)
+      return
+    }
     strikeAcc += sec
     // strikes come in irregular bursts; a fast-moving cursor draws more
     if (strikeAcc > 0.12 + Math.random() * 0.6) {
@@ -698,8 +743,13 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   }
 
   // ── Brush ────────────────────────────────────────────────
+  let drawing = false   // the stroke is its own, not the pointer's
   function fadeBrush(dt: number) {
-    if (pen && performance.now() - pen.time > 50) finishStroke()
+    if (rain && (!pen || drawing)) {
+      drawing = true
+      const at = lead()!
+      brushPoint(at.x, at.y, performance.now())
+    } else if (pen && performance.now() - pen.time > 50) finishStroke()
     const k = Math.pow(0.996, dt)
     for (let i = 0; i < field.length; i++) { field[i] *= k; hotf[i] *= k }
   }
@@ -874,6 +924,10 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       }
       return { at: Int32Array.from(at), cover: Uint8Array.from(cover) }
     })
+    mixShades()
+  }
+
+  function mixShades() {
     for (let i = 0; i < 256; i++) {
       // green goes soft, where it would be neon. An aurora goes through more of the rainbow
       const at = (hue + Math.sin(i / 256 * Math.PI * 2) * (motion === 'aurora' ? 0.3 : 0.17) + 1) % 1, sat = Math.min(lightMode ? 0.72 : 0.9, Math.max(0.65, satBase))
@@ -902,6 +956,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   }
 
   function stamp(variant: number, c: number, r: number, R: number, G: number, B: number, alpha: number) {
+    if (exact) alpha = 1 - (1 - alpha) ** 2   // thin paint would let the page through and change it
     const { at, cover } = stamps[variant], from = r * stampH * plate.width + c * stampW
     const rgb = (B << 16) | (G << 8) | R, a = Math.min(255, alpha * 255), full = (rgb | (a << 24)) >>> 0
     for (let k = 0; k < at.length; k++) ink32[from + at[k]] = cover[k] === 255 ? full : (rgb | ((a * cover[k] / 255) << 24)) >>> 0
@@ -933,7 +988,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       ptr.path = []
     }
 
-    const { v, hue: hu, lit } = sim!
+    const { v, hue: hu, lit, shines, glare: most = 1 } = sim!
     const tall = cellH / cellW
     const vr = region?.current
     const c0 = vr ? Math.max(0, Math.floor(vr.x / cellW) - 1) : 0, c1 = vr ? Math.min(cols, Math.ceil((vr.x + vr.w) / cellW) + 1) : cols
@@ -945,6 +1000,18 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         const i = r * cols + c
         const j = sr * cols + c
         const val = v[j], light = lit[j] > 1 ? 1 : lit[j]
+        if (shines) {
+          // the sun's own field, tinted where the light is near and white where it lands
+          const g = grain[i], base = Math.max(0, Math.min(1, (breatheNoise(c / cols, r / rows) + 2) / 4 + g * 0.22))
+          const h = (((hu[j] % 1) + 1) * 256 | 0) & 255, near = rainbow ? Math.min(1, val * 1.3) : 0
+          // on paper, white alone would vanish, so a light first deepens the color around it
+          const glare = lightMode ? Math.max(0, Math.min(1, (light - 0.14) / 0.42)) : light, white = lightMode ? glare * glare * (3 - 2 * glare) : glare
+          const mix = (from: number, k: number) => { const m = from + (shades[h * 3 + k] - from) * near; return m + (255 - m) * white * most }
+          const quiet = Math.max(lightMode ? 0.26 : 0.04, base * (lightMode ? 0.8 : 0.5) + g * 0.1)
+          const alpha = Math.min(1, quiet + val * (lightMode ? 0.35 : 0.4) + light * (lightMode ? 0.9 : 0.6))
+          stamp(tiles ? Math.min(TILE_VARIANTS - 1, Math.floor(Math.min(1, base + val * 0.45 + light * (lightMode ? 0.9 : 0.5)) * TILE_VARIANTS)) : cidx[i], c, r, mix(chR, 0), mix(chG, 1), mix(chB, 2), alpha)
+          continue
+        }
         const rest = Math.max(0, restLevel + grain[i] * restLevel * 0.6)
         const hot = Math.min(1, val * 2.4)
         const size = Math.max(rest * 1.2, val + (val > 0.03 ? grain[i] * 0.08 : 0))
@@ -967,6 +1034,56 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     }
     plateCtx.putImageData(image, 0, 0, c0 * stampW, r0 * stampH, (c1 - c0) * stampW, (r1 - r0) * stampH)
     ctx!.drawImage(plate, 0, 0, cols * cellW, rows * cellH)
+  }
+
+  // ── Slices ───────────────────────────────────────────────────────────
+  /* The field is cut into strips of uneven height, and each carries its own
+     patch of light. The strips at the cursor stay with it and the ones further
+     out drift after it, later the further they are. Each slowly changes its
+     mind about where it sits, so it never repeats and never jumps. */
+  type Strip = { mid: number; x: number; lit: number; half: number; off: number; toHalf: number; toOff: number; tall: number; next: number }
+  let strips: Strip[] = []
+  let stripOf = new Uint16Array(0)
+  const slicesReach = () => 190 * reach * 1.3 / cellW   // in cells
+
+  function cutStrips() {
+    strips = []
+    stripOf = new Uint16Array(rows)
+    for (let r = 0; r < rows;) {
+      // neighbors lean opposite ways, or they line up into one block
+      const n = Math.round(between(4, 7)), side = strips.length % 2 ? 1 : -1, off = side * between(0.4, 1), half = between(0.85, 1.5)
+      stripOf.fill(strips.length, r, r + n)
+      strips.push({ mid: r + n / 2, x: 0, lit: 0, half, off, toHalf: half, toOff: off, tall: between(0.85, 1.1), next: between(0, 5) })
+      r += n
+    }
+  }
+
+  function stepSlices(sec: number) {
+    const R = slicesReach()
+    const at = lead(), on = !!at
+    const mx = at ? at.x / cellW : 0, my = at ? at.y / cellH : 0
+    const toward = (rate: number) => 1 - Math.exp(-sec * rate)
+    for (const b of strips) {
+      if ((b.next -= sec) < 0) { b.next = between(4, 8); b.toOff = Math.sign(b.toOff) * between(0.4, 1); b.toHalf = between(0.85, 1.5) }
+      b.off += (b.toOff - b.off) * toward(0.5); b.half += (b.toHalf - b.half) * toward(0.5)
+      const far = on ? Math.abs(b.mid - my) / (R * b.tall) : 1
+      const want = far < 1 ? 1 - far * 0.6 : 0
+      if (want) {
+        const goal = mx + b.off * R * (0.4 + far * 0.5)
+        if (b.lit < 0.02) b.x = goal
+        b.x += (goal - b.x) * toward(11 - far * 8)
+      }
+      // quick to light, slow to let go
+      b.lit += (want - b.lit) * toward(want > b.lit ? 7 : 2.2)
+      if (b.lit < 0.01) b.lit = 0
+    }
+  }
+
+  function sliceAt(c: number, r: number) {
+    const b = strips[stripOf[r]]
+    if (!b.lit) return 0
+    const inside = 1 - Math.abs(c + 0.5 - b.x) / (slicesReach() * b.half)
+    return inside > 0 ? b.lit * inside : 0
   }
 
   function draw() {
@@ -993,7 +1110,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     }
     const alpha = soft ? 0.08 : (trailMode ? 0.2 : 1)
     // Clear previous characters on miniature fields so they never overprint.
-    ctx!.fillStyle = `rgba(${bgR}, ${bgG}, ${bgB}, ${inline && !rain ? 1 : sim ? 0.4 : water ? 0.2 : alpha})`
+    ctx!.fillStyle = `rgba(${bgR}, ${bgG}, ${bgB}, ${inline && (!rain || brush || web || lightning) ? 1 : sim ? 0.4 : water ? 0.2 : alpha})`
     ctx!.fillRect(0, 0, width, height)
 
     const now = performance.now()
@@ -1003,6 +1120,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
     if (sim) { drawSim(dt); animId = requestAnimationFrame(draw); return }
 
+    if (slices) stepSlices(dt / 60)
     if (web) {
       const k = Math.pow(0.985, dt)
       for (let i = 0; i < field.length; i++) { field[i] *= k; hotf[i] *= k }
@@ -1100,7 +1218,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           // Cursor glow with a wobbling outline
           const ang = Math.atan2(dy, dx)
           const wob = 1 + 0.35 * Math.sin(ang * 3 + time * 2.4) + 0.2 * Math.sin(ang * 5 - time * 3.3)
-          const influence = Math.max(0, 1 - dist / (190 * wob * reach))
+          const influence = slices ? sliceAt(c, r) : Math.max(0, 1 - dist / (190 * wob * reach))
           noise += influence * 3
           const g = grain[i]
           const val = Math.max(0, Math.min(1, (noise + 2) / 4 + g * 0.22))
@@ -1111,6 +1229,12 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
                cursor, which cut a hard seam through the glow that the colours
                then swept past like a clock hand. */
             const tone = rainbow ? rainbowTone(Math.sin(ang) * 0.22 + time * 0.05 + influence * 0.2 + g * 0.06) : 1
+            // slices come and go by fading into the field rather than switching over
+            if (slices && influence < 0.2) {
+              glyph(charIdx, opacity, 0, px, py)
+              glyph(charIdx, Math.min(1, opacity + influence * 0.7) * influence * 5, tone, px, py)
+              continue
+            }
             glyph(charIdx, Math.min(1, opacity + influence * 0.7), tone, px, py)
           } else {
             glyph(charIdx, opacity, 0, px, py)
@@ -1148,6 +1272,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
   const paint = (event: PointerEvent) => {
     if (!event.isPrimary || !cellW || !cellH) return
+    if (drawing) { drawing = false; finishStroke(); pen = null }
     const rect = canvas.getBoundingClientRect()
     const samples = event.getCoalescedEvents?.()
     if (samples?.length) {
@@ -1157,7 +1282,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     }
   }
   const lift = (event: PointerEvent) => {
-    if (!event.isPrimary) return
+    if (!event.isPrimary || drawing) return
     if (pen && event.type === 'pointerleave' && event.relatedTarget) paint(event)
     finishStroke()
     pen = null
@@ -1233,7 +1358,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   document.fonts?.ready.then(() => { buildAtlas(); if (makeSim && !tiles) resize() })
   draw()
 
-  return () => {
+  const stop = () => {
     if (apiRef) apiRef.current = null
     cancelAnimationFrame(animId)
     dropSheet()
@@ -1259,4 +1384,14 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       container.removeEventListener('touchend', onTouchEnd)
     }
   }
+
+  /** Other colors, without starting over: the rain that is falling keeps falling. */
+  const recolor = (next: Colors) => {
+    if (next.color === color && next.lightMode === lightMode && next.exact === exact && next.accent === accent && next.hues === hues) return
+    ;({ color, lightMode = false, exact, accent, hues } = next)
+    mixColors()
+    if (width && height) buildAtlas()
+    if (sim) mixShades()
+  }
+  return Object.assign(stop, { recolor })
 }

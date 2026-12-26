@@ -23,13 +23,14 @@ export function shade(scene: string, own: string, n: number) {
 // Both the preview and an offline export mount just the visible initials.
 export function mountStory(article: HTMLElement, field: typeof startField, site: string) {
   const patterns: Record<string, FieldProps> = JSON.parse(article.dataset.patterns!)
-  const running = new Map<HTMLElement, (() => void) | undefined>()
+  const running = new Map<HTMLElement, ReturnType<typeof startField>>()
   let dialog: HTMLDialogElement | undefined
   function hide(layer: HTMLElement) {
     running.get(layer)?.()
     running.delete(layer)
     layer.replaceChildren()
   }
+  const bare = ({ color, exact, lightMode, accent, hues, ...rest }: FieldProps) => JSON.stringify(rest)
   function show(layer: HTMLElement) {
     if (running.has(layer) || !layer.dataset.field) return
     const canvas = document.createElement('canvas')
@@ -120,11 +121,14 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
       ...(chars && { repeat: chars }),
       ...(times > 1 && { zoom: times }),
       ...(apart !== 1 && { apart }),
-      ...(color && { color }),
+      ...(color && { color }), ...(tintWord && { exact: true }),
     })
-    // only a letter whose picture really changed starts over
-    if (data.field !== before) hide(layer)
-    return data.field !== before
+    if (data.field === before) return false
+    // only a letter whose picture really changed starts over. A new color carries on with what is there
+    const now: FieldProps = JSON.parse(data.field)
+    if (before && running.has(layer) && bare(now) === bare(JSON.parse(before))) { running.get(layer)?.recolor(now); return false }
+    hide(layer)
+    return true
   }
   let layers: HTMLElement[] = []
   const observer = new IntersectionObserver(entries => {
