@@ -23,7 +23,7 @@ const lampsIn = (text: string) => parseStory([text])[0].filter(word => word.scen
 export default function DropCap({ embedded, shared }: Mode) {
   const [doc, setDoc] = useState(() => makeDoc(shared?.text ?? opening))
   const paper = useRef<HTMLElement>(null)
-  const { upTo, page, again } = useReplay(shared?.text ?? '', !!shared), playing = upTo !== undefined
+  const { upTo, page, again, sound } = useReplay(shared?.text ?? '', !!shared), playing = upTo !== undefined
   const shown = playing ? { ...doc, text: doc.text.slice(0, upTo) } : doc
   // the last word about the lights wins, until one is clicked. The word at the end may not be finished while it is played back
   const lights = lampsIn(playing ? shown.text.replace(/[\p{L}\p{N}'’-]+$/u, '') : doc.text)
@@ -44,7 +44,7 @@ export default function DropCap({ embedded, shared }: Mode) {
       <Sheet reading={!!shared} playing={playing} letters={playing ? undefined : shared?.letters} ref={paper} doc={shown} onChange={setDoc} light={light} placeholder={opening} className={css.paper} />
       {!doc.text && <button className={css.undo} onClick={() => undo(paper.current!)}>undo</button>}
     </div>
-    <Foot home={!embedded && !!shared} again={shared && again} link={() => linkTo({ text: doc.text, letters: lettersOf(paper.current!), light })} saves={!shared && doc.text.trim() && doc.text !== opening ? {
+    <Foot home={!embedded && !!shared} again={shared && again} sound={sound} link={() => linkTo({ text: doc.text, letters: lettersOf(paper.current!), light })} saves={!shared && doc.text.trim() && doc.text !== opening ? {
       Picture: () => exportImage(paper.current!),
       'Web page': () => exportDocument(paper.current!),
     } : undefined} />

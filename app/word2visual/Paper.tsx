@@ -31,7 +31,7 @@ export default function Paper({ embedded, shared }: Mode) {
   // there is something to save once anything was written or clicked, and something to undo once it was all cleared
   const [used, setUsed] = useState(false), [text, setText] = useState(shared?.text ?? example)
   const sheet = useRef<HTMLDivElement>(null), behind = useRef<HTMLDivElement>(null), now = useRef<{ text: string; on: string[] }>(null)
-  const { upTo, page, again } = useReplay(shared?.text ?? '', !!shared)
+  const { upTo, page, again, sound } = useReplay(shared?.text ?? '', !!shared)
   const light = state.light ?? true, last = state.opened.at(-1), look = last ? { ...last.look, color: last.look.color ?? last.own } : base
   // whether it started from the example, whose rain comes back with a reset
   const begun = shared ? !!shared.begun : true
@@ -49,7 +49,7 @@ export default function Paper({ embedded, shared }: Mode) {
         controls={{ light, apply: setState, shuffle: () => setBase(plain[Math.floor(Math.random() * plain.length)]) }} />
       {!text && <button className={css.undo} onClick={() => undo(sheet.current!.querySelector('.bio-page')!)}>undo</button>}
     </div>
-    <Foot home={!embedded && !!shared} again={shared && again} link={() => linkTo({ ...now.current!, begun })}
+    <Foot home={!embedded && !!shared} again={shared && again} sound={sound} link={() => linkTo({ ...now.current!, begun })}
       saves={used && !shared && text.trim() ? { Picture: () => exportPaper(sheet.current!, behind.current!.querySelector('canvas')!) } : undefined} />
   </main>
 }
