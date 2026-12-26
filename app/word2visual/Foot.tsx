@@ -4,9 +4,9 @@ import { useEffect, useState } from 'react'
 import css from './drop.module.css'
 
 /** The way home, and what can be done with the page once there is something on it. */
-export default function Foot({ home, saves, link, reading }: {
+export default function Foot({ home, saves, link, again }: {
   home: boolean; saves?: Record<string, () => Promise<unknown>>; /** a link to what is on the page */ link?: () => Promise<string>
-  /** the mode to write in, for someone who was sent this */ reading?: string
+  /** watch it being typed, for someone who was sent this */ again?: { playing: boolean; press: () => void }
 }) {
   const [saving, setSaving] = useState('')
   const [error, setError] = useState('')
@@ -28,11 +28,11 @@ export default function Foot({ home, saves, link, reading }: {
     try { await navigator.clipboard.writeText(await link!()); setCopied(true) }
     catch { setError('Couldn’t copy the link. Try again.') }
   }
-  if (!home && !saves && !reading) return null
+  if (!home && !saves && !again) return null
   return <footer className={css.foot}>
     {home && <a href="/">Home</a>}
     {error && <p role="alert">{error}</p>}
-    {reading && <div><a href={'#' + reading}>Write your own</a></div>}
+    {again && <div><button onClick={again.press}>{again.playing ? 'Skip' : 'Play again'}</button><a href="#write">Write your own</a></div>}
     {saves && <div role="group" aria-label="Save"><span>Save</span>
       {Object.keys(saves).map(kind => <button key={kind} disabled={!!saving} aria-busy={saving === kind} onClick={() => save(kind)}>{kind}</button>)}
       {link && <button className={css.link} aria-live="polite" onClick={copy}>{copied ? 'Copied' : 'Copy link'}</button>}

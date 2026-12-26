@@ -5,19 +5,19 @@ import '@/components/canvas-initial.css'
 import { startField } from '@/components/asciiField'
 import { fieldPatterns } from './patterns'
 import { mountStory, shade } from './story'
-import { editable, lines, type Doc } from './typing'
+import { clear, editable, lines, type Doc } from './typing'
 import { parseStory } from './words'
 
 // the spaces before the first letter, if any, and the letter
 const opening = (text: string) => text.match(/^(\s*)([\p{L}\p{N}]\p{M}*)/u)?.slice(1) ?? []
 
-function Words({ parts, skip, lamp }: { parts: ReturnType<typeof parseStory>[number]; skip: number; lamp: boolean }) {
+function Words({ parts, skip, lamp, reading }: { parts: ReturnType<typeof parseStory>[number]; skip: number; lamp: boolean; reading?: boolean }) {
   // a comma or full stop stays on the line of the word before it
   const tail = (i: number) => parts[i]?.scene ? parts[i + 1]?.word.match(/^[^\s\p{L}\p{N}]+/u)?.[0] ?? '' : ''
   return <>{parts.map(({ word, scene, light, color, format, times, ink, chars, occurrence, use }, i) => {
     const first = i === 0 || (i === 1 && !parts[0].word)
     const label = first ? word.slice(skip) : word
-    if (!scene) {
+    if (!scene || reading && format === 'clear') {
       const rest = label.slice(tail(i - 1).length), gap = first && skip && rest.trim() ? rest.match(/^\s+/)?.[0] : ''
       return gap ? [<span key={i} className="gap">{gap}</span>, rest.slice(gap.length)] : rest
     }
@@ -39,10 +39,12 @@ function Words({ parts, skip, lamp }: { parts: ReturnType<typeof parseStory>[num
 }
 
 /** The page itself. Type in it: first letters grow, and words the canvas knows light up and play. */
-export default function Sheet({ ref, doc, onChange, light, placeholder, className, reading, letters }: {
+export default function Sheet({ ref, doc, onChange, light, placeholder, className, reading, letters, playing }: {
   ref: Ref<HTMLElement>; doc: Doc; onChange: (doc: Doc) => void; light: boolean; placeholder: string; className: string
   /** only to be read and played with, with the words that were picked for each letter */
   reading?: boolean; letters?: Record<string, string>[]
+  /** it is being typed out again, so the last word may not be finished */
+  playing?: boolean
 }) {
   const paper = useRef<HTMLElement>(null)
   useImperativeHandle(ref, () => paper.current!)
@@ -60,7 +62,7 @@ export default function Sheet({ ref, doc, onChange, light, placeholder, classNam
     const mounted = story.current = mountStory(paper.current!, startField, '/cli')
     return mounted.stop
   }, [light, drawn.page])
-  useLayoutEffect(() => { story.current!.refresh(wordBefore(typing.current)) })
+  useLayoutEffect(() => { story.current!.refresh(wordBefore(playing ? doc.text.length : typing.current)) })
   useLayoutEffect(() => editable(paper.current!, () => latest.current.doc, (next, caret) => {
     typing.current = caret
     latest.current.doc = next
@@ -78,7 +80,8 @@ export default function Sheet({ ref, doc, onChange, light, placeholder, classNam
   }, all => setDrawn(d => all ? { ...d, page: d.page + 1 } : { ...d, words: d.words + 1 }), placeholder), [drawn.page, placeholder])
   function play(caret: number) {
     const word = wordBefore(caret)
-    if (word) story.current!.pick(word, true)
+    if (word?.dataset.format === 'clear') { if (word.textContent!.includes(' ')) clear(paper.current!) }
+    else if (word) story.current!.pick(word, true)
   }
   function wordBefore(caret?: number) {
     if (caret === undefined) return
@@ -96,7 +99,8 @@ export default function Sheet({ ref, doc, onChange, light, placeholder, classNam
   }
 
   return <article key={drawn.page} ref={paper} data-story className={className} data-theme={light ? 'light' : 'dark'}
-    data-patterns={JSON.stringify(fieldPatterns)} data-empty={!doc.text || undefined}
+    data-patterns={JSON.stringify(fieldPatterns)} data-empty={!doc.text && !playing || undefined}
+    onClick={event => { if (!reading && (event.target as Element).closest('[data-format=clear]')) clear(paper.current!) }}
     contentEditable={!reading} suppressContentEditableWarning role={reading ? undefined : 'textbox'} aria-multiline={reading ? undefined : true} aria-label={reading ? undefined : 'Story'} spellCheck={false} autoCapitalize="sentences">
     {paragraphs.map((paragraph, i) => {
       const [lead, initial] = opening(paragraph)
@@ -107,7 +111,8 @@ export default function Sheet({ ref, doc, onChange, light, placeholder, classNam
           <span {...letters?.[i]} className="initial-art" aria-hidden contentEditable={false} />
           <span key={'ink' + drawn.words} className="initial-ink">{initial}</span>
         </span>}
-        <span key={'body' + drawn.words} className="initial-body">{initial ? <Words parts={parts[i]} skip={initial.length} lamp={light} /> : paragraph || <br />}</span>
+        <span key={'body' + drawn.words} className="initial-body">{initial ? <Words parts={parts[i]} skip={initial.length} lamp={light} reading={reading} /> : paragraph || !playing && <br />}</span>
+        {playing && i === paragraphs.length - 1 && <span className="replay-caret" />}
       </p>
     })}
   </article>

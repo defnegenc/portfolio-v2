@@ -11,16 +11,16 @@ export const associations: [Canvas, string | null, string][] = [
   ['Threads', '#d9702b', 'autumn|october|november|maple|harvest'],
   ['Brush', '#f26a4b', 'bird|seagull|gull|flock|fly|flies|flying|flew|flight|wing|feather|nest|migrate|migration|sparrow|swallows|geese|goose|pigeon|crow|robin|airplane|plane|freedom|escape|kite|poem|poetry|poet'],
 
-  ['Rain', null, 'rain|rains|rainy|raining|rainfall|raindrop|drizzle|shower|trickle|downpour|tears|cry|cries|crying|cried|weep|weeping|sad|sadness|sorrow|grief|melancholy|heartbreak|heartbroken|goodbye|umbrella|faucet|leak|waterfall|river|stream|monday'],
+  ['Rain', null, 'rain|rains|rained|rainy|raining|rainfall|raindrop|drizzle|shower|trickle|downpour|tears|cry|cries|crying|cried|weep|weeping|sad|sadness|sorrow|grief|melancholy|heartbreak|heartbroken|goodbye|umbrella|faucet|leak|waterfall|river|stream|monday'],
   // hidden ones, the same words as in the terminal. They keep the color the canvas already has
   ['Puddle', null, secretWords.puddle],
   ['Foil', null, secretWords.foil + '|shiny|shinier|shiniest|glossy|glistening|gleaming|polished|sparkly'],
   ['Aurora', null, secretWords.aurora],
 
   ['Rain', '#d0213a', 'blood|bleed|bleeding|wound|vampire'],
-  ['Storm', null, 'storm|stormy|thunder|lightning|thunderstorm|bolt|electric|electricity|electrical|energy|spark|shock|shocked|zap|flash|power|powerful|explode|explosion|idea|eureka|genius|adrenaline|caffeine|panic|panicked|headache|migraine|pain|painful|hurt|hurting|hurtful|ache|aching|agony|agonizing|anguish|anguished|turmoil|torment|tormented|torture|tortured|suffer|suffering|suffered|despair|distress|distressed|misery|miserable|trauma|traumatic|crisis|upheaval|unrest|conflict|struggle|struggling|violence|violent|terror|horror|nightmare|stress|stressed|stressful|tension|frustrated|frustration|overwhelmed|overwhelming|restless|tumult|turbulent|turbulence|chaos|chaotic|anxiety|anxious'],
+  ['Storm', null, 'storm|stormed|stormy|thunder|lightning|thunderstorm|bolt|electric|electricity|electrical|energy|spark|shock|shocked|zap|flash|power|powerful|explode|explosion|idea|eureka|genius|adrenaline|caffeine|panic|panicked|headache|migraine|pain|painful|hurt|hurting|hurtful|ache|aching|agony|agonizing|anguish|anguished|turmoil|torment|tormented|torture|tortured|suffer|suffering|suffered|despair|distress|distressed|misery|miserable|trauma|traumatic|crisis|upheaval|unrest|conflict|struggle|struggling|violence|violent|terror|horror|nightmare|stress|stressed|stressful|tension|frustrated|frustration|overwhelmed|overwhelming|restless|tumult|turbulent|turbulence|chaos|chaotic|anxiety|anxious'],
   ['Storm', '#f2341d', 'anger|angry|rage|fury|furious|scream|screaming|danger|dangerous|alarm|war'],
-  ['Snow', null, 'snow|snowy|snowing|snowfall|snowflake|blizzard|flurries|winter|december|january|cold|ice|icy|frost|frozen|freeze|freezing|glacier|igloo|penguin|dust|ash|ashes|dandruff'],
+  ['Snow', null, 'snow|snowed|snowy|snowing|snowfall|snowflake|blizzard|flurries|winter|december|january|cold|ice|icy|frost|frozen|freeze|freezing|glacier|igloo|penguin|dust|ash|ashes|dandruff'],
   ['Snow', '#e03a3a', 'christmas|santa|holiday'],
   ['Cloud', null, 'cloud|cloudy|overcast|mist|misty|haze|hazy|smoke|steam|breath|sigh|fluffy|cotton|marshmallow|pillow|blanket|daydream|bubble|foam|soda|champagne|boba|fizz|soup|latte|cappuccino'],
   ['Sunset', null, 'sunset|dusk|evening|golden hour|sun|sunny|sunshine|summer|july|august|heat|warmth|desert|mars|romance|romantic|tequila'],
@@ -60,16 +60,9 @@ export const shapes = {
   fast: 'eager|eagerly|eagerness|excited|excitedly|excitement|enthusiastic|enthusiasm|impatient|impatiently|impatience|keen|hyper|giddy|frantic|frantically|urgent|urgently|energetic|ambitious|zoomies|loud|louder|loudest|loudly|noisy|noisier|blaring|booming|deafening|roar|roaring|rowdy|shout|shouted|shouting|yell|yelling|fast|faster|fastest|sped up|speeding|speeding up|speed it up|quick|quicker|quickly|rapid|rapidly|swift|swiftly|speed|speedy|speed up|hurry|rush|accelerate|sprint|race|racing|turbo|rabbit|cheetah|presto|allegro',
 }
 
-/* Words that move the canvases around. Only where they can move, since left and right are ordinary words */
+/* Words that move the page around. Only where it can move, since left and right are ordinary words */
 export const layouts = {
   up: 'up|upwards|above|top', down: 'down|downwards|below|bottom', left: 'left|leftwards', right: 'right|rightwards',
-  flip: 'flip|flipped|swap|swapped|mirror|mirrored|switch sides', rows: 'row', columns: 'column|split|split up|split them|split them up|both sides|each side|either side|spread out|apart',
-}
-
-/* Words that give a canvas its shape, only where it has one. Everywhere else a heart is love and a star is the night */
-export const outlines = {
-  circle: 'circle|circular|ball', oval: 'oval|ellipse|egg', ring: 'ring|donut|doughnut|bagel|hoop|halo', square: 'square|box',
-  triangle: 'triangle|pyramid', diamond: 'diamond', star: 'star', heart: 'heart',
 }
 
 /* Words the canvas answers, in its own words. These don't match a trailing s, since his isn't a greeting */
@@ -78,7 +71,10 @@ export const replies: [string, string, string][] = [
 ]
 
 /* Words that switch off everything before them. Clicking one again brings it back */
-export const resets = 'reset|start over|back to normal|clean slate|clear everything'
+export const resets = 'reset|start over|back to normal|clean slate'
+
+/* Words that empty the page. The long ones do it as soon as they are written. Clear by itself waits for a click, since the sky can be clear too */
+export const clears = 'clear|clear it|clear all|clear everything|clear the page|clear the paper|clear the canvas|clear the text|clear my poem|start fresh'
 
 /* Words that turn the page's lights off and on */
 export const lights = { dark: 'dark|dim|dimmer|dimmed|dimly|shadow|shadowy|shade|shady|faint|fade|faded|fading|gloom|gloomy|murky|dull|dark mode|go dark|lights off|lights out|turn off the lights', light: 'light|bright|brighter|brighten|brightness|shine|shining|glow|glowing|glowy|radiant|gleam|vivid|illuminate|illuminated|light mode|go light|lights on|turn on the lights' }

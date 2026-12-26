@@ -18,10 +18,10 @@ export const lettersOf = (paper: HTMLElement) => Array.from(paper.children, row 
 const through = async (bytes: Uint8Array<ArrayBuffer>, change: CompressionStream | DecompressionStream) =>
   new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(change)).arrayBuffer())
 
-export async function linkTo(mode: string, shared: Shared) {
+export async function linkTo(shared: Shared) {
   const bytes = await through(new TextEncoder().encode(JSON.stringify(shared)), new CompressionStream('deflate-raw'))
   const data = btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join('')).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
-  return `${location.origin}/word2visual#${mode}=${data}`
+  return `${location.origin}${location.pathname}#poem=${data}`
 }
 
 const strings = (value: unknown) => Array.isArray(value) && value.every(item => typeof item === 'string') ? value as string[] : undefined

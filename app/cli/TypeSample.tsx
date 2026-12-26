@@ -79,7 +79,7 @@ export default function TypeSample({ treatment, controls }: { treatment: Treatme
       {historical ? <BioParagraph text={CLI_HISTORY} /> : <>
         {!original && <p>{CLI_BIO.weather}</p>}
         <p>{beforeArea}{afterArea !== undefined && <button className="word-action word-mode" onClick={controls.travel}>{controls.area}</button>}{afterArea}<button className="word-action word-play" title="Open weather settings" data-weather-trigger aria-expanded={controls.weatherOpen} onClick={play}>play</button> with{afterPlay} {examples}{' '}
-          <span className="canvas-hover-hint">Then hover over the canvas!</span>
+          <span className="canvas-hover-hint">Then hover over the canvas, or click into this text and type!</span>
           <span className="canvas-touch-hint">Then swipe across the canvas!</span>
         </p>
         {(treatment === 'modes' || treatment === 'question') && <BioParagraph text={intro[treatment]} />}

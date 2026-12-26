@@ -43,10 +43,7 @@ export interface FieldProps {
   rest?: number
   /** How large each cell is, 1 being the usual size. */
   zoom?: number
-  /** A letter standing on the field. Cells it touches are left out, so it sits in
-   *  the grid instead of on top of it. */
-  /** Keep to a shape in the middle, in whole cells: its corners, in a square from 0 to 1. */
-  cut?: readonly (readonly [number, number])[]
+  /** A letter standing in the middle of the field, which leaves a thin edge around it. */
   letter?: { text: string; font: string }
   apiRef?: { current: CanvasApi | null }
   /** The part of the canvas that's actually on screen, in CSS px. Cells
@@ -160,7 +157,7 @@ function makePainter(): Painter | null {
 export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   inline, rain, chars: charsStr, trailMode = false, breathe: breatheProp = false,
   lightMode = false, color, render = 'glyphs', motion = 'breathe', hover = 'mono',
-  accent, hues, message, repeat, rest: restLevel = 0.05, zoom = 1, letter, cut, apiRef, region,
+  accent, hues, message, repeat, rest: restLevel = 0.05, zoom = 1, letter, apiRef, region,
 }: FieldProps) {
   const container = canvas.parentElement
   if (!container) return
@@ -438,23 +435,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     list[at] = px - cellW / 2; list[at + 1] = py - cellH / 2; list[at + 2] = sx; list[at + 3] = sy
   }
 
-  // which cells are in the shape, worked out once for every size: 1 in, 2 out
-  let keep = new Uint8Array(0)
-  function kept(i: number, px: number, py: number) {
-    if (keep.length !== cols * rows) keep = new Uint8Array(cols * rows)
-    if (!keep[i]) {
-      const side = Math.min(width, height), x = (px - (width - side) / 2) / side, y = (py - (height - side) / 2) / side
-      let is = false
-      cut!.forEach(([ax, ay], n) => {
-        const [bx, by] = cut![(n || cut!.length) - 1]
-        if (ay > y !== by > y && x < (bx - ax) * (y - ay) / (by - ay) + ax) is = !is
-      })
-      keep[i] = is ? 1 : 2
-    }
-    return keep[i] === 1
-  }
   function resize() {
-    keep = new Uint8Array(0)
     width = container!.offsetWidth
     height = container!.offsetHeight
     const ratio = pixelRatio()
@@ -822,8 +803,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     return spatial + shimmer
   }
 
-  /* The page draws a cut letter at 96% of the width, centered; the others are
-     as large as fits. The field stops at a thin even edge around it. */
+  /* The page prints the letter at 96% of the width, with its ink in the middle.
+     The field stops at a thin even edge around it. */
   const clearing = letter ? document.createElement('canvas') : null
   function clearLetter() {
     const c = clearing!.getContext('2d')!
@@ -833,9 +814,9 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     c.textAlign = 'center'
     c.lineJoin = 'round'
     c.lineWidth = width * 0.015 * 2
-    const m = c.measureText(letter!.text), y = height / 2 + (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2
-    c.strokeText(letter!.text, width / 2, y)
-    c.fillText(letter!.text, width / 2, y)
+    const m = c.measureText(letter!.text), x = (width + m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, y = (height + m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2
+    c.strokeText(letter!.text, x, y)
+    c.fillText(letter!.text, x, y)
   }
   const started = performance.now()
   // ── The secret words ─────────────────────────────────────────────────
@@ -956,7 +937,6 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       for (let c = c0; c < c1; c++) {
         const i = r * cols + c
         const j = sr * cols + c
-        if (cut && !kept(i, (c + 0.5) * cellW, (r + 0.5) * cellH)) continue
         const val = v[j], light = lit[j] > 1 ? 1 : lit[j]
         const rest = Math.max(0, restLevel + grain[i] * restLevel * 0.6)
         const hot = Math.min(1, val * 2.4)
@@ -1035,7 +1015,6 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       for (let c = c0; c < c1; c++) {
         const px = c * cellW + cellW / 2
         const py = r * cellH + cellH / 2
-        if (cut && !kept(r * cols + c, px, py)) continue
         const nx = c / cols
         const ny = r / rows
         const i = r * cols + c

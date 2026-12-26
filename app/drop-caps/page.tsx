@@ -1,4 +1,7 @@
-import { redirect } from 'next/navigation'
+import type { Metadata } from 'next'
+import Canvas from '../word2visual/Canvas'
 
-/* Where the drop caps lived before they became a mode */
-export default function Moved() { redirect('/word2visual#drop-cap') }
+const title = 'Drop Cap Builder', description = 'Turn the first letter of each paragraph into a tiny interactive canvas.'
+export const metadata: Metadata = { title, description, openGraph: { title, description, type: 'website' } }
+
+export default function Page() { return <Canvas place="drop-cap" title={title} /> }

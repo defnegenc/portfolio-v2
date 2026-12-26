@@ -81,6 +81,7 @@ const PROJECTS = [
    projects as their own short list. */
 const TIDBITS = [
   { name: 'Word-to-Visual Canvas', kind: 'Web toy', year: '2026', href: '/word2visual', sub: 'Write, and the canvas responds to your words' },
+  { name: 'Drop Cap Builder', kind: 'Web toy', year: '2026', href: '/drop-caps', sub: 'Turn the first letter of each paragraph into a tiny interactive canvas' },
   { name: 'Sponge OS', kind: 'Desktop kit', year: '2026', href: '/sponge/', sub: 'Icons, folders and wallpapers for your desktop' },
   { name: 'Kilim',     kind: 'Web toy',     year: '2026', href: '/kilim/', sub: 'Weave an Anatolian rug in your browser' },
 ]
@@ -2208,7 +2209,7 @@ export default function Home() {
   }
   const openLink = (href: string, title: string) => {
     // part of this site, so it opens in the same place and has a way back. The desk still has windows
-    if (href === '/word2visual' && window.parent === window) { location.assign(href); return }
+    if (['/word2visual', '/drop-caps'].includes(href) && window.parent === window) { location.assign(href); return }
     if (!framable(href)) window.open(href, '_blank', 'noopener'); else openUrl(href, title)
   }
   const written = visit ? `${visit.place} (${visit.text})` : area
@@ -3104,7 +3105,7 @@ export default function Home() {
             return (
               <RetroWindow key={w.id} title={lab && href.startsWith('/') ? title : `${title} · ${hostOf(href)}`} accent="var(--award)" flush action={newTab}
                 n={w.n} z={w.z} onClose={() => closeWin(w.id)} onFocus={() => focusWin(w.id)}
-                initSize={href === '/word2visual'
+                initSize={['/word2visual', '/drop-caps'].includes(href)
                   ? { w: Math.min(1160, window.innerWidth - 32), h: Math.min(780, window.innerHeight - 42) }
                   : { w: Math.min(980, window.innerWidth - 32), h: Math.min(640, Math.round(window.innerHeight * 0.72)) }}>
                 <iframe className="retro-frame" src={embedOf(href)} title={title} />

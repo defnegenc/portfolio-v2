@@ -180,3 +180,14 @@ export function editable(root: HTMLElement, read: () => Doc, write: (doc: Doc, t
   }, options)
   return () => events.abort()
 }
+
+/* As if everything was selected and deleted, so it can be undone like anything else */
+export function clear(root: HTMLElement) {
+  root.focus({ preventScroll: true })
+  getSelection()!.selectAllChildren(root)
+  root.dispatchEvent(new InputEvent('beforeinput', { inputType: 'deleteContentBackward', cancelable: true }))
+}
+export function undo(root: HTMLElement) {
+  root.focus({ preventScroll: true })
+  root.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, cancelable: true }))
+}

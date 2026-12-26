@@ -26,6 +26,8 @@ export async function exportDocument(paper: HTMLElement) {
   const theme = paper.dataset.theme
   const copy = paper.cloneNode(true) as HTMLElement
   copy.querySelectorAll('.initial-art').forEach(art => { art.replaceChildren(); art.removeAttribute('contenteditable') })
+  // nothing to clear in a page that can't be written on
+  copy.querySelectorAll('[data-format=clear]').forEach(word => word.replaceWith(...word.childNodes))
   const style = getComputedStyle(paper)
   const width = paper.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
   const mono = getComputedStyle(document.body).getPropertyValue('--font-mono').split(',')[0].trim()
@@ -73,14 +75,12 @@ export function download(file: Blob, name: string) {
 type Paint = (ctx: CanvasRenderingContext2D) => void
 
 /* Read the page once, at the browser's own line breaks, as a list of things to
-   paint. The picture paints them once and the recording many times. Positions
-   are measured from the top left of the page. */
+   paint. Positions are measured from the top left of the page. */
 export function compose(paper: HTMLElement) {
   const style = getComputedStyle(paper), frame = paper.getBoundingClientRect(), background = style.backgroundColor
   const paragraphs = Array.from(paper.querySelectorAll('p')).filter(p => p.textContent)
   const letters: { art: HTMLElement; box: [number, number, number, number] }[] = [], text: Paint[] = []
   const measure = document.createElement('canvas').getContext('2d')!
-  let right = 0
 
   function readText(node: Text, ink: boolean) {
     const parent = node.parentElement!, computed = getComputedStyle(parent)
@@ -113,7 +113,6 @@ export function compose(paper: HTMLElement) {
       }
       const value = node.data.slice(start, end), rect = range.getBoundingClientRect()
       const x = rect.left - frame.x, y = rect.top - frame.y + ascent
-      if (value.trim()) right = Math.max(right, rect.right - frame.x)
       if (value.trim() && rect.width) text.push(ctx => {
         ctx.font = font
         if (outline) {
@@ -140,7 +139,7 @@ export function compose(paper: HTMLElement) {
   }
   const boxes = paragraphs.map(p => p.getBoundingClientRect())
   return {
-    background, letters, text, width: frame.width, right,
+    background, letters, text, width: frame.width,
     top: Math.min(...boxes.map(b => b.top)) - frame.y, bottom: Math.max(...boxes.map(b => b.bottom)) - frame.y,
   }
 }

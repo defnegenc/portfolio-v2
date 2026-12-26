@@ -105,7 +105,7 @@ for (const mode of ['cli', 'gui']) {
       ['cat about-me', /I grew up in Istanbul, Turkey\.[\s\S]*play more with our software\.$/],
       ['about-me', /Istanbul[\s\S]*play more with our software\.$/],
       ['cat about', /^As a chronic weather checker[\s\S]*two versions[\s\S]*not its final interface!\)[\s\S]*AI’s GUI\?$/], ['about', /two versions/], ['ls', /about\s+about-me/], ['git log', /messy word dumps/],
-      ['git status', /working tree clean/], ['neofetch', /Stanford[\s\S]*4 projects, 3 tidbits/],
+      ['git status', /working tree clean/], ['neofetch', /Stanford[\s\S]*4 projects, 4 tidbits/],
       ['weather rain night', /make it rain/], ['weather', /night/],
       ['curl wttr.in', /night/], ['weather --reset', /back to your weather/],
       ['pmset displaysleepnow', /asleep/], ['caffeinate -d', /awake/],

@@ -46,6 +46,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     times: [400, '"Times New Roman", Times, serif'], georgia: [400, 'Georgia, serif'], arial: [400, 'Arial, sans-serif'],
     courier: [700, '"Courier New", monospace'], comic: [400, '"Comic Sans MS", "Comic Sans", cursive'],
   }
+  const ruler = document.createElement('canvas').getContext('2d')!
   // a word still being typed, which waits its turn
   let held: HTMLElement | undefined
   // sizes replace each other, and so do typefaces
@@ -93,6 +94,10 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
       text: printed.textContent,
       font: `${format.includes('italic') ? 'italic' : 'normal'} ${format.includes('bold') ? 700 : weight} 1em ${family}`,
     }
+    // letters sit on a line, so a small r would be low in its square. Its ink goes in the middle instead
+    ruler.font = letter.font.replace('1em', '100px')
+    const m = ruler.measureText(letter.text!)
+    printed.style.translate = `${(m.actualBoundingBoxLeft - m.actualBoundingBoxRight + m.width) / 200}em ${(m.actualBoundingBoxAscent - m.actualBoundingBoxDescent - m.fontBoundingBoxAscent + m.fontBoundingBoxDescent) / 200}em`
     // four rows tall to begin with, and every bigger or smaller is one more or less
     const base = format.includes('big') ? 6 : format.includes('small') ? 2 : 4
     const times = formats.reduce((n, w) => w.dataset.format! in steps && much(w) ? n * much(w) ** steps[w.dataset.format!] : n, 1)
@@ -201,7 +206,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     const layer = button.closest('p')?.querySelector<HTMLElement>('.initial-art')
     const known = keep && passing(button.textContent!) && Array.from(button.closest('p')!.querySelectorAll<HTMLElement>('[data-picture]:not([data-chars], [data-format], [data-color], [data-picture=site], [data-picture=lights])')).some(word => word !== button)
     if (known) { held?.removeAttribute('data-held'); held = undefined; if (layer) update(layer); return }
-    if (!layer || next === 'site' || next === 'lights') return
+    if (!layer || next === 'site' || next === 'lights' || button.dataset.format === 'clear') return
     const data = layer.dataset
     const { color, number } = button.dataset
     held?.removeAttribute('data-held')

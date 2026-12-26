@@ -1,4 +1,4 @@
-import { associations, colorNames, layouts, lights, outlines, replies, resets, shapes, type Canvas } from './associations'
+import { associations, clears, colorNames, layouts, lights, replies, resets, shapes, type Canvas } from './associations'
 import cssColors from './css-colors.json'
 
 /** What a word does: put a canvas behind the letter (in its own color or characters), color it, shape it, or turn the page dark. */
@@ -14,10 +14,9 @@ for (const [scene, ink, words] of associations) add(words, { scene, ...(ink && {
 for (const [format, words] of Object.entries(shapes)) add(words, { scene: 'format', format })
 for (const [format, words] of Object.entries(layouts)) add(words, { scene: 'format', format })
 add(resets, { scene: 'format', format: 'reset' })
+add(clears, { scene: 'format', format: 'clear' })
 for (const [name, words] of Object.entries(lights)) add(words, { scene: 'lights', light: name === 'light' })
 for (const [chars, ink, words] of replies) for (const word of words.split('|')) effects.set(word, { scene: 'Code', chars, ink })
-
-const cutting = new Map(Object.entries(outlines).flatMap(([format, words]) => words.split('|').map(word => [word, format])))
 
 const palette: Record<string, string> = { ...cssColors, ...colorNames }
 // A word that already means a canvas, like snow, stays one
@@ -68,14 +67,14 @@ const escape = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const any = (words: Iterable<string>) => [...words].sort((a, b) => b.length - a.length).map(escape).join('|')
 const colorWords = any(Object.keys(palette))
 const keywords = new RegExp(
-  `((?<![\\p{L}\\p{N}_])(?:${amounts}|(?:${any(Object.keys(shifts))})[ -](?:${colorWords})|${any([...effects.keys(), ...cutting.keys(), ...Object.keys(palette)])})(?![\\p{L}\\p{N}_])` +
+  `((?<![\\p{L}\\p{N}_])(?:${amounts}|(?:${any(Object.keys(shifts))})[ -](?:${colorWords})|${any([...effects.keys(), ...Object.keys(palette)])})(?![\\p{L}\\p{N}_])` +
   '|#(?:[\\da-f]{6}|[\\da-f]{3})(?![\\p{L}\\p{N}])' +
   // every mark but dots and commas. An apostrophe or a hyphen after a letter is part of the word, and emoji stay themselves
   "|(?:(?![.,…]|.\\uFE0F|[\\u{10000}-\\u{10FFFF}]|(?<=[\\p{L}\\p{N}])['’-])[\\p{P}\\p{S}]|" +
   '(?<![\\p{L}])\\d+(?:[.,:]\\d+)*(?![\\d.,:]* ?[x×](?![\\p{L}])))+)', 'giu')
 
 /** `place` is the city in the homepage's text, which is one word however long it is */
-export function parseStory(paragraphs: string[], arranging = false, shaping = false, place?: string) {
+export function parseStory(paragraphs: string[], arranging = false, place?: string) {
   const uses = new Map<string, number>()
   return paragraphs.map(text => {
     const counts = new Map<string, number>()
@@ -84,9 +83,7 @@ export function parseStory(paragraphs: string[], arranging = false, shaping = fa
     return parts.map((word, i) => {
       if (i % 2 === 0) return { word, occurrence: 0, use: 0 }
       if (word === place) return { word, scene: 'place' as const, occurrence: 0, use: 0 }
-      const outline = cutting.get(word.toLowerCase())
-      if (outline && !shaping && !effects.has(word.toLowerCase())) return { word, occurrence: 0, use: 0 }
-      const effect: Effect = outline && shaping ? { scene: 'format', format: outline } : effectOf(word)
+      const effect = effectOf(word)
       if (!arranging && effect.format! in layouts) return { word, occurrence: 0, use: 0 }
       const id = effect.color ?? effect.format ?? effect.scene
       const occurrence = counts.get(id) ?? 0

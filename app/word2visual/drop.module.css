@@ -3,14 +3,16 @@
 .page[data-theme=light] { --bg: #f4f2ec; --ink: #1a1918; --accent: #2b009e; color-scheme: light }
 .page[data-theme=dark] { --bg: #0a0a0a; --ink: #e8e6e0; --accent: #b9a6f5; color-scheme: dark }
 /* the title is for screen readers and search */
-.page h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 .sheet { flex: 1; display: grid; width: min(820px, 89vw); margin: 0 auto; padding: 40px 0 56px }
-.nav { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; padding: 24px 5vw; font-size: 16px; line-height: 1.72 }
-.nav a { padding: 2px 8px; color: var(--ink); text-decoration: none; background: var(--bg) }
-.nav a:is(:hover, [aria-current]) { background: var(--ink); color: var(--bg) }
-/* the same words and place as in the terminal */
-.nav .back { position: absolute; left: 16px; color: var(--accent) }
-.nav .back:is(:hover, :focus-visible) { background: var(--accent); color: var(--bg); outline: 0 }
+.nav { position: relative; display: flex; padding: 24px 16px }
+.nav a { padding: 2px 8px; color: var(--accent); text-decoration: none; background: var(--bg) }
+.nav a:is(:hover, :focus-visible) { background: var(--accent); color: var(--bg); outline: 0 }
+/* under the line that asks for a new text */
+.undo { justify-self: start; align-self: start; margin-top: 1em; padding: 2px 8px; border: 0; font: inherit; cursor: pointer; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--bg)) }
+.undo:is(:hover, :focus-visible) { background: var(--accent); color: var(--bg); outline: 0 }
+/* the caret of a text that types itself */
+.page :global(.replay-caret) { display: inline-block; width: 1ch; height: 1.2em; vertical-align: -0.2em; background: var(--ink); scroll-margin-block: 24px 96px }
 
 .paper { font: 18px/1.72 var(--font-mono); background: var(--bg); color: var(--ink); overflow-wrap: anywhere; cursor: text; outline: 0; caret-color: var(--accent) }
 .paper p { display: flow-root; white-space: pre-wrap }
@@ -24,7 +26,7 @@
 .foot > a { margin-left: -8px; color: inherit }
 .foot :is(a, button) { white-space: nowrap }
 .foot .link { margin-left: 16px }
-/* no menu over it, so it sits in the middle */
+/* nothing over it, so it sits in the middle */
 .page[data-shared] .sheetOfPaper { margin-block: 72px }
 .broken { max-width: 34em; margin: auto; padding: 24px; font-size: 18px }
 .broken a { color: var(--accent) }
@@ -50,5 +52,5 @@
   .foot .link { margin-left: 4px }
   .paper { font-size: 16px }
   .sheet { padding-top: 28px }
-  .nav { padding-block: 12px }
+  .nav { padding: 12px 8px }
 }

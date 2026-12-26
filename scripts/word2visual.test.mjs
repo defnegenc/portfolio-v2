@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 
 const site = process.env.PORTFOLIO_URL ?? 'http://localhost:3000'
-async function open(t, path = '/word2visual#drop-cap', options = {}) {
+async function open(t, path = '/drop-caps', options = {}) {
   const browser = await chromium.launch()
   t.after(() => browser.close())
   const page = await (await browser.newContext(options)).newPage()
@@ -13,7 +13,7 @@ async function open(t, path = '/word2visual#drop-cap', options = {}) {
   page.on('pageerror', error => errors.push(error.message))
   await page.goto(new URL(path, site).href)
   await page.locator('canvas').first().waitFor()
-  if (path.endsWith('#drop-cap')) await page.waitForFunction(() => document.activeElement?.matches('article'))
+  if (path === '/drop-caps') await page.waitForFunction(() => document.activeElement?.matches('article'))
   return { browser, page, errors }
 }
 const looks = page => page.locator('.initial-art').evaluateAll(els => els.map(el => ({ ...JSON.parse(el.dataset.field), pattern: el.dataset.pattern, pace: el.dataset.pace })))
@@ -228,7 +228,7 @@ test('words, numbers, punctuation and colors all mean something', async t => {
   assert.deepEqual(errors, [])
 })
 
-test('the picture, the offline page and the recording are saved', async t => {
+test('the picture and the offline page are saved', async t => {
   const { browser, page, errors } = await open(t)
   await page.keyboard.type('Birds and rain.', { delay: 60 })
   await page.keyboard.press('Enter')
@@ -242,7 +242,6 @@ test('the picture, the offline page and the recording are saved', async t => {
   const chosen = await looks(page)
   assert.ok((await save('Picture')).length > 20_000)
   const html = await save('Web page')
-  assert.ok((await save('Recording')).length > 50_000)
 
   const offline = await browser.newPage({ offline: true })
   offline.on('pageerror', error => errors.push(error.message))
@@ -256,27 +255,59 @@ test('the picture, the offline page and the recording are saved', async t => {
   assert.deepEqual(errors, [])
 })
 
-test('what is written goes along to the other mode, and the old address still works', async t => {
-  const { page, errors } = await open(t, '/drop-caps')
-  await page.waitForURL('**/word2visual#drop-cap')
+test('clear empties the page, and undo brings it all back', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 700, height: 500 } })
+  const box = page.locator('.bio-page'), lit = () => box.locator('[aria-pressed=true]').allTextContents(), undo = page.getByRole('button', { name: 'undo' })
+  await box.focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Snow in pink on a clear night. ', { delay: 30 })
+  await settle(page)
+  // by itself it could be the sky, so it waits for a click
+  const before = [await text(page, '.bio-page'), await lit()]
+  assert.deepEqual(before, ['Snow in pink on a clear night. ', ['pink', 'night']])
+  await box.getByRole('button', { name: 'clear' }).click()
+  assert.equal(await text(page, '.bio-page'), '')
+  assert.equal(await page.getByRole('button', { name: 'Copy link' }).count(), 0)
+  await undo.click()
+  assert.deepEqual([await text(page, '.bio-page'), await lit()], before)
+  assert.equal(await undo.count(), 0)
+  // the whole phrase does it as soon as it is written
+  await page.keyboard.type('Clear the page.', { delay: 30 })
+  await page.waitForFunction(() => !document.querySelector('.bio-page').textContent)
+  await page.keyboard.press('ControlOrMeta+z')
+  assert.match(await text(page, '.bio-page'), /^Snow in pink on a clear night\. Clear the page/)
+
+  await page.goto(new URL('/drop-caps', site).href)
   await page.locator('article').focus()
-  await page.keyboard.type('Rain, then snow in pink.', { delay: 30 })
+  await page.keyboard.type('Rain, clear', { delay: 30 })
   await settle(page)
-  await page.getByRole('link', { name: 'Paper' }).click()
-  const lit = page.locator('.bio-page [aria-pressed=true]')
-  await lit.first().waitFor()
-  assert.equal(await text(page, '.bio-page'), 'Rain, then snow in pink.')
-  // the last picture wins, as if it had been typed here
-  assert.deepEqual(await lit.allTextContents(), ['snow', 'pink'])
-  await page.keyboard.type(' And a storm.', { delay: 30 })
-  await settle(page)
-  await page.getByRole('link', { name: 'Drop cap' }).click()
-  await page.locator('article').waitFor()
-  assert.equal(await text(page), 'Rain, then snow in pink. And a storm.')
+  await word(page, 'clear').click()
+  assert.equal(await text(page), '')
+  await undo.click()
+  assert.equal(await text(page), 'Rain, clear')
+  await shows(page, 'Rain')
   assert.deepEqual(errors, [])
 })
 
-test('paper is saved as a picture and a recording, with the canvas around it', async t => {
+test('a letter is printed in the middle of its canvas', async t => {
+  const { page, errors } = await open(t)
+  await page.keyboard.insertText('r')
+  for (const line of ['y', 'R', 'q', 'O']) { await page.keyboard.press('Enter'); await page.keyboard.insertText(line) }
+  await settle(page)
+  const off = await page.locator('.canvas-initial').evaluateAll(all => all.map(el => {
+    // where the ink is, drawn the way the page draws it
+    const ink = el.querySelector('.initial-ink'), box = el.getBoundingClientRect(), range = document.createRange()
+    range.selectNodeContents(ink)
+    const at = range.getBoundingClientRect(), c = document.createElement('canvas').getContext('2d'), style = getComputedStyle(ink)
+    c.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+    const m = c.measureText(ink.textContent), base = at.top + (at.height + m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2
+    return [at.left + (m.actualBoundingBoxRight - m.actualBoundingBoxLeft) / 2 - box.left - box.width / 2, base + (m.actualBoundingBoxDescent - m.actualBoundingBoxAscent) / 2 - box.top - box.height / 2].map(Math.abs)
+  }))
+  for (const at of off.flat()) assert.ok(at < 1.5, JSON.stringify(off))
+  assert.deepEqual(errors, [])
+})
+
+test('paper is saved as a picture, with the canvas around it', async t => {
   const { page, errors } = await open(t, '/word2visual', { viewport: { width: 700, height: 500 } })
   assert.equal(await page.getByRole('button', { name: 'Picture' }).count(), 0)
   await page.locator('.bio-page').focus()
@@ -285,18 +316,18 @@ test('paper is saved as a picture and a recording, with the canvas around it', a
   await settle(page)
   // the end of a sentence doesn't replace its picture
   assert.deepEqual(await page.locator('.bio-page [aria-pressed=true]').allTextContents(), ['Snow'])
-  for (const [name, least] of [['Picture', 100_000], ['Recording', 100_000]]) {
+  for (const [name, least] of [['Picture', 100_000]]) {
     const wait = page.waitForEvent('download', { timeout: 12000 })
     await page.getByRole('button', { name }).click()
     const file = await wait
-    assert.match(file.suggestedFilename(), /^word2visual\.(png|mp4|webm)$/)
+    assert.match(file.suggestedFilename(), /^word2visual\.png$/)
     assert.ok((await readFile(await file.path())).length > least, name)
   }
   assert.equal(await page.locator('footer [role=alert]').count(), 0)
   assert.deepEqual(errors, [])
 })
 
-test('a link opens just as it was sent, only to be read', async t => {
+test('a link types itself out, and ends up just as it was sent', async t => {
   const { page, errors } = await open(t, '/word2visual', { viewport: { width: 700, height: 500 } })
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   const copied = async () => {
@@ -308,6 +339,12 @@ test('a link opens just as it was sent, only to be read', async t => {
     const other = await page.context().newPage()
     other.on('pageerror', error => errors.push(error.message))
     await other.goto(link)
+    // it starts empty and is typed out, and a click shows the rest
+    const box = other.locator('[data-story]')
+    await other.waitForFunction(() => /^Con/.test(document.querySelector('[data-story]')?.textContent))
+    assert.ok((await box.innerText()).length < 38)
+    await box.click()
+    await other.getByRole('button', { name: 'Play again' }).waitFor()
     await other.locator('canvas').first().waitFor()
     await settle(other)
     assert.equal(await other.locator('[contenteditable=true]').count(), 0)
@@ -330,15 +367,23 @@ test('a link opens just as it was sent, only to be read', async t => {
   await paper.getByRole('link', { name: 'Write your own' }).click()
   await paper.locator('.bio-page[contenteditable=true]').waitFor()
 
-  await page.getByRole('link', { name: 'Drop cap' }).click()
-  await page.locator('article canvas').first().waitFor()
+  // again, and this time to the end
+  await paper.goBack()
+  await paper.getByRole('button', { name: 'Skip' }).waitFor()
+  await paper.getByRole('button', { name: 'Play again' }).waitFor()
+  assert.deepEqual([await text(paper, '.bio-page'), await lit(paper)], ['Congrats, Ayşe! “Snow” in pink, faster.', sent])
+
+  await page.goto(new URL('/drop-caps', site).href)
+  await page.locator('article').focus()
+  await page.keyboard.type('Congrats, Ayşe! “Snow” in pink, faster.', { delay: 30 })
+  await settle(page)
   await word(page, 'Congrats').click()
   await settle(page)
   const before = await looks(page), caps = await read(await copied())
   assert.equal(before[0].pattern, 'Confetti')
   assert.deepEqual(await looks(caps), before)
 
-  await caps.goto(new URL('/word2visual#paper=nonsense', site).href)
+  await caps.goto(new URL('/word2visual#poem=nonsense', site).href)
   await caps.getByText('Part of this link is missing').waitFor()
   assert.deepEqual(errors, [])
 })
@@ -394,28 +439,8 @@ test('one space before the letter does nothing, more of them move the canvas ove
   assert.deepEqual(errors, [])
 })
 
-test('in the text, a shape cuts the picture it belongs to', async t => {
-  const { page, errors } = await open(t, '/word-lab#text')
-  const lit = () => page.locator('.bio-page [aria-pressed=true]').allTextContents()
-  const pictures = () => page.locator('.bio-page canvas').count()
-  await page.locator('.bio-page').focus()
-  await page.keyboard.press('ControlOrMeta+a')
-  const say = async words => { await page.keyboard.type(words, { delay: 30 }); await page.waitForTimeout(500) }
-  // on its own a heart is a picture, and then it is the shape of the rain
-  await say('A heart ')
-  assert.deepEqual([await pictures(), await lit()], [1, ['heart']])
-  await say('of rain. ')
-  assert.deepEqual([await pictures(), await lit()], [1, ['heart', 'rain']])
-  await page.keyboard.press('Enter')
-  await say('Snow in a ring. ')
-  assert.deepEqual([await pictures(), await lit()], [2, ['heart', 'rain', 'Snow', 'ring']])
-  await say('No, a box. ')
-  assert.deepEqual([await pictures(), await lit()], [2, ['heart', 'rain', 'Snow', 'box']])
-  assert.deepEqual(errors, [])
-})
-
 test('the page fits a phone and shows nothing to save before anything is written', async t => {
-  const { page, errors } = await open(t, '/word2visual#drop-cap', { viewport: { width: 390, height: 844 } })
+  const { page, errors } = await open(t, '/drop-caps', { viewport: { width: 390, height: 844 } })
   assert.equal(await page.getByRole('button', { name: 'Picture' }).count(), 0)
   await page.keyboard.type('Huge bigger bigger bigger bigger plants')
   await settle(page)
