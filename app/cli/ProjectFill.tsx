@@ -67,7 +67,8 @@ export default function ProjectFill({ project, tall, onNext, scroller, onClose }
           // Escape works inside pages from this site too
           try { e.currentTarget.contentWindow?.addEventListener('keydown', k => { if (k.key === 'Escape') onClose() }) } catch {}
         }} />
-        : <div className="fill-card" key={project.slug}>
+        // one stop for the keyboard: the same link is in the bar below
+        : <a className="fill-card" key={project.slug} href={card.link.href} target="_blank" rel="noreferrer" tabIndex={-1} aria-label={`Open ${card.title} in a new tab`}>
           <div className="fill-text">
             <h2>{card.title}</h2>
             <p>{card.text}</p>
@@ -78,7 +79,7 @@ export default function ProjectFill({ project, tall, onNext, scroller, onClose }
               ? <video src={`/previews/${project.slug}.mp4`} poster={preview(project.slug)} autoPlay muted loop playsInline aria-hidden />
               : <img src={preview(project.slug)} alt="" />}
           </div>
-        </div>}
+        </a>}
       <div className="fill-status">
         <span>{project.path}</span>
         <button onClick={onNext}><b>n</b> next</button>

@@ -568,7 +568,10 @@ test('the city in the about text takes you to another one, and go dark turns int
   await page.getByRole('button', { name: 'back', exact: true }).click()
   await page.getByRole('button', { name: /^View Word-to-Visual Canvas/ }).click()
   await page.locator('.lab-fill').getByRole('heading', { name: 'Word-to-Visual Canvas' }).waitFor()
-  assert.equal(await page.locator('.lab-fill').getByRole('link').getAttribute('href'), '/word2visual')
   assert.equal(browser.contexts()[0].pages().length, 1)
+  // clicking the open project goes to its page, in a new tab
+  const [tab] = await Promise.all([page.waitForEvent('popup'), page.locator('.fill-pic').click()])
+  assert.equal(new URL(tab.url()).pathname, '/word2visual')
+  assert.equal(await page.locator('.lab-fill').count(), 1)
   assert.deepEqual(errors, [])
 })
