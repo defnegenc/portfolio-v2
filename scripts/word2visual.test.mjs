@@ -265,7 +265,7 @@ test('words, numbers, punctuation and colors all mean something', async t => {
 })
 
 for (const [path, box] of [['/word2visual', '.bio-page'], ['/drop-caps', 'article']]) test(`a red light is red on ${path}, and a green one is green`, async t => {
-  const { page, errors } = await open(t, path)
+  const { page, errors } = await open(t, path, { viewport: { width: 700, height: 500 } })
   await page.locator(box).focus()
   await page.keyboard.press('ControlOrMeta+A')
   await page.keyboard.type('Stop. I cried at a red light, then a green light and')
