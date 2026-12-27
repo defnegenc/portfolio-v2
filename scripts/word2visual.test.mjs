@@ -421,6 +421,87 @@ test('a link types itself out, and ends up just as it was sent', async t => {
   assert.deepEqual(errors, [])
 })
 
+test('a poem that was sent can be played with the sound of its keys', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 700, height: 500 }, permissions: ['clipboard-read', 'clipboard-write'] })
+  // counts the keys that are heard, and how loud they get
+  await page.context().addInitScript(() => {
+    window.heard = []
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (when, from, long) {
+      const data = this.buffer.getChannelData(0), rate = this.buffer.sampleRate
+      window.heard.push(Math.max(...data.slice(from * rate, (from + long) * rate).map(Math.abs)))
+      return start.call(this, when, from, long)
+    }
+  })
+  await page.locator('.bio-page').focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Pink rain, all night.', { delay: 30 })
+  await settle(page)
+  for (const path of ['/word2visual', '/drop-caps']) {
+    await page.getByRole('button', { name: 'Copy link' }).click()
+    await page.getByRole('button', { name: 'Copied' }).waitFor()
+    const link = await page.evaluate(() => navigator.clipboard.readText()), sent = await page.context().newPage()
+    sent.on('pageerror', error => errors.push(error.message))
+    await sent.goto(link)
+    const heard = () => sent.evaluate(() => window.heard)
+    // nothing is heard until it is asked for, and then it starts over
+    await sent.waitForFunction(() => document.querySelector('[data-shared] .bio-page, article')?.textContent.length > 3)
+    assert.deepEqual(await heard(), [])
+    await sent.getByRole('button', { name: 'Play with sound' }).click()
+    await sent.getByRole('button', { name: 'Mute' }).waitFor()
+    await sent.getByRole('button', { name: 'Play again' }).waitFor()
+    const all = await heard()
+    assert.ok(all.length > 6 && all.length <= 21, `${path}: ${all.length} keys`)
+    assert.ok(all.every(loud => loud > 0.1))
+    // again with sound, until it is muted
+    await sent.getByRole('button', { name: 'Play again' }).click()
+    await sent.waitForFunction(n => window.heard.length > n, all.length)
+    await sent.getByRole('button', { name: 'Mute' }).click()
+    const muted = (await heard()).length
+    await sent.getByRole('button', { name: 'Play again' }).waitFor()
+    assert.ok((await heard()).length <= muted + 1)
+    await sent.close()
+    if (path === '/drop-caps') break
+    await page.goto(new URL('/drop-caps', site).href)
+    await page.locator('article').focus()
+    await page.keyboard.type('Pink rain, all night.', { delay: 30 })
+    await settle(page)
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('the keys can be heard while writing', async t => {
+  for (const [path, box] of [['/word2visual', '.bio-page'], ['/drop-caps', 'article']]) {
+    const { page, errors } = await open(t, path, { viewport: { width: 700, height: 500 } })
+    await page.evaluate(() => {
+      window.heard = 0
+      const start = AudioBufferSourceNode.prototype.start
+      AudioBufferSourceNode.prototype.start = function (...at) { window.heard++; return start.apply(this, at) }
+    })
+    const heard = () => page.evaluate(() => window.heard)
+    await page.locator(box).focus()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('Pink ', { delay: 30 })
+    assert.equal(await heard(), 0)
+    // the caret stays where it was
+    await page.getByRole('button', { name: 'Type with sound' }).click()
+    await page.getByRole('button', { name: 'Mute' }).waitFor()
+    await page.keyboard.type('rain', { delay: 30 })
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Backspace')
+    assert.equal(await heard(), 6)
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('ControlOrMeta+a')
+    assert.equal(await heard(), 6)
+    assert.equal(await text(page, box), 'Pink rain')
+    await page.getByRole('button', { name: 'Mute' }).click()
+    await page.keyboard.press('End')
+    await page.keyboard.type('s', { delay: 30 })
+    assert.equal(await heard(), 6)
+    assert.deepEqual(errors, [])
+  }
+})
+
 test('every word gets its turn in the playback, even when an earlier one was clicked last', async t => {
   const { page, errors } = await open(t, '/word2visual')
   await page.evaluate(() => { navigator.clipboard.writeText = async link => { window.sent = link } })

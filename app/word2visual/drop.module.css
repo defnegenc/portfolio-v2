@@ -24,6 +24,7 @@
 .foot div { margin-left: auto; display: flex; align-items: center; gap: 6px }
 .foot :is(a, button) { padding: 6px 8px; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: none; cursor: pointer }
 .foot > a { margin-left: -8px; color: inherit }
+.foot > button { margin-left: -8px }
 .foot :is(a, button) { white-space: nowrap }
 .foot .link { margin-left: 16px }
 /* nothing over it, so it sits in the middle */
@@ -48,6 +49,8 @@
 @media (max-width: 700px) {
   .sheetOfPaper { padding: 32px 24px 72px }
   .foot div { flex-wrap: wrap; justify-content: flex-end; gap: 0 4px }
+  /* beside Home, not under it */
+  .foot > a + div { max-width: calc(100% - 76px) }
   .foot :is(a, button) { padding-inline: 5px }
   .foot .link { margin-left: 4px }
   .paper { font-size: 16px }
