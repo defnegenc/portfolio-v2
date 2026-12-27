@@ -5,7 +5,7 @@ import type { FieldProps } from '@/components/asciiField'
 import { forDark, forLight } from '@/components/color'
 import type { Sky } from '@/components/ambient'
 import BlockCaret from './BlockCaret'
-import { offerAt } from './offers'
+import { offerAt, sceneLook } from './offers'
 import { borrows, fieldPatterns } from '../word2visual/patterns'
 import { passing, shade, spread } from '../word2visual/story'
 import { clear, editable, lines, makeDoc, placeCaret, splice } from '../word2visual/typing'
@@ -13,7 +13,7 @@ import { layouts } from '../word2visual/associations'
 import { parseStory } from '../word2visual/words'
 
 /** One canvas a word has opened. */
-export type Opened = { key: string; word: string; look: FieldProps; /** its own color, for when there was none before it */ own?: string }
+export type Opened = { key: string; word: string; look: FieldProps; scene?: string; /** its own color, for when there was none before it */ own?: string }
 /** What the words that are switched on add up to. Nothing on means the canvas that was there before. */
 export type CanvasState = { lit: string[]; opened: Opened[]; color?: string; pace: number; light?: boolean; size: number; times: number; /** how far apart the pixels are */ apart: number
   /** how many steps the page was moved */
@@ -31,6 +31,8 @@ export type CanvasWords = {
   lights?: (on: boolean) => void
   /** changes the weather itself, for the word that offers it */
   setSky?: (sky: Sky) => void
+  /** a canvas picked before the writing started */
+  scene?: string
   /** a color picked before the writing started */
   tint?: string
 }
@@ -95,7 +97,7 @@ function addUp(rows: Word[][], active: string[], start: Word[] = []): CanvasStat
       else if (format in sizes) state.size += sizes[format]
     } else {
       const { inline, ...look } = fieldPatterns[scene!]
-      state.opened.push({ key, word: word.word, own: fieldPatterns[scene!].color, look: { ...look, color: inkOf(word) ?? state.opened.at(-1)?.look.color, rest: 0.18, repeat: word.chars } })
+      state.opened.push({ key, word: word.word, scene, own: fieldPatterns[scene!].color, look: { ...look, color: inkOf(word) ?? state.opened.at(-1)?.look.color, rest: 0.18, repeat: word.chars } })
     }
   }
   state.lit = [...showing.values()]
@@ -123,6 +125,8 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
   const [active, setActive] = useState(already ?? begin)
   // the color picked from the word that offers them, which has moved on to the next one
   const [picked, setPicked] = useState(controls.tint)
+  // the canvas picked the same way, which shows until a word opens another
+  const [made, setMade] = useState(controls.scene)
   // where the caret is, while the word before it may still be growing
   const [growing, setGrowing] = useState<number>()
   const [drawn, setDrawn] = useState(0)
@@ -139,11 +143,13 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
   /* Each word gets its turn as it is typed, even when another one was clicked
      later. What was sent, in the order it was left in, comes back at the end. */
   const turns = typed ? [...typed.filter(key => active.includes(key)), ...active.filter(key => key[0] === '-' && typed.includes(key.slice(1)))] : active
-  const on = standing(rows, turns, begin), state = addUp(rows, on, opening)
-  if (picked && !rows.flat().some(word => word.format === 'reset' && on.includes(word.key))) state.color ??= picked
+  const on = standing(rows, turns, begin), sum = addUp(rows, on, opening)
+  const withPicks = (state: CanvasState): CanvasState => ({ ...state, ...picked && { color: state.color ?? picked },
+    ...made && !state.opened.length && { opened: [{ key: 'made', word: made, scene: made, look: sceneLook(made) }] } })
+  const state = rows.flat().some(word => word.format === 'reset' && on.includes(word.key)) ? sum : withPicks(sum)
   const summary = JSON.stringify(state)
 
-  const applied = useRef(JSON.stringify({ ...addUp(rows, []), ...picked && { color: picked } }))
+  const applied = useRef(JSON.stringify(withPicks(addUp(rows, []))))
   useEffect(() => {
     if (summary === applied.current) return
     applied.current = summary
@@ -156,6 +162,7 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
       setActive([])
       // weather picked in the text keeps the color, as it does before the writing starts
       if (!forecast.current) setPicked(undefined)
+      setMade(undefined)
     }
     forecast.current = false
     reset.current = controls.reset
@@ -191,7 +198,11 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
     const offer = !typed && !lit && latest.current.controls.setSky ? offerAt(latest.current.doc.text.slice(0, start), word.word) : undefined
     if (offer) {
       if (offer.sky) { forecast.current = true; latest.current.controls.setSky!(offer.sky) }
-      else {
+      else if (offer.scene) {
+        // one canvas at a time
+        setActive(on => on.filter(key => !read().flat().some(other => other.key === key && !other.color && other.scene! in fieldPatterns)))
+        setMade(offer.scene)
+      } else {
         // one color at a time
         setActive(on => on.filter(key => !read().flat().some(other => other.key === key && other.color)))
         setPicked(word.color)

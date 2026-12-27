@@ -5,6 +5,7 @@ import WindowClose from '@/components/WindowClose'
 import TerminalViewport from '@/components/TerminalViewport'
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, createContext, useContext, isValidElement } from 'react'
 import { createPortal } from 'react-dom'
+import { sceneLook } from './offers'
 import LayoutLab, { readLayout, type LabLayout } from './LayoutLab'
 import AsciiCanvas from '@/components/AsciiCanvas'
 import type { FieldProps, Region } from '@/components/asciiField'
@@ -1925,6 +1926,8 @@ export default function Home() {
   const [wordColor, setWordColor] = useState<string>()
   // a canvas and a speed written into the about text, until the weather is changed some other way
   const [wordLook, setWordLook] = useState<FieldProps | null>(null)
+  // which of word2visual's canvases that is
+  const [wordScene, setWordScene] = useState<string>()
   const [pace, setPace] = useState(1)
   // one of Defne's cities, clicked in the about text, until the canvas goes back to the visitor's weather
   const [visit, setVisit] = useState<{ place: string; text: string } | null>(null)
@@ -1940,7 +1943,7 @@ export default function Home() {
     setWx(there && { p: there.period, s: there.sky })
   }
   const themeBefore = useRef<typeof theme | null>(null)
-  useEffect(() => { setWordLook(null); setPace(1); if (!wx) setVisit(null) }, [wx])
+  useEffect(() => { setWordLook(null); setWordScene(undefined); setPace(1); if (!wx) setVisit(null) }, [wx])
   // a canvas opened by a secret word, until the weather is changed
   const [secret, setSecret] = useState<SecretMotion | null>(null)
   useEffect(() => { setSecret(null) }, [wx])
@@ -3002,16 +3005,18 @@ export default function Home() {
           <LayoutLab key={lab} layout={lab} change={changeLayout} projects={PROJECTS} tidbits={TIDBITS}
             openItem={item => openLink(browserPath(item.href), item.name)}
             openTerminal={restoreTerminal} minimized={minimized} region={labRegion} slugFor={slugFor} toFill={toFill} fillRef={fillRef} typeRef={typeRef}
-            controls={{ light: isLight, sky: (wx ?? live)?.s, color: award, area: written, travel, setSky: setWordSky, setColor: setWordColor,
+            controls={{ light: isLight, sky: (wx ?? live)?.s, color: award, area: written, travel, setSky: setWordSky, setColor: setWordColor, scene: wordScene,
+              setScene: scene => { setSecret(null); setPace(1); setWordScene(scene); setWordLook(sceneLook(scene)) },
               toggleTheme: () => setTheme(isLight ? 'dark' : 'light'),
               words: {
-                light: isLight, shuffle: () => shuffle(false), reset: wx, place: written, travel, setSky: setWordSky, tint: wordColor,
+                light: isLight, shuffle: () => shuffle(false), reset: wx, place: written, travel, setSky: setWordSky, tint: wordColor, scene: wordScene,
                 lights: on => { themeBefore.current = null; setTheme(on ? 'light' : 'dark') },
                 apply: ({ opened, color, pace, light, size, times, apart }) => {
                   // bigger is bigger pixels, in the same canvas
                   const look = opened.at(-1)?.look, zoom = Math.max(0.7, 1.6 ** size * times)
                   if (look) setSecret(null)
                   setWordLook(look || color || zoom !== 1 || apart !== 1 ? { ...look, exact: !!color, zoom, apart } : null)
+                  setWordScene(opened.at(-1)?.scene)
                   setWordColor(color ?? look?.color)
                   setPace(pace)
                   // lights off, clicked again, goes back to how it was

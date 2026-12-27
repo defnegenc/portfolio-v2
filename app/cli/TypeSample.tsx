@@ -3,7 +3,8 @@ import type { Sky } from '@/components/ambient'
 import { forLight, similarHue } from '@/components/color'
 import { CLI_BIO, CLI_HISTORY, CLI_SITE } from '@/components/aboutContent'
 import type { CanvasWords } from './EditableBio'
-import { colors, weather } from './offers'
+import { fieldPatterns } from '../word2visual/patterns'
+import { colors, makes } from './offers'
 import BioParagraph, { DecodeLabel } from './BioParagraph'
 
 export const openings = { original: 'Original', example: 'Draft', question: 'Question', modes: 'Site', weather: 'Weather' }
@@ -29,6 +30,8 @@ export type WordControls = {
   /** what the canvas shows now, so the words never offer it again */
   sky?: Sky
   color?: string | null
+  /** a canvas a word opened over the weather */
+  scene?: string
   /** the visitor's city, or "your area" */
   area: string
   /** another of Defne's cities, with the weather there */
@@ -36,23 +39,27 @@ export type WordControls = {
   play: () => void
   weatherOpen: boolean
   setSky: (sky: Sky) => void
+  setScene: (scene: string) => void
   setColor: (color: string) => void
   toggleTheme: () => void
   words: CanvasWords
 }
 
 export default function TypeSample({ treatment, controls }: { treatment: Treatment; controls: WordControls }) {
-  const { light, setColor, setSky, toggleTheme, play } = controls
+  const { light, setColor, setSky, setScene, toggleTheme, play } = controls
   const original = treatment === 'original'
   const [beforePlay, afterPlay] = (original ? CLI_SITE.canvas(controls.area) : CLI_BIO.play).split('play with')
   const [beforeArea, afterArea] = beforePlay.split(controls.area)
   const historical = treatment === 'words' || treatment === 'mono'
-  const [forecast, nextForecast] = useOffer(weather, item => item.sky === controls.sky)
+  const [forecast, nextForecast] = useOffer(makes, item => controls.scene ? item.scene === controls.scene : item.sky === controls.sky && !!item.sky)
   const [tint, nextTint] = useOffer(colors, item => !!controls.color && similarHue(item.hex, controls.color))
   const swatch = { '--word-color': light ? forLight(tint.hex) : tint.hex } as CSSProperties
+  const own = forecast.scene && fieldPatterns[forecast.scene].color
+  const glow = own ? { '--word-color': light ? forLight(own) : own } as CSSProperties : undefined
   const examples = <>
-    make it <span><button className="word-action word-weather" data-sky={forecast.sky} onClick={() => {
-      setSky(forecast.sky)
+    make it <span><button className="word-action word-weather" data-sky={forecast.sky} style={glow} onClick={() => {
+      if (forecast.sky) setSky(forecast.sky)
+      else setScene(forecast.scene!)
       nextForecast()
     }}>{forecast.word}</button>,</span> turn the pixels <span><button className="word-action word-color" style={swatch} onClick={() => {
       setColor(tint.hex)
