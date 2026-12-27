@@ -33,7 +33,7 @@ export interface FieldProps {
    *  geometric: threads tied between the points the cursor passes. lightning: bolts strike out from the cursor.
    *  brush: an inked bristle stroke that follows the cursor. confetti: a burst of `hues`, and then it drifts down. */
   motion?: Motion | 'confetti'
-  /** Cursor glow: same colour family, or hue-cycling. Glyphs are always mono. */
+  /** Cursor glow: same colour family, or hue-cycling. */
   hover?: Hover
   /** The highlight color, when it should not be a brighter version of `color`. */
   accent?: string
@@ -45,6 +45,8 @@ export interface FieldProps {
   shape?: Shape
   /** Text laid across the grid for the letters render (wrapped at word boundaries, repeated to fill). */
   message?: string
+  /** Every tile takes its color from the whole rainbow, which drifts across the field. */
+  spectrum?: boolean
   /** A number or a mark written over and over across the cipher render, instead of scrambling. */
   repeat?: string
   /** How bright the field sits when the cursor has never touched it, 0..1. The
@@ -168,12 +170,12 @@ function makePainter(): Painter | null {
 }
 
 /** What can change while a field is running. */
-export type Colors = Pick<FieldProps, 'color' | 'lightMode' | 'exact' | 'accent' | 'hues'>
+export type Colors = Pick<FieldProps, 'color' | 'lightMode' | 'exact' | 'accent' | 'hues' | 'spectrum'>
 
 export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   inline, rain, chars: charsStr, trailMode = false, breathe: breatheProp = false,
   lightMode = false, color, render = 'glyphs', motion = 'breathe', hover = 'mono',
-  accent, hues, message, shape = 'sun', exact, repeat, rest: restLevel = 0.05, zoom = 1, apart = 1, letter, apiRef, region,
+  accent, hues, spectrum, message, shape = 'sun', exact, repeat, rest: restLevel = 0.05, zoom = 1, apart = 1, letter, apiRef, region,
 }: FieldProps) {
   const container = canvas.parentElement
   if (!container) return
@@ -208,8 +210,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let flash = 0
   const slices = shape === 'slices' && tiles && breathe
   const twinkle = shape === 'twinkle' && cipher
-  // Rainbow everywhere except the original glyph breathe, which stays as it was
-  const rainbow = hover === 'rainbow' && !(render === 'glyphs' && motion === 'breathe')
+  const rainbow = hover === 'rainbow'
   // "soft" = the breathe/water family (vs. the legacy trail/default looks)
   const soft = breathe || water
 
@@ -230,6 +231,12 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   const HUE_TONES = inline ? 12 : 56
   type RGB = [number, number, number]
   let bgR = 0, bgG = 0, bgB = 0, chR = 0, chG = 0, chB = 0, hue = 0, satBase = 0, litBase = 0, mono: RGB = [0, 0, 0], tones: RGB[] = []
+  // the whole color wheel. Green goes soft, where it would be neon
+  function wheel(at: number): RGB {
+    const green = Math.max(0, Math.min(1, (0.17 - Math.abs(at - 0.35)) / 0.06))
+    return hslToRgb(at, 0.85 - 0.4 * green, lightMode ? 0.54 : 0.68)
+  }
+  const wheelAt = (nx: number, ny: number) => nx * 0.9 + ny * 0.5 - time * 0.05
   function mixColors() {
     bgR = lightMode ? 244 : dark
     bgG = lightMode ? 242 : dark
@@ -265,7 +272,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       ? hslToRgb(hue, Math.min(1, satBase * 1.15), lightMode ? litBase * 0.5 : litBase + (1 - litBase) * 0.55)
       : lightMode ? [0, 0, 0] : [255, 255, 255]
     tones = [[chR, chG, chB], mono]
-    if (rainbow) {
+    if (spectrum && !confetti) for (let i = 0; i < HUE_TONES; i++) tones.push(wheel(i / HUE_TONES))
+    else if (rainbow) {
       // Keep muted dark palettes soft even at the brightest part of a stroke.
       const muted = satBase < 0.5 && (!lightMode && !inline || satBase > 0.2)
       const sat = muted ? satBase : Math.max(0.65, satBase)
@@ -444,6 +452,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   }
 
   function glyph(charIdx: number, opacity: number, tone: number, px: number, py: number) {
+    // what the cursor lights up is a quarter of the wheel ahead. Straight across, the two would mix to gray
+    if (spectrum && !confetti) tone = rainbowTone(wheelAt(px / width, py / height) + (tone ? 0.25 : 0))
     if (exact) opacity = 1 - (1 - opacity) ** 2   // thin paint would let the page through and change it
     const l = Math.min(LEVELS - 1, Math.max(0, Math.round(opacity * LEVELS) - 1))
     const sx = ((tone % perRow) * nVariants + charIdx) * spriteW
@@ -917,6 +927,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
   function mixShades() {
     for (let i = 0; i < 256; i++) {
+      if (spectrum) { shades.set(wheel(i / 256), i * 3); continue }
       // green goes soft, where it would be neon. An aurora goes through more of the rainbow
       const at = (hue + Math.sin(i / 256 * Math.PI * 2) * (motion === 'aurora' ? 0.3 : 0.17) + 1) % 1, sat = Math.min(lightMode ? 0.72 : 0.9, Math.max(0.65, satBase))
       const green = Math.max(0, Math.min(1, (0.17 - Math.abs(at - 0.35)) / 0.06))
@@ -989,26 +1000,31 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         const i = r * cols + c
         const j = sr * cols + c
         const val = v[j], light = lit[j] > 1 ? 1 : lit[j]
+        let ownR = chR, ownG = chG, ownB = chB, turn = hu[j]
+        if (spectrum) {
+          const at = wheelAt(c / cols, r / rows), k = Math.floor((at - Math.floor(at)) * 256) * 3
+          ownR = shades[k]; ownG = shades[k + 1]; ownB = shades[k + 2]; turn = at + 0.25
+        }
         if (shines) {
           // the sun's own field, tinted where the light is near and white where it lands
           const g = grain[i], base = Math.max(0, Math.min(1, (breatheNoise(c / cols, r / rows) + 2) / 4 + g * 0.22))
-          const h = (((hu[j] % 1) + 1) * 256 | 0) & 255, near = rainbow ? Math.min(1, val * 1.3) : 0
+          const h = (((turn % 1) + 1) * 256 | 0) & 255, near = rainbow ? Math.min(1, val * 1.3) : 0
           // on paper, white alone would vanish, so a light first deepens the color around it
           const glare = lightMode ? Math.max(0, Math.min(1, (light - 0.14) / 0.42)) : light, white = lightMode ? glare * glare * (3 - 2 * glare) : glare
           const mix = (from: number, k: number) => { const m = from + (shades[h * 3 + k] - from) * near; return m + (255 - m) * white * most }
           const quiet = Math.max(lightMode ? 0.26 : 0.04, base * (lightMode ? 0.8 : 0.5) + g * 0.1)
           const alpha = Math.min(1, quiet + val * (lightMode ? 0.35 : 0.4) + light * (lightMode ? 0.9 : 0.6))
-          stamp(tiles ? Math.min(TILE_VARIANTS - 1, Math.floor(Math.min(1, base + val * 0.45 + light * (lightMode ? 0.9 : 0.5)) * TILE_VARIANTS)) : cidx[i], c, r, mix(chR, 0), mix(chG, 1), mix(chB, 2), alpha)
+          stamp(tiles ? Math.min(TILE_VARIANTS - 1, Math.floor(Math.min(1, base + val * 0.45 + light * (lightMode ? 0.9 : 0.5)) * TILE_VARIANTS)) : cidx[i], c, r, mix(ownR, 0), mix(ownG, 1), mix(ownB, 2), alpha)
           continue
         }
         const rest = Math.max(0, restLevel + grain[i] * restLevel * 0.6)
         const hot = Math.min(1, val * 2.4)
         const size = Math.max(rest * 1.2, val + (val > 0.03 ? grain[i] * 0.08 : 0))
         const alpha = Math.max(rest * 2.1, Math.min(1, val * 0.95 + light * 0.2))
-        let R = chR, G = chG, B = chB
+        let R = ownR, G = ownG, B = ownB
         if (hot > 0) {
-          let eR = chR, eG = chG, eB = chB
-          if (rainbow) { const h = (((hu[j] % 1) + 1) * 256 | 0) & 255; eR = shades[h * 3]; eG = shades[h * 3 + 1]; eB = shades[h * 3 + 2] }
+          let eR = ownR, eG = ownG, eB = ownB
+          if (rainbow) { const h = (((turn % 1) + 1) * 256 | 0) & 255; eR = shades[h * 3]; eG = shades[h * 3 + 1]; eB = shades[h * 3 + 2] }
           const s = rainbow ? light * 0.85 : 0.2 + light * 0.8
           const [wR, wG, wB] = mono
           eR += (wR - eR) * s; eG += (wG - eG) * s; eB += (wB - eB) * s
@@ -1248,7 +1264,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           const scanline = breathe ? 0 : Math.sin(py * 0.1 - time * 5)
           const opacity = Math.max(0.04, Math.min(0.85, val * 0.55 + (scanline > 0.8 ? 0.25 : 0)))
           if (influence > 0) {
-            glyph(charIdx, Math.min(1, opacity + influence * 0.5), 1, px, py)
+            glyph(charIdx, Math.min(1, opacity + influence * 0.5), rainbow ? rainbowTone(swirl(nx, ny)) : 1, px, py)
           } else {
             glyph(charIdx, opacity, 0, px, py)
           }
@@ -1385,8 +1401,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
   /** Other colors, without starting over: the rain that is falling keeps falling. */
   const recolor = (next: Colors) => {
-    if (next.color === color && next.lightMode === lightMode && next.exact === exact && next.accent === accent && next.hues === hues) return
-    ;({ color, lightMode = false, exact, accent, hues } = next)
+    if (next.color === color && next.lightMode === lightMode && next.exact === exact && next.accent === accent && next.hues === hues && next.spectrum === spectrum) return
+    ;({ color, lightMode = false, exact, accent, hues, spectrum } = next)
     mixColors()
     if (width && height) buildAtlas()
     if (sim) mixShades()

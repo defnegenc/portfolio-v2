@@ -5,7 +5,7 @@ import { startField, type Colors, type FieldProps } from './asciiField'
 export type { CanvasApi, Render, Motion, Hover, Shape } from './asciiField'
 
 export default function AsciiCanvas({ pace, inText, ...props }: FieldProps & { pace?: number; /** inside a paragraph, where only a span may go */ inText?: boolean }) {
-  const { inline, rain, chars, trailMode, breathe, lightMode, color, render, motion, hover, shape, exact, accent, hues, message, repeat, letter, rest, zoom = 1, apart = 1, apiRef, region } = props
+  const { inline, rain, chars, trailMode, breathe, lightMode, color, render, motion, hover, shape, exact, accent, hues, spectrum, message, repeat, letter, rest, zoom = 1, apart = 1, apiRef, region } = props
   const canvasRef = useRef<HTMLCanvasElement>(null)
   /* A browser can drop a canvas's drawing context (memory pressure, a tab
      left in the background, a phone locking), which leaves the field blank
@@ -14,7 +14,7 @@ export default function AsciiCanvas({ pace, inText, ...props }: FieldProps & { p
   const [gen, setGen] = useState(0)
 
   const field = useRef<ReturnType<typeof startField>>(undefined), colors = useRef<Colors>({})
-  colors.current = { color, lightMode, exact, accent, hues }
+  colors.current = { color, lightMode, exact, accent, hues, spectrum }
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
@@ -23,7 +23,7 @@ export default function AsciiCanvas({ pace, inText, ...props }: FieldProps & { p
     })
   }, [inline, rain, chars, trailMode, breathe, render, motion, hover, shape, message, repeat, letter, rest, zoom, apart, apiRef, region, gen])
   // a new color is only a new color, so what is on the canvas carries on
-  useEffect(() => { field.current?.recolor({ color, lightMode, exact, accent, hues }) }, [color, lightMode, exact, accent, hues])
+  useEffect(() => { field.current?.recolor({ color, lightMode, exact, accent, hues, spectrum }) }, [color, lightMode, exact, accent, hues, spectrum])
 
   const Container = inline || inText ? 'span' : 'div'
   return (
