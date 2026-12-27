@@ -59,9 +59,9 @@
 @media (max-width: 700px) {
   /* as tall as the writing, so the canvas has the rest of the screen */
   .sheetOfPaper { --air: 28px; min-height: 42dvh; padding: 32px 24px 0 }
-  .sheetOfPaper .foot { padding: 32px 0 14px }
-  .sheetOfPaper .foot .controls { flex-wrap: nowrap; gap: 5px }
-  .about { margin-left: 5px }
+  .sheetOfPaper .foot { --gap: clamp(2px, (100vw - 340px) / 10, 8px); padding: 32px 0 14px }
+  .sheetOfPaper .foot .controls { flex-wrap: nowrap; gap: var(--gap) }
+  .about { margin-left: var(--gap) }
   .sheetOfPaper .foot :is(a, button) { padding: 9px 5px }
   .sheetOfPaper .foot .link { min-width: calc(9ch + 10px) }
   .about dialog > div { padding: 8px 24px 28px }
