@@ -181,10 +181,10 @@ async function lookupIp(): Promise<Place | null> {
 
 /** the cities Defne moves between */
 export const CITIES = [
+  { place: 'London', lat: 51.5072, lon: -0.1276, zone: 'Europe/London' },
   { place: 'Istanbul', lat: 41.0082, lon: 28.9784, zone: 'Europe/Istanbul' },
   { place: 'Stanford', lat: 37.4275, lon: -122.1697, zone: 'America/Los_Angeles' },
   { place: 'San Francisco', lat: HOME.lat, lon: HOME.lon, zone: 'America/Los_Angeles' },
-  { place: 'London', lat: 51.5072, lon: -0.1276, zone: 'Europe/London' },
 ]
 const SKY_WORD: Record<Sky, string> = { clear: 'clear', cloud: 'cloudy', rain: 'rainy', snow: 'snowy', fog: 'foggy', storm: 'stormy', wind: 'windy' }
 

@@ -10,7 +10,7 @@ import { borrows, fieldPatterns } from '../word2visual/patterns'
 import { passing, shade, spread } from '../word2visual/story'
 import { clear, editable, lines, makeDoc, placeCaret, splice } from '../word2visual/typing'
 import { layouts } from '../word2visual/associations'
-import { parseStory } from '../word2visual/words'
+import { leads, parseStory, type Cities } from '../word2visual/words'
 
 /** One canvas a word has opened. */
 export type Opened = { key: string; word: string; look: FieldProps; scene?: string; /** its own color, for when there was none before it */ own?: string }
@@ -24,7 +24,8 @@ export type CanvasWords = {
   shuffle: () => void
   /** changes when the canvas is changed some other way, which switches every word off */
   reset?: unknown
-  /** the city in the text, and a way to go to another one */
+  /** the city the canvas is in, the one on offer, and a way to go there */
+  here?: string
   place?: string
   travel?: () => void
   /** turns the page's lights on or off for good, for a word that says what a click will do */
@@ -42,10 +43,10 @@ const sizes: Record<string, number> = { big: 2, small: -2, bigger: 1, smaller: -
 const works = ({ scene, format }: Partial<Word>) => scene && scene !== 'site' && (scene !== 'format' || format === 'reset' || format! in tempo || format! in sizes || format === 'clear' || format! in layouts || spread(1, format!) !== 1)
 
 // every word with its place in the text
-function rowsOf(text: string, arranging = false, place?: string): Word[][] {
+function rowsOf(text: string, arranging = false, cities?: Cities): Word[][] {
   let at = 0
   const seen = new Map<string, number>()
-  return parseStory(lines(text), arranging, place).map(words => {
+  return parseStory(lines(text), arranging, cities).map(words => {
     const placed = words.map(part => {
       // the homepage has a way back instead
       const word = !arranging && part.format === 'clear' ? { word: part.word, occurrence: 0, use: 0 } : part
@@ -135,7 +136,10 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
   latest.current = { doc, controls, onWrite }
   const finished = useRef('')
   const pause = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const read = () => rowsOf(latest.current.doc.text, arranging, latest.current.controls.place)
+  const read = () => {
+    const { here, place } = latest.current.controls
+    return rowsOf(latest.current.doc.text, arranging, here && place ? { here, place } : undefined)
+  }
   const playing = upTo !== undefined, rows = playing ? rowsOf(doc.text.slice(0, upTo), arranging) : read()
   const [opening] = useState(() => rowsOf(example, arranging).flat())
   // while it is played back, a word comes on once the next letter shows that it was finished
@@ -170,15 +174,18 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
   }, [controls.reset])
 
   const swap = (at: number, from: string, to: string) => setDoc(doc => splice(doc, at, at + from.length, to))
-  // another city, in the same spot
-  const place = useRef(controls.place)
+  // another city, in the same spots
+  const cities = useRef({ here: controls.here, place: controls.place })
   useLayoutEffect(() => {
-    const from = place.current, to = controls.place
-    place.current = to
-    if (!from || !to || from === to) return
-    const at = latest.current.doc.text.indexOf(from)
-    if (at >= 0) swap(at, from, to)
-  }, [controls.place])
+    const was = cities.current, now = cities.current = { here: controls.here, place: controls.place }
+    for (const name of ['here', 'place'] as const) {
+      const from = was[name], to = now[name], lead = leads[name]
+      if (from && to && from !== to) setDoc(doc => {
+        const at = doc.text.indexOf(lead + from) + lead.length
+        return at < lead.length ? doc : splice(doc, at, at + from.length, to)
+      })
+    }
+  }, [controls.here, controls.place])
 
   // the word that offers the lights says what a click will do, whatever switched them last
   useLayoutEffect(() => {
