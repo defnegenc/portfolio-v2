@@ -72,7 +72,7 @@ function follow(root: HTMLElement) {
 
 const clean = (text: string) => text.replace(/\r\n?/g, '\n').replace(/\n\s*\n/g, '\n')
 
-export function editable(root: HTMLElement, read: () => Doc, write: (doc: Doc, typing?: number) => void, typed: (caret: number, added: string, /** what is before it was just written too */ follows: boolean) => void, renew: (all: boolean) => void, placeholder: string) {
+export function editable(root: HTMLElement, read: () => Doc, write: (doc: Doc, typing?: number, /** this takes back an edit */ back?: boolean) => void, typed: (caret: number, added: string, /** what is before it was just written too */ follows: boolean) => void, renew: (all: boolean) => void, placeholder: string) {
   const events = new AbortController(), options = { signal: events.signal }
   const undo: { doc: Doc; caret: number }[] = [], redo: typeof undo = []
   let lastKind = '', lastAt = -1, composing: [number, number] | null = null
@@ -96,8 +96,8 @@ export function editable(root: HTMLElement, read: () => Doc, write: (doc: Doc, t
     show(splice(before, from, to, added), from + added.length, kind === 'type')
     if (kind === 'type') typed(from + added.length, added, follows)
   }
-  function show(doc: Doc, caret: number, typing = false) {
-    flushSync(() => write(doc, typing ? caret : undefined))
+  function show(doc: Doc, caret: number, typing = false, back = false) {
+    flushSync(() => write(doc, typing ? caret : undefined, back))
     placeCaret(root, caret)
     follow(root)
   }
@@ -106,7 +106,7 @@ export function editable(root: HTMLElement, read: () => Doc, write: (doc: Doc, t
     if (!entry) return
     to.push({ doc: read(), caret: selected()[1] })
     lastKind = ''
-    show(entry.doc, entry.caret)
+    show(entry.doc, entry.caret, false, from === undo)
   }
 
   root.addEventListener('beforeinput', event => {
