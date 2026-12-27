@@ -270,16 +270,18 @@ for (const [path, box] of [['/word2visual', '.bio-page'], ['/drop-caps', 'articl
   await page.keyboard.press('ControlOrMeta+A')
   await page.keyboard.type('Stop. I cried at a red light, then a green light and')
   await settle(page)
-  const filled = name => page.locator(box).getByRole('button', { name, exact: true }).evaluate(el => {
+  // colored words on a pale version of that color, like a word that is off
+  const worn = (name, part) => page.locator(box).getByRole('button', { name, exact: true }).evaluate((el, part) => {
     const ink = document.createElement('canvas').getContext('2d')
-    ink.fillStyle = getComputedStyle(el).backgroundColor
+    ink.fillStyle = getComputedStyle(el)[part]
     ink.fillRect(0, 0, 1, 1)
     return [...ink.getImageData(0, 0, 1, 1).data]
-  })
-  const [red, green, gray] = [await filled('red light'), await filled('green light'), await filled('Stop')]
+  }, part)
+  const [red, green, gray] = [await worn('red light', 'color'), await worn('green light', 'color'), await worn('Stop', 'color')]
   assert.ok(red[0] > red[1] + 60 && red[0] > red[2] + 60, 'red ' + red)
   assert.ok(green[1] > green[0] + 40 && green[1] > green[2] + 30, 'green ' + green)
   assert.ok(Math.max(...gray.slice(0, 3)) - Math.min(...gray.slice(0, 3)) < 20, 'gray ' + gray)
+  for (const name of ['red light', 'green light']) assert.ok(Math.min(...await worn(name, 'backgroundColor')) > 150, name + ' is pale')
   assert.deepEqual(errors, [])
 })
 
