@@ -4,8 +4,8 @@ import { secretLook } from '@/components/secretWords'
 
 type Look = Omit<FieldProps, 'color'> & { color?: string | null }
 
-// weather and light move by themselves, and the rest wait for the cursor. The ones made of light keep to lighter shades of their color, the rest go through a rainbow
-const own = { render: 'tiles', hover: 'rainbow', breathe: false, rain: true, rest: 0.18 } as const
+// weather and light move by themselves, and the rest wait for the cursor
+const own = { render: 'tiles', breathe: false, rain: true, rest: 0.18 } as const
 
 const patterns: Record<string, Look> = {
   // before a word has said anything
@@ -16,10 +16,10 @@ const patterns: Record<string, Look> = {
   Puddle: { ...secretLook('puddle'), color: '#6FD7E8' },
   Foil: { ...secretLook('foil'), color: '#F2B26B' },
   Aurora: { ...secretLook('aurora'), color: '#64c9c0' },
-  Glisten: { ...own, hover: 'mono', motion: 'glisten', color: '#7FA8F5' },
-  Sheen: { ...own, hover: 'mono', motion: 'sheen', color: '#F08AA8' },
-  Rays: { ...own, hover: 'mono', motion: 'rays', color: '#F5B83D' },
-  Stardust: { ...own, hover: 'mono', motion: 'stardust', color: '#B9A6F5' },
+  Glisten: { ...own, motion: 'glisten', color: '#7FA8F5' },
+  Sheen: { ...own, motion: 'sheen', color: '#F08AA8' },
+  Rays: { ...own, motion: 'rays', color: '#F5B83D' },
+  Stardust: { ...own, motion: 'stardust', color: '#B9A6F5' },
   Slices: { ...own, motion: 'breathe', breathe: true, shape: 'slices', color: '#F26A4B' },
   Cipher: LOOKS.night.fog,
   // the alphabet, shuffling
@@ -43,5 +43,6 @@ export const borrows = new Set(['Puddle', 'Foil', 'Aurora', 'Glisten', 'Sheen', 
 export const fieldPatterns: Record<string, FieldProps> = Object.fromEntries(Object.entries(patterns).map(([name, look]) => [name, {
   rest: look.render === 'cipher' ? 0.34 : 0.48,
   rain: look.motion !== 'breathe' && look.motion !== 'confetti', breathe: look.motion === 'breathe',
-  ...look, color: look.color ?? undefined, inline: true,
+  // what the cursor lights up always goes through a rainbow
+  ...look, hover: 'rainbow', color: look.color ?? undefined, inline: true,
 }]))

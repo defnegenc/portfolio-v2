@@ -10,12 +10,12 @@ import { borrows, fieldPatterns } from '../word2visual/patterns'
 import { once, passing, shade, spread } from '../word2visual/story'
 import { clear, editable, lines, makeDoc, placeCaret, splice } from '../word2visual/typing'
 import { layouts } from '../word2visual/associations'
-import { parseStory } from '../word2visual/words'
+import { ownColor, parseStory } from '../word2visual/words'
 
 /** One canvas a word has opened. */
 export type Opened = { key: string; word: string; look: FieldProps; scene?: string; /** its own color, for when there was none before it */ own?: string }
 /** What the words that are switched on add up to. Nothing on means the canvas that was there before. */
-export type CanvasState = { lit: string[]; opened: Opened[]; /** how often a canvas that plays once was asked for */ take?: number; color?: string; pace: number; light?: boolean; size: number; times: number; /** how far apart the pixels are */ apart: number
+export type CanvasState = { lit: string[]; opened: Opened[]; /** how often a canvas that plays once was asked for */ take?: number; color?: string; /** every color at once, instead of one */ rainbow?: boolean; pace: number; light?: boolean; size: number; times: number; /** how far apart the pixels are */ apart: number
   /** how many steps the page was moved */
   x: number; y: number }
 export type CanvasWords = {
@@ -36,22 +36,22 @@ export type CanvasWords = {
   /** a color picked before the writing started */
   tint?: string
 }
-type Word = ReturnType<typeof parseStory>[number][number] & { end: number; key: string }
+type Word = ReturnType<typeof parseStory>[number][number] & { end: number; key: string; /** it has a color of its own, like fire */ own?: boolean }
 const tempo: Record<string, (pace: number) => number> = { stop: () => 0, go: () => 1, fast: p => Math.min(8, (p || 1) * 1.8), slow: p => (p || 1) / 1.8 }
 const sizes: Record<string, number> = { big: 2, small: -2, bigger: 1, smaller: -1 }
-const works = ({ scene, format }: Partial<Word>) => scene && scene !== 'site' && (scene !== 'format' || format === 'reset' || format! in tempo || format! in sizes || format === 'clear' || format! in layouts || spread(1, format!) !== 1)
+const works = ({ scene, format }: Partial<Word>) => scene && scene !== 'site' && (scene !== 'format' || format === 'reset' || format === 'rainbow' || format! in tempo || format! in sizes || format === 'clear' || format! in layouts || spread(1, format!) !== 1)
 
 // every word with its place in the text
 function rowsOf(text: string, arranging = false, place?: string): Word[][] {
   let at = 0
   const seen = new Map<string, number>()
   return parseStory(lines(text), arranging, place).map(words => {
-    const placed = words.map(part => {
+    const placed = words.map((part, i) => {
       // the homepage has a way back instead
       const word = !arranging && part.format === 'clear' ? { word: part.word, occurrence: 0, use: 0 } : part
       const name = word.word.toLowerCase(), n = seen.get(name) ?? 0
       if (word.scene) seen.set(name, n + 1)
-      return { ...word, key: name + '#' + n, end: at += word.word.length }
+      return { ...word, own: ownColor(words, i), key: name + '#' + n, end: at += word.word.length }
     })
     at++
     return placed
@@ -86,8 +86,9 @@ function addUp(rows: Word[][], active: string[], start: Word[] = []): CanvasStat
     if (!word) continue
     const { scene, format, times } = word
     if (format === 'reset') { showing.set(key, key); continue }
-    showing.set(word.color ? 'color' : scene === 'lights' ? 'lights' : !format ? 'canvas' : key, key)
-    if (word.color) state.color = word.color
+    showing.set(word.color || format === 'rainbow' ? 'color' : scene === 'lights' ? 'lights' : !format ? 'canvas' : key, key)
+    if (word.color) { state.color = word.color; delete state.rainbow }
+    else if (format === 'rainbow') { state.rainbow = true; delete state.color }
     else if (scene === 'lights') state.light = word.light
     else if (format && spread(1, format) !== 1) state.apart = spread(state.apart, format, times)
     else if (format) {
@@ -103,6 +104,7 @@ function addUp(rows: Word[][], active: string[], start: Word[] = []): CanvasStat
     else {
       // evening turns the lights off along with its canvas
       if (word.light !== undefined) { state.light = word.light; showing.set('lights', key) }
+      if (word.own && state.color) { delete state.color; showing.delete('color') }
       const { inline, ...look } = fieldPatterns[scene!]
       state.opened.push({ key, word: word.word, scene, own: fieldPatterns[scene!].color, look: { ...look, color: inkOf(word) ?? state.opened.at(-1)?.look.color, rest: 0.18, repeat: word.chars } })
     }
