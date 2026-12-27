@@ -41,13 +41,13 @@ export const associations: [Canvas, string | null, string][] = [
   ['Cloud', null, 'cloud|cloudy|overcast|mist|misty|haze|hazy|smoke|steam|breath|sigh|fluffy|cotton|marshmallow|pillow|blanket|daydream|bubble|foam|soda|champagne|boba|fizz|soup|latte|cappuccino'],
   ['Sunset', null, 'sunset|dusk|twilight|evening|golden hour|summer|july|august|heat|warmth|desert|mars|romance|romantic|tequila'],
   ['Sunset', '#f2541d', 'fire|flame|burn|burning|burnt|ember|lava|volcano|campfire|candle|bonfire|hell'],
-  ['Night', null, 'night|nighttime|nightfall|tonight|midnight|moon|moonlight|star|dream|dreaming|insomnia|lullaby|lonely|loneliness|shadow|jazz|blues'],
+  ['Night', null, 'night|nighttime|nightfall|tonight|midnight|good night|goodnight|moon|moonlight|star|dream|dreaming|insomnia|lullaby|lonely|loneliness|shadow|jazz|blues'],
   ['Night', '#8a6cf0', 'space|outer space|galaxy|galaxies|universe|cosmos|cosmic|planet|astronaut'],
   ['Night', '#2fa3c7', 'ocean|sea|wave|tide|beach|swim|swimming|underwater|whale|dolphin|mermaid|lake|bosphorus|bosporus'],
 
   ['Night', '#f5b83d', 'an entire city|entire city|city|cities|skyline|building|skyscraper|downtown|street|traffic|subway|taxi|apartment|rooftop|architecture|new york|manhattan|brooklyn|san francisco|istanbul|london|paris|tokyo|chicago|office|metropolis'],
 
-  ['Tiles', null, 'tile|square|grid|blocks|breathe|breathing|peace|tender|morning|dawn|sunrise|mosaic|quilt|checkerboard|chess|bathroom|lego|minecraft|tetris|meditate|meditation|yoga'],
+  ['Tiles', null, 'tile|square|grid|blocks|breathe|breathing|peace|tender|good morning|morning|dawn|daybreak|sunrise|daytime|daylight|mosaic|quilt|checkerboard|chess|bathroom|lego|minecraft|tetris|meditate|meditation|yoga'],
   ['Brush', null, 'brush|brushes|paint|painting|painter|painted|stroke|bristle|art|artist|draw|drawing|drew|sketch|sketching|ink|calligraphy|handwriting|mess|messy|doodle|graffiti|mascara|makeup|grass|hair|dance|dancing|dancer|music|song|melody'],
   ['Threads', null, 'thread|web|geometric|lines|string|wind|windy|breeze|spider|spiderweb|cobweb|network|connect|connected|connection|constellation|knot|sew|sewing|knit|knitting|crochet|weave|weaving|yarn|fabric|textile|friend|friendship|together|community|family|families|relationship|memory|memories|nostalgia|brain|mind|neuron|thought|map|tangled'],
   ['Love', null, 'love|loved|lover|loving|heart|crush|kiss|kisses|hug|soulmate|marriage|wedding'],
@@ -97,10 +97,10 @@ export const resets = 'reset|start over|back to normal|clean slate'
 export const clears = 'clear|clear it|clear all|clear everything|clear the page|clear the paper|clear the canvas|clear the text|clear my poem|start fresh'
 
 /* Words that turn the page's lights off and on, and leave the canvas and its color alone */
-export const lights = { dark: 'dark|dim|dimmer|dimmed|dimly|shadow|shadowy|shade|shady|faint|fade|faded|fading|gloom|gloomy|murky|dull|dark mode|go dark|lights off|lights out|turn off the lights|asleep|sleep|slept|sleepy|sleeping|fall asleep|falling asleep|fell asleep|nap|napping|bedtime', light: 'light|bright|brighter|brighten|brightness|glow|glowing|glowy|radiant|gleam|vivid|illuminate|illuminated|light mode|go light|lights on|turn on the lights|awake|awaken|wake|waking|woke|woken|wake up|wakes up|waking up|woke up|wide awake' }
+export const lights = { dark: 'dark|dim|dimmer|dimmed|dimly|shadow|shadowy|shade|shady|faint|fade|faded|fading|gloom|gloomy|murky|dull|dark mode|go dark|lights off|lights out|turn off the lights|asleep|sleep|slept|sleepy|sleeping|fall asleep|falling asleep|fell asleep|nap|napping|bedtime', light: 'light|bright|brighter|brighten|brightness|glow|glowing|glowy|radiant|gleam|vivid|illuminate|illuminated|light mode|go light|lights on|turn on the lights|awake|awaken|awakened|wake|waking|woke|woken|wake up|wakes up|waking up|woke up|wide awake' }
 
 /* Times of day. They keep their canvas from the list above, and turn the page's lights off or on with it */
-export const hours = { dark: 'sunset|dusk|twilight|evening|nightfall|night|nighttime|tonight|midnight', light: 'dawn|sunrise|morning|noon|midday|afternoon|daytime|daylight' }
+export const hours = { dark: 'sunset|dusk|twilight|evening|nightfall|night|nighttime|tonight|midnight|good night|goodnight|moon|moonlight', light: 'dawn|daybreak|sunrise|good morning|morning|noon|midday|afternoon|daytime|daylight' }
 
 const taste = (words: string, color: string) => Object.fromEntries(words.split('|').map(word => [word, color]))
 

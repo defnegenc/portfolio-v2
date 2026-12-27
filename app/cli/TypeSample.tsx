@@ -32,9 +32,10 @@ export type WordControls = {
   color?: string | null
   /** a canvas a word opened over the weather */
   scene?: string
-  /** the visitor's city, or "your area" */
+  /** the city on the canvas, or "your area" */
   area: string
-  /** another of Defne's cities, with the weather there */
+  /** the city on offer, and going there */
+  nextStop: string
   travel: () => void
   play: () => void
   weatherOpen: boolean
@@ -49,7 +50,6 @@ export default function TypeSample({ treatment, controls }: { treatment: Treatme
   const { light, setColor, setSky, setScene, toggleTheme, play } = controls
   const original = treatment === 'original'
   const [beforePlay, afterPlay] = (original ? CLI_SITE.canvas(controls.area) : CLI_BIO.play).split('play with')
-  const [beforeArea, afterArea] = beforePlay.split(controls.area)
   const historical = treatment === 'words' || treatment === 'mono'
   const [forecast, nextForecast] = useOffer(makes, item => controls.scene ? item.scene === controls.scene : item.sky === controls.sky && !!item.sky)
   const [tint, nextTint] = useOffer(colors, item => !!controls.color && similarHue(item.hex, controls.color))
@@ -57,7 +57,7 @@ export default function TypeSample({ treatment, controls }: { treatment: Treatme
   const own = forecast.scene && fieldPatterns[forecast.scene].color
   const glow = own ? { '--word-color': light ? forLight(own) : own } as CSSProperties : undefined
   const examples = <>
-    make it <span><button className="word-action word-weather" data-sky={forecast.sky} style={glow} onClick={() => {
+    go to <span><button className="word-action word-mode" onClick={controls.travel}>{controls.nextStop}</button>,</span> make it <span><button className="word-action word-weather" data-sky={forecast.sky} style={glow} onClick={() => {
       if (forecast.sky) setSky(forecast.sky)
       else setScene(forecast.scene!)
       nextForecast()
@@ -76,7 +76,7 @@ export default function TypeSample({ treatment, controls }: { treatment: Treatme
       </p>}
       {historical ? <BioParagraph text={CLI_HISTORY} /> : <>
         {!original && <p>{CLI_BIO.weather}</p>}
-        <p>{beforeArea}{afterArea !== undefined && <button className="word-action word-mode" onClick={controls.travel}>{controls.area}</button>}{afterArea}<button className="word-action word-play" title="Open weather settings" data-weather-trigger aria-expanded={controls.weatherOpen} onClick={play}>play</button> with{afterPlay} {examples}{' '}
+        <p>{beforePlay}<button className="word-action word-play" title="Open weather settings" data-weather-trigger aria-expanded={controls.weatherOpen} onClick={play}>play</button> with{afterPlay} {examples}{' '}
           <span className="canvas-hover-hint">Then hover over the canvas, or click into this text and type!</span>
           <span className="canvas-touch-hint">Then swipe across the canvas!</span>
         </p>

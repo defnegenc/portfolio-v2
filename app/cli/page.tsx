@@ -1392,8 +1392,8 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
       }
       return `The file ${arg || '?'} does not exist.`
     }
-    case 'caffeinate': api.setTheme('light'); return 'display awake'
-    case 'pmset': case 'sleep': api.setTheme('dark'); return 'display asleep'
+    case 'caffeinate': case 'awake': case 'wake': api.setTheme('light'); return 'display awake'
+    case 'pmset': case 'sleep': case 'asleep': api.setTheme('dark'); return 'display asleep'
     case 'weather': {
       // weather --pick opens the window; weather rain night sets it; --reset goes back to yours
       if (arg === '--pick' || arg === '-p') { api.openWeather(); return '' }
@@ -1931,17 +1931,20 @@ export default function Home() {
   const [pace, setPace] = useState(1)
   const [take, setTake] = useState<number>()
   // one of Defne's cities, clicked in the about text, until the canvas goes back to the visitor's weather
-  const [visit, setVisit] = useState<{ place: string; text: string } | null>(null)
+  const [visit, setVisit] = useState<{ place: string; text: string; wx: typeof wx } | null>(null)
+  // the text offers them in turn, with the visitor's own city at the end once it is known
+  const stops = [...CITIES.map(city => city.place).filter(place => place !== area), ...(area === 'your area' ? [] : [area])]
+  const nextStop = stops[(stops.indexOf(visit?.place ?? area) + 1) % stops.length]
   const trip = useRef(0)
   async function travel() {
-    const here = visit?.place ?? area, id = ++trip.current
-    const others = [...CITIES.filter(city => city.place !== here && city.place !== area), ...(visit ? [null] : [])]
-    const next = others[Math.floor(Math.random() * others.length)]
+    const id = ++trip.current
+    const next = CITIES.find(city => city.place === nextStop && city.place !== area)
     const there = next && await weatherIn(next)
     if (id !== trip.current) return
     setWordColor(undefined)
-    setVisit(there && { place: next.place, text: there.text })
-    setWx(there && { p: there.period, s: there.sky })
+    const wx = there ? { p: there.period, s: there.sky } : null
+    setVisit(there ? { place: next!.place, text: there.text, wx } : null)
+    setWx(wx)
   }
   const themeBefore = useRef<typeof theme | null>(null)
   useEffect(() => { setWordLook(null); setWordScene(undefined); setPace(1); if (!wx) setVisit(null) }, [wx])
@@ -2238,7 +2241,8 @@ export default function Home() {
     if (ownPage(href)) { location.assign(href); return }
     if (!framable(href)) window.open(href, '_blank', 'noopener'); else openUrl(href, title)
   }
-  const written = visit ? `${visit.place} (${visit.text})` : area
+  // it only says what the weather is there while the canvas shows it
+  const written = !visit ? area : visit.wx === wx && !wordScene && !secret ? `${visit.place} (${visit.text})` : visit.place
   const shellApi: ShellApi = {
     view, goTo: to => goTo(to, true),
     setTheme: t => { setTheme(t); sendToDesk('terminal-theme', t) },
@@ -3008,11 +3012,11 @@ export default function Home() {
           <LayoutLab key={lab} layout={lab} change={changeLayout} projects={PROJECTS} tidbits={TIDBITS}
             openItem={item => openLink(browserPath(item.href), item.name)}
             openTerminal={restoreTerminal} minimized={minimized} region={labRegion} slugFor={slugFor} toFill={toFill} fillRef={fillRef} typeRef={typeRef}
-            controls={{ light: isLight, sky: (wx ?? live)?.s, color: award, area: written, travel, setSky: setWordSky, setColor: setWordColor, scene: wordScene,
+            controls={{ light: isLight, sky: (wx ?? live)?.s, color: award, area: written, nextStop, travel, setSky: setWordSky, setColor: setWordColor, scene: wordScene,
               setScene: scene => { setSecret(null); setPace(1); setWordScene(scene); setWordLook(sceneLook(scene)) },
               toggleTheme: () => setTheme(isLight ? 'dark' : 'light'),
               words: {
-                light: isLight, shuffle: () => shuffle(false), reset: wx, place: written, travel, setSky: setWordSky, tint: wordColor, scene: wordScene,
+                light: isLight, shuffle: () => shuffle(false), reset: wx, here: written, place: nextStop, travel, setSky: setWordSky, tint: wordColor, scene: wordScene,
                 lights: on => { themeBefore.current = null; setTheme(on ? 'light' : 'dark') },
                 apply: ({ opened, color, rainbow, pace, take, light, size, times, apart }) => {
                   // bigger is bigger pixels, in the same canvas
