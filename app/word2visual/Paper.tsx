@@ -16,9 +16,11 @@ import { undo } from './typing'
 import css from './drop.module.css'
 
 const example = `Make it rain. Make it rain faster. Make it 2.5x bigger.
-Make it snow instead, or fill it with words. Move this page left, right, up or down.
-Make it sweet, sour or bitter. Make it loud, then calm. Make it tighter, or sparser.
-Turn it pink. Turn off the lights. Say congratulations.
+Make it snow, set it on fire, or fill it with words.
+Make it shimmer. Slice it. Crumple it like foil. Add a fish.
+Strike it with lightning. Make it loud, then calm.
+Turn it pink. Make it midnight, then morning. Say yay.
+Move this page left, right, up or down.
 Okay, now reset. Or clear the page and write your own.`
 const none: CanvasState = { lit: [], opened: [], pace: 1, size: 0, times: 1, apart: 1, x: 0, y: 0 }
 const { inline, ...quiet } = fieldPatterns.Quiet
