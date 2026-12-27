@@ -39,6 +39,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     layer.replaceChildren(canvas)
     canvas.dataset.pace = layer.dataset.pace
     canvas.dataset.take = layer.dataset.take ?? ''
+    canvas.dataset.goes = layer.dataset.goes ?? ''
     const config = JSON.parse(layer.dataset.field)
     const restart = () => {
       if (canvas.parentNode === layer) { hide(layer); show(layer) }
@@ -99,7 +100,8 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     const nth = selected && once(selected.dataset.picture) ? Number(selected.dataset.number) : -1
     if (nth > Number(data.nth ?? nth)) data.take = String(Number(data.take ?? 0) + 1)
     data.nth = String(nth)
-    if (playing) { playing.dataset.pace = data.pace; playing.dataset.take = data.take ?? '' }
+    data.goes = once(selected?.dataset.picture) ? selected!.dataset.times ?? '' : ''
+    if (playing) { playing.dataset.pace = data.pace; playing.dataset.take = data.take ?? ''; playing.dataset.goes = data.goes }
     // the canvas leaves room for the letter
     const printed = layer.parentElement!.querySelector<HTMLElement>('.initial-ink')!, [weight, family] = faces[format.find(f => f in faces) ?? 'times']
     printed.style.fontFamily = family

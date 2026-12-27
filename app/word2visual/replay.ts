@@ -1,15 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
 import { useKeys } from './keys'
+import { lines } from './typing'
+import { parseStory } from './words'
 
 /* A poem that was sent types itself out again. The link only holds the poem,
    so the rhythm is made up: quick within a word, with a breath after a
-   sentence and a longer one between paragraphs. */
-const LONGEST = 40_000
+   sentence and a longer one between paragraphs. A word that changes the canvas
+   gets a rest, long enough to see what it did. */
+const LONGEST = 60_000
 function rhythm(text: string) {
-  let at = 500
-  const times = Array.from(text, (char, i) => {
-    const before = text[i - 1] ?? ''
+  let at = 500, end = 0, i = 0, before = ''
+  const played = new Set<number>()
+  for (const line of parseStory(lines(text), true)) {
+    for (const { word, scene } of line) { end += word.length; if (scene) played.add(end) }
+    end++
+  }
+  const times = Array.from(text, char => {
+    // the letter after a word is what switches it on
+    if (played.has(i - before.length)) at += 700
     at += 40 + Math.random() * 45 + (/[.!?…]/.test(before) && char === ' ' ? 420 : /[,;:]/.test(before) ? 160 : before === '\n' ? 550 : 0)
+    i += char.length; before = char
     return at
   })
   return times.map(time => time * Math.min(1, LONGEST / at))
@@ -32,9 +42,9 @@ export function useReplay(text: string, on: boolean) {
     let frame = 0, n = 0, start = 0, last = 0
     const step = (now: number) => {
       frame = requestAnimationFrame(step)
-      // it waits while nobody is looking
+      // it waits while nobody is looking, and still gets there on a computer that is very slow
       if (!start) start = now
-      else if (now - last > 1000) start += now - last
+      else start += Math.max(0, now - last - 500)
       last = now
       const was = n
       while (n < times.length && times[n] <= now - start) n++

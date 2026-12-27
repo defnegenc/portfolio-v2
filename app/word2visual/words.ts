@@ -55,10 +55,16 @@ const scaled = [...effects].filter(([, { format }]) => ['bigger', 'smaller', 'fa
 const many = '(\\d[\\d,]*(?:\\.\\d+)?|\\.\\d+) ?(?:x|×|times)'
 const amount = new RegExp(`^(?:(${many} (${scaled}))|(${scaled}) (?:it |by |it by )?${many}|(\\d[\\d,]*(?:\\.\\d+)?|\\.\\d+)[x×])$`)
 const amounts = `${many.replace('(', '(?:')} (?:${scaled})|(?:${scaled}) (?:it |by |it by )?${many.replace('(', '(?:')}|(?:\\d[\\d,]*(?:\\.\\d+)?|\\.\\d+)[x×]`
+// congrats x2, yay 3x, hooray 5 times: the confetti pops that often
+const cheers = [...effects].filter(([, { scene }]) => scene === 'Confetti').map(([word]) => word).sort((a, b) => b.length - a.length).join('|')
+const goes = `(?:${cheers}) ?(?:[x×] ?\\d+|\\d+ ?(?:[x×]|times))`
+const cheering = new RegExp(`^(${cheers}) ?(?:[x×] ?)?(\\d+) ?(?:[x×]|times)?$`)
 function effectOf(word: string): Effect {
   const name = word.toLowerCase()
   const known = effects.get(name)
   if (known) return known
+  const cheer = name.match(cheering)
+  if (cheer) return { ...effects.get(cheer[1])!, times: Math.min(10, Math.max(1, Number(cheer[2]))) }
   const much = name.match(amount)
   if (much) return { ...effects.get(much[3] ?? much[4] ?? 'bigger')!, times: Math.min(1000, Math.max(0.01, Number((much[2] ?? much[5] ?? much[6]).replaceAll(',', '')))) }
   const [first, ...rest] = name.split(/[ -]/)
@@ -75,7 +81,7 @@ const escape = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const any = (words: Iterable<string>) => [...words].sort((a, b) => b.length - a.length).map(escape).join('|')
 const colorWords = any(Object.keys(palette))
 const keywords = new RegExp(
-  `((?<![\\p{L}\\p{N}_])(?:${amounts}|(?:${any(Object.keys(shifts))})[ -](?:${colorWords})|${any([...effects.keys(), ...Object.keys(palette)])})(?![\\p{L}\\p{N}_])` +
+  `((?<![\\p{L}\\p{N}_])(?:${goes}|${amounts}|(?:${any(Object.keys(shifts))})[ -](?:${colorWords})|${any([...effects.keys(), ...Object.keys(palette)])})(?![\\p{L}\\p{N}_])` +
   '|#(?:[\\da-f]{6}|[\\da-f]{3})(?![\\p{L}\\p{N}])' +
   // every mark but dots and commas. An apostrophe or a hyphen after a letter is part of the word, and emoji stay themselves
   "|(?:(?![.,…]|.\\uFE0F|[\\u{10000}-\\u{10FFFF}]|(?<=[\\p{L}\\p{N}])['’-])[\\p{P}\\p{S}]|" +

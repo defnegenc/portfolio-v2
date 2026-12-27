@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { startTransition, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { FieldProps } from '@/components/asciiField'
 import { forDark, forLight } from '@/components/color'
 import type { Sky } from '@/components/ambient'
@@ -48,9 +48,7 @@ function rowsOf(text: string, arranging = false, cities?: Cities): Word[][] {
   const seen = new Map<string, number>()
   return parseStory(lines(text), arranging, cities).map(words => {
     const placed = words.map((part, i) => {
-      // the homepage has a way back instead
-      const word = !arranging && part.format === 'clear' ? { word: part.word, occurrence: 0, use: 0 } : part
-      const name = word.word.toLowerCase(), n = seen.get(name) ?? 0
+      const word = part, name = word.word.toLowerCase(), n = seen.get(name) ?? 0
       if (word.scene) seen.set(name, n + 1)
       return { ...word, own: ownColor(words, i), key: name + '#' + n, end: at += word.word.length }
     })
@@ -62,6 +60,8 @@ function rowsOf(text: string, arranging = false, cities?: Cities): Word[][] {
    that. It is kept under a key of its own, dark#0~1, so writing it again counts again. */
 const deleted = (key: string) => /#\d+~\d+$/.test(key), before = (key: string) => key.replace(/~\d+$/, '')
 const deletedIn = (on: string[]) => on.filter(deleted).flatMap(key => rowsOf(key.slice(0, key.lastIndexOf('#')), true).flat().filter(word => word.scene).slice(0, 1).map(word => ({ ...word, key })))
+// "stop the rain" is about the rain, but a canvas asked for later on starts moving again
+const stopped = (words: Word[], at: number) => words[at - 2]?.format === 'stop' && (/^\s+(the|this|that|all|all the|all this)\s+$/i.test(words[at - 1].word) || /^\s+$/.test(words[at - 1].word) && /ing$|^rain$/i.test(words[at].word))
 const inkOf = (word: Word) => word.color ?? (word.scene === 'format' ? word.ink : word.scene! in fieldPatterns && !borrows.has(word.scene!) ? word.ink ?? shade(word.scene!, fieldPatterns[word.scene!].color!, word.use) : undefined)
 
 /* Which words count, in order. Reset goes back to the ones the page opened with,
@@ -69,7 +69,10 @@ const inkOf = (word: Word) => word.color ?? (word.scene === 'format' ? word.ink 
 function standing(rows: Word[][], active: string[], begin: string[]) {
   let on: string[] = []
   for (const key of active) {
-    if (rows.flat().some(word => word.key === key && word.format === 'reset')) on = [...begin, key]
+    const words = rows.flat(), format = words.find(word => word.key === key)?.format
+    if (format === 'reset') on = [...begin, key]
+    // clearing the canvas leaves the lights as they are
+    else if (format === 'clear') on = [...on.filter(k => words.find(word => word.key === k)?.light !== undefined), key]
     else if (key[0] === '-') on = on.filter(k => k !== key.slice(1))
     else on = [...on.filter(k => k !== key), key]
   }
@@ -87,6 +90,13 @@ function addUp(rows: Word[][], active: string[], start: Word[] = []): CanvasStat
     if (!word) continue
     const { scene, format, times } = word
     if (format === 'reset') { showing.set(key, key); continue }
+    if (format === 'clear') {
+      // an empty canvas in the color of the page, to draw on
+      const { inline, color, ...look } = fieldPatterns.Brush
+      showing.set('canvas', key)
+      state.opened.push({ key, word: word.word, look: { ...look, rest: 0.18, rain: false } })
+      continue
+    }
     showing.set(word.color || format === 'rainbow' ? 'color' : scene === 'lights' ? 'lights' : !format ? 'canvas' : key, key)
     if (word.color) { state.color = word.color; delete state.rainbow }
     else if (format === 'rainbow') { state.rainbow = true; delete state.color }
@@ -107,7 +117,11 @@ function addUp(rows: Word[][], active: string[], start: Word[] = []): CanvasStat
       if (word.light !== undefined) { state.light = word.light; showing.set('lights', key) }
       if (word.own && state.color) { delete state.color; showing.delete('color') }
       const { inline, ...look } = fieldPatterns[scene!]
-      state.opened.push({ key, word: word.word, scene, own: fieldPatterns[scene!].color, look: { ...look, color: inkOf(word) ?? state.opened.at(-1)?.look.color, rest: 0.18, repeat: word.chars } })
+      if (!state.pace && !stopped(words, words.indexOf(word))) {
+        state.pace = 1
+        for (const on of showing.keys()) if (words.find(w => w.key === on)?.format === 'stop') showing.delete(on)
+      }
+      state.opened.push({ key, word: word.word, scene, own: fieldPatterns[scene!].color, look: { ...look, color: inkOf(word) ?? state.opened.at(-1)?.look.color, rest: 0.18, repeat: word.chars, goes: times } })
     }
   }
   state.lit = [...showing.values()]
@@ -176,7 +190,8 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
     applied.current = summary
     latest.current.controls.apply(JSON.parse(summary))
   }, [summary])
-  useEffect(() => { latest.current.onWrite?.(doc.text, active) }, [doc, active])
+  // never urgent, or fifty letters in a row without a rest are too many updates for React, and it drops one
+  useEffect(() => { startTransition(() => latest.current.onWrite?.(doc.text, active)) }, [doc, active])
   const reset = useRef(controls.reset), forecast = useRef(false)
   useEffect(() => {
     if (reset.current !== controls.reset) {
@@ -213,7 +228,7 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
   function play(word: Word, typed = false) {
     if (word.scene === 'place') { if (!typed) latest.current.controls.travel?.(); return }
     const lamps = (on: string[]) => on.filter(key => everything().flat().some(word => word.key === key && word.light !== undefined))
-    if (word.format === 'clear') { if (!typed || word.word.includes(' ')) clear(root.current!); return }
+    if (arranging && word.format === 'clear') { if (!typed || word.word.includes(' ')) clear(root.current!); return }
     if (word.scene === 'pixels') { setActive(on => [...lamps(on), word.key]); latest.current.controls.shuffle(); return }
     if (typed && passing(word.word) && state.opened.length) return
     const lit = state.lit.includes(word.key)

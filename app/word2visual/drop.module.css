@@ -41,13 +41,14 @@
 .sheetOfPaper p + p { margin-top: 1.5em }
 .sheetOfPaper p:only-child:has(> br:only-child)::before { content: 'Write something'; opacity: 0.6; float: left; width: 0; white-space: nowrap }
 /* nothing between the canvas and the buttons over it */
-.page[data-mode=paper] .foot { background: none; padding-inline: 16px; pointer-events: none }
+.page[data-mode=paper] .foot { margin-top: auto; background: none; padding-inline: 16px; pointer-events: none }
 .page[data-mode=paper] .foot > * { background: var(--bg); pointer-events: auto; margin-left: 0 }
 .page[data-mode=paper] .foot div { margin-left: auto; padding-left: 8px }
 .page[data-mode=paper] .foot a:is(:hover, :focus-visible) { background: var(--accent) }
 
 @media (max-width: 700px) {
-  .sheetOfPaper { padding: 32px 24px 72px }
+  /* as tall as the writing, so the canvas has the rest of the screen */
+  .sheetOfPaper { min-height: 42dvh; padding: 32px 24px 48px }
   .foot div { flex-wrap: wrap; justify-content: flex-end; gap: 0 4px }
   /* beside Home, not under it */
   .foot > a + div { max-width: calc(100% - 76px) }
