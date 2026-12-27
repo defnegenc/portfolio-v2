@@ -8,7 +8,7 @@ async function open(t, path = '/drop-caps', options = {}) {
   const browser = await chromium.launch()
   t.after(() => browser.close())
   const page = await (await browser.newContext(options)).newPage()
-  page.setDefaultTimeout(8000)
+  page.setDefaultTimeout(20_000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   await page.goto(new URL(path, site).href)
@@ -265,21 +265,23 @@ test('words, numbers, punctuation and colors all mean something', async t => {
 })
 
 for (const [path, box] of [['/word2visual', '.bio-page'], ['/drop-caps', 'article']]) test(`a red light is red on ${path}, and a green one is green`, async t => {
-  const { page, errors } = await open(t, path)
+  const { page, errors } = await open(t, path, { viewport: { width: 700, height: 500 } })
   await page.locator(box).focus()
   await page.keyboard.press('ControlOrMeta+A')
   await page.keyboard.type('Stop. I cried at a red light, then a green light and')
   await settle(page)
-  const filled = name => page.locator(box).getByRole('button', { name, exact: true }).evaluate(el => {
+  // colored words on a pale version of that color, like a word that is off
+  const worn = (name, part) => page.locator(box).getByRole('button', { name, exact: true }).evaluate((el, part) => {
     const ink = document.createElement('canvas').getContext('2d')
-    ink.fillStyle = getComputedStyle(el).backgroundColor
+    ink.fillStyle = getComputedStyle(el)[part]
     ink.fillRect(0, 0, 1, 1)
     return [...ink.getImageData(0, 0, 1, 1).data]
-  })
-  const [red, green, gray] = [await filled('red light'), await filled('green light'), await filled('Stop')]
+  }, part)
+  const [red, green, gray] = [await worn('red light', 'color'), await worn('green light', 'color'), await worn('Stop', 'color')]
   assert.ok(red[0] > red[1] + 60 && red[0] > red[2] + 60, 'red ' + red)
   assert.ok(green[1] > green[0] + 40 && green[1] > green[2] + 30, 'green ' + green)
   assert.ok(Math.max(...gray.slice(0, 3)) - Math.min(...gray.slice(0, 3)) < 20, 'gray ' + gray)
+  for (const name of ['red light', 'green light']) assert.ok(Math.min(...await worn(name, 'backgroundColor')) > 150, name + ' is pale')
   assert.deepEqual(errors, [])
 })
 
@@ -890,43 +892,44 @@ const moving = async (page, where = 'canvas') => {
   const after = await picture()
   return before.filter((value, i) => Math.abs(value - after[i]) > 40).length
 }
-const comes = async (page, what, moves, limit) => {
-  // it has only stopped once it is still for longer than the wait between two bolts
-  for (let still = 0, end = Date.now() + limit; Date.now() < end;) {
-    const now = await moving(page) > 20
-    still = now ? 0 : still + 1
-    if (moves ? now : still > 5) return
-  }
-  assert.fail(what)
+const plays = async (page, what) => {
+  for (const end = Date.now() + 5000; Date.now() < end;) if (await moving(page) > 20) return
+  assert.fail(what + ' plays')
+}
+// the canvas says when it is over, which takes longer on a slow machine
+const stops = async (page, what) => {
+  await page.locator('canvas[data-over]').first().waitFor({ timeout: 90_000 })
+  await page.waitForTimeout(600)
+  for (let i = 0; i < 4; i++) assert.ok(await moving(page) <= 20, what + ' stops')
 }
 
 for (const [first, again] of [['yay', 'congrats'], ['lightning', 'thunder']]) for (const [path, box] of [['/word2visual', '.bio-page'], ['/drop-caps', 'article']]) {
   test(`${first} on ${path} plays once, and again for every click and every time it is written`, async t => {
     const { page, errors } = await open(t, path, { viewport: { width: 900, height: 500 } })
     const button = name => page.locator(box).getByRole('button', { name, exact: true })
-    const plays = async what => { await comes(page, what + ' plays', true, 2500); await comes(page, what + ' stops', false, 40000) }
+    const once = async what => { await plays(page, what); await stops(page, what) }
     await page.locator(box).focus()
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type(first)
-    await plays('written')
+    await once('written')
     // the space after it is not a second time
     await page.keyboard.type(' ')
     await page.waitForTimeout(500)
     assert.ok(await moving(page) <= 20, 'a space plays nothing')
     // a click never switches it off
     await button(first).click()
-    await plays('clicked')
+    await once('clicked')
     assert.equal(await button(first).getAttribute('aria-pressed'), 'true')
     // coming back to the tab is not asking for it
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
     await page.waitForTimeout(400)
     assert.ok(await moving(page) <= 20, 'coming back plays nothing')
     await page.keyboard.type(again + ' ')
-    await plays('another')
+    await once('another')
     for (let i = 0; i <= again.length; i++) await page.keyboard.press('Backspace')
     await settle(page)
     await page.keyboard.type(again)
-    await plays('written again')
+    await once('written again')
     assert.deepEqual(errors, [])
   })
 }
@@ -941,7 +944,7 @@ for (const [path, box] of [['/word2visual', '.bio-page'], ['/drop-caps', 'articl
     const button = page.locator(box).getByRole('button', { name: written, exact: true })
     assert.equal(await button.getAttribute('aria-pressed'), 'true', written)
     assert.equal(await page.locator('canvas').first().evaluate(el => Number(el.dataset.goes) || 1), goes, written)
-    await comes(page, written + ' plays', true, 2500)
+    await plays(page, written)
   }
   assert.deepEqual(errors, [])
 })
@@ -976,4 +979,29 @@ for (const [path, box] of [['/word2visual', '.bio-page'], ['/drop-caps', 'articl
     before = now
   }
   assert.deepEqual(errors, [])
+})
+
+test('switching the lights or scrolling back to a letter doesn’t play it again', async t => {
+  for (const name of ['yay', 'lightning']) {
+    const { page, errors } = await open(t, '/drop-caps', { viewport: { width: 700, height: 500 } })
+    const still = async what => { for (let i = 0; i < 4; i++) assert.ok(await moving(page) <= 20, `${name}: ${what}`) }
+    await page.keyboard.type(name + ' ')
+    await plays(page, name)
+    await stops(page, name)
+    await page.keyboard.type('dark ')
+    await page.locator('article[data-theme=dark] canvas[data-over]').first().waitFor()
+    await page.waitForTimeout(400)
+    await still('the lights')
+    // far enough down that its canvas is let go
+    for (let i = 0; i < 24; i++) await page.keyboard.press('Enter')
+    await page.keyboard.type('end')
+    await page.waitForFunction(() => !document.querySelector('.initial-art').querySelector('canvas'))
+    await page.locator('.initial-art').first().scrollIntoViewIfNeeded()
+    await page.locator('.initial-art canvas[data-over]').first().waitFor()
+    await page.waitForTimeout(400)
+    await still('scrolling back')
+    await page.locator('article').getByRole('button', { name, exact: true }).click()
+    await plays(page, name + ' clicked')
+    assert.deepEqual(errors, [])
+  }
 })

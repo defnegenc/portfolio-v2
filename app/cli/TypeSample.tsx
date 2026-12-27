@@ -55,7 +55,7 @@ export default function TypeSample({ treatment, controls }: { treatment: Treatme
     }}>{forecast.word}</button>,</span> turn the pixels <span><button className="word-action word-color" style={swatch} onClick={() => {
       setColor(tint.hex)
       nextTint()
-    }}>{tint.word}</button>,</span> or <span>go <button className="word-action word-mode" onClick={toggleTheme}>{light ? 'dark' : 'light'}</button>.</span>
+    }}>{tint.word}</button>,</span> or go <span><button className="word-action word-mode" onClick={toggleTheme}>{light ? 'dark' : 'light'}</button>.</span>
   </>
   return (
     <>
