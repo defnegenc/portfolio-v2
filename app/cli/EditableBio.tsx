@@ -3,7 +3,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { FieldProps } from '@/components/asciiField'
 import { forDark, forLight } from '@/components/color'
+import type { Sky } from '@/components/ambient'
 import BlockCaret from './BlockCaret'
+import { offerAt } from './offers'
 import { borrows, fieldPatterns } from '../word2visual/patterns'
 import { passing, shade, spread } from '../word2visual/story'
 import { clear, editable, lines, makeDoc, placeCaret, splice } from '../word2visual/typing'
@@ -27,6 +29,10 @@ export type CanvasWords = {
   travel?: () => void
   /** turns the page's lights on or off for good, for a word that says what a click will do */
   lights?: (on: boolean) => void
+  /** changes the weather itself, for the word that offers it */
+  setSky?: (sky: Sky) => void
+  /** a color picked before the writing started */
+  tint?: string
 }
 type Word = ReturnType<typeof parseStory>[number][number] & { end: number; key: string }
 const tempo: Record<string, (pace: number) => number> = { stop: () => 0, go: () => 1, fast: p => Math.min(8, (p || 1) * 1.8), slow: p => (p || 1) / 1.8 }
@@ -115,6 +121,8 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
   const [doc, setDoc] = useState(() => makeDoc(start))
   // the words that are on, in the order they were switched on
   const [active, setActive] = useState(already ?? begin)
+  // the color picked from the word that offers them, which has moved on to the next one
+  const [picked, setPicked] = useState(controls.tint)
   // where the caret is, while the word before it may still be growing
   const [growing, setGrowing] = useState<number>()
   const [drawn, setDrawn] = useState(0)
@@ -131,18 +139,25 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
   /* Each word gets its turn as it is typed, even when another one was clicked
      later. What was sent, in the order it was left in, comes back at the end. */
   const turns = typed ? [...typed.filter(key => active.includes(key)), ...active.filter(key => key[0] === '-' && typed.includes(key.slice(1)))] : active
-  const on = standing(rows, turns, begin), state = addUp(rows, on, opening), summary = JSON.stringify(state)
+  const on = standing(rows, turns, begin), state = addUp(rows, on, opening)
+  if (picked && !rows.flat().some(word => word.format === 'reset' && on.includes(word.key))) state.color ??= picked
+  const summary = JSON.stringify(state)
 
-  const applied = useRef(JSON.stringify(addUp(rows, [])))
+  const applied = useRef(JSON.stringify({ ...addUp(rows, []), ...picked && { color: picked } }))
   useEffect(() => {
     if (summary === applied.current) return
     applied.current = summary
     latest.current.controls.apply(JSON.parse(summary))
   }, [summary])
   useEffect(() => { latest.current.onWrite?.(doc.text, active) }, [doc, active])
-  const reset = useRef(controls.reset)
+  const reset = useRef(controls.reset), forecast = useRef(false)
   useEffect(() => {
-    if (reset.current !== controls.reset) setActive([])
+    if (reset.current !== controls.reset) {
+      setActive([])
+      // weather picked in the text keeps the color, as it does before the writing starts
+      if (!forecast.current) setPicked(undefined)
+    }
+    forecast.current = false
     reset.current = controls.reset
   }, [controls.reset])
 
@@ -170,6 +185,18 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
       const off = lamps(active)
       setActive(on => on.filter(key => !off.includes(key)))
       swap(word.end - word.word.length, word.word, word.word.slice(0, 3) + (word.light ? 'dark' : 'light'))
+      return
+    }
+    const start = word.end - word.word.length
+    const offer = !typed && !lit && latest.current.controls.setSky ? offerAt(latest.current.doc.text.slice(0, start), word.word) : undefined
+    if (offer) {
+      if (offer.sky) { forecast.current = true; latest.current.controls.setSky!(offer.sky) }
+      else {
+        // one color at a time
+        setActive(on => on.filter(key => !read().flat().some(other => other.key === key && other.color)))
+        setPicked(word.color)
+      }
+      swap(start, word.word, offer.next)
       return
     }
     setActive(on => {

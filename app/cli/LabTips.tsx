@@ -14,8 +14,8 @@ function remember(key: string) {
 
 const guiClosedKey = 'lab-tip-gui-closed'
 const writeKey = 'lab-tip-write'
-// a mouse can click into the text, a finger can't
-const canWrite = () => matchMedia('(hover: hover)').matches
+// a mouse can click into the text, a finger can't, and in a narrow window the text waits behind a toggle
+const canWrite = () => matchMedia('(hover: hover) and (min-width: 841px)').matches
 
 // Show one hint at a time: first that the text can be changed, then the GUI. A link with ?tip=write or ?tip=gui previews it again.
 export function useLabTips(busy: boolean, comparing: boolean) {
@@ -158,8 +158,8 @@ export function GuiTip({ href, dismiss, mascot, face }: { face: Face; href: stri
     return () => window.removeEventListener('resize', reset)
   }, [moved])
   return (
-    <aside ref={tip} className="lab-tip gui-tip" aria-label="Try the GUI"
-      style={position && { ...position, right: 'auto', bottom: 'auto', transform: 'none' }}>
+    <aside ref={tip} className="lab-tip gui-tip" aria-label="Try the GUI" data-moved={moved || undefined}
+      style={position && { ...position, right: 'auto', bottom: 'auto' }}>
       <div className="window-bar"
         onPointerDown={e => {
           if (!e.isPrimary || e.button !== 0 || !tip.current) return

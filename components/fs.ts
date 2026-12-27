@@ -46,7 +46,7 @@ export const dirName = (id: string, title: string) => title.toLowerCase().replac
 // Description, the terminal lists them as image files you can imgcat
 export const PICTURES: Record<string, [string, string][]> = {
   bloom: [['/bloom-figure.png', 'The LLM coach, the Today home screen, the weekly summary, a push notification and the lockscreen display.']],
-  mydrift: [['/drift-welcome.png', 'The welcome page: a sample map of three topics, each with the quote it came from.']],
+  mydrift: [['/drift-welcome.png', 'The sample map on the welcome page, with one idea opened to the quote it came from.']],
   learningetal: [['/learningetal-digest.png', 'Today\u2019s digest: the central question, a one-line answer and the first source.'], ['/learningetal-card.png', 'A source card: title, byline, TL;DR and findings.']],
   dishcovery: [['/dishcovery-hero.png', 'Dishcovery.'], ['/dishcovery-onboarding.png', 'Onboarding.'], ['/dishcovery-scan.png', 'Scanning an ingredient.'], ['/dishcovery-explore.png', 'Exploring dishes.'], ['/dishcovery-recipe.png', 'A recipe.'], ['/dishcovery-saved.png', 'Saved dishes.'], ['/dishcovery-grocery.png', 'The grocery list.']],
 }
