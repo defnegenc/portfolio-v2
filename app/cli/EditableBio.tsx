@@ -224,10 +224,11 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
     latest.current.doc = next
     setDoc(next)
     setGrowing(typing)
-  }, (end, added) => {
+  }, (end, added, follows) => {
     clearTimeout(pause.current)
-    // a space finishes a word, and a letter finishes a mark like ( that opens one. # may still become a color
-    if (/^[^\p{L}\p{N}]$/u.test(added) || /[^\p{L}\p{N}\s#]\p{L}$/u.test(latest.current.doc.text.slice(0, end))) playAt(end - 1)
+    // a space finishes a word, and a letter finishes a mark like ( that opens one. # may still become a color.
+    // What was there before stays as it was
+    if (follows && (/^[^\p{L}\p{N}]$/u.test(added) || /[^\p{L}\p{N}\s#]\p{L}$/u.test(latest.current.doc.text.slice(0, end)))) playAt(end - 1)
     pause.current = setTimeout(() => { setGrowing(undefined); playAt(end) }, 260)
   }, () => setDrawn(n => n + 1), ''), [drawn])   // eslint-disable-line react-hooks/exhaustive-deps
 

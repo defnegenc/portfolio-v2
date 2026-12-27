@@ -3007,10 +3007,11 @@ export default function Home() {
               words: {
                 light: isLight, shuffle: () => shuffle(false), reset: wx, place: written, travel, setSky: setWordSky, tint: wordColor,
                 lights: on => { themeBefore.current = null; setTheme(on ? 'light' : 'dark') },
-                apply: ({ opened, color, pace, light, times, apart }) => {
-                  const look = opened.at(-1)?.look
+                apply: ({ opened, color, pace, light, size, times, apart }) => {
+                  // bigger is bigger pixels, in the same canvas
+                  const look = opened.at(-1)?.look, zoom = Math.max(0.7, 1.6 ** size * times)
                   if (look) setSecret(null)
-                  setWordLook(look || color || times !== 1 || apart !== 1 ? { ...look, exact: !!color, zoom: Math.max(0.7, times), apart } : null)
+                  setWordLook(look || color || zoom !== 1 || apart !== 1 ? { ...look, exact: !!color, zoom, apart } : null)
                   setWordColor(color ?? look?.color)
                   setPace(pace)
                   // lights off, clicked again, goes back to how it was
