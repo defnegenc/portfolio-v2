@@ -18,7 +18,7 @@ export type Region = Box & { hidden?: Box }
 
 export interface FieldProps {
   inline?: boolean
-  /** Rain falls, lightning strikes and water ripples by themselves. Nothing ever draws without the cursor. */
+  /** Rain falls and water ripples by themselves, and lightning strikes for a few seconds. Nothing ever draws without the cursor. */
   rain?: boolean
   chars?: string
   trailMode?: boolean
@@ -31,7 +31,7 @@ export interface FieldProps {
   render?: Render
   /** breathe: slow noise field. trickle: rain running down from the cursor.
    *  geometric: threads tied between the points the cursor passes. lightning: bolts strike out from the cursor.
-   *  brush: an inked bristle stroke that follows the cursor. confetti: a burst of `hues`, and then it drifts down. */
+   *  brush: an inked bristle stroke that follows the cursor. confetti: one shower of `hues` from the top. */
   motion?: Motion | 'confetti'
   /** Cursor glow: same colour family, or hue-cycling. */
   hover?: Hover
@@ -206,7 +206,10 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   const confetti = motion === 'confetti'
   const makeSim = SIMS[motion as SecretMotion | GlistenMotion] as Maker | undefined
   let sim: Sim | null = null
-  let strikeAcc = 0, nextStrike = 0.3
+  let strikeAcc = 0, nextStrike = 0.1
+  // how much longer lightning strikes by itself, in seconds
+  const STORM = 5
+  let storm = STORM
   let flash = 0
   const slices = shape === 'slices' && tiles && breathe
   const twinkle = shape === 'twinkle' && cipher
@@ -478,6 +481,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   }
 
   function resize() {
+    const were = { cols, rows }
     width = container!.offsetWidth
     height = container!.offsetHeight
     const ratio = pixelRatio()
@@ -542,8 +546,9 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     field = new Float32Array(n)
     hotf  = new Float32Array(n)
     nodes = []; threads = []; lastNode.x = -1e9
-    drops = []
-    popped = false; heaps = []
+    // confetti only falls once, so what is in the air stays there
+    drops = confetti ? drops.map(d => ({ ...d, x: d.x * cols / were.cols, y: d.y * rows / were.rows })) : []
+    if (cols !== were.cols) heaps = []
     if (slices) cutStrips()
     buildAtlas()
     if (letter && width && height) clearLetter()
@@ -595,22 +600,23 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   }
 
   // ── Confetti ─────────────────────────────────────────────────────────
-  // pieces wait at the bottom corners, go up together, and then keep drifting down from the top
-  let popped = false
+  // it pops from the bottom corners, all of it comes down, and then it is over until it is asked for again
+  let shower = true, tossed = { c: -1, r: -1 }
   let heaps: number[][] = []
   function stepConfetti(dt: number) {
-    const sec = dt / 60, fall = 3 + rows * 0.09, pull = rows * 1.1, small = Math.max(0, Math.min(1, (40 - rows) / 20)), enough = Math.min(1400, Math.ceil(cols * rows * (0.03 + 0.3 * small)))
-    const piece = (x: number, y: number, vx: number, vy: number) => drops.push({ x, y, vx, vy, int: 0.95, hot: Math.floor(Math.random() * HUE_TONES), ph: Math.random() * Math.PI * 2, life: 0.7 + Math.random() * 0.6 })
-    if (!popped) {
-      popped = true
-      for (let n = 0; n < enough; n++) {
+    const sec = dt / 60, fall = 3 + rows * 0.2, pull = rows * 1.1, small = Math.max(0, Math.min(1, (40 - rows) / 20)), enough = Math.min(1400, Math.ceil(cols * rows * (0.03 + 0.3 * small)))
+    const piece = (x: number, y: number, vx: number, vy: number) => drops.push({ x, y, vx, vy, int: 0.95, hot: Math.floor(Math.random() * HUE_TONES), ph: Math.random() * Math.PI * 2, life: 0.8 + Math.random() * 0.5 })
+    if (shower) {
+      shower = false
+      // asked for again and again, it doesn't pile up forever
+      if (drops.length < enough * 3) for (let n = 0; n < enough; n++) {
         const left = n % 2 === 0
         piece(left ? 0 : cols - 1, rows - 1, (left ? 1 : -1) * cols * Math.random() ** 0.7 * 0.62, -Math.sqrt(2 * pull * rows) * (0.45 + Math.random() * 0.55))
       }
     }
-    // as many come in at the top as leave at the bottom
-    if (drops.length < enough) for (let n = Math.floor(enough * fall / rows * sec + Math.random()); n > 0; n--) piece(Math.random() * cols, -1, 0, fall)
-    if (mouseCell.c >= 0 && drops.length < enough * 2 && Math.random() < 0.5 * dt) piece(mouseCell.c, mouseCell.r, (Math.random() - 0.5) * 30, -Math.random() * 26)
+    // the cursor tosses a few as it moves
+    if (mouseCell.c >= 0 && (mouseCell.c !== tossed.c || mouseCell.r !== tossed.r) && drops.length < enough * 2 && Math.random() < 0.5 * dt) piece(mouseCell.c, mouseCell.r, (Math.random() - 0.5) * 30, -Math.random() * 26)
+    tossed = { ...mouseCell }
     field.fill(0); hotf.fill(0)
     for (let i = drops.length - 1; i >= 0; i--) {
       const d = drops[i]
@@ -720,9 +726,11 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     for (let i = 0; i < field.length; i++) { field[i] *= k; hotf[i] *= k }
     flash *= k
     if (mouseCell.c < 0) {
-      // by itself it is far-off weather: one bolt from the top every few seconds
-      if (!rain || (nextStrike -= sec) > 0) return
-      nextStrike = 1.6 + Math.random() * 2.6
+      // by itself it strikes from the top for a few seconds, and then it waits for the cursor
+      if (!rain || storm <= 0) return
+      storm -= sec / (Number(canvas.dataset.pace) || 1)
+      if ((nextStrike -= sec) > 0) return
+      nextStrike = 0.35 + Math.random() * 0.5
       const { x, w } = region?.current ?? { x: 0, w: width }
       const side = Math.random() < 0.5 ? 0.04 + Math.random() * 0.3 : 0.66 + Math.random() * 0.3
       const c = (x + w * side) / cellW
@@ -730,6 +738,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       flash = Math.min(0.35, flash + 0.08)
       return
     }
+    storm = 0
     strikeAcc += sec
     // strikes come in irregular bursts; a fast-moving cursor draws more
     if (strikeAcc > 0.12 + Math.random() * 0.6) {
@@ -1091,7 +1100,10 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     return inside > 0 ? b.lit * inside : 0
   }
 
+  let take = canvas.dataset.take
   function draw() {
+    // the page asked for it again
+    if (canvas.dataset.take !== take) { take = canvas.dataset.take; shower = true; storm = STORM }
     // the page can hold a field still, or change its pace, without starting it over
     const pace = Number(canvas.dataset.pace ?? 1), now = performance.now()
     if (!pace && now - started > 1500) {

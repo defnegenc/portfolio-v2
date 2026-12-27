@@ -803,6 +803,8 @@
 /* the about text while it is being written */
 .bio-page { outline: 0; caret-color: var(--award); cursor: text }
 .bio-page p { white-space: pre-wrap }
+/* a line that was written stays as it is, so nothing evens out the ones before it or keeps a phrase together */
+.bio-page { text-wrap: wrap }
 .lab-intro:has(> :is(.block-caret, .lab-tip)), .lab-about:has(> :is(.block-caret, .lab-tip)) { position: relative }
 .bio-page:has(+ .block-caret) { caret-color: transparent }
 .block-caret { position: absolute; left: 0; top: 0; min-width: 1ch; overflow: hidden; color: var(--bg); background: var(--ink); pointer-events: none; animation: blink 1.15s steps(1) infinite }

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { startField, type Colors, type FieldProps } from './asciiField'
 export type { CanvasApi, Render, Motion, Hover, Shape } from './asciiField'
 
-export default function AsciiCanvas({ pace, inText, ...props }: FieldProps & { pace?: number; /** inside a paragraph, where only a span may go */ inText?: boolean }) {
+export default function AsciiCanvas({ pace, take, inText, ...props }: FieldProps & { pace?: number; /** a new number plays what only plays once again */ take?: number; /** inside a paragraph, where only a span may go */ inText?: boolean }) {
   const { inline, rain, chars, trailMode, breathe, lightMode, color, render, motion, hover, shape, exact, accent, hues, spectrum, message, repeat, letter, rest, zoom = 1, apart = 1, apiRef, region } = props
   const canvasRef = useRef<HTMLCanvasElement>(null)
   /* A browser can drop a canvas's drawing context (memory pressure, a tab
@@ -28,7 +28,7 @@ export default function AsciiCanvas({ pace, inText, ...props }: FieldProps & { p
   const Container = inline || inText ? 'span' : 'div'
   return (
     <Container style={{ display: 'block', width: '100%', height: '100%' }}>
-      <canvas key={gen} ref={canvasRef} data-pace={pace} style={{ display: 'block', width: '100%', height: '100%' }} />
+      <canvas key={gen} ref={canvasRef} data-pace={pace} data-take={take} style={{ display: 'block', width: '100%', height: '100%' }} />
     </Container>
   )
 }
