@@ -84,10 +84,13 @@ test('clicking a word switches it off, and what was there comes back', async t =
   assert.equal(await theme(), 'dark')
   await word(page, 'dark').click()
   assert.equal(await theme(), 'light')
-  for (const [name, mode] of [['shadow', 'dark'], ['glow', 'light'], ['dim', 'dark'], ['brightness', 'light']]) {
+  for (const [name, mode] of [['shadow', 'dark'], ['glow', 'light'], ['dim', 'dark'], ['brightness', 'light'], ['asleep', 'dark'], ['awake', 'light'], ['midnight', 'dark'], ['wake up', 'light']]) {
+    const before = (await looks(page))[0]
     await page.keyboard.type(' ' + name)
     await settle(page)
     assert.equal(await theme(), mode, name)
+    // only the night is a picture of its own
+    if (name !== 'midnight') assert.deepEqual([(await looks(page))[0].pattern, (await looks(page))[0].color], [before.pattern, before.color], name)
   }
   assert.deepEqual(errors, [])
 })
@@ -645,32 +648,51 @@ test('the about text on the homepage can be rewritten, and undone', async t => {
   assert.deepEqual(errors, [])
 })
 
-test('the city in the about text takes you to another one, and go dark turns into go light', async t => {
+test('the city on offer in the about text takes you there, and go dark turns into go light', async t => {
   const { browser, page, errors } = await open(t, '/word2visual', { viewport: { width: 700, height: 500 } })
   await page.context().route('https://ipwho.is/**', route => route.fulfill({ json: { success: true, latitude: 40.7, longitude: -74, city: 'New York City', region: 'New York' } }))
   await page.context().route('https://api.open-meteo.com/**', route => route.fulfill({ json: { current: { weather_code: 63, wind_speed_10m: 2, is_day: 1 } } }))
-  const cities = /^(Istanbul|Stanford|San Francisco|London) \(rainy (morning|afternoon|evening|night)\)$/
   // the way back is the same page, not a window
   await page.getByRole('link', { name: '← back' }).click()
   await page.setViewportSize({ width: 1300, height: 900 })
-  const city = page.locator('.lab-story').getByRole('button', { name: /New York City|rainy/ })
-  await page.locator('.lab-story').getByRole('button', { name: 'New York City', exact: true }).click()
-  await page.waitForFunction(() => /\(rainy/.test(document.querySelector('.lab-story').textContent))
-  assert.match(await city.innerText(), cities)
+  const story = page.locator('.lab-story'), here = async at => (await at.innerText()).replace(/\s+/g, ' ').match(/weather in ([^.]+)\./)[1]
+  // where it is now is only text, and the city on offer is where a click goes
+  await page.waitForFunction(() => document.querySelector('.lab-story').textContent.includes('weather in New York City.'))
+  assert.equal(await story.getByRole('button', { name: 'New York City' }).count(), 0)
+  await story.getByRole('button', { name: 'London', exact: true }).click()
+  await story.getByRole('button', { name: 'Istanbul', exact: true }).waitFor()
+  assert.match(await here(story), /^London \(rainy (morning|afternoon|evening|night)\)$/)
+  // it stops saying what the weather is there once the canvas shows something else
+  await story.locator('.word-weather').click()
+  await page.waitForFunction(() => document.querySelector('.lab-story').textContent.includes('weather in London.'))
 
   // the tip about writing comes first, and clicking it starts
   await page.getByRole('button', { name: /^Click into this text/ }).click()
   const box = page.locator('.bio-page'), theme = () => page.locator('[data-theme]').first().getAttribute('data-theme')
   await box.waitFor()
-  const first = await box.locator('[data-picture=place]').innerText(), was = await theme()
-  assert.match(first, cities)
-  await box.locator('[data-picture=place]').click()
-  await page.waitForFunction(old => document.querySelector('[data-picture=place]').textContent !== old, first)
+  const was = await theme()
+  // the same while it is written, all the way round to the visitor's own city
+  assert.equal(await here(box), 'London')
+  for (const [name, then] of [['Istanbul', 'Stanford'], ['Stanford', 'San Francisco'], ['San Francisco', 'New York City'], ['New York City', 'London']]) {
+    assert.equal(await box.locator('[data-picture=place]').innerText(), name)
+    await box.locator('[data-picture=place]').click()
+    await page.waitForFunction(then => document.querySelector('[data-picture=place]').textContent === then, then)
+    assert.match(await here(box), name === 'New York City' ? /^New York City$/ : new RegExp(`^${name} \\(rainy \\w+\\)$`))
+  }
+  for (const word of ['New York', 'go']) assert.equal(await box.getByRole('button', { name: word, exact: true }).count(), 0)
   const [now, next] = was === 'light' ? ['go dark', 'go light'] : ['go light', 'go dark']
   await box.getByRole('button', { name: now }).click()
   await box.getByRole('button', { name: next }).waitFor()
   assert.notEqual(await theme(), was)
   assert.equal(await box.getByRole('button', { name: 'pixels' }).count(), 0)
+
+  // asleep turns the lights off and awake turns them on, and the offer keeps up
+  await box.locator('p').nth(1).click()
+  await page.keyboard.press('End')
+  for (const [word, mode, offers] of [['asleep', 'dark', 'light'], ['awake', 'light', 'dark']]) {
+    await page.keyboard.type(` ${word} `)
+    await page.waitForFunction(([mode, offers]) => document.querySelector('[data-theme]').dataset.theme === mode && document.querySelector('.bio-page').textContent.includes('or go ' + offers), [mode, offers])
+  }
 
   // the color and the weather keep offering the next one, as they do before the writing starts
   const offer = async (before, name) => {
@@ -683,8 +705,8 @@ test('the city in the about text takes you to another one, and go dark turns int
   while (seen.length < 5) seen.push(await offer('turn the pixels ', seen.at(-1)))
   assert.equal(new Set(seen).size, 5)
   // weather and other things that move take turns, and the color stays
-  const made = [await offered('Try to make it ')]
-  while (made.length < 4) made.push(await offer('Try to make it ', made.at(-1)))
+  const made = [await offered(', make it ')]
+  while (made.length < 4) made.push(await offer(', make it ', made.at(-1)))
   assert.equal(new Set(made).size, 4)
   const weather = ['sunny', 'rain', 'snow', 'stormy', 'foggy']
   assert.ok(made.some(word => weather.includes(word)) && made.some(word => !weather.includes(word)), made.join())
@@ -721,6 +743,38 @@ test('a canvas never draws without the cursor', async t => {
   await page.mouse.move(180, 500, { steps: 12 })
   await page.waitForTimeout(200)
   assert.equal(drawn(before, await picture()), true)
+  assert.deepEqual(errors, [])
+})
+
+test('times of day switch the lights, deleting leaves the canvas alone, and fire is never blue', async t => {
+  const { page, errors } = await open(t, '/word2visual')
+  const box = page.locator('.bio-page'), theme = () => page.locator('main').getAttribute('data-theme')
+  const lit = () => box.locator('[aria-pressed=true]').evaluateAll(els => els.map(el => el.textContent))
+  const write = async text => { await page.keyboard.type(text, { delay: 20 }); await settle(page) }
+  const wipe = async () => { await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('Backspace'); await settle(page) }
+  await box.focus()
+  await wipe()
+  for (const [name, mode] of [['evening ', 'dark'], ['morning ', 'light'], ['asleep ', 'dark'], ['awake ', 'light'], ['midnight ', 'dark']]) {
+    await write(name)
+    assert.equal(await theme(), mode, name)
+  }
+  await wipe()
+  assert.equal(await theme(), 'dark')
+  await page.keyboard.press('ControlOrMeta+z')
+  assert.equal(await box.textContent(), 'evening morning asleep awake midnight ')
+  await wipe()
+  await write('light the sky is blue ')
+  assert.deepEqual([await theme(), await lit()], ['light', ['light', 'sky', 'blue']])
+  // fire has a color of its own, unless it is called blue
+  await write('and fire ')
+  assert.deepEqual(await lit(), ['light', 'fire'])
+  await write('or blue fire ')
+  assert.deepEqual(await lit(), ['light', 'blue', 'fire'])
+  // rainbow is instead of a color, and a color is instead of rainbow
+  await write('rainbow ')
+  assert.deepEqual(await lit(), ['light', 'fire', 'rainbow'])
+  await write('pink ')
+  assert.deepEqual(await lit(), ['light', 'fire', 'pink'])
   assert.deepEqual(errors, [])
 })
 

@@ -26,7 +26,7 @@ export const colors = [
 /** While the text is being written, only the spots that had them offer them. The same word anywhere else is the writer's own. */
 export function offerAt(before: string, word: string): { sky?: Sky; scene?: string; next: string } | undefined {
   const is = (option: { word: string }) => option.word === word.toLowerCase()
-  if (before.endsWith('Try to make it ')) {
+  if (/Try to go to [^,]+, make it $/.test(before)) {
     const at = makes.findIndex(is)
     if (at >= 0) return { ...makes[at], next: makes[(at + 1) % makes.length].word }
   }

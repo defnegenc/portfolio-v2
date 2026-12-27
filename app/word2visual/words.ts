@@ -6,6 +6,10 @@ export type Effect = { scene: Canvas | 'color' | 'format' | 'lights' | 'place'; 
   /** 2.5 in 2.5x bigger */
   times?: number }
 
+/** Fire and blood have a color of their own, which wins over one named earlier. In blue fire it doesn't. */
+export const ownColor = (parts: { word: string; ink?: string; chars?: string; color?: string }[], i: number) =>
+  !!parts[i].ink && !parts[i].chars && !(parts[i - 2]?.color && /^\s+$/.test(parts[i - 1].word))
+
 const effects = new Map<string, Effect>()
 function add(words: string, effect: Effect) {
   for (const word of words.split('|')) for (const form of [word, word + 's']) if (form === word || !effects.has(form)) effects.set(form, effect)
@@ -74,16 +78,29 @@ const keywords = new RegExp(
   "|(?:(?![.,…]|.\\uFE0F|[\\u{10000}-\\u{10FFFF}]|(?<=[\\p{L}\\p{N}])['’-])[\\p{P}\\p{S}]|" +
   '(?<![\\p{L}])\\d+(?:[.,:]\\d+)*(?![\\d.,:]* ?[x×](?![\\p{L}])))+)', 'giu')
 
-/** `place` is the city in the homepage's text, which is one word however long it is */
-export function parseStory(paragraphs: string[], arranging = false, place?: string) {
+/** The cities in the homepage's text. `here` is where the canvas is now, which is only text, and `place` is the one on offer, which is one word however long it is. */
+export type Cities = { here: string; place: string }
+export const leads = { here: 'weather in ', place: 'go to ' }
+function partsOf(text: string, cities?: Cities): string[] {
+  const cut = (name: keyof Cities) => {
+    const at = cities ? text.indexOf(leads[name] + cities[name]) : -1
+    return at < 0 ? undefined : [text.slice(0, at), text.slice(at + leads[name].length + cities![name].length)]
+  }
+  const join = (left: string[], middle: string, right: string[]) => [...left.slice(0, -1), left.at(-1)! + middle + right[0], ...right.slice(1)]
+  const here = cut('here')
+  if (here) return join(here[0].split(keywords), leads.here + cities!.here, partsOf(here[1], { ...cities!, here: '\n' }))
+  const place = cut('place')
+  if (place) return [...join(place[0].split(keywords), leads.place, ['']), cities!.place, ...place[1].split(keywords)]
+  return text.split(keywords)
+}
+
+export function parseStory(paragraphs: string[], arranging = false, cities?: Cities) {
   const uses = new Map<string, number>()
   return paragraphs.map(text => {
     const counts = new Map<string, number>()
-    const at = place ? text.indexOf(place) : -1
-    const parts = at < 0 ? text.split(keywords) : [...text.slice(0, at).split(keywords), place!, ...text.slice(at + place!.length).split(keywords)]
-    return parts.map((word, i) => {
+    return partsOf(text, cities).map((word, i, parts) => {
       if (i % 2 === 0) return { word, occurrence: 0, use: 0 }
-      if (word === place) return { word, scene: 'place' as const, occurrence: 0, use: 0 }
+      if (word === cities?.place && parts[i - 1].endsWith(leads.place)) return { word, scene: 'place' as const, occurrence: 0, use: 0 }
       const effect = effectOf(word)
       if (!arranging && effect.format! in layouts) return { word, occurrence: 0, use: 0 }
       const id = effect.color ?? effect.format ?? effect.scene
