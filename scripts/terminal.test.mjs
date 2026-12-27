@@ -159,7 +159,8 @@ for (const mode of ['cli', 'gui']) {
       await open.getByRole('heading', { name: 'Dishcovery' }).waitFor()
       assert.equal(await root.locator('.retro-win').count(), 0)
       await page.keyboard.press('n')
-      await open.getByRole('heading', { name: 'Word-to-Visual Canvas' }).waitFor()
+      // the canvas and the drop caps are pages of their own, so they are passed over
+      await open.getByRole('heading', { name: 'Sponge OS' }).waitFor()
       await page.keyboard.press('q')
       await open.waitFor({ state: 'detached' })
       const row = root.locator('[data-slug=bloom]')

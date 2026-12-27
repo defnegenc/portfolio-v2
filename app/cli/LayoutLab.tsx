@@ -99,9 +99,10 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
     return () => query.removeEventListener('change', update)
   }, [])
   const nextProject = () => {
-    const all = [...projects, ...tidbits]
-    const at = all.findIndex(item => slugFor(item.href) === project?.slug)
-    setProject(toFill(all[(at + 1) % all.length].href))
+    // the ones that are pages of their own don't open here
+    const all = [...projects, ...tidbits].flatMap(item => toFill(item.href) ?? [])
+    const at = all.findIndex(item => item.slug === project?.slug)
+    setProject(all[(at + 1) % all.length])
   }
   useEffect(() => {
     fillRef.current = href => {
@@ -296,7 +297,7 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
         <button key={p.href} aria-label={`View ${p.name}, ${p.kind}, ${p.year}`}
           data-slug={slugFor(p.href)} aria-current={!!project && slugFor(p.href) === project.slug || undefined}
           // the picture is ready by the time of the click
-          onPointerEnter={() => { const slug = slugFor(p.href); if (slug) new Image().src = preview(slug) }}
+          onPointerEnter={() => { const next = toFill(p.href); if (next) new Image().src = preview(next.slug) }}
           onClick={() => {
             const next = toFill(p.href)
             // clicking the open one again puts the canvas back

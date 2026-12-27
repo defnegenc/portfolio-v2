@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 
-/* The sound of a real keyboard: single presses cut from "Keyboard Typing 80 WPM"
-   by uncouthtangents (freesound.org/s/721247, public domain). The file holds them
-   one after another, all as long. The first two are the deepest, for the space bar. */
+/* The sound of a creamy keyboard: single presses cut from "Mechanical keyboard typing
+   sounds" by Reina0613 (freesound.org/s/709460, public domain), without the thud of the
+   desk. The file holds them one after another, all as long. The first two are the
+   deepest, for the space bar. */
 const PRESSES = 14, LONG = 0.17, LETTERS = PRESSES - 2
 let context: AudioContext | undefined, presses: Promise<AudioBuffer> | undefined
 
@@ -21,7 +22,7 @@ async function openKeys() {
     const key = to.createBufferSource(), volume = to.createGain()
     key.buffer = buffer
     key.playbackRate.value = 0.98 + Math.random() * 0.04
-    volume.gain.value = 0.5 + Math.random() * 0.15
+    volume.gain.value = 0.5 + Math.random() * 0.06
     key.connect(volume).connect(to.destination)
     key.start(0, n * LONG, LONG)
   }

@@ -32,7 +32,7 @@ function Words({ parts, skip, lamp, reading }: { parts: ReturnType<typeof parseS
       // a word wears the color of what it does
       style: { '--swatch': color ?? own } as React.CSSProperties,
     }
-    return <span key={i} className="keep">{scene === 'site'
+    return <span key={i}>{scene === 'site'
       ? <a {...attrs} href="https://defne.io" target="_blank" rel="noopener">{label}</a>
       : <span role="button" tabIndex={0} {...attrs}>{label}</span>}{tail(i)}</span>
   })}</>

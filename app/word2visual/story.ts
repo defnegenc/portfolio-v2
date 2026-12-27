@@ -13,6 +13,8 @@ const shades: Record<string, string[]> = {
 }
 /** How far apart the pixels are after another tighter or sparser. Any closer and they would be one flat color. */
 export const spread = (apart: number, format: string, times = 1.35) => Math.max(0.5, Math.min(8, format === 'tighter' ? apart / times : format === 'sparser' ? apart * times : apart))
+/** These play once and stop, so clicking or writing their word again plays them again. */
+export const once = (scene?: string) => scene === 'Confetti' || scene === 'Storm'
 /** The marks that belong to a sentence. Yay! is about the yay, so they don't replace a picture by themselves, only when clicked. */
 export const passing = (word: string) => /^[!?"“”‘’'«»():;\-–—]+$/.test(word)
 export function shade(scene: string, own: string, n: number) {
@@ -36,6 +38,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     const canvas = document.createElement('canvas')
     layer.replaceChildren(canvas)
     canvas.dataset.pace = layer.dataset.pace
+    canvas.dataset.take = layer.dataset.take ?? ''
     const config = JSON.parse(layer.dataset.field)
     const restart = () => {
       if (canvas.parentNode === layer) { hide(layer); show(layer) }
@@ -52,6 +55,8 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
   const ruler = document.createElement('canvas').getContext('2d')!
   // a word still being typed, which waits its turn
   let held: HTMLElement | undefined
+  // the last word that played because it was written
+  let written: HTMLElement | undefined
   // sizes replace each other, and so do typefaces
   const kinds = [['big', 'small'], Object.keys(faces), ['bold'], ['italic']]
   // these add up, so faster faster is faster still
@@ -88,7 +93,11 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     const much = (w: HTMLElement) => Number(w.dataset.times)
     data.pace = String(formats.reduce((pace, w) => w.dataset.format! in tempo && much(w) ? Math.min(60, (pace || 1) * (w.dataset.format === 'fast' ? much(w) : 1 / much(w))) : Math.min(60, tempo[w.dataset.format!]?.(pace) ?? pace), 1))
     const playing = layer.querySelector('canvas')
-    if (playing) playing.dataset.pace = data.pace
+    // played back, the next word like it is only reached, never picked
+    const nth = selected && once(selected.dataset.picture) ? Number(selected.dataset.number) : -1
+    if (nth > Number(data.nth ?? nth)) data.take = String(Number(data.take ?? 0) + 1)
+    data.nth = String(nth)
+    if (playing) { playing.dataset.pace = data.pace; playing.dataset.take = data.take ?? '' }
     // the canvas leaves room for the letter
     const printed = layer.parentElement!.querySelector<HTMLElement>('.initial-ink')!, [weight, family] = faces[format.find(f => f in faces) ?? 'times']
     printed.style.fontFamily = family
@@ -222,7 +231,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     const id = idOf(button), were: string[] = JSON.parse(data.off ?? '[]'), off = were.filter(word => word !== id)
     // the space after a word that was switched off leaves it off
     if (keep && were.includes(id)) return
-    if (!keep && next !== 'pixels' && button.getAttribute('aria-pressed') === 'true') off.push(id)
+    if (!keep && next !== 'pixels' && !once(next) && button.getAttribute('aria-pressed') === 'true') off.push(id)
     data.off = JSON.stringify(off)
     if (button.dataset.format === 'reset') delete data.again
     else if (!keep) data.again = JSON.stringify([...JSON.parse(data.again ?? '[]'), id])
@@ -234,6 +243,9 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
       data.index = String(same ? Number(data.index) + (keep ? 0 : 1) : 0)
       data.number = number
     }
+    // the space after a word doesn't play it a second time
+    if (once(next) && !(keep && button === written)) data.take = String(Number(data.take ?? 0) + 1)
+    if (keep) written = button
     update(layer)
     show(layer)
     const bounds = layer.getBoundingClientRect()
