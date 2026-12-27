@@ -521,6 +521,29 @@ test('every word gets its turn in the playback, even when an earlier one was cli
   assert.deepEqual(errors, [])
 })
 
+test('writing after a mark leaves the mark alone, and a color only changes the color', async t => {
+  const { page, errors } = await open(t, '/', { viewport: { width: 1300, height: 900 } })
+  const last = page.locator('.lab-story p').last()
+  await last.waitFor()
+  await page.waitForTimeout(800)
+  const box = await last.boundingBox(), lit = () => page.locator('.bio-page [aria-pressed=true]').allTextContents()
+  await page.mouse.click(box.x + 262, box.y + 10)
+  await page.locator('.bio-page').waitFor()
+  await page.evaluate(() => { const at = getSelection(); at.selectAllChildren(document.querySelector('.bio-page').lastElementChild); at.collapseToEnd() })
+  assert.match(await page.locator('.bio-page').innerText(), /\?\s*$/)
+  // the size of the pixels changes with the canvas
+  const row = () => page.locator('.lab-field canvas').first().getAttribute('data-row'), before = await row()
+  await page.keyboard.type(' pink ', { delay: 40 })
+  await settle(page)
+  assert.deepEqual(await lit(), ['pink'])
+  assert.equal(await row(), before)
+  // one that is written now still counts
+  await page.keyboard.type('really? ', { delay: 40 })
+  await settle(page)
+  assert.deepEqual((await lit()).sort(), ['?', 'pink'])
+  assert.deepEqual(errors, [])
+})
+
 test('secret words open their canvas, and the cursor is a block', async t => {
   const { page, errors } = await open(t, '/word2visual')
   await page.locator('.bio-page').focus()

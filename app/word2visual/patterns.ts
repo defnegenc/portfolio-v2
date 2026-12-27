@@ -21,9 +21,10 @@ const patterns: Record<string, Look> = {
   Rays: { ...own, hover: 'mono', motion: 'rays', color: '#F5B83D' },
   Stardust: { ...own, hover: 'mono', motion: 'stardust', color: '#B9A6F5' },
   Slices: { ...own, motion: 'breathe', breathe: true, shape: 'slices', color: '#F26A4B' },
-  Cipher: LOOKS.night.fog,
+  // these two shuffle by themselves, and only the cursor lights them up
+  Cipher: { ...LOOKS.night.fog, rain: false },
   // the alphabet, shuffling
-  Letters: { ...LOOKS.late.fog, chars: 'abcdefghijklmnopqrstuvwxyz' },
+  Letters: { ...LOOKS.late.fog, chars: 'abcdefghijklmnopqrstuvwxyz', rain: false },
   Storm: LOOKS.day.storm,
   Snow: LOOKS.night.snow,
   Threads: { ...LOOKS.dusk.wind, motion: 'geometric', color: '#f26eae' },
