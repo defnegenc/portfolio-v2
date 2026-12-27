@@ -36,9 +36,7 @@ for (const mode of ['cli', 'gui']) {
       if (expected) assert.match(await latest.locator('.term-out').innerText(), expected, cmd)
     }
 
-    // the site text says you are on the side you are on
-    const here = desktop ? /the CLI, and the GUI \(you are here\)\./ : /the CLI \(you are here\), and the GUI\./
-    for (const cmd of ['about', 'cat about', 'cat ~/about']) await run(cmd, here)
+    for (const cmd of ['about', 'cat about', 'cat ~/about']) await run(cmd, /a CLI mode and a GUI mode\./)
     await run('hi', /^heyyyy$/)
     await run('Hi!', /^heyyyy$/)
     await run('hello', /type help for the tour, or ls to look around/)
@@ -107,7 +105,7 @@ for (const mode of ['cli', 'gui']) {
       ['tree -L 3', /drift-welcome.png/], ['cat about-me | grep Istanbul', /Istanbul/],
       ['cat about-me', /I grew up in Istanbul, Turkey\.[\s\S]*play more with our software\.$/],
       ['about-me', /Istanbul[\s\S]*play more with our software\.$/],
-      ['cat about', /^As a chronic weather checker[\s\S]*two versions[\s\S]*not its final interface!\)[\s\S]*AI’s GUI\?$/], ['about', /two versions/], ['ls', /about\s+about-me/], ['git log', /messy word dumps/],
+      ['cat about', /^As a chronic weather checker[\s\S]*a CLI mode and a GUI mode[\s\S]*not its final interface!\)[\s\S]*AI’s GUI\?$/], ['about', /a CLI mode and a GUI mode/], ['ls', /about\s+about-me/], ['git log', /messy word dumps/],
       ['git status', /working tree clean/], ['neofetch', /Stanford[\s\S]*4 projects, 4 tidbits/],
       ['weather rain night', /make it rain/], ['weather', /night/],
       ['curl wttr.in', /night/], ['weather --reset', /back to your weather/],

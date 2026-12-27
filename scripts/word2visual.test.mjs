@@ -676,12 +676,13 @@ test('the city in the about text takes you to another one, and go dark turns int
   const offer = async (before, name) => {
     await box.getByRole('button', { name, exact: true }).click()
     await page.waitForFunction(([before, name]) => !document.querySelector('.bio-page').textContent.includes(before + name), [before, name])
-    return (await box.innerText()).split(before)[1].match(/^\w+/)[0]
+    return offered(before)
   }
-  const seen = ['mint']
+  const offered = async before => (await box.innerText()).split(before)[1].match(/^\w+/)[0]
+  const seen = [await offered('turn the pixels ')]
   while (seen.length < 5) seen.push(await offer('turn the pixels ', seen.at(-1)))
   assert.equal(new Set(seen).size, 5)
-  const forecast = (await box.innerText()).split('Try to make it ')[1].match(/^\w+/)[0]
+  const forecast = await offered('Try to make it ')
   assert.notEqual(await offer('Try to make it ', forecast), forecast)
 
   await page.getByRole('button', { name: 'back', exact: true }).click()
