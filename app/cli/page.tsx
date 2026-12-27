@@ -5,10 +5,9 @@ import WindowClose from '@/components/WindowClose'
 import TerminalViewport from '@/components/TerminalViewport'
 import { useState, useEffect, useLayoutEffect, useRef, useCallback, createContext, useContext, isValidElement } from 'react'
 import { createPortal } from 'react-dom'
-import { sceneLook } from './offers'
 import LayoutLab, { readLayout, type LabLayout } from './LayoutLab'
 import AsciiCanvas from '@/components/AsciiCanvas'
-import type { FieldProps, Region } from '@/components/asciiField'
+import type { Region } from '@/components/asciiField'
 import { secretLook, secretOf } from '@/components/secretWords'
 import type { SecretMotion } from '@/components/fieldMotions'
 import ThemeToggle from '@/components/ThemeToggle'
@@ -25,7 +24,7 @@ import { TOGGLES, readToggle, saveToggle, type ToggleStyle } from '@/components/
 import { Timeline, FIGURE_CSS } from '@/components/aboutFigures'
 import { CARDS, type Card } from '@/components/cards'
 import { ITEMS, FOLDERS, PICTURES, picFile, dirName } from '@/components/fs'
-import { forLight } from '@/components/color'
+import { forLight, rainIn } from '@/components/color'
 
 // ─── Glitch Name ──────────────────────────────────────────────────────────────
 
@@ -1924,12 +1923,6 @@ export default function Home() {
   // and the hand picker is the fallback when ambient mode is off.
   const [wx, setWx] = useState<(NonNullable<Override> & { shower?: boolean }) | null>(null)
   const [wordColor, setWordColor] = useState<string>()
-  // a canvas and a speed written into the about text, until the weather is changed some other way
-  const [wordLook, setWordLook] = useState<FieldProps | null>(null)
-  // which of word2visual's canvases that is
-  const [wordScene, setWordScene] = useState<string>()
-  const [pace, setPace] = useState(1)
-  const [take, setTake] = useState<number>()
   // one of Defne's cities, clicked in the about text, until the canvas goes back to the visitor's weather
   const [visit, setVisit] = useState<{ place: string; text: string; wx: typeof wx } | null>(null)
   // the text offers them in turn, with the visitor's own city at the end once it is known
@@ -1946,8 +1939,7 @@ export default function Home() {
     setVisit(there ? { place: next!.place, text: there.text, wx } : null)
     setWx(wx)
   }
-  const themeBefore = useRef<typeof theme | null>(null)
-  useEffect(() => { setWordLook(null); setWordScene(undefined); setPace(1); if (!wx) setVisit(null) }, [wx])
+  useEffect(() => { if (!wx) setVisit(null) }, [wx])
   // a canvas opened by a secret word, until the weather is changed
   const [secret, setSecret] = useState<SecretMotion | null>(null)
   useEffect(() => { setSecret(null) }, [wx])
@@ -2242,7 +2234,7 @@ export default function Home() {
     if (!framable(href)) window.open(href, '_blank', 'noopener'); else openUrl(href, title)
   }
   // it only says what the weather is there while the canvas shows it
-  const written = !visit ? area : visit.wx === wx && !wordScene && !secret ? `${visit.place} (${visit.text})` : visit.place
+  const written = !visit ? area : visit.wx === wx && !secret ? `${visit.place} (${visit.text})` : visit.place
   const shellApi: ShellApi = {
     view, goTo: to => goTo(to, true),
     setTheme: t => { setTheme(t); sendToDesk('terminal-theme', t) },
@@ -2349,6 +2341,7 @@ export default function Home() {
   }
 
   const color = wordColor ?? look?.color ?? null
+  const rain = !secret && color && (wx ?? live ?? remembered)?.s === 'rain' ? rainIn(color, theme === 'light') : undefined
   const render = look?.render ?? 'tiles'
   const motion = look?.motion ?? 'breathe'
   const hover  = look?.hover  ?? 'rainbow'
@@ -3012,28 +3005,10 @@ export default function Home() {
           <LayoutLab key={lab} layout={lab} change={changeLayout} projects={PROJECTS} tidbits={TIDBITS}
             openItem={item => openLink(browserPath(item.href), item.name)}
             openTerminal={restoreTerminal} minimized={minimized} region={labRegion} slugFor={slugFor} toFill={toFill} fillRef={fillRef} typeRef={typeRef}
-            controls={{ light: isLight, sky: (wx ?? live)?.s, color: award, area: written, nextStop, travel, setSky: setWordSky, setColor: setWordColor, scene: wordScene,
-              setScene: scene => { setSecret(null); setPace(1); setWordScene(scene); setWordLook(sceneLook(scene)) },
-              toggleTheme: () => setTheme(isLight ? 'dark' : 'light'),
-              words: {
-                light: isLight, shuffle: () => shuffle(false), reset: wx, here: written, place: nextStop, travel, setSky: setWordSky, tint: wordColor, scene: wordScene,
-                lights: on => { themeBefore.current = null; setTheme(on ? 'light' : 'dark') },
-                apply: ({ opened, color, rainbow, pace, take, light, size, times, apart }) => {
-                  // bigger is bigger pixels, in the same canvas
-                  const look = opened.at(-1)?.look, zoom = Math.max(0.7, 1.6 ** size * times)
-                  if (look) setSecret(null)
-                  setWordLook(look || color || rainbow || zoom !== 1 || apart !== 1 ? { ...look, exact: !!color, spectrum: rainbow, zoom, apart } : null)
-                  setWordScene(opened.at(-1)?.scene)
-                  setWordColor(color ?? look?.color)
-                  setPace(pace)
-                  setTake(take)
-                  // lights off, clicked again, goes back to how it was
-                  if (light !== undefined) { themeBefore.current ??= theme; setTheme(light ? 'light' : 'dark') }
-                  else if (themeBefore.current) { setTheme(themeBefore.current); themeBefore.current = null }
-                },
-              } }}
+            controls={{ light: isLight, sky: (wx ?? live)?.s, color: award, area: written, nextStop, travel, setSky: setWordSky, setColor: setWordColor,
+              toggleTheme: () => setTheme(isLight ? 'dark' : 'light') }}
             field={<AsciiCanvas rain={wx?.shower} region={labRegion} breathe={motion === 'breathe'} motion={motion} render={render} hover={hover}
-              lightMode={isLight} chars="▓▒░" color={color ?? undefined} message={`Defne Genç. ${BIO}`} rest={0.18} {...wordLook} {...(wordLook && { color: color ?? undefined })} {...(secret && secretLook(secret))} pace={pace} take={take} />}
+              lightMode={isLight} chars="▓▒░" color={color ?? undefined} message={`Defne Genç. ${BIO}`} rest={0.18} {...rain} {...(secret && secretLook(secret))} />}
             shuffle={shuffle} busy={wxOpen || contactOpen || winsRef.current.length > 0}
             weather={{ term: true, theme, setTheme, override: wx, setOverride: v => { setWordColor(undefined); setSecret(null); setWx(v) }, live, place: sky?.place,
               open: wxOpen, setOpen: setWxOpen }}
@@ -3045,7 +3020,7 @@ export default function Home() {
         ) : <>
         <div className="field-main" style={{ width: '100%', height: '100%', opacity: look ? 1 : 0, transition: 'opacity .6s ease' }}>
         <AsciiCanvas breathe={motion === 'breathe'} motion={motion} render={render} hover={hover} region={fieldRegion} lightMode={isLight} chars='▓▒░' color={color ?? undefined}
-          message={`Defne Genç. ${BIO} Work: ${PROJECTS.map(p => p.name + (p.award ? ` (${p.award}, ${p.awardNote.replace(/[()]/g, '')})` : '')).join(', ')}.`} {...(secret && secretLook(secret))} />
+          message={`Defne Genç. ${BIO} Work: ${PROJECTS.map(p => p.name + (p.award ? ` (${p.award}, ${p.awardNote.replace(/[()]/g, '')})` : '')).join(', ')}.`} {...rain} {...(secret && secretLook(secret))} />
 
           {/* phones: drag the bottom edge to make the field taller or shorter */}
           <div className="m-grip no-open" onPointerDown={growPhoneField} aria-hidden><span /></div>

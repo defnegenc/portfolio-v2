@@ -1,10 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react'
 import { ABOUT_PARAS, CLI_BIO, cliHeadline } from '@/components/aboutContent'
 import { dirName } from '@/components/fs'
-import dynamic from 'next/dynamic'
 import BioParagraph, { DecodeLabel } from './BioParagraph'
 import { LabOptions, readMascot } from './LabOptions'
-import { GuiPeek, GuiTip, WriteTip, useLabTips, type Face } from './LabTips'
+import { GuiPeek, GuiTip, useLabTips, type Face } from './LabTips'
 import type { Region } from '@/components/asciiField'
 import WeatherControl from '@/components/WeatherControl'
 import { Trigger } from '@/components/WeatherVariants'
@@ -12,7 +11,6 @@ import TypeSample, { openings, typography, treatments, type Treatment, type Word
 import ProjectFill, { preview, type Filled } from './ProjectFill'
 import './lab.css'
 
-const EditableBio = dynamic(() => import('./EditableBio'), { ssr: false })
 
 const bios = { ...treatments, hci: 'HCI', headline: 'Headline', phd: 'CS PhD', inline: 'Inline', window: 'Window' }
 type BioStyle = keyof typeof bios
@@ -152,8 +150,7 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
     }
   }, [menuOpen])
   const [expanded, setExpanded] = useState(false)
-  const [writing, setWriting] = useState<{ start: string; caret: number } | null>(null)
-  const { tip, dismiss, markWritten, previewGui, guiClosed } = useLabTips(busy || menuOpen || expanded || !!writing || !!project, comparing)
+  const { tip, dismiss, previewGui, guiClosed } = useLabTips(busy || menuOpen || expanded || !!project, comparing)
   const scroll = useRef<HTMLDivElement>(null)
   const solo = layout === 'solo'
   const guiHref = '/gui'
@@ -336,26 +333,6 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
     const top = popup.getBoundingClientRect().top
     if (top < 12) popup.style.translate = `0 ${12 - top}px`
   }, [weather.open])
-  // Clicking into the about text with a mouse makes it writable, from the place that was clicked.
-  const story = useRef<HTMLDivElement>(null)
-  const written = () => Array.from(story.current!.querySelectorAll('p')).map(p => p.innerText.replace(/\s+/g, ' ').trim())
-  function begin(start: string, caret: number) {
-    markWritten()
-    setWriting({ start, caret })
-  }
-  function write(event: React.MouseEvent<HTMLDivElement>) {
-    if ((event.target as Element).closest('a, button, [role=button]') || !matchMedia('(hover: hover)').matches || !getSelection()?.isCollapsed) return
-    const paragraphs = Array.from(event.currentTarget.querySelectorAll('p')), text = written()
-    const at = getSelection()!, n = paragraphs.findIndex(p => p.contains(at.anchorNode))
-    let caret = text.join('\n').length
-    if (n >= 0) {
-      const range = document.createRange()
-      range.setStart(paragraphs[n], 0)
-      range.setEnd(at.anchorNode!, at.anchorOffset)
-      caret = text.slice(0, n).join('\n').length + (n ? 1 : 0) + Math.min(range.toString().length, text[n].length)
-    }
-    begin(text.join('\n'), caret)
-  }
   const typeSample = Object.hasOwn(treatments, bioStyle)
   const weatherInBio = Object.hasOwn(openings, bioStyle)
   const [school, degree, fieldOfStudy] = cliHeadline(bioStyle === 'phd')
@@ -363,15 +340,14 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
     <div className={solo ? 'lab-about' : 'lab-intro'} data-bio={bioStyle}>
       {bioStyle === 'window'
         ? <h2 className="window-bar"><span className="window-caption">about.txt</span></h2>
-        : !solo && <h2><CommandPrefix />{writing ? <>nano about <button className="word-action word-play" onClick={() => { setWriting(null); controls.words.apply({ lit: [], opened: [], pace: 1, size: 0, times: 1, apart: 1, x: 0, y: 0 }) }}>back</button></> : 'cat about'}</h2>}
-      {writing ? <EditableBio {...writing} controls={controls.words} /> : <div ref={story} className="lab-story" onClick={write}>
+        : !solo && <h2><CommandPrefix />cat about</h2>}
+      <div className="lab-story">
         {typeSample ? <TypeSample treatment={bioStyle as Treatment} controls={{ ...controls, play: toggleWeather, weatherOpen: weather.open }} /> : <>
           {bioStyle !== 'hci' && <p className="lab-headline"><span className="bio-focus">{school}</span>{degree}<span className="bio-focus">{fieldOfStudy}</span></p>}
           <BioParagraph text={ABOUT_PARAS[1].replace(/^HCI\b/, 'Human-Computer Interaction')} />
           <BioParagraph text={CLI_BIO.istanbul} />
         </>}
-      </div>}
-      {tip === 'write' && !writing && <WriteTip dismiss={dismiss} write={() => { const text = written(); begin(text.join('\n'), text[0].length) }} />}
+      </div>
     </div>
   )
   const drawer = panel && (

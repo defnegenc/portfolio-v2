@@ -2,8 +2,8 @@ import { secretWords } from '@/components/secretWords'
 
 /* What each word brings to mind. This is the list to edit: add a word between
    the bars and it works everywhere. A trailing s is matched too. A color after
-   the canvas tints it, so blood is the rain, in red. */
-export type Canvas = 'Rain' | 'Puddle' | 'Foil' | 'Aurora' | 'Love' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Code' | 'Cipher' | 'Letters' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'Stardust' | 'Slices' | 'pixels' | 'site'
+   the canvas tints it, so fire is the sunset, in orange. */
+export type Canvas = 'Rain' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Love' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Code' | 'Cipher' | 'Letters' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'Stardust' | 'Slices' | 'pixels' | 'site'
 
 export const associations: [Canvas, string | null, string][] = [
   ['Threads', '#4f9e3a', 'leaf|leaves|foliage|tea|matcha|salad|basil|plant|vine|ivy|garden|gardener|flower|root|jungle|forest|tree|branch|branches|seed|sprout|grow|grows|growing|grew|bloom|blooming|blossom|weed|moss|fern|meadow|orchard|wilderness|nature|botanical|greenhouse|spring|springtime|picnic'],
@@ -33,7 +33,7 @@ export const associations: [Canvas, string | null, string][] = [
     // pictures that jump
     'film|movie|cinema|television|tv|tape|cassette|video|channel|signal|lag|laggy|remix|dj|turntable'],
 
-  ['Rain', '#d0213a', 'blood|bleed|bleeding|wound|vampire'],
+  ['Blood', '#d0213a', 'blood|bleed|bleeding|wound|vampire'],
   ['Storm', null, 'storm|stormed|stormy|thunder|lightning|thunderstorm|bolt|electric|electricity|electrical|energy|spark|shock|shocked|zap|flash|power|powerful|idea|eureka|genius|adrenaline|caffeine|panic|panicked|headache|migraine|pain|painful|hurt|hurting|hurtful|ache|aching|agony|agonizing|anguish|anguished|turmoil|torment|tormented|torture|tortured|suffer|suffering|suffered|despair|distress|distressed|misery|miserable|trauma|traumatic|crisis|upheaval|unrest|conflict|struggle|struggling|violence|violent|terror|horror|nightmare|stress|stressed|stressful|tension|frustrated|frustration|overwhelmed|overwhelming|restless|tumult|turbulent|turbulence|chaos|chaotic|crazy|crazier|craziest|insane|insanity|erratic|erratically|unpredictable|volatile|unstable|frenzy|frenzied|manic|jitter|jittery|twitchy|anxiety|anxious'],
   ['Storm', '#f2341d', 'anger|angry|rage|fury|furious|scream|screaming|danger|dangerous|alarm|war'],
   ['Snow', null, 'snow|snowed|snowy|snowing|snowfall|snowflake|blizzard|flurries|winter|december|january|cold|ice|icy|frost|frozen|freeze|freezing|glacier|igloo|penguin|dust|ash|ashes|dandruff'],

@@ -11,6 +11,7 @@ import WindowClose from '@/components/WindowClose'
 import TerminalViewport from '@/components/TerminalViewport'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import AsciiCanvas from '@/components/AsciiCanvas'
+import { rainIn } from '@/components/color'
 import { secretLook, secretWords } from '@/components/secretWords'
 import type { SecretMotion } from '@/components/fieldMotions'
 import { useAmbient, LOOKS, periodOf, type Period, type Sky } from '@/components/ambient'
@@ -615,7 +616,7 @@ export default function Star() {
           <div className="fw">
             <div className="field">
               <AsciiCanvas breathe={lk.motion === 'breathe'} motion={lk.motion} render={lk.render} hover={lk.hover}
-                lightMode={theme === 'light'} chars="▓▒░" color={lk.color ?? undefined} message={SPIEL} {...(main && secret && secretLook(secret))} />
+                lightMode={theme === 'light'} chars="▓▒░" color={lk.color ?? undefined} message={SPIEL} {...(sk === 'rain' && !(main && secret) && rainIn(lk.color!, theme === 'light'))} {...(main && secret && secretLook(secret))} />
             </div>
             {/* a Star property sheet: a titled bar with Done and Reset, labels set
                 right, choices joined into one row with the picked one inverted */}

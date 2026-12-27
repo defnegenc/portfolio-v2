@@ -2,8 +2,8 @@
    the #, which browsers never send anywhere, so it only exists in the link. */
 export type Shared = {
   text: string
-  /** Paper: the words that are on, in order, and whether it still goes back to the example's rain on a reset */
-  on?: string[]; begun?: boolean
+  /** Paper: the words that are on, in order */
+  on?: string[]
   /** Drop cap: which words were picked for each letter, and the lights */
   letters?: Record<string, string>[]; light?: boolean
 }
@@ -28,10 +28,10 @@ const strings = (value: unknown) => Array.isArray(value) && value.every(item => 
 /** Anyone can write a link, so only the parts that make sense are kept. */
 export async function readLink(data: string): Promise<Shared> {
   const bytes = Uint8Array.from(atob(data.replaceAll('-', '+').replaceAll('_', '/')), char => char.charCodeAt(0))
-  const { text, on, begun, letters, light } = JSON.parse(new TextDecoder().decode(await through(bytes, new DecompressionStream('deflate-raw'))))
+  const { text, on, letters, light } = JSON.parse(new TextDecoder().decode(await through(bytes, new DecompressionStream('deflate-raw'))))
   if (typeof text !== 'string' || !text.trim() || text.length > 50_000) throw new Error('Nothing in this link')
   return {
-    text, on: strings(on), begun: begun === true, light: typeof light === 'boolean' ? light : undefined,
+    text, on: strings(on), light: typeof light === 'boolean' ? light : undefined,
     letters: Array.isArray(letters) ? letters.map(letter => Object.fromEntries(remembered.flatMap(name => {
       const value = letter?.[name]
       if (typeof value !== 'string') return []

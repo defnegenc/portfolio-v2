@@ -517,18 +517,6 @@
   font: 15px/1.3 "Helvetica Neue", Helvetica, Arial, sans-serif;
   text-align: left;
 }
-.write-tip [aria-label] {
-  display: grid;
-  place-items: center;
-  background: var(--bg);
-  color: var(--ink);
-  width: 22px;
-  height: 22px;
-  font: 18px/1 var(--font-mono);
-  border: 1.5px solid currentColor;
-}
-.write-tip [aria-label]::before { content: ''; position: absolute; inset: -6px }
-.write-tip [aria-label]:hover { color: var(--bg); background: var(--ink) }
 .lab-field { container-type: size }
 .gui-peek {
   --enter-x: 0px;
@@ -619,25 +607,6 @@
 }
 .lab .gui-tip a:hover { background: var(--ink); box-shadow: 2px 2px var(--award) }
 .lab .gui-tip a:active { transform: translate(2px, 2px); box-shadow: none }
-/* under the first line of the about text, pointing at it */
-.write-tip { left: 24px; bottom: calc(100% + 12px); width: min(290px, 100% - 24px) }
-.write-tip::before {
-  content: '';
-  position: absolute;
-  left: 20px;
-  bottom: -8px;
-  background: var(--bg);
-  width: 12px;
-  height: 12px;
-  transform: rotate(45deg);
-  border-right: 2px solid var(--ink);
-  border-bottom: 2px solid var(--ink);
-}
-.write-tip button { font: inherit; color: inherit; background: none; border: 0; text-align: left; cursor: pointer }
-.write-tip button:not([aria-label]) { padding: 12px 34px 12px 14px }
-.write-tip button:not([aria-label]):hover { text-decoration: underline }
-.write-tip [aria-label] { position: absolute; right: 5px; top: 6px; border: none; z-index: 1 }
-
 .lab-menu, .lab-menu-weather { display: none }
 .lab-links { display: contents }
 @container (max-width: 600px) {
@@ -780,7 +749,7 @@
   letter-spacing: -0.036em;
   white-space: nowrap;
 }
-/* a comma stays with its word. Everything else breaks where it does while it is being written, so nothing moves when that starts */
+/* a comma stays with its word */
 .lab-story p > span:has(> button.word-action) { white-space: nowrap }
 .type-history { color: inherit; text-decoration: none; background: color-mix(in srgb, var(--ink) 9%, transparent) }
 /* links in the text stay ink, so the coloured words you can click lead */

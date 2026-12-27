@@ -4,7 +4,7 @@ import { useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from
 import '@/components/canvas-initial.css'
 import { startField } from '@/components/asciiField'
 import { fieldPatterns } from './patterns'
-import { mountStory, shade } from './story'
+import { mountStory } from './story'
 import { clear, editable, lines, type Doc } from './typing'
 import { ownColor, parseStory } from './words'
 
@@ -14,15 +14,14 @@ const opening = (text: string) => text.match(/^(\s*)([\p{L}\p{N}]\p{M}*)/u)?.sli
 function Words({ parts, skip, lamp, reading }: { parts: ReturnType<typeof parseStory>[number]; skip: number; lamp: boolean; reading?: boolean }) {
   // a comma or full stop stays on the line of the word before it
   const tail = (i: number) => parts[i]?.scene ? parts[i + 1]?.word.match(/^[^\s\p{L}\p{N}]+/u)?.[0] ?? '' : ''
-  return <>{parts.map(({ word, scene, light, color, format, times, ink, chars, occurrence, use }, i) => {
+  return <>{parts.map(({ word, scene, light, color, format, times, ink, chars, occurrence }, i) => {
     const first = i === 0 || (i === 1 && !parts[0].word)
     const label = first ? word.slice(skip) : word
     if (!scene || reading && format === 'clear') {
       const rest = label.slice(tail(i - 1).length), gap = first && skip && rest.trim() ? rest.match(/^\s+/)?.[0] : ''
       return gap ? [<span key={i} className="gap">{gap}</span>, rest.slice(gap.length)] : rest
     }
-    // each time a canvas comes back it has a new color
-    const own = ink ?? (scene in fieldPatterns ? shade(scene, fieldPatterns[scene].color!, use) : undefined)
+    const own = ink ?? (scene in fieldPatterns ? fieldPatterns[scene].color : undefined)
     const attrs = {
       'data-picture': scene, 'data-number': occurrence, 'data-color': color, 'data-format': format, 'data-times': times, 'data-ink': own, 'data-own': ownColor(parts, i) || undefined, 'data-chars': chars, 'data-light': light,
       title: scene === 'site' ? 'Open defne.io' : undefined,
