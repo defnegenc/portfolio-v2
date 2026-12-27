@@ -27,7 +27,7 @@ export const CLI_BIO = {
    shows. about-me is Defne, for anyone who types it. */
 export const CLI_SITE = {
   /** area is the visitor's city once it is known, or "your area" */
-  canvas: (area: string) => `As a chronic weather checker and lover of ambient technology, I wanted this interactive canvas to synchronize with the outside world. This is my visual interpretation of the weather in ${area}. You’re more than welcome to play with it. Try to`,
+  canvas: (area: string) => `As a chronic weather checker and lover of ambient technology, I wanted this canvas to synchronize with the outside world. This is my visual interpretation of the weather in ${area}. You’re more than welcome to play with it. Try to`,
   versions: "This website has a CLI mode and a GUI mode.",
   metaphor: "The way we prompt LLMs is like the early days of the command line: the first, most obvious way to talk to a new kind of computer (not its final interface!) HCI research took us from the command line to the GUI. How might we make the leap to find AI’s GUI?",
 }
