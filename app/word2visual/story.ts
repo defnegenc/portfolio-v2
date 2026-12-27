@@ -32,7 +32,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     running.delete(layer)
     layer.replaceChildren()
   }
-  const bare = ({ color, exact, lightMode, accent, hues, ...rest }: FieldProps) => JSON.stringify(rest)
+  const bare = ({ color, exact, lightMode, accent, hues, spectrum, ...rest }: FieldProps) => JSON.stringify(rest)
   function show(layer: HTMLElement) {
     if (running.has(layer) || !layer.dataset.field) return
     const canvas = document.createElement('canvas')
@@ -84,9 +84,11 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     if (!chosen && !all.some(w => w.dataset.picture === data.scene && w.dataset.number === data.number)) { delete data.scene; delete data.index }
     if (!tinted && !all.some(w => w.dataset.color === data.tint && w.dataset.number === data.tintNumber)) delete data.tint
     // a question mark only takes over when it was just written, or there is nothing else
-    const selected = chosen ?? scenes.filter(w => !w.dataset.chars).pop() ?? scenes[scenes.length - 1], tintWord = tinted ?? tints[tints.length - 1]
+    const selected = chosen ?? scenes.filter(w => !w.dataset.chars).pop() ?? scenes[scenes.length - 1], tintWord = tinted ?? tints.filter(w => !selected?.dataset.own || words.indexOf(w) > words.indexOf(selected)).pop()
+    // rainbow is every color, until one is named after it
+    const prism = formats.findLast(w => w.dataset.format === 'rainbow'), spectrum = !!prism && !(tintWord && words.indexOf(tintWord) > words.indexOf(prism))
     const shapes = kinds.flatMap(kind => formats.filter(w => kind.includes(w.dataset.format!)).slice(-1))
-    for (const word of words) word.setAttribute('aria-pressed', String(word === selected || word === tintWord || shapes.includes(word) || word.dataset.format === 'reset' || word.dataset.format! in steps || word.dataset.format! in tempo || spread(1, word.dataset.format!) !== 1))
+    for (const word of words) word.setAttribute('aria-pressed', String(word === selected || word === (spectrum ? prism : tintWord) || shapes.includes(word) || word.dataset.format === 'reset' || word.dataset.format! in steps || word.dataset.format! in tempo || spread(1, word.dataset.format!) !== 1))
     const format = shapes.map(w => w.dataset.format!)
     layer.parentElement!.dataset.format = format.join(' ')
     // 2.5x bigger, 5 times faster
@@ -120,7 +122,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     // each click on pixels is another canvas
     const index = scene === 'pixels' ? Number(data.index ?? 0) + Number(selected!.dataset.number) : 0, ink = own
     // a color on its own shows on the plain tiles
-    const pattern = scene === 'pixels' ? cycle[index % cycle.length] : scene || (tintWord ? 'Tiles' : 'Quiet')
+    const pattern = scene === 'pixels' ? cycle[index % cycle.length] : scene || (tintWord || spectrum ? 'Tiles' : 'Quiet')
     const lightMode = article.dataset.theme === 'light'
     const color = tintWord?.dataset.color || ink
     data.pattern = pattern
@@ -130,7 +132,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
       ...(chars && { repeat: chars }),
       ...(times > 1 && { zoom: times }),
       ...(apart !== 1 && { apart }),
-      ...(color && { color }), ...(tintWord && { exact: true }),
+      ...(color && { color }), ...(tintWord && { exact: true }), ...(spectrum && { spectrum }),
     })
     if (data.field === before) return false
     // only a letter whose picture really changed starts over. A new color carries on with what is there
@@ -238,6 +240,8 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     if (off.includes(id)) { /* the one before it takes over */ }
     else if (color) { data.tint = color; data.tintNumber = number }
     else if (!button.dataset.format) {
+      // fire is orange again, whatever color came before it
+      if (button.dataset.own) { delete data.tint; delete data.tintNumber }
       const same = next === data.scene && number === data.number
       data.scene = next
       data.index = String(same ? Number(data.index) + (keep ? 0 : 1) : 0)

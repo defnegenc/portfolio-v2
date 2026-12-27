@@ -3014,11 +3014,11 @@ export default function Home() {
               words: {
                 light: isLight, shuffle: () => shuffle(false), reset: wx, place: written, travel, setSky: setWordSky, tint: wordColor, scene: wordScene,
                 lights: on => { themeBefore.current = null; setTheme(on ? 'light' : 'dark') },
-                apply: ({ opened, color, pace, take, light, size, times, apart }) => {
+                apply: ({ opened, color, rainbow, pace, take, light, size, times, apart }) => {
                   // bigger is bigger pixels, in the same canvas
                   const look = opened.at(-1)?.look, zoom = Math.max(0.7, 1.6 ** size * times)
                   if (look) setSecret(null)
-                  setWordLook(look || color || zoom !== 1 || apart !== 1 ? { ...look, exact: !!color, zoom, apart } : null)
+                  setWordLook(look || color || rainbow || zoom !== 1 || apart !== 1 ? { ...look, exact: !!color, spectrum: rainbow, zoom, apart } : null)
                   setWordScene(opened.at(-1)?.scene)
                   setWordColor(color ?? look?.color)
                   setPace(pace)

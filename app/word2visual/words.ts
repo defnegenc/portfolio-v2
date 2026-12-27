@@ -6,6 +6,10 @@ export type Effect = { scene: Canvas | 'color' | 'format' | 'lights' | 'place'; 
   /** 2.5 in 2.5x bigger */
   times?: number }
 
+/** Fire and blood have a color of their own, which wins over one named earlier. In blue fire it doesn't. */
+export const ownColor = (parts: { word: string; ink?: string; chars?: string; color?: string }[], i: number) =>
+  !!parts[i].ink && !parts[i].chars && !(parts[i - 2]?.color && /^\s+$/.test(parts[i - 1].word))
+
 const effects = new Map<string, Effect>()
 function add(words: string, effect: Effect) {
   for (const word of words.split('|')) for (const form of [word, word + 's']) if (form === word || !effects.has(form)) effects.set(form, effect)
