@@ -1,8 +1,9 @@
 import { useState, type CSSProperties } from 'react'
-import { GREEN, type Sky } from '@/components/ambient'
+import type { Sky } from '@/components/ambient'
 import { forLight, similarHue } from '@/components/color'
 import { CLI_BIO, CLI_HISTORY, CLI_SITE } from '@/components/aboutContent'
 import type { CanvasWords } from './EditableBio'
+import { colors, weather } from './offers'
 import BioParagraph, { DecodeLabel } from './BioParagraph'
 
 export const openings = { original: 'Original', example: 'Draft', question: 'Question', modes: 'Site', weather: 'Weather' }
@@ -13,16 +14,6 @@ const intro = {
   question: 'What’s AI’s GUI? We used to type commands to tell computers what to do. Now we write prompts. I keep thinking about WYSIWYG, the idea that what you saw on screen was what you got on paper. What would it mean to see and shape what an AI is about to do before it does it?',
 }
 export type Treatment = keyof typeof treatments
-
-const weather = [
-  { word: 'sunny', sky: 'clear' }, { word: 'rain', sky: 'rain' }, { word: 'snow', sky: 'snow' },
-  { word: 'windy', sky: 'wind' }, { word: 'foggy', sky: 'fog' },
-] as const
-const colors = [
-  { word: 'mint', hex: '#8CC7B0' }, { word: 'pink', hex: '#FF79B0' },
-  { word: 'blue', hex: '#7FA8F5' }, { word: 'gold', hex: '#FCCD5C' },
-  { word: 'sage', hex: GREEN }, { word: 'plum', hex: '#CB99FF' },
-]
 
 /* The word on offer: the next one in the list that would change something.
    Going in order means every option comes round again. */

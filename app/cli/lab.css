@@ -137,6 +137,10 @@
 }
 .lab[data-layout=index] { --field: round(down, clamp(126px, 100svh - 564px, 56vh), 21px) }
 .lab[data-layout=index] .lab-field { width: 100%; height: var(--field) }
+/* a project needs this much; a whole number of 7px tiles */
+@media (min-width: 841px) {
+  .lab[data-layout=index] .lab-field[data-grown] { height: max(var(--rest, var(--field)), 301px) !important }
+}
 /* The header keeps its place however tall the field is dragged. */
 @media (min-width: 841px) {
   .lab[data-layout=index] .lab-sheet {
@@ -444,9 +448,34 @@
   .lab-launch { justify-content: space-around; gap: 4px }
   .lab-list button span { white-space: nowrap }
 }
+/* The columns no longer fit side by side, so they take turns: one row picks which. */
+.lab-halves { display: none }
+@media (max-width: 840px) {
+  .lab-halves { display: flex; align-items: center; font: var(--term)/1.4 var(--font-mono) }
+  .lab .lab-halves button { height: 44px; padding: 0 8px; border: 0; background: none; color: var(--award); font: inherit; cursor: pointer }
+  .lab-halves button + button { margin-left: 4px }
+  .lab-halves > span { margin-right: 5px }
+  /* the fill hugs the words, the target around it is taller */
+  .lab-halves button { display: grid; align-items: center }
+  .lab .lab-halves button[aria-pressed=true] {
+    color: var(--bg);
+    background: linear-gradient(var(--award), var(--award)) center / 100% 30px no-repeat;
+  }
+  .lab-copy { gap: 4px }
+  /* from the top, so the header and the toggle stay put as the two change places */
+  .lab-sheet { justify-content: flex-start }
+  .lab:is([data-layout=index], [data-layout=side]) .lab-field { height: round(down, clamp(140px, 100svh - 640px, 34svh), 7px) }
+  .lab-copy[data-half=projects] .lab-intro, .lab-copy[data-half=about] .lab-history { display: none }
+  .lab-copy .lab-intro > h2, .lab-history .lab-list:first-child > h2 { display: none }
+}
 /* phones: what each one is goes under its name, and the branch meets the name */
 @media (max-width: 520px) {
-  .lab .lab-list button { grid-template-columns: 1fr auto; gap: 0 10px; min-height: 52px; align-content: center }
+  /* smaller and closer together, so the projects come up sooner */
+  .lab-copy { --term: 13px }
+  .lab[data-layout=index] .lab-story { font-size: 13px; line-height: 1.45; margin-top: 4px }
+  .lab[data-layout=index] .lab-story p + p { margin-top: 10px }
+  .lab .lab-list button { font-size: 13px }
+  .lab .lab-list button { grid-template-columns: 1fr auto; gap: 0 10px; min-height: 46px; align-content: center }
   .lab-list button small { grid-area: 2 / 1 / auto / -1 }
   .lab-list button time { grid-area: 1 / 2 }
   .lab-list button::before { background-position: left 17px }
@@ -546,10 +575,26 @@
 @media (prefers-reduced-motion: reduce) {
   .lab .gui-peek button { animation: none }
 }
-/* A notification: bottom right of the window, clear of the canvas and the lists. */
-.gui-tip { right: 24px; bottom: 24px; width: min(330px, 100% - 32px) }
+/* opens out of the Switch to GUI link, over the canvas, clear of the lists */
+.lab-actions { position: relative }
+.gui-tip { --link: 65px; right: 0; top: calc(100% + 10px); width: 300px; transform-origin: var(--link) -14px; animation: gui-open .45s cubic-bezier(.2, .7, .2, 1) }
+.gui-tip::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--link) - 10px);
+  bottom: 100%;
+  width: 20px;
+  height: 10px;
+  background: var(--ink);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.gui-tip[data-moved]::before { display: none }
+@keyframes gui-open { from { transform: scale(.08); opacity: 0 } 30% { opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { .gui-tip { animation: none } }
 @media (max-width: 840px) {
-  .gui-tip { right: 16px; bottom: max(16px, env(safe-area-inset-bottom)) }
+  /* under the tagline; the link is inside the menu here */
+  .gui-tip { --link: 256px; top: calc(100% + 34px); max-width: calc(100vw - 40px) }
+  .gui-tip::before { display: none }
   /* leave the prompt clear while the keyboard is up */
   .lab:has(.lab-input:focus) .gui-tip { display: none }
 }
@@ -559,8 +604,9 @@
 .gui-tip-body svg { flex: none; width: 58px; height: auto }
 .gui-tip-body p { text-wrap: balance }
 .gui-tip-body strong { margin-right: 0.15em; font: italic 850 21px/1.2 "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--award); letter-spacing: -0.035em }
-.gui-tip a {
+.lab .gui-tip a {
   display: inline-block;
+  height: auto;
   margin-top: 10px;
   padding: 6px 12px;
   font: 14px var(--font-mono);
@@ -570,8 +616,8 @@
   background: var(--award);
   box-shadow: 2px 2px var(--ink);
 }
-.gui-tip a:hover { background: var(--ink); box-shadow: 2px 2px var(--award) }
-.gui-tip a:active { transform: translate(2px, 2px); box-shadow: none }
+.lab .gui-tip a:hover { background: var(--ink); box-shadow: 2px 2px var(--award) }
+.lab .gui-tip a:active { transform: translate(2px, 2px); box-shadow: none }
 /* under the first line of the about text, pointing at it */
 .write-tip { left: 24px; bottom: calc(100% + 12px); width: min(290px, 100% - 24px) }
 .write-tip::before {
@@ -870,3 +916,45 @@
 }
 .lab-history[data-top] > .lab-return { visibility: hidden }
 .lab-return:is(:hover, :focus-visible) span { background: var(--award); color: var(--bg) }
+
+/* A project in the canvas's place. The outline is the color of the text, like
+   the site's windows, so it reads the same in light and dark. */
+.lab-fill { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; overflow: clip; background: var(--bg) }
+.lab-fill[data-tall] { z-index: 6 }
+.lab[data-filled=tall] .lab-scroll { overflow: hidden }
+.lab[data-filled=tall] :is(.lab-copy, .lab-launch, .lab-drawer, .lab-console, .lab-resize) { visibility: hidden }
+.lab-fill iframe { flex: 1; min-height: 0; width: 100%; border: 0; background: #fff }
+/* the canvas can be dragged to any height, and the text follows it */
+.fill-card { flex: 1; min-height: 0; display: flex; border: 2.5px solid var(--ink); container-type: size; color: inherit; text-decoration: none }
+.fill-text { flex: 1; min-width: 0; padding: 22px 28px 22px 24px; overflow: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; border-right: 2.5px solid var(--ink); font: 14px/1.6 var(--font-mono) }
+.fill-text h2 { font: 500 24px/1.2 var(--font-mono); letter-spacing: -0.03em }
+.fill-text p { text-wrap: pretty; max-width: 52ch }
+/* when it is short, the picture narrows with it and the words get the room */
+.fill-pic { flex: none; width: min(62%, 210cqh); min-height: 0; overflow: hidden }
+.fill-pic > * { display: block; width: 100%; height: 100%; object-fit: contain }
+/* a pattern has no edges, so it fills */
+.fill-pic[data-pattern] > * { object-fit: cover }
+.lab-list button[aria-current=true] span { background: var(--award); color: var(--bg) }
+/* with room to spare, the card is as tall as its picture and words */
+[data-tall] .fill-card { flex: 0 1 auto; flex-direction: column-reverse; justify-content: flex-end; container-type: normal }
+[data-tall] .fill-pic { width: 100%; aspect-ratio: 1400 / 692 }
+[data-tall] .fill-text { flex: 0 1 auto; padding: 18px 16px; border-right: 0; border-top: 2.5px solid var(--ink) }
+@container (max-height: 230px) {
+  .lab-fill:not([data-tall]) .fill-text { padding: 12px 24px; gap: 6px }
+  .lab-fill:not([data-tall]) .fill-text p { max-width: none }
+}
+@container (max-height: 110px) {
+  .lab-fill:not([data-tall]) .fill-text { padding: 7px 24px; gap: 2px }
+  .lab-fill:not([data-tall]) .fill-text h2 { font-size: 20px }
+}
+/* the right side stays clear of the canvas's resize corner */
+.fill-status { flex: none; display: flex; align-items: center; gap: 4px; min-height: 34px; padding: 0 24px; background: var(--ink); color: var(--bg); font: 14px/1.4 var(--font-mono) }
+.fill-status > span { margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.lab-fill .fill-status :is(button, a) { display: flex; align-items: center; gap: 1ch; min-height: 34px; padding: 0 10px; border: 0; background: none; color: inherit; font: inherit; text-decoration: none; white-space: nowrap }
+.fill-status b { font-weight: 600; text-decoration: underline; text-underline-offset: 3px }
+/* pointing at the project lights up where a click goes */
+.fill-card:hover + .fill-status a, .lab-fill .fill-status :is(button, a):is(:hover, :focus-visible) { background: var(--award); color: var(--bg) }
+@media (max-width: 520px) {
+  .fill-status > span { display: none }
+  .fill-status { justify-content: space-between; padding: 0 4px 0 12px }
+}
