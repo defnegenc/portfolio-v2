@@ -616,7 +616,7 @@ export default function Star() {
           <div className="fw">
             <div className="field">
               <AsciiCanvas breathe={lk.motion === 'breathe'} motion={lk.motion} render={lk.render} hover={lk.hover}
-                lightMode={theme === 'light'} chars="▓▒░" color={lk.color ?? undefined} message={SPIEL} {...(sk === 'rain' && rainIn(lk.color!, theme === 'light'))} {...(main && secret && secretLook(secret))} />
+                lightMode={theme === 'light'} chars="▓▒░" color={lk.color ?? undefined} message={SPIEL} {...(sk === 'rain' && !(main && secret) && rainIn(lk.color!, theme === 'light'))} {...(main && secret && secretLook(secret))} />
             </div>
             {/* a Star property sheet: a titled bar with Done and Reset, labels set
                 right, choices joined into one row with the picked one inverted */}

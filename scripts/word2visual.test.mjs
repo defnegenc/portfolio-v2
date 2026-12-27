@@ -823,6 +823,45 @@ test('the city on offer in the about text takes you there, and go dark turns int
   assert.deepEqual(errors, [])
 })
 
+test('rain falls over a background in its own color, that never goes away', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 1300, height: 900 }, colorScheme: 'light' })
+  await page.context().route('https://ipwho.is/**', route => route.fulfill({ json: { success: true, latitude: 40.7, longitude: -74, city: 'New York City', region: 'New York' } }))
+  await page.context().route('https://api.open-meteo.com/**', route => route.fulfill({ json: { current: { weather_code: 63, wind_speed_10m: 2, is_day: 1 } } }))
+  // how much of the canvas is blue, and how much of it is the gray that old drops leave when frames fade into each other
+  const seen = () => page.locator('canvas').first().evaluate(el => {
+    // on the homepage the canvas reaches far past the part that is seen
+    const from = el.getBoundingClientRect(), box = document.querySelector('.lab-field')?.getBoundingClientRect() ?? from, k = el.width / from.width
+    const { data } = el.getContext('2d').getImageData((box.left - from.left) * k, (box.top - from.top) * k, box.width * k, box.height * k)
+    let blue = 0, gray = 0, all = 0
+    for (let i = 0; i < data.length; i += 28, all++) {
+      const [r, , b] = data.slice(i, i + 3)
+      if (b - r > 15) blue++
+      if (r > 120 && r < 215 && b < 200) gray++
+    }
+    return { blue: blue / all, gray: gray / all }
+  })
+  const check = async where => {
+    for (let i = 0; i < 4; i++) {
+      await page.mouse.move(200 + i * 200, 200, { steps: 5 })
+      await page.waitForTimeout(500)
+      const { blue, gray } = await seen()
+      assert.ok(blue > 0.6 && gray < 0.01, `${where}: ${blue} blue, ${gray} gray`)
+    }
+  }
+  await page.locator('.bio-page').focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Some rain ', { delay: 30 })
+  await settle(page)
+  await check('word canvas')
+  // the weather outside, before anything is clicked, in the evening
+  await page.clock.setFixedTime(new Date(new Date().setHours(19, 0)))
+  await page.goto(new URL('/', site).href)
+  await page.locator('canvas').first().waitFor()
+  await page.waitForTimeout(1500)
+  await check('homepage')
+  assert.deepEqual(errors, [])
+})
+
 test('a canvas never draws without the cursor', async t => {
   const { page, errors } = await open(t, '/word2visual', { viewport: { width: 1300, height: 900 } })
   const canvas = page.locator('canvas').first()

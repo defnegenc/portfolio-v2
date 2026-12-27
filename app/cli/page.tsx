@@ -2341,7 +2341,7 @@ export default function Home() {
   }
 
   const color = wordColor ?? look?.color ?? null
-  const rain = color && ALL_PERIODS.some(p => LOOKS[p].rain === look) ? rainIn(color, theme === 'light') : undefined
+  const rain = !secret && color && (wx ?? live ?? remembered)?.s === 'rain' ? rainIn(color, theme === 'light') : undefined
   const render = look?.render ?? 'tiles'
   const motion = look?.motion ?? 'breathe'
   const hover  = look?.hover  ?? 'rainbow'

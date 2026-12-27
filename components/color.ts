@@ -48,8 +48,8 @@ export function forDark(hex: string) {
 /** A strong shade of the same color, for what is drawn on a canvas in it. */
 export const strong = (hex: string, isLight: boolean) => isLight ? forLight(hex, 0.4) : forTheme(hex, false, 0.74)
 
-/** Rain is one color on the bare page, everywhere on the site: strong drops, lighter trails and nothing behind them. */
-export const rainIn = (hex: string, isLight: boolean) => ({ rest: 0, accent: strong(hex, isLight) })
+/** Rain is one color, everywhere on the site: strong drops, lighter trails, and the palest tiles behind them that never go away. */
+export const rainIn = (hex: string, isLight: boolean) => ({ crisp: true, rest: isLight ? 0.3 : 0.2, accent: strong(hex, isLight) })
 
 /* True when two colours would read as the same one: their hues sit close
    together on the wheel. */

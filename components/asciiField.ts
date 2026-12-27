@@ -47,6 +47,8 @@ export interface FieldProps {
   shape?: Shape
   /** Text laid across the grid for the letters render (wrapped at word boundaries, repeated to fill). */
   message?: string
+  /** Paints every frame from scratch, with the drops over a background that stays. Otherwise frames fade into each other, and pale colors go gray. */
+  crisp?: boolean
   /** Every tile takes its color from the whole rainbow, which drifts across the field. */
   spectrum?: boolean
   /** A number or a mark written over and over across the cipher render, instead of scrambling. */
@@ -177,7 +179,7 @@ export type Colors = Pick<FieldProps, 'color' | 'lightMode' | 'exact' | 'accent'
 export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   inline, rain, chars: charsStr, trailMode = false, breathe: breatheProp = false,
   lightMode = false, color, render = 'glyphs', motion = 'breathe', hover = 'mono',
-  accent, hues, spectrum, message, shape = 'sun', exact, repeat, rest: restLevel = 0.05, zoom = 1, apart = 1, letter, apiRef, region,
+  accent, hues, spectrum, crisp, message, shape = 'sun', exact, repeat, rest: restLevel = 0.05, zoom = 1, apart = 1, letter, apiRef, region,
 }: FieldProps) {
   const container = canvas.parentElement
   if (!container) return
@@ -1141,7 +1143,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     }
     const alpha = soft ? 0.08 : (trailMode ? 0.2 : 1)
     // Clear previous characters on miniature fields so they never overprint.
-    ctx!.fillStyle = `rgba(${bgR}, ${bgG}, ${bgB}, ${inline && (!rain || brush || web || lightning) ? 1 : sim ? 0.4 : water ? 0.2 : alpha})`
+    ctx!.fillStyle = `rgba(${bgR}, ${bgG}, ${bgB}, ${crisp || inline && (!rain || brush || web || lightning) ? 1 : sim ? 0.4 : water ? 0.2 : alpha})`
     ctx!.fillRect(0, 0, width, height)
 
     const now = performance.now()
@@ -1196,6 +1198,15 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           continue
         }
 
+        if (crisp) {
+          const drop = Math.min(0.95, Math.sqrt(field[i] + flash))
+          // numbers are thinner than blocks, so they need more paint to be seen, and they keep changing
+          if (cipher && Math.random() < (still ? 0 : 0.01 + drop * 0.1) * dt) cidx[i] = Math.floor(Math.random() * chars.length)
+          glyph(cipher ? cidx[i] : 0, restLevel + grain[i] * restLevel * 0.6 + (cipher ? 0.25 : 0), 0, px, py)
+          if (drop > 0.08) glyph(cipher ? cidx[i] : Math.min(chars.length - 1, Math.floor((1 - drop) * chars.length)), drop, 1, px, py)
+          continue
+        }
+
         if (cipher) {
           // Scrambling characters: every cell reshuffles many times a second, faster where it's
           // bright and under the cursor. Brightness comes from the field or the breathe noise.
@@ -1218,8 +1229,6 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           }
           const rate = still ? hot * 0.4 : inline ? 0.045 + hot * 0.15 : 0.12 + val * 0.5 + hot * 0.4
           if (!written && Math.random() < rate * dt) cidx[i] = Math.floor(Math.random() * chars.length)
-          // at rest 0 there is nothing but paper where nothing is drawn
-          if (!restLevel && val < 0.01) continue
           const opacity = Math.max(lightMode ? 0.12 : 0.05, Math.min(0.95, (lightMode ? 0.2 : 0.12) + val * (lightMode ? 0.95 : 0.8)))
           glyph(cidx[i], opacity, 0, px, py)
           if (hot > 0.05) glyph(cidx[i], Math.min(1, opacity * hot), rainbow ? rainbowTone(swirl(nx, ny)) : 1, px, py)
@@ -1231,7 +1240,6 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           const rest = restLevel + grain[i] * restLevel * 0.6
           const val = Math.max(rest, field[i] + flash + (tiles ? grain[i] * 0.08 : 0))
           const hot = hotf[i]
-          if (!restLevel && field[i] + flash < 0.01) continue
           const charIdx = tiles
             ? Math.min(TILE_VARIANTS - 1, Math.floor(val * TILE_VARIANTS))
             : Math.floor(Math.abs(val * chars.length * 2) % chars.length)
