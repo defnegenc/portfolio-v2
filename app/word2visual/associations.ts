@@ -18,8 +18,8 @@ export const associations: [Canvas, string | null, string][] = [
   ['Aurora', null, secretWords.aurora],
   // light on the tiles. These come after the hidden ones, so ethereal and heavenly are the aurora only in the terminal
   ['Glisten', null, 'glisten|glistened|glistening|sparkle|sparkled|sparkling|sparkly|twinkle|twinkled|twinkling|glimmer|glimmering|glint|glittery|glittering'],
-  ['Sheen', null, 'shine|shined|shining|shone|sheen|shimmer|shimmered|shimmering|shimmery|silk|silky|satin|velvet|pearly|opal|lustrous|god|godly'],
-  ['Rays', '#f5b83d', 'ray|sun|sunny|sunshine|sunlight|sunray|sunbeam|ray of light|sun ray'],
+  ['Sheen', null, 'shine|shined|shining|shone|sheen|shimmer|shimmered|shimmering|shimmery|silk|silky|satin|velvet|pearly|opal|lustrous|ambient|ambience|god|godly'],
+  ['Rays', '#f5b83d', 'ray|sun|sunny|sunshine|sunlight|sunray|sunbeam|outside|outside world|outdoors|ray of light|sun ray'],
   ['Rays', '#9a9fff', 'heaven|heavens|heavenly|angel|angelic|divine|holy|sacred|blessed|blessing|cathedral|church|prayer'],
   ['Stardust', null, 'ethereal|stardust|fairy|fairies|fairy dust|pixie|pixie dust|firefly|fireflies|wish|wishes|wishing|dreamy|enchanted|enchanting|starry|starlight'],
   // the tiles in bands that slide past each other
@@ -46,7 +46,7 @@ export const associations: [Canvas, string | null, string][] = [
   ['Code', null, 'code|coding|coded|binary|ones and zeros|ones and zeroes|zeros and ones|zero|zeroes|bit|byte|digit|matrix|computer|laptop|software|program|programmer|programming|algorithm|hacker|hacking|robot|machine|data|database|digital|internet|technology|developer|engineer|engineering|terminal|command line|keyboard|screen|bug|debug|ai|artificial intelligence|math|calculator|number|numbers|statistics|spreadsheet|homework|money|taxes'],
   ['Cipher', null, 'cipher|scramble|scrambled|decrypt|encrypt|symbol|punctuation|fog|foggy|secret|mystery|mysteries|mysterious|riddle|puzzle|puzzled|password|spy|spies|hidden|unknown|confused|confusing|confusion|noise|static|gibberish|nonsense|alien|language|translate|translation|foreign|overthinking|lost'],
 
-  ['Letters', null, 'word|letters|alphabet|writing|typing|spelling'],
+  ['Letters', null, 'word|letters|alphabet|writing|typing|spelling|talk|talking|talked'],
 
   ['Confetti', null, 'confetti|explode|exploded|exploding|explosion|kaboom|firework|yay|yayy|yayyy|yaay|yaaay|hooray|hurray|hurrah|hip hip hooray|woohoo|woo hoo|woo|yippee|congrats|congratulations|congratulate|congratulated|congratulating|celebrate|celebrated|celebrating|celebration|celebratory|party|parties|birthday|happy birthday|anniversary|cheers|bravo|tada|ta-da|graduate|graduated|graduating|graduation|winner|champion|victory|victorious|triumph|triumphant|we did it|you did it|i did it|new year|proud|glitter|sprinkles|piñata|festive|carnival'],
 

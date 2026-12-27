@@ -682,8 +682,12 @@ test('the city in the about text takes you to another one, and go dark turns int
   const seen = [await offered('turn the pixels ')]
   while (seen.length < 5) seen.push(await offer('turn the pixels ', seen.at(-1)))
   assert.equal(new Set(seen).size, 5)
-  const forecast = await offered('Try to make it ')
-  assert.notEqual(await offer('Try to make it ', forecast), forecast)
+  // weather and other things that move take turns, and the color stays
+  const made = [await offered('Try to make it ')]
+  while (made.length < 4) made.push(await offer('Try to make it ', made.at(-1)))
+  assert.equal(new Set(made).size, 4)
+  const weather = ['sunny', 'rain', 'snow', 'stormy', 'foggy']
+  assert.ok(made.some(word => weather.includes(word)) && made.some(word => !weather.includes(word)), made.join())
 
   await page.getByRole('button', { name: 'back', exact: true }).click()
   await page.getByRole('button', { name: /^View Word-to-Visual Canvas/ }).click()
