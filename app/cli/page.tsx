@@ -3005,7 +3005,7 @@ export default function Home() {
             controls={{ light: isLight, sky: (wx ?? live)?.s, color: award, area: written, travel, setSky: setWordSky, setColor: setWordColor,
               toggleTheme: () => setTheme(isLight ? 'dark' : 'light'),
               words: {
-                light: isLight, shuffle: () => shuffle(false), reset: wx, place: written, travel,
+                light: isLight, shuffle: () => shuffle(false), reset: wx, place: written, travel, setSky: setWordSky, tint: wordColor,
                 lights: on => { themeBefore.current = null; setTheme(on ? 'light' : 'dark') },
                 apply: ({ opened, color, pace, light, times, apart }) => {
                   const look = opened.at(-1)?.look

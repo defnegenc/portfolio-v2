@@ -565,6 +565,18 @@ test('the city in the about text takes you to another one, and go dark turns int
   assert.notEqual(await theme(), was)
   assert.equal(await box.getByRole('button', { name: 'pixels' }).count(), 0)
 
+  // the color and the weather keep offering the next one, as they do before the writing starts
+  const offer = async (before, name) => {
+    await box.getByRole('button', { name, exact: true }).click()
+    await page.waitForFunction(([before, name]) => !document.querySelector('.bio-page').textContent.includes(before + name), [before, name])
+    return (await box.innerText()).split(before)[1].match(/^\w+/)[0]
+  }
+  const seen = ['mint']
+  while (seen.length < 5) seen.push(await offer('turn the pixels ', seen.at(-1)))
+  assert.equal(new Set(seen).size, 5)
+  const forecast = (await box.innerText()).split('Try to make it ')[1].match(/^\w+/)[0]
+  assert.notEqual(await offer('Try to make it ', forecast), forecast)
+
   await page.getByRole('button', { name: 'back', exact: true }).click()
   await page.getByRole('button', { name: /^View Word-to-Visual Canvas/ }).click()
   await page.locator('.lab-fill').getByRole('heading', { name: 'Word-to-Visual Canvas' }).waitFor()
