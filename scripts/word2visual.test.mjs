@@ -775,3 +775,35 @@ for (const [first, again] of [['yay', 'congrats'], ['lightning', 'thunder']]) fo
     assert.deepEqual(errors, [])
   })
 }
+
+for (const [path, box] of [['/word2visual', '.bio-page'], ['/drop-caps', 'article']]) test(`what is written on ${path} stays on its line`, async t => {
+  const { page, errors } = await open(t, path, { viewport: { width: 1000, height: 800 } })
+  await page.locator(box).focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  // where every word that is finished sits, from the top left of the page
+  const places = () => page.locator(box).evaluate(el => {
+    const at = el.getBoundingClientRect(), range = document.createRange(), spots = []
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    while (walker.nextNode()) {
+      const node = walker.currentNode
+      if (node.parentElement.closest('.canvas-initial, .initial-lead')) continue
+      for (let i = 0; i < node.length; i++) {
+        range.setStart(node, i); range.setEnd(node, i + 1)
+        const { x, y } = range.getBoundingClientRect()
+        spots.push([node.data[i], x - at.x, y - at.y])
+      }
+    }
+    return spots
+  })
+  let before = []
+  const words = 'Once there was a very small town by the sea where the northern lights came down, and nobody who lived there could remember a night without them. I wanted to turn off the lights'.split(' ')
+  for (const word of [...words, '\n', ...words.slice(0, 24)]) {
+    await page.keyboard.type(word === '\n' ? word : word + ' ')
+    const now = await places()
+    // a space at the end of a line hangs, so only the letters count
+    const moved = before.filter(([letter, x, y], i) => letter !== ' ' && (letter !== now[i][0] || Math.hypot(x - now[i][1], y - now[i][2]) > 3))
+    assert.deepEqual(moved, [], `${word} moves what was there`)
+    before = now
+  }
+  assert.deepEqual(errors, [])
+})

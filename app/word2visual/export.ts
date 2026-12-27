@@ -90,8 +90,9 @@ export function compose(paper: HTMLElement) {
     const outline = ink ? parseFloat(computed.getPropertyValue('-webkit-text-stroke-width')) : 0
     const range = document.createRange()
     if (parent.hasAttribute('data-picture')) {
-      const rect = parent.getBoundingClientRect(), fill = computed.backgroundColor
-      text.push(ctx => { ctx.fillStyle = fill; ctx.fillRect(rect.x - frame.x, rect.y - frame.y, rect.width, rect.height) })
+      // a phrase can go on to the next line
+      const rects = Array.from(parent.getClientRects()), fill = computed.backgroundColor
+      text.push(ctx => { ctx.fillStyle = fill; for (const rect of rects) ctx.fillRect(rect.x - frame.x, rect.y - frame.y, rect.width, rect.height) })
     }
     // Split only ranges spanning multiple lines. Keep each run intact so
     // ligatures, kerning and combining marks survive the export.

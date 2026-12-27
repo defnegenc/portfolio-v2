@@ -1,8 +1,8 @@
-import { associations, clears, colorNames, layouts, lights, replies, resets, shapes, type Canvas } from './associations'
+import { associations, clears, colorNames, hours, layouts, lights, replies, resets, shapes, type Canvas } from './associations'
 import cssColors from './css-colors.json'
 
 /** What a word does: put a canvas behind the letter (in its own color or characters), color it, shape it, or turn the page dark. */
-export type Effect = { scene: Canvas | 'color' | 'format' | 'lights' | 'place'; light?: boolean; ink?: string; chars?: string; color?: string; format?: string
+export type Effect = { scene: Canvas | 'color' | 'format' | 'lights' | 'place'; /** turns the page's lights on or off, on its own or along with a canvas */ light?: boolean; ink?: string; chars?: string; color?: string; format?: string
   /** 2.5 in 2.5x bigger */
   times?: number }
 
@@ -16,6 +16,7 @@ for (const [format, words] of Object.entries(layouts)) add(words, { scene: 'form
 add(resets, { scene: 'format', format: 'reset' })
 add(clears, { scene: 'format', format: 'clear' })
 for (const [name, words] of Object.entries(lights)) add(words, { scene: 'lights', light: name === 'light' })
+for (const [name, words] of Object.entries(hours)) for (const word of words.split('|')) for (const form of [word, word + 's']) effects.set(form, { ...effects.get(form)!, light: name === 'light' })
 for (const [chars, ink, words] of replies) for (const word of words.split('|')) effects.set(word, { scene: 'Code', chars, ink })
 
 const palette: Record<string, string> = { ...cssColors, ...colorNames }

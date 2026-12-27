@@ -13,13 +13,13 @@ export const associations: [Canvas, string | null, string][] = [
 
   ['Rain', null, 'rain|rains|rained|rainy|raining|rainfall|raindrop|drizzle|shower|trickle|downpour|tears|cry|cries|crying|cried|weep|weeping|sad|sadness|sorrow|grief|melancholy|heartbreak|heartbroken|goodbye|umbrella|faucet|leak|waterfall|river|stream|monday'],
   // hidden ones, the same words as in the terminal. They keep the color the canvas already has
-  ['Puddle', null, secretWords.puddle],
+  ['Puddle', null, secretWords.puddle + '|fish|fishes|goldfish|fishing|fishbowl|aquarium|trout|minnow'],
   ['Foil', null, secretWords.foil + '|shiny|shinier|shiniest|glossy|gleaming|polished'],
   ['Aurora', null, secretWords.aurora],
   // light on the tiles. These come after the hidden ones, so ethereal and heavenly are the aurora only in the terminal
   ['Glisten', null, 'glisten|glistened|glistening|sparkle|sparkled|sparkling|sparkly|twinkle|twinkled|twinkling|glimmer|glimmering|glint|glittery|glittering'],
   ['Sheen', null, 'shine|shined|shining|shone|sheen|shimmer|shimmered|shimmering|shimmery|silk|silky|satin|velvet|pearly|opal|lustrous|ambient|ambience|god|godly'],
-  ['Rays', '#f5b83d', 'ray|sun|sunny|sunshine|sunlight|sunray|sunbeam|outside|outside world|outdoors|ray of light|sun ray'],
+  ['Rays', '#f5b83d', 'ray|noon|midday|afternoon|daytime|daylight|sun|sunny|sunshine|sunlight|sunray|sunbeam|outside|outside world|outdoors|ray of light|sun ray'],
   ['Rays', '#9a9fff', 'heaven|heavens|heavenly|angel|angelic|divine|holy|sacred|blessed|blessing|cathedral|church|prayer'],
   ['Stardust', null, 'ethereal|stardust|fairy|fairies|fairy dust|pixie|pixie dust|firefly|fireflies|wish|wishes|wishing|dreamy|enchanted|enchanting|starry|starlight'],
   // the tiles in bands that slide past each other
@@ -31,15 +31,15 @@ export const associations: [Canvas, string | null, string][] = [
   ['Snow', null, 'snow|snowed|snowy|snowing|snowfall|snowflake|blizzard|flurries|winter|december|january|cold|ice|icy|frost|frozen|freeze|freezing|glacier|igloo|penguin|dust|ash|ashes|dandruff'],
   ['Snow', '#e03a3a', 'christmas|santa|holiday'],
   ['Cloud', null, 'cloud|cloudy|overcast|mist|misty|haze|hazy|smoke|steam|breath|sigh|fluffy|cotton|marshmallow|pillow|blanket|daydream|bubble|foam|soda|champagne|boba|fizz|soup|latte|cappuccino'],
-  ['Sunset', null, 'sunset|dusk|evening|golden hour|summer|july|august|heat|warmth|desert|mars|romance|romantic|tequila'],
+  ['Sunset', null, 'sunset|dusk|twilight|evening|golden hour|summer|july|august|heat|warmth|desert|mars|romance|romantic|tequila'],
   ['Sunset', '#f2541d', 'fire|flame|burn|burning|burnt|ember|lava|volcano|campfire|candle|bonfire|hell'],
-  ['Night', null, 'night|nighttime|midnight|moon|moonlight|star|dream|dreaming|asleep|sleep|sleepy|sleeping|insomnia|lullaby|lonely|loneliness|shadow|jazz|blues'],
+  ['Night', null, 'night|nighttime|nightfall|tonight|midnight|moon|moonlight|star|dream|dreaming|asleep|sleep|sleepy|sleeping|insomnia|lullaby|lonely|loneliness|shadow|jazz|blues'],
   ['Night', '#8a6cf0', 'space|outer space|galaxy|galaxies|universe|cosmos|cosmic|planet|astronaut'],
   ['Night', '#2fa3c7', 'ocean|sea|wave|tide|beach|swim|swimming|underwater|whale|dolphin|mermaid|lake|bosphorus|bosporus'],
 
   ['Night', '#f5b83d', 'an entire city|entire city|city|cities|skyline|building|skyscraper|downtown|street|traffic|subway|taxi|apartment|rooftop|architecture|new york|manhattan|brooklyn|san francisco|istanbul|london|paris|tokyo|chicago|office|metropolis'],
 
-  ['Tiles', null, 'tile|square|grid|blocks|breathe|breathing|peace|tender|morning|dawn|sunrise|mosaic|quilt|checkerboard|chess|bathroom|lego|minecraft|tetris|meditate|meditation|yoga'],
+  ['Tiles', null, 'tile|square|grid|blocks|breathe|breathing|peace|tender|morning|dawn|sunrise|awake|awaken|awakened|wake|wake up|waking|woke|woken|mosaic|quilt|checkerboard|chess|bathroom|lego|minecraft|tetris|meditate|meditation|yoga'],
   ['Brush', null, 'brush|brushes|paint|painting|painter|painted|stroke|bristle|art|artist|draw|drawing|drew|sketch|sketching|ink|calligraphy|handwriting|mess|messy|doodle|graffiti|mascara|makeup|grass|hair|dance|dancing|dancer|music|song|melody|rainbow|colorful'],
   ['Threads', null, 'thread|web|geometric|lines|string|wind|windy|breeze|spider|spiderweb|cobweb|network|connect|connected|connection|constellation|knot|sew|sewing|knit|knitting|crochet|weave|weaving|yarn|fabric|textile|friend|friendship|together|community|family|families|relationship|memory|memories|nostalgia|brain|mind|neuron|thought|map|tangled'],
   ['Love', null, 'love|loved|lover|loving|heart|crush|kiss|kisses|hug|soulmate|marriage|wedding'],
@@ -88,6 +88,9 @@ export const clears = 'clear|clear it|clear all|clear everything|clear the page|
 
 /* Words that turn the page's lights off and on */
 export const lights = { dark: 'dark|dim|dimmer|dimmed|dimly|shadow|shadowy|shade|shady|faint|fade|faded|fading|gloom|gloomy|murky|dull|dark mode|go dark|lights off|lights out|turn off the lights', light: 'light|bright|brighter|brighten|brightness|glow|glowing|glowy|radiant|gleam|vivid|illuminate|illuminated|light mode|go light|lights on|turn on the lights' }
+
+/* Times of day, and being asleep or awake. They keep their canvas from the list above, and turn the page's lights off or on with it */
+export const hours = { dark: 'sunset|dusk|twilight|evening|nightfall|night|nighttime|tonight|midnight|asleep|sleep|sleeping|sleepy', light: 'dawn|sunrise|morning|noon|midday|afternoon|daytime|daylight|awake|awaken|awakened|wake|wake up|waking|woke|woken' }
 
 const taste = (words: string, color: string) => Object.fromEntries(words.split('|').map(word => [word, color]))
 
