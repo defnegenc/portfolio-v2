@@ -10,7 +10,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Ways to glisten, on /suns to choose from. No word opens them yet. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust'
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands'
 
 export type Pointer = {
   /** on the field right now */
@@ -278,7 +278,7 @@ const sheen: Maker = (w, h) => {
   return { ...o, shines: true, glare: 0.55, step(dt, t, p) {
     const a = hand(p, dt)
     // by itself it crosses, leaves, and takes its time coming back
-    mine = (mine + dt / 12) % 1
+    if (p.alone) mine = (mine + dt / 12) % 1
     const own = (mine * 1.3 - 0.15) * span, want = a.x + a.y * lean
     if (at < 0 && p.on) at = want
     const k = a.here * a.here * (3 - 2 * a.here), to = own + (want - own) * k
@@ -350,4 +350,27 @@ const stardust: Maker = (w, h) => {
   } }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust }
+// ── Strands ─────────────────────────────────────────────────────────────
+// Loose threads lying across the field. They lie still until the cursor comes, then they sway slowly and gather toward it.
+const strands: Maker = (w, h) => {
+  const o = blank(w * h), hand = follow(), many = clamp(Math.round(h / 10), 3, 10), gap = h / many, soft = clamp(gap * 0.16, 0.9, 1.7)
+  let t = 0
+  return { ...o, step(dt, _, p) {
+    const a = hand(p, dt, 3), R = 26 * scaleOf(h)
+    t += dt * a.here
+    o.v.fill(0); o.lit.fill(0)
+    for (let k = 0; k < many; k++) for (let x = 0; x < w; x++) {
+      let y = (k + 0.5) * gap + gap * (0.85 * Math.sin(x * 0.021 + k * 1.7 + t * 0.22) + 0.4 * Math.sin(x * 0.049 - k * 2.9 - t * 0.16))
+      const near = a.here * Math.exp(-(((x - a.x) / R) ** 2) - ((y - a.y) / (gap * 2.2)) ** 2)
+      y += (a.y - y) * near * 0.6
+      // the light along a thread wanders, so no two are equally bright
+      const bright = 0.4 + 0.5 * noise(x * 0.02 - t * 0.12, k * 7.3, t * 0.06) + near * 0.25
+      for (let r = Math.max(0, Math.ceil(y - soft * 2.5)); r <= Math.min(h - 1, y + soft * 2.5); r++) {
+        const v = bright * Math.exp(-(((r - y) / soft) ** 2)), i = r * w + x
+        if (v > o.v[i]) { o.v[i] = v; o.lit[i] = v * v * 0.25; o.hue[i] = 0.05 * Math.sin(k * 2.1) }
+      }
+    }
+  } }
+}
+
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands }

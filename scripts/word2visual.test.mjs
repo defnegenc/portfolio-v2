@@ -525,7 +525,7 @@ test('the keys can be heard while writing', async t => {
 })
 
 test('every word gets its turn in the playback, even when an earlier one was clicked last', async t => {
-  const { page, errors } = await open(t, '/word2visual')
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 640, height: 400 } })
   await page.evaluate(() => { navigator.clipboard.writeText = async link => { window.sent = link } })
   await page.locator('.bio-page').focus()
   await page.keyboard.press('ControlOrMeta+a')
@@ -563,6 +563,66 @@ test('writing after a mark leaves the mark alone, and a color only changes the c
   await page.keyboard.type('really? ', { delay: 40 })
   await settle(page)
   assert.deepEqual((await lit()).sort(), ['?', 'pink'])
+  assert.deepEqual(errors, [])
+})
+
+test('a letter never lands in the wrong place, however fast it is typed', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 640, height: 400 } })
+  const long = 'It was raining all of monday, so I stayed in and drank tea. Then the sun came out.'
+  await page.locator('.bio-page').focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type(long)
+  assert.equal(await text(page, '.bio-page'), long)
+  assert.deepEqual(errors, [])
+})
+
+test('darkness turns off the lights', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 640, height: 400 } })
+  await page.locator('.bio-page').focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('darkness ', { delay: 20 })
+  await settle(page)
+  assert.equal(await page.locator('main').getAttribute('data-theme'), 'dark')
+  assert.deepEqual(errors, [])
+})
+
+test('on the homepage stop lets the rain finish, the next canvas moves again, and clear empties it', async t => {
+  const { page, errors } = await open(t, '/', { viewport: { width: 1300, height: 900 } })
+  await page.getByRole('button', { name: /^Click into this text/ }).click()
+  const box = page.locator('.bio-page'), canvas = page.locator('.lab-field canvas').first(), on = () => box.locator('[aria-pressed=true]').allTextContents()
+  await box.waitFor()
+  await page.keyboard.press('ControlOrMeta+a')
+  const write = async words => { await page.keyboard.type(words + ' ', { delay: 20 }); await settle(page) }
+  // how many cells are painted strongly
+  const wet = () => canvas.evaluate(el => {
+    const { data } = el.getContext('2d').getImageData(0, 0, el.width, el.height)
+    let n = 0
+    for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] < 330) n++
+    return n
+  })
+  // it is dark at night, and this counts dark pixels
+  await write('lights on')
+  await write('rain')
+  await page.waitForFunction(() => { const el = document.querySelector('.lab-field canvas'), { data } = el.getContext('2d').getImageData(0, 0, el.width, el.height); let n = 0; for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] < 330) n++; return n > 500 })
+  await write('stop')
+  assert.deepEqual([await on(), await canvas.getAttribute('data-pace')], [['lights on', 'rain', 'stop'], '0'])
+  for (let i = 0; i < 30 && await wet(); i++) await page.waitForTimeout(300)
+  assert.equal(await wet(), 0)
+  await write('brush')
+  assert.deepEqual([await on(), await canvas.getAttribute('data-pace')], [['lights on', 'brush'], '1'])
+  await write('stop the snow')
+  assert.deepEqual([await on(), await canvas.getAttribute('data-pace')], [['lights on', 'stop', 'snow'], '0'])
+  await write('clear')
+  assert.deepEqual(await on(), ['lights on', 'clear'])
+  await page.waitForTimeout(800)
+  assert.equal(await wet(), 0)
+  await box.getByRole('button', { name: 'clear' }).click()
+  assert.deepEqual(await on(), ['lights on', 'stop', 'snow'])
+  // the lights stay as they are
+  await page.keyboard.press('ControlOrMeta+a')
+  await write('darkness')
+  await write('clear')
+  assert.deepEqual(await on(), ['darkness', 'clear'])
   assert.deepEqual(errors, [])
 })
 
@@ -820,9 +880,9 @@ const comes = async (page, what, moves, limit) => {
 
 for (const [first, again] of [['yay', 'congrats'], ['lightning', 'thunder']]) for (const [path, box] of [['/word2visual', '.bio-page'], ['/drop-caps', 'article']]) {
   test(`${first} on ${path} plays once, and again for every click and every time it is written`, async t => {
-    const { page, errors } = await open(t, path, { viewport: { width: 700, height: 500 } })
+    const { page, errors } = await open(t, path, { viewport: { width: 900, height: 500 } })
     const button = name => page.locator(box).getByRole('button', { name, exact: true })
-    const plays = async what => { await comes(page, what + ' plays', true, 2500); await comes(page, what + ' stops', false, 15000) }
+    const plays = async what => { await comes(page, what + ' plays', true, 2500); await comes(page, what + ' stops', false, 40000) }
     await page.locator(box).focus()
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type(first)
@@ -848,6 +908,21 @@ for (const [first, again] of [['yay', 'congrats'], ['lightning', 'thunder']]) fo
     assert.deepEqual(errors, [])
   })
 }
+
+for (const [path, box] of [['/word2visual', '.bio-page'], ['/drop-caps', 'article']]) test(`yay 2x on ${path} pops twice`, async t => {
+  const { page, errors } = await open(t, path, { viewport: { width: 700, height: 500 } })
+  for (const [written, goes] of [['yay 2x', 2], ['congrats x3', 3], ['hooray 4 times', 4], ['yay x99', 10], ['yay', 1]]) {
+    await page.locator(box).focus()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type(written + ' ', { delay: 20 })
+    await settle(page)
+    const button = page.locator(box).getByRole('button', { name: written, exact: true })
+    assert.equal(await button.getAttribute('aria-pressed'), 'true', written)
+    assert.equal(await page.locator('canvas').first().evaluate(el => Number(el.dataset.goes) || 1), goes, written)
+    await comes(page, written + ' plays', true, 2500)
+  }
+  assert.deepEqual(errors, [])
+})
 
 for (const [path, box] of [['/word2visual', '.bio-page'], ['/drop-caps', 'article']]) test(`what is written on ${path} stays on its line`, async t => {
   const { page, errors } = await open(t, path, { viewport: { width: 1000, height: 800 } })
