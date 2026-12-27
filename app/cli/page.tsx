@@ -1392,8 +1392,8 @@ function runCommandRaw(raw: string, api: ShellApi, cwd: Path = [], cd: (p: Path)
       }
       return `The file ${arg || '?'} does not exist.`
     }
-    case 'caffeinate': api.setTheme('light'); return 'display awake'
-    case 'pmset': case 'sleep': api.setTheme('dark'); return 'display asleep'
+    case 'caffeinate': case 'awake': case 'wake': api.setTheme('light'); return 'display awake'
+    case 'pmset': case 'sleep': case 'asleep': api.setTheme('dark'); return 'display asleep'
     case 'weather': {
       // weather --pick opens the window; weather rain night sets it; --reset goes back to yours
       if (arg === '--pick' || arg === '-p') { api.openWeather(); return '' }

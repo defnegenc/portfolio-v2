@@ -84,7 +84,7 @@ test('clicking a word switches it off, and what was there comes back', async t =
   assert.equal(await theme(), 'dark')
   await word(page, 'dark').click()
   assert.equal(await theme(), 'light')
-  for (const [name, mode] of [['shadow', 'dark'], ['glow', 'light'], ['dim', 'dark'], ['brightness', 'light']]) {
+  for (const [name, mode] of [['shadow', 'dark'], ['glow', 'light'], ['dim', 'dark'], ['brightness', 'light'], ['asleep', 'dark'], ['awake', 'light'], ['midnight', 'dark'], ['wake up', 'light']]) {
     await page.keyboard.type(' ' + name)
     await settle(page)
     assert.equal(await theme(), mode, name)
@@ -671,6 +671,14 @@ test('the city in the about text takes you to another one, and go dark turns int
   await box.getByRole('button', { name: next }).waitFor()
   assert.notEqual(await theme(), was)
   assert.equal(await box.getByRole('button', { name: 'pixels' }).count(), 0)
+
+  // asleep turns the lights off and awake turns them on, and the offer keeps up
+  await box.locator('p').nth(1).click()
+  await page.keyboard.press('End')
+  for (const [word, mode, offers] of [['asleep', 'dark', 'light'], ['awake', 'light', 'dark']]) {
+    await page.keyboard.type(` ${word} `)
+    await page.waitForFunction(([mode, offers]) => document.querySelector('[data-theme]').dataset.theme === mode && document.querySelector('.bio-page').textContent.includes('or go ' + offers), [mode, offers])
+  }
 
   // the color and the weather keep offering the next one, as they do before the writing starts
   const offer = async (before, name) => {

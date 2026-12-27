@@ -17,7 +17,7 @@ const opening = `Once upon a time, stories began with a little picture. A scribe
 A few centuries later, I’m sitting at my computer wondering what would happen if I put pixels inside that space. I borrowed the canvas from my website.
 Try moving your cursor across a letter. Make it rain or turn it pink. Now write a paragraph of your own. What would you put behind the first word?`
 
-const lampsIn = (text: string) => parseStory([text])[0].filter(word => word.scene === 'lights' || word.format === 'reset')
+const lampsIn = (text: string) => parseStory([text])[0].filter(word => word.light !== undefined || word.format === 'reset')
 
 /* A page to write on, and nothing else. Every choice is made by writing it. */
 export default function DropCap({ embedded, shared }: Mode) {
@@ -30,10 +30,14 @@ export default function DropCap({ embedded, shared }: Mode) {
   const [lamp, setLamp] = useState(() => ({ light: shared?.light ?? true, words: shared?.light === undefined ? -1 : lampsIn(doc.text).length }))
   const light = playing ? lights.at(-1)?.light ?? true : lamp.words === lights.length ? lamp.light : lights.at(-1)?.light ?? true
   function flip(event: React.MouseEvent) {
-    const word = (event.target as Element).closest<HTMLElement>('[data-picture=lights], [data-format=reset]')
+    const word = (event.target as Element).closest<HTMLElement>('[data-picture=lights], [data-format=reset], [data-light]')
     if (!word) return
     // the story has already switched the word by now, so a reset that is off has just been undone
-    const undone = word.getAttribute('aria-pressed') === 'false', before = lights.findLast(word => word.scene === 'lights')?.light ?? true
+    const undone = word.getAttribute('aria-pressed') === 'false', before = lights.findLast(word => word.light !== undefined)?.light ?? true
+    if (word.dataset.light) {
+      const own = word.dataset.light === 'true', other = lights.findLast(({ word: name }) => name !== word.getAttribute('aria-label'))?.light ?? true
+      return setLamp({ light: undone ? other : own, words: lights.length })
+    }
     setLamp({ light: word.dataset.format ? undone ? before : true : !light, words: lights.length })
   }
   useEffect(() => { if (!embedded && !shared) paper.current!.focus({ preventScroll: true }) }, [])   // eslint-disable-line react-hooks/exhaustive-deps

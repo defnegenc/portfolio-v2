@@ -24,7 +24,7 @@ function Words({ parts, skip, lamp, reading }: { parts: ReturnType<typeof parseS
     // each time a canvas comes back it has a new color
     const own = ink ?? (scene in fieldPatterns ? shade(scene, fieldPatterns[scene].color!, use) : undefined)
     const attrs = {
-      'data-picture': scene, 'data-number': occurrence, 'data-color': color, 'data-format': format, 'data-times': times, 'data-ink': own, 'data-chars': chars,
+      'data-picture': scene, 'data-number': occurrence, 'data-color': color, 'data-format': format, 'data-times': times, 'data-ink': own, 'data-chars': chars, 'data-light': scene === 'lights' ? undefined : light,
       title: scene === 'site' ? 'Open defne.io' : undefined,
       'data-leading': first && !!skip || undefined,
       'aria-label': word,

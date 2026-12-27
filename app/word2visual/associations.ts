@@ -2,10 +2,11 @@ import { secretWords } from '@/components/secretWords'
 
 /* What each word brings to mind. This is the list to edit: add a word between
    the bars and it works everywhere. A trailing s is matched too. A color after
-   the canvas tints it, so blood is the rain, in red. */
+   the canvas tints it, so blood is the rain, in red. The last one turns the
+   lights off or on as well, so asleep is the night, in the dark. */
 export type Canvas = 'Rain' | 'Puddle' | 'Foil' | 'Aurora' | 'Love' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Code' | 'Cipher' | 'Letters' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'Stardust' | 'Slices' | 'pixels' | 'site'
 
-export const associations: [Canvas, string | null, string][] = [
+export const associations: [Canvas, string | null, string, ('dark' | 'light')?][] = [
   ['Threads', '#4f9e3a', 'leaf|leaves|foliage|tea|matcha|salad|basil|plant|vine|ivy|garden|gardener|flower|root|jungle|forest|tree|branch|branches|seed|sprout|grow|grows|growing|grew|bloom|blooming|blossom|weed|moss|fern|meadow|orchard|wilderness|nature|botanical|greenhouse|spring|springtime|picnic'],
   ['Threads', '#e05a8a', 'bouquet|tulip|peony|peonies|cherry blossom|valentine'],
   ['Threads', '#d9702b', 'autumn|october|november|maple|harvest'],
@@ -33,13 +34,15 @@ export const associations: [Canvas, string | null, string][] = [
   ['Cloud', null, 'cloud|cloudy|overcast|mist|misty|haze|hazy|smoke|steam|breath|sigh|fluffy|cotton|marshmallow|pillow|blanket|daydream|bubble|foam|soda|champagne|boba|fizz|soup|latte|cappuccino'],
   ['Sunset', null, 'sunset|dusk|evening|golden hour|summer|july|august|heat|warmth|desert|mars|romance|romantic|tequila'],
   ['Sunset', '#f2541d', 'fire|flame|burn|burning|burnt|ember|lava|volcano|campfire|candle|bonfire|hell'],
-  ['Night', null, 'night|nighttime|midnight|moon|moonlight|star|dream|dreaming|asleep|sleep|sleepy|sleeping|insomnia|lullaby|lonely|loneliness|shadow|jazz|blues'],
+  ['Night', null, 'night|nighttime|midnight|good night|goodnight|bedtime|moon|moonlight|asleep|sleep|slept|sleepy|sleeping|fall asleep|fell asleep|nap|napping|insomnia|lullaby', 'dark'],
+  ['Night', null, 'star|dream|dreaming|lonely|loneliness|shadow|jazz|blues'],
   ['Night', '#8a6cf0', 'space|outer space|galaxy|galaxies|universe|cosmos|cosmic|planet|astronaut'],
   ['Night', '#2fa3c7', 'ocean|sea|wave|tide|beach|swim|swimming|underwater|whale|dolphin|mermaid|lake|bosphorus|bosporus'],
 
   ['Night', '#f5b83d', 'an entire city|entire city|city|cities|skyline|building|skyscraper|downtown|street|traffic|subway|taxi|apartment|rooftop|architecture|new york|manhattan|brooklyn|san francisco|istanbul|london|paris|tokyo|chicago|office|metropolis'],
 
-  ['Tiles', null, 'tile|square|grid|blocks|breathe|breathing|peace|tender|morning|dawn|sunrise|mosaic|quilt|checkerboard|chess|bathroom|lego|minecraft|tetris|meditate|meditation|yoga'],
+  ['Tiles', null, 'awake|awaken|wake|waking|woke|woken|wake up|wakes up|waking up|woke up|wide awake|good morning|morning|dawn|daybreak|sunrise|daytime|daylight', 'light'],
+  ['Tiles', null, 'tile|square|grid|blocks|breathe|breathing|peace|tender|mosaic|quilt|checkerboard|chess|bathroom|lego|minecraft|tetris|meditate|meditation|yoga'],
   ['Brush', null, 'brush|brushes|paint|painting|painter|painted|stroke|bristle|art|artist|draw|drawing|drew|sketch|sketching|ink|calligraphy|handwriting|mess|messy|doodle|graffiti|mascara|makeup|grass|hair|dance|dancing|dancer|music|song|melody|rainbow|colorful'],
   ['Threads', null, 'thread|web|geometric|lines|string|wind|windy|breeze|spider|spiderweb|cobweb|network|connect|connected|connection|constellation|knot|sew|sewing|knit|knitting|crochet|weave|weaving|yarn|fabric|textile|friend|friendship|together|community|family|families|relationship|memory|memories|nostalgia|brain|mind|neuron|thought|map|tangled'],
   ['Love', null, 'love|loved|lover|loving|heart|crush|kiss|kisses|hug|soulmate|marriage|wedding'],

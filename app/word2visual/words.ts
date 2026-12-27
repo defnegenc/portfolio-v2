@@ -10,7 +10,7 @@ const effects = new Map<string, Effect>()
 function add(words: string, effect: Effect) {
   for (const word of words.split('|')) for (const form of [word, word + 's']) if (form === word || !effects.has(form)) effects.set(form, effect)
 }
-for (const [scene, ink, words] of associations) add(words, { scene, ...(ink && { ink }) })
+for (const [scene, ink, words, lamp] of associations) add(words, { scene, ...(ink && { ink }), ...(lamp && { light: lamp === 'light' }) })
 for (const [format, words] of Object.entries(shapes)) add(words, { scene: 'format', format })
 for (const [format, words] of Object.entries(layouts)) add(words, { scene: 'format', format })
 add(resets, { scene: 'format', format: 'reset' })

@@ -96,6 +96,7 @@ function addUp(rows: Word[][], active: string[], start: Word[] = []): CanvasStat
       }
       else if (format in sizes) state.size += sizes[format]
     } else {
+      if (word.light !== undefined) state.light = word.light
       const { inline, ...look } = fieldPatterns[scene!]
       state.opened.push({ key, word: word.word, scene, own: fieldPatterns[scene!].color, look: { ...look, color: inkOf(word) ?? state.opened.at(-1)?.look.color, rest: 0.18, repeat: word.chars } })
     }
@@ -179,6 +180,13 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
     if (at >= 0) swap(at, from, to)
   }, [controls.place])
 
+  // the word that offers the lights says what a click will do, whatever switched them last
+  useLayoutEffect(() => {
+    if (!latest.current.controls.lights) return
+    const offered = latest.current.doc.text.match(/turn the pixels \p{L}+, or go (?=(dark|light)\b)/u), to = controls.light ? 'dark' : 'light'
+    if (offered && offered[1] !== to) swap(offered.index! + offered[0].length, offered[1], to)
+  }, [controls.light])
+
   function play(word: Word, typed = false) {
     if (word.scene === 'place') { if (!typed) latest.current.controls.travel?.(); return }
     const lamps = (on: string[]) => on.filter(key => read().flat().some(word => word.key === key && word.scene === 'lights'))
@@ -189,7 +197,8 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
     // go dark says what a click does, so after one it says go light
     if (!typed && !lit && latest.current.controls.lights && /^go (dark|light)$/i.test(word.word)) {
       latest.current.controls.lights(!!word.light)
-      const off = lamps(active)
+      // asleep goes too, or it would keep the lights off
+      const off = active.filter(key => read().flat().some(word => word.key === key && word.light !== undefined))
       setActive(on => on.filter(key => !off.includes(key)))
       swap(word.end - word.word.length, word.word, word.word.slice(0, 3) + (word.light ? 'dark' : 'light'))
       return
