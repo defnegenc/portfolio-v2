@@ -85,9 +85,12 @@ test('clicking a word switches it off, and what was there comes back', async t =
   await word(page, 'dark').click()
   assert.equal(await theme(), 'light')
   for (const [name, mode] of [['shadow', 'dark'], ['glow', 'light'], ['dim', 'dark'], ['brightness', 'light'], ['asleep', 'dark'], ['awake', 'light'], ['midnight', 'dark'], ['wake up', 'light']]) {
+    const before = (await looks(page))[0]
     await page.keyboard.type(' ' + name)
     await settle(page)
     assert.equal(await theme(), mode, name)
+    // only the night is a picture of its own
+    if (name !== 'midnight') assert.deepEqual([(await looks(page))[0].pattern, (await looks(page))[0].color], [before.pattern, before.color], name)
   }
   assert.deepEqual(errors, [])
 })
