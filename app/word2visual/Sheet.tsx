@@ -24,7 +24,7 @@ function Words({ parts, skip, lamp, reading }: { parts: ReturnType<typeof parseS
     // each time a canvas comes back it has a new color
     const own = ink ?? (scene in fieldPatterns ? shade(scene, fieldPatterns[scene].color!, use) : undefined)
     const attrs = {
-      'data-picture': scene, 'data-number': occurrence, 'data-color': color, 'data-format': format, 'data-times': times, 'data-ink': own, 'data-chars': chars, 'data-light': scene === 'lights' ? undefined : light,
+      'data-picture': scene, 'data-number': occurrence, 'data-color': color, 'data-format': format, 'data-times': times, 'data-ink': own, 'data-chars': chars, 'data-light': light,
       title: scene === 'site' ? 'Open defne.io' : undefined,
       'data-leading': first && !!skip || undefined,
       'aria-label': word,
@@ -32,7 +32,7 @@ function Words({ parts, skip, lamp, reading }: { parts: ReturnType<typeof parseS
       // a word wears the color of what it does
       style: { '--swatch': color ?? own } as React.CSSProperties,
     }
-    return <span key={i} className="keep">{scene === 'site'
+    return <span key={i}>{scene === 'site'
       ? <a {...attrs} href="https://defne.io" target="_blank" rel="noopener">{label}</a>
       : <span role="button" tabIndex={0} {...attrs}>{label}</span>}{tail(i)}</span>
   })}</>
@@ -40,7 +40,7 @@ function Words({ parts, skip, lamp, reading }: { parts: ReturnType<typeof parseS
 
 /** The page itself. Type in it: first letters grow, and words the canvas knows light up and play. */
 export default function Sheet({ ref, doc, onChange, light, placeholder, className, reading, letters, playing }: {
-  ref: Ref<HTMLElement>; doc: Doc; onChange: (doc: Doc) => void; light: boolean; placeholder: string; className: string
+  ref: Ref<HTMLElement>; doc: Doc; onChange: (doc: Doc, /** this takes back an edit */ back?: boolean) => void; light: boolean; placeholder: string; className: string
   /** only to be read and played with, with the words that were picked for each letter */
   reading?: boolean; letters?: Record<string, string>[]
   /** it is being typed out again, so the last word may not be finished */
@@ -63,10 +63,10 @@ export default function Sheet({ ref, doc, onChange, light, placeholder, classNam
     return mounted.stop
   }, [light, drawn.page])
   useLayoutEffect(() => { story.current!.refresh(wordBefore(playing ? doc.text.length : typing.current)) })
-  useLayoutEffect(() => editable(paper.current!, () => latest.current.doc, (next, caret) => {
+  useLayoutEffect(() => editable(paper.current!, () => latest.current.doc, (next, caret, back) => {
     typing.current = caret
     latest.current.doc = next
-    latest.current.onChange(next)
+    latest.current.onChange(next, back)
   }, (caret, added, follows) => {
     // a pause or a space means the word is finished, so sea doesn't play on the way to season
     clearTimeout(pause.current)

@@ -1929,6 +1929,7 @@ export default function Home() {
   // which of word2visual's canvases that is
   const [wordScene, setWordScene] = useState<string>()
   const [pace, setPace] = useState(1)
+  const [take, setTake] = useState<number>()
   // one of Defne's cities, clicked in the about text, until the canvas goes back to the visitor's weather
   const [visit, setVisit] = useState<{ place: string; text: string; wx: typeof wx } | null>(null)
   // the text offers them in turn, with the visitor's own city at the end once it is known
@@ -2228,14 +2229,16 @@ export default function Home() {
     return Object.keys(CARDS).find(key => key === slugOf(href) || browserPath(CARDS[key].link.href) === at)
   }
   const toFill = (href: string) => {
+    if (ownPage(href)) return null
     const slug = slugFor(href), at = browserPath(href)
     const path = slug && `${FOLDERS[slug] ? 'projects' : 'tidbits'}/${dirName(slug, CARDS[slug].title)}`
     return slug && path ? { slug, name: CARDS[slug].title, path, embed: framable(at) ? embedOf(at) : null } : null
   }
+  // part of this site, so it opens in the same place and has a way back. The desk still has windows
+  const ownPage = (href: string) => ['/word2visual', '/drop-caps'].includes(href) && window.parent === window
   const openLink = (href: string, title: string) => {
     if (fillRef.current?.(href)) return
-    // part of this site, so it opens in the same place and has a way back. The desk still has windows
-    if (['/word2visual', '/drop-caps'].includes(href) && window.parent === window) { location.assign(href); return }
+    if (ownPage(href)) { location.assign(href); return }
     if (!framable(href)) window.open(href, '_blank', 'noopener'); else openUrl(href, title)
   }
   // it only says what the weather is there while the canvas shows it
@@ -3015,7 +3018,7 @@ export default function Home() {
               words: {
                 light: isLight, shuffle: () => shuffle(false), reset: wx, here: written, place: nextStop, travel, setSky: setWordSky, tint: wordColor, scene: wordScene,
                 lights: on => { themeBefore.current = null; setTheme(on ? 'light' : 'dark') },
-                apply: ({ opened, color, pace, light, size, times, apart }) => {
+                apply: ({ opened, color, pace, take, light, size, times, apart }) => {
                   // bigger is bigger pixels, in the same canvas
                   const look = opened.at(-1)?.look, zoom = Math.max(0.7, 1.6 ** size * times)
                   if (look) setSecret(null)
@@ -3023,13 +3026,14 @@ export default function Home() {
                   setWordScene(opened.at(-1)?.scene)
                   setWordColor(color ?? look?.color)
                   setPace(pace)
+                  setTake(take)
                   // lights off, clicked again, goes back to how it was
                   if (light !== undefined) { themeBefore.current ??= theme; setTheme(light ? 'light' : 'dark') }
                   else if (themeBefore.current) { setTheme(themeBefore.current); themeBefore.current = null }
                 },
               } }}
             field={<AsciiCanvas rain={wx?.shower} region={labRegion} breathe={motion === 'breathe'} motion={motion} render={render} hover={hover}
-              lightMode={isLight} chars="▓▒░" color={color ?? undefined} message={`Defne Genç. ${BIO}`} rest={0.18} {...wordLook} {...(wordLook && { color: color ?? undefined })} {...(secret && secretLook(secret))} pace={pace} />}
+              lightMode={isLight} chars="▓▒░" color={color ?? undefined} message={`Defne Genç. ${BIO}`} rest={0.18} {...wordLook} {...(wordLook && { color: color ?? undefined })} {...(secret && secretLook(secret))} pace={pace} take={take} />}
             shuffle={shuffle} busy={wxOpen || contactOpen || winsRef.current.length > 0}
             weather={{ term: true, theme, setTheme, override: wx, setOverride: v => { setWordColor(undefined); setSecret(null); setWx(v) }, live, place: sky?.place,
               open: wxOpen, setOpen: setWxOpen }}

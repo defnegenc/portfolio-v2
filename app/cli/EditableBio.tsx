@@ -7,7 +7,7 @@ import type { Sky } from '@/components/ambient'
 import BlockCaret from './BlockCaret'
 import { offerAt, sceneLook } from './offers'
 import { borrows, fieldPatterns } from '../word2visual/patterns'
-import { passing, shade, spread } from '../word2visual/story'
+import { once, passing, shade, spread } from '../word2visual/story'
 import { clear, editable, lines, makeDoc, placeCaret, splice } from '../word2visual/typing'
 import { layouts } from '../word2visual/associations'
 import { leads, parseStory, type Cities } from '../word2visual/words'
@@ -15,7 +15,7 @@ import { leads, parseStory, type Cities } from '../word2visual/words'
 /** One canvas a word has opened. */
 export type Opened = { key: string; word: string; look: FieldProps; scene?: string; /** its own color, for when there was none before it */ own?: string }
 /** What the words that are switched on add up to. Nothing on means the canvas that was there before. */
-export type CanvasState = { lit: string[]; opened: Opened[]; color?: string; pace: number; light?: boolean; size: number; times: number; /** how far apart the pixels are */ apart: number
+export type CanvasState = { lit: string[]; opened: Opened[]; /** how often a canvas that plays once was asked for */ take?: number; color?: string; pace: number; light?: boolean; size: number; times: number; /** how far apart the pixels are */ apart: number
   /** how many steps the page was moved */
   x: number; y: number }
 export type CanvasWords = {
@@ -58,6 +58,10 @@ function rowsOf(text: string, arranging = false, cities?: Cities): Word[][] {
     return placed
   })
 }
+/* A deleted word leaves the page the way it made it, until another word changes
+   that. It is kept under a key of its own, dark#0~1, so writing it again counts again. */
+const deleted = (key: string) => /#\d+~\d+$/.test(key), before = (key: string) => key.replace(/~\d+$/, '')
+const deletedIn = (on: string[]) => on.filter(deleted).flatMap(key => rowsOf(key.slice(0, key.lastIndexOf('#')), true).flat().filter(word => word.scene).slice(0, 1).map(word => ({ ...word, key })))
 const inkOf = (word: Word) => word.color ?? (word.scene! in fieldPatterns && !borrows.has(word.scene!) ? word.ink ?? shade(word.scene!, fieldPatterns[word.scene!].color!, word.use) : undefined)
 
 /* Which words count, in order. Reset goes back to the ones the page opened with,
@@ -96,8 +100,10 @@ function addUp(rows: Word[][], active: string[], start: Word[] = []): CanvasStat
         state.y += format === 'down' ? 1 : format === 'up' ? -1 : 0
       }
       else if (format in sizes) state.size += sizes[format]
-    } else {
-      if (word.light !== undefined) state.light = word.light
+    } else if (scene === 'pixels') { state.opened = []; showing.delete('canvas') }
+    else {
+      // evening turns the lights off along with its canvas
+      if (word.light !== undefined) { state.light = word.light; showing.set('lights', key) }
       const { inline, ...look } = fieldPatterns[scene!]
       state.opened.push({ key, word: word.word, scene, own: fieldPatterns[scene!].color, look: { ...look, color: inkOf(word) ?? state.opened.at(-1)?.look.color, rest: 0.18, repeat: word.chars } })
     }
@@ -125,6 +131,8 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
   const [doc, setDoc] = useState(() => makeDoc(start))
   // the words that are on, in the order they were switched on
   const [active, setActive] = useState(already ?? begin)
+  // the ones among them that were deleted
+  const [left, setLeft] = useState(() => deletedIn(already ?? []))
   // the color picked from the word that offers them, which has moved on to the next one
   const [picked, setPicked] = useState(controls.tint)
   // the canvas picked the same way, which shows until a word opens another
@@ -132,14 +140,17 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
   // where the caret is, while the word before it may still be growing
   const [growing, setGrowing] = useState<number>()
   const [drawn, setDrawn] = useState(0)
-  const latest = useRef({ doc, controls, onWrite })
-  latest.current = { doc, controls, onWrite }
+  const [take, setTake] = useState(0)
+  const latest = useRef({ doc, controls, onWrite, active, left })
+  latest.current = { doc, controls, onWrite, active, left }
   const finished = useRef('')
   const pause = useRef<ReturnType<typeof setTimeout>>(undefined)
-  const read = () => {
+  const rowsIn = (text: string) => {
     const { here, place } = latest.current.controls
-    return rowsOf(latest.current.doc.text, arranging, here && place ? { here, place } : undefined)
+    return rowsOf(text, arranging, here && place ? { here, place } : undefined)
   }
+  const read = () => rowsIn(latest.current.doc.text)
+  const everything = () => [...read(), latest.current.left]
   const playing = upTo !== undefined, rows = playing ? rowsOf(doc.text.slice(0, upTo), arranging) : read()
   const [opening] = useState(() => rowsOf(example, arranging).flat())
   // while it is played back, a word comes on once the next letter shows that it was finished
@@ -147,14 +158,17 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
   const typed = playing && rows.flat().filter(word => word.end < (typing ?? Infinity)).map(word => word.key)
   /* Each word gets its turn as it is typed, even when another one was clicked
      later. What was sent, in the order it was left in, comes back at the end. */
-  const turns = typed ? [...typed.filter(key => active.includes(key)), ...active.filter(key => key[0] === '-' && typed.includes(key.slice(1)))] : active
-  const on = standing(rows, turns, begin), sum = addUp(rows, on, opening)
+  const turns = typed ? [...active.filter(deleted), ...typed.filter(key => active.includes(key)), ...active.filter(key => key[0] === '-' && typed.includes(key.slice(1)))] : active
+  const known = [...rows, left], on = standing(known, turns, begin), sum = addUp(known, on, opening)
   const withPicks = (state: CanvasState): CanvasState => ({ ...state, ...picked && { color: state.color ?? picked },
     ...made && !state.opened.length && { opened: [{ key: 'made', word: made, scene: made, look: sceneLook(made) }] } })
-  const state = rows.flat().some(word => word.format === 'reset' && on.includes(word.key)) ? sum : withPicks(sum)
-  const summary = JSON.stringify(state)
+  const state = known.flat().some(word => word.format === 'reset' && on.includes(word.key)) ? sum : withPicks(sum)
+  const summary = JSON.stringify({ ...state, take })
+  // while it is played back, each word that is reached gets to play
+  const reached = playing ? state.opened.at(-1) : undefined
+  useEffect(() => { if (once(reached?.scene)) setTake(n => n + 1) }, [reached?.key])   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const applied = useRef(JSON.stringify(withPicks(addUp(rows, []))))
+  const applied = useRef(JSON.stringify({ ...withPicks(addUp(rows, [])), take: 0 }))
   useEffect(() => {
     if (summary === applied.current) return
     applied.current = summary
@@ -196,31 +210,32 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
 
   function play(word: Word, typed = false) {
     if (word.scene === 'place') { if (!typed) latest.current.controls.travel?.(); return }
-    const lamps = (on: string[]) => on.filter(key => read().flat().some(word => word.key === key && word.scene === 'lights'))
+    const lamps = (on: string[]) => on.filter(key => everything().flat().some(word => word.key === key && word.light !== undefined))
     if (word.format === 'clear') { if (!typed || word.word.includes(' ')) clear(root.current!); return }
-    if (word.scene === 'pixels') { setActive(lamps); latest.current.controls.shuffle(); return }
+    if (word.scene === 'pixels') { setActive(on => [...lamps(on), word.key]); latest.current.controls.shuffle(); return }
     if (typed && passing(word.word) && state.opened.length) return
     const lit = state.lit.includes(word.key)
     // go dark says what a click does, so after one it says go light
     if (!typed && !lit && latest.current.controls.lights && /^go (dark|light)$/i.test(word.word)) {
       latest.current.controls.lights(!!word.light)
-      // asleep goes too, or it would keep the lights off
-      const off = active.filter(key => read().flat().some(word => word.key === key && word.light !== undefined))
+      const off = lamps(active)
       setActive(on => on.filter(key => !off.includes(key)))
       swap(word.end - word.word.length, word.word, word.word.slice(0, 3) + (word.light ? 'dark' : 'light'))
       return
     }
+    const again = once(word.scene) && !word.format && !word.color
+    if (again) setTake(n => n + 1)
     const start = word.end - word.word.length
     const offer = !typed && !lit && latest.current.controls.setSky ? offerAt(latest.current.doc.text.slice(0, start), word.word) : undefined
     if (offer) {
       if (offer.sky) { forecast.current = true; latest.current.controls.setSky!(offer.sky) }
       else if (offer.scene) {
         // one canvas at a time
-        setActive(on => on.filter(key => !read().flat().some(other => other.key === key && !other.color && other.scene! in fieldPatterns)))
+        setActive(on => on.filter(key => !everything().flat().some(other => other.key === key && !other.color && other.scene! in fieldPatterns)))
         setMade(offer.scene)
       } else {
         // one color at a time
-        setActive(on => on.filter(key => !read().flat().some(other => other.key === key && other.color)))
+        setActive(on => on.filter(key => !everything().flat().some(other => other.key === key && other.color)))
         setPicked(word.color)
       }
       swap(start, word.word, offer.next)
@@ -228,9 +243,9 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
     }
     setActive(on => {
       const rest = on.filter(key => key !== word.key && key !== '-' + word.key)
-      if (!lit || typed) return [...rest, word.key]
+      if (!lit || typed || again) return [...rest, word.key]
       // still on without being asked for, so it came with a reset
-      return standing(read(), rest, begin).includes(word.key) ? [...rest, '-' + word.key] : rest
+      return standing(everything(), rest, begin).includes(word.key) ? [...rest, '-' + word.key] : rest
     })
   }
   function playAt(end: number) {
@@ -247,8 +262,28 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
     }
     return () => clearTimeout(pause.current)
   }, [])   // eslint-disable-line react-hooks/exhaustive-deps
-  useLayoutEffect(() => editable(root.current!, () => latest.current.doc, (next, typing) => {
+  function keep(next: string, typing?: number, back?: boolean) {
+    const { doc, active, left } = latest.current
+    const were = rowsIn(doc.text).flat(), are = new Set(rowsIn(next).flat().map(word => word.key))
+    const names = new Map<string, string>(), gone: Word[] = []
+    // undoing a deletion gives the word its place back
+    if (back) for (const { key } of left) { if (are.has(before(key)) && !were.some(word => word.key === before(key))) names.set(key, before(key)) }
+    // undoing the word itself, or writing on until sea is season, doesn't leave anything
+    else if (typing === undefined || next.length < doc.text.length) for (const word of were) {
+      if (!word.scene || are.has(word.key) || !active.includes(word.key)) continue
+      const key = word.key + '~' + (left.filter(other => before(other.key) === word.key).length + 1)
+      names.set(word.key, key)
+      gone.push({ ...word, key })
+    }
+    if (!names.size) return
+    setLeft([...left.filter(word => !names.has(word.key)), ...gone])
+    setActive(active.map(key => names.get(key) ?? key).filter((key, i, all) => all.lastIndexOf(key) === i))
+  }
+  useLayoutEffect(() => editable(root.current!, () => latest.current.doc, (next, typing, back) => {
+    keep(next.text, typing, back)
     latest.current.doc = next
+    // a word that was deleted can be written again
+    if (finished.current && !read().flat().some(word => word.key + word.end === finished.current)) finished.current = ''
     setDoc(next)
     setGrowing(typing)
   }, (end, added, follows) => {
