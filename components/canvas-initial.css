@@ -59,8 +59,8 @@ article[data-theme=light] [data-picture=site] { --shade: #6140ad }
 article[data-theme=dark] [data-picture=pixels] { --shade: #ff8ecc }
 article[data-theme=dark] [data-picture=site] { --shade: #cab6ff }
 /* words that adjust the canvas stay quieter than the ones that fill it */
-article[data-theme] .initial-body [data-picture]:is([data-picture=format], [data-picture=lights]) { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, var(--bg)) }
-article[data-theme] .initial-body [data-picture]:is([data-picture=format], [data-picture=lights]):is([aria-pressed=true], :hover, :focus-visible) { background: color-mix(in srgb, var(--ink) 24%, var(--bg)) }
+article[data-theme] .initial-body [data-picture]:is([data-picture=format]:not([data-ink]), [data-picture=lights]) { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, var(--bg)) }
+article[data-theme] .initial-body [data-picture]:is([data-picture=format]:not([data-ink]), [data-picture=lights]):is([aria-pressed=true], :hover, :focus-visible) { background: color-mix(in srgb, var(--ink) 24%, var(--bg)) }
 article[data-theme] .initial-body [data-picture][data-held] { color: inherit; background: none }
 article p:has([data-leading]) .canvas-initial canvas { cursor: pointer }
 

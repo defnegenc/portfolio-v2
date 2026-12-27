@@ -17,6 +17,9 @@ function add(words: string, effect: Effect) {
 for (const [scene, ink, words] of associations) add(words, { scene, ...(ink && { ink }) })
 for (const [format, words] of Object.entries(shapes)) add(words, { scene: 'format', format })
 for (const [format, words] of Object.entries(layouts)) add(words, { scene: 'format', format })
+// a traffic light wears its own color, and the other words about speed are gray
+add('red light', { scene: 'format', format: 'stop', ink: '#e03a3a' })
+add('green light', { scene: 'format', format: 'go', ink: '#3fae49' })
 add(resets, { scene: 'format', format: 'reset' })
 add(clears, { scene: 'format', format: 'clear' })
 for (const [name, words] of Object.entries(lights)) add(words, { scene: 'lights', light: name === 'light' })
