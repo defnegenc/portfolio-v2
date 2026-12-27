@@ -61,7 +61,7 @@ function rowsOf(text: string, arranging = false, place?: string): Word[][] {
    that. It is kept under a key of its own, dark#0~1, so writing it again counts again. */
 const deleted = (key: string) => /#\d+~\d+$/.test(key), before = (key: string) => key.replace(/~\d+$/, '')
 const deletedIn = (on: string[]) => on.filter(deleted).flatMap(key => rowsOf(key.slice(0, key.lastIndexOf('#')), true).flat().filter(word => word.scene).slice(0, 1).map(word => ({ ...word, key })))
-const inkOf = (word: Word) => word.color ?? (word.scene! in fieldPatterns && !borrows.has(word.scene!) ? word.ink ?? shade(word.scene!, fieldPatterns[word.scene!].color!, word.use) : undefined)
+const inkOf = (word: Word) => word.color ?? (word.scene === 'format' ? word.ink : word.scene! in fieldPatterns && !borrows.has(word.scene!) ? word.ink ?? shade(word.scene!, fieldPatterns[word.scene!].color!, word.use) : undefined)
 
 /* Which words count, in order. Reset goes back to the ones the page opened with,
    and '-word' is one of those that has been clicked off since. */
@@ -287,7 +287,7 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
         // the same element before and after it lights up, so the caret stays where it is
         if (word.end === (playing ? typing : growing)) return [<span key={k}>{word.word}</span>]
         const ink = inkOf(word)
-        return [<span key={k} role="button" className="word-action" data-picture={word.scene} data-quiet={word.scene === 'format' || word.scene === 'lights' || word.scene === 'place' || undefined} data-key={word.key} aria-pressed={state.lit.includes(word.key)}
+        return [<span key={k} role="button" className="word-action" data-picture={word.scene} data-quiet={word.scene === 'format' && !word.ink || word.scene === 'lights' || word.scene === 'place' || undefined} data-key={word.key} aria-pressed={state.lit.includes(word.key)}
           style={{ '--word-color': ink ? controls.light ? forLight(ink) : forDark(ink) : borrows.has(word.scene!) ? 'var(--award)' : 'var(--ink)' } as CSSProperties}
           onClick={() => play(word)}>{word.word}</span>]
       }) : !playing && <br />}

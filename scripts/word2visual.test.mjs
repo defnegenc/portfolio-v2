@@ -261,6 +261,25 @@ test('words, numbers, punctuation and colors all mean something', async t => {
   assert.deepEqual(errors, [])
 })
 
+for (const [path, box] of [['/word2visual', '.bio-page'], ['/drop-caps', 'article']]) test(`a red light is red on ${path}, and a green one is green`, async t => {
+  const { page, errors } = await open(t, path)
+  await page.locator(box).focus()
+  await page.keyboard.press('ControlOrMeta+A')
+  await page.keyboard.type('Stop. I cried at a red light, then a green light and')
+  await settle(page)
+  const filled = name => page.locator(box).getByRole('button', { name, exact: true }).evaluate(el => {
+    const ink = document.createElement('canvas').getContext('2d')
+    ink.fillStyle = getComputedStyle(el).backgroundColor
+    ink.fillRect(0, 0, 1, 1)
+    return [...ink.getImageData(0, 0, 1, 1).data]
+  })
+  const [red, green, gray] = [await filled('red light'), await filled('green light'), await filled('Stop')]
+  assert.ok(red[0] > red[1] + 60 && red[0] > red[2] + 60, 'red ' + red)
+  assert.ok(green[1] > green[0] + 40 && green[1] > green[2] + 30, 'green ' + green)
+  assert.ok(Math.max(...gray.slice(0, 3)) - Math.min(...gray.slice(0, 3)) < 20, 'gray ' + gray)
+  assert.deepEqual(errors, [])
+})
+
 test('the picture and the offline page are saved', async t => {
   const { browser, page, errors } = await open(t)
   await page.keyboard.type('Birds and rain.', { delay: 60 })
