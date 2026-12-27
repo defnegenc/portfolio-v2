@@ -67,11 +67,12 @@ export default function Sheet({ ref, doc, onChange, light, placeholder, classNam
     typing.current = caret
     latest.current.doc = next
     latest.current.onChange(next)
-  }, (caret, added) => {
+  }, (caret, added, follows) => {
     // a pause or a space means the word is finished, so sea doesn't play on the way to season
     clearTimeout(pause.current)
-    // and a letter finishes a mark like ( that opens one. # may still become a color
-    if (/^[^\p{L}\p{N}]$/u.test(added) || /[^\p{L}\p{N}\s#]\p{L}$/u.test(latest.current.doc.text.slice(0, caret))) play(caret - 1)
+    // and a letter finishes a mark like ( that opens one. # may still become a color.
+    // What was there before stays as it was
+    if (follows && (/^[^\p{L}\p{N}]$/u.test(added) || /[^\p{L}\p{N}\s#]\p{L}$/u.test(latest.current.doc.text.slice(0, caret)))) play(caret - 1)
     pause.current = setTimeout(() => {
       if (typing.current !== caret) return
       typing.current = undefined

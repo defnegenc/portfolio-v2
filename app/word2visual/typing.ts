@@ -72,7 +72,7 @@ function follow(root: HTMLElement) {
 
 const clean = (text: string) => text.replace(/\r\n?/g, '\n').replace(/\n\s*\n/g, '\n')
 
-export function editable(root: HTMLElement, read: () => Doc, write: (doc: Doc, typing?: number) => void, typed: (caret: number, added: string) => void, renew: (all: boolean) => void, placeholder: string) {
+export function editable(root: HTMLElement, read: () => Doc, write: (doc: Doc, typing?: number) => void, typed: (caret: number, added: string, /** what is before it was just written too */ follows: boolean) => void, renew: (all: boolean) => void, placeholder: string) {
   const events = new AbortController(), options = { signal: events.signal }
   const undo: { doc: Doc; caret: number }[] = [], redo: typeof undo = []
   let lastKind = '', lastAt = -1, composing: [number, number] | null = null
@@ -89,11 +89,12 @@ export function editable(root: HTMLElement, read: () => Doc, write: (doc: Doc, t
     if (before.text === placeholder && added) { from = 0; to = placeholder.length }
     // a run of typing in one place is one step back
     if (kind !== lastKind || (from !== lastAt && to !== lastAt) || added === ' ' || added === '\n') undo.push({ doc: before, caret: to })
+    const follows = from === lastAt && (lastKind === 'type' || lastKind === 'delete' && /[\p{L}\p{N}]$/u.test(before.text.slice(0, from)))
     lastKind = kind
     lastAt = from + added.length
     redo.length = 0
     show(splice(before, from, to, added), from + added.length, kind === 'type')
-    if (kind === 'type') typed(from + added.length, added)
+    if (kind === 'type') typed(from + added.length, added, follows)
   }
   function show(doc: Doc, caret: number, typing = false) {
     flushSync(() => write(doc, typing ? caret : undefined))
@@ -156,7 +157,7 @@ export function editable(root: HTMLElement, read: () => Doc, write: (doc: Doc, t
     const page = root.isConnected ? root : document.querySelector<HTMLElement>('[data-story]')!
     if (page !== root) page.focus()
     placeCaret(page, caret)
-    typed(caret, event.data)
+    typed(caret, event.data, true)
   }, options)
   root.addEventListener('keydown', event => {
     if (!(event.metaKey || event.ctrlKey)) return
