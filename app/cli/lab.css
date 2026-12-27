@@ -813,8 +813,8 @@
 @media (prefers-reduced-motion: reduce) { .block-caret { animation: none } }
 .bio-page .word-action[aria-pressed=true] { color: var(--bg); background: var(--word-color) }
 /* words that adjust the canvas stay quieter than the ones that fill it */
-.bio-page .word-action[data-quiet] { color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, var(--bg)); box-shadow: none }
-.bio-page .word-action[data-quiet]:not(.word-mode):is([aria-pressed=true], :hover, :focus-visible) { color: var(--ink); box-shadow: none; background: color-mix(in srgb, var(--ink) 24%, var(--bg)) }
+.bio-page .word-action[data-quiet] { color: var(--quiet, var(--ink)); background: color-mix(in srgb, var(--quiet, var(--ink)) 8%, var(--bg)); box-shadow: none }
+.bio-page .word-action[data-quiet]:not(.word-mode):is([aria-pressed=true], :hover, :focus-visible) { color: var(--quiet, var(--ink)); box-shadow: none; background: color-mix(in srgb, var(--quiet, var(--ink)) 24%, var(--bg)) }
 .word-play { --word-color: var(--award) }
 .word-weather { --word-color: #82caff; min-width: 5ch }
 .word-weather[data-sky=clear] { --word-color: #ffe46b }

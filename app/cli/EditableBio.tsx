@@ -319,8 +319,8 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
         // the same element before and after it lights up, so the caret stays where it is
         if (word.end === (playing ? typing : growing)) return [<span key={k}>{word.word}</span>]
         const ink = inkOf(word)
-        return [<span key={k} role="button" className="word-action" data-picture={word.scene} data-quiet={word.scene === 'format' && !word.ink || word.scene === 'lights' || word.scene === 'place' || undefined} data-key={word.key} aria-pressed={state.lit.includes(word.key)}
-          style={{ '--word-color': ink ? controls.light ? forLight(ink) : forDark(ink) : borrows.has(word.scene!) ? 'var(--award)' : 'var(--ink)' } as CSSProperties}
+        return [<span key={k} role="button" className="word-action" data-picture={word.scene} data-quiet={word.scene === 'format' || word.scene === 'lights' || word.scene === 'place' || undefined} data-key={word.key} aria-pressed={state.lit.includes(word.key)}
+          style={{ '--word-color': ink ? controls.light ? forLight(ink) : forDark(ink) : borrows.has(word.scene!) ? 'var(--award)' : 'var(--ink)', ...(word.scene === 'format' && ink && { '--quiet': 'var(--word-color)' }) } as CSSProperties}
           onClick={() => play(word)}>{word.word}</span>]
       }) : !playing && <br />}
       {playing && i === rows.length - 1 && <span className="replay-caret" />}
