@@ -28,7 +28,7 @@ export default function AsciiCanvas({ pace, take, inText, ...props }: FieldProps
   const Container = inline || inText ? 'span' : 'div'
   return (
     <Container style={{ display: 'block', width: '100%', height: '100%' }}>
-      <canvas key={gen} ref={canvasRef} data-pace={pace} data-take={take} style={{ display: 'block', width: '100%', height: '100%' }} />
+      <canvas key={gen} ref={canvasRef} data-pace={pace} data-take={take} data-goes={props.goes} style={{ display: 'block', width: '100%', height: '100%' }} />
     </Container>
   )
 }

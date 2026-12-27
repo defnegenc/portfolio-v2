@@ -33,6 +33,8 @@ export interface FieldProps {
    *  geometric: threads tied between the points the cursor passes. lightning: bolts strike out from the cursor.
    *  brush: an inked bristle stroke that follows the cursor. confetti: one burst of `hues` from the bottom corners. */
   motion?: Motion | 'confetti'
+  /** How many times confetti pops each time it is asked for. */
+  goes?: number
   /** Cursor glow: same colour family, or hue-cycling. */
   hover?: Hover
   /** The highlight color, when it should not be a brighter version of `color`. */
@@ -212,6 +214,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   // the page says so when it already played, and only its canvas is new
   const over = canvas.dataset.over !== undefined
   let storm = over ? 0 : STORM
+  // whether it plays by itself right now. Told to stop, it only answers the cursor
+  let alone = !!rain, still = false
   let flash = 0
   const slices = shape === 'slices' && tiles && breathe
   const twinkle = shape === 'twinkle' && cipher
@@ -332,6 +336,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
      band and hides the shape of the effect. Scale them with the canvas. */
   let reach = 1
   let cursorScale = 1
+  // a phone shows a small piece of the canvas, where the same speed looks rushed
+  let calm = 1
   let width: number, height: number, rows: number, cols: number
   let cellW: number, cellH: number
   let time = 0
@@ -511,7 +517,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // a last row that would show as a sliver is left out
     rows = Math.max(1, Math.ceil((height - (inline ? 3 : 0)) / cellH))
     canvas.dataset.row = String(cellH)
-    cursorScale = window.matchMedia('(max-width: 860px)').matches ? 0.55 : 1
+    const phone = window.matchMedia('(max-width: 860px)').matches
+    cursorScale = phone ? 0.55 : 1; calm = phone ? 0.6 : 1
     const rw = vis ? vis.w : width, rh = vis ? vis.h : height
     reach = Math.max(0.35, Math.min(0.6, Math.min(rw, rh * 1.6) / 900)) * cursorScale
     const n = cols * rows
@@ -550,7 +557,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     nodes = []; threads = []; lastNode.x = -1e9
     // confetti only falls once, so what is in the air stays there
     drops = confetti ? drops.map(d => ({ ...d, x: d.x * cols / were.cols, y: d.y * rows / were.rows })) : []
-    if (cols !== were.cols) { heaps = []; piled = !shower && !drops.length }
+    if (cols !== were.cols) { heaps = []; piled = !shower && !goes && !drops.length }
     if (slices) cutStrips()
     buildAtlas()
     if (letter && width && height) clearLetter()
@@ -571,7 +578,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   function stepDrops(dt: number) {
     const sec = dt / 60
     // A click outside the field can start rain without a pointer over the canvas.
-    if (rain) {
+    if (alone) {
       const view = region?.current
       const span = (view?.w ?? width) / cellW
       const count = Math.floor(span * sec * (inline ? 1.1 : 0.55) + Math.random())
@@ -603,13 +610,16 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
   // ── Confetti ─────────────────────────────────────────────────────────
   // it pops from the bottom corners, all of it comes down, and then it is over until it is asked for again
-  let shower = !over, piled = false, tossed = { c: -1, r: -1 }
+  let shower = !over, goes = 0, nextGo = 0, piled = false, tossed = { c: -1, r: -1 }
   let heaps: number[][] = []
   function stepConfetti(dt: number) {
     const sec = dt / 60, fall = 3 + rows * 0.2, pull = rows * 1.1, small = Math.max(0, Math.min(1, (40 - rows) / 20)), enough = Math.min(1400, Math.ceil(cols * rows * (0.03 + 0.3 * small)))
     const piece = (x: number, y: number, vx: number, vy: number) => drops.push({ x, y, vx, vy, int: 0.95, hot: Math.floor(Math.random() * HUE_TONES), ph: Math.random() * Math.PI * 2, life: 0.8 + Math.random() * 0.5 })
-    if (shower) {
-      shower = false
+    // congrats x3 pops three times, one after the other
+    if (shower) { shower = false; goes = Number(canvas.dataset.goes) || 1; nextGo = 0 }
+    if (goes && !still && (nextGo -= sec) <= 0) {
+      goes--
+      nextGo = 0.9
       // asked for again and again, it doesn't pile up forever
       if (drops.length < enough * 3) for (let n = 0; n < enough; n++) {
         const left = n % 2 === 0
@@ -732,9 +742,10 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     flash *= k
     if (mouseCell.c < 0) {
       // by itself it strikes from the top for a few seconds, and then it waits for the cursor
-      if (!rain || storm <= 0) return
-      storm -= sec / (Number(canvas.dataset.pace) || 1)
-      if ((nextStrike -= sec) > 0) return
+      if (!alone || storm <= 0) return
+      // as often on a phone as anywhere else
+      storm -= sec / calm / (Number(canvas.dataset.pace) || 1)
+      if ((nextStrike -= sec / calm) > 0) return
       nextStrike = 0.35 + Math.random() * 0.5
       const { x, w } = region?.current ?? { x: 0, w: width }
       const side = Math.random() < 0.5 ? 0.04 + Math.random() * 0.3 : 0.66 + Math.random() * 0.3
@@ -888,7 +899,6 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     c.strokeText(letter!.text, x, y)
     c.fillText(letter!.text, x, y)
   }
-  const started = performance.now()
   // ── The secret words ─────────────────────────────────────────────────
   /* These want a colour of their own in every cell, more shades than an atlas
      can hold, and drawing the tiles one by one is slow. So every tile is
@@ -995,7 +1005,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // a long frame takes more steps instead of bigger ones, so it stays smooth
     const steps = Math.min(4, Math.max(1, Math.ceil(dt / 60 / 0.034 - 0.01))), each = Math.min(0.034, dt / 60 / steps)
     for (let k = 0; k < steps; k++) {
-      simClock += each
+      if (!still) simClock += each
       sim!.step(each, simClock, ptr)
       ptr.path = []
     }
@@ -1045,7 +1055,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           R += (eR - R) * hot; G += (eG - G) * hot; B += (eB - B) * hot
         }
         if (alpha < 0.015) continue
-        if (cipher && Math.random() < (0.12 + val * 0.6) * dt) cidx[i] = Math.floor(Math.random() * chars.length)
+        if (cipher && Math.random() < ((still ? 0 : 0.12) + val * 0.6) * dt) cidx[i] = Math.floor(Math.random() * chars.length)
         const variant = tiles ? Math.min(TILE_VARIANTS - 1, Math.floor(size * TILE_VARIANTS))
           : cipher || letters ? cidx[i] : Math.floor(Math.abs(size * chars.length * 2) % chars.length)
         stamp(variant, c, r, R, G, B, alpha)
@@ -1110,14 +1120,11 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // the page asked for it again
     if (canvas.dataset.take !== take) { take = canvas.dataset.take; shower = true; storm = STORM; delete canvas.dataset.over }
     // what plays once has played
-    if (confetti ? !shower && !drops.length : lightning && storm <= 0) canvas.dataset.over ??= take ?? ''
-    // the page can hold a field still, or change its pace, without starting it over
-    const pace = Number(canvas.dataset.pace ?? 1), now = performance.now()
-    if (!pace && now - started > 1500) {
-      last = now
-      animId = requestAnimationFrame(draw)
-      return
-    }
+    if (confetti ? !shower && !goes && !drops.length : lightning && storm <= 0) canvas.dataset.over ??= take ?? ''
+    // the page can stop a field, or change its pace, without starting it over
+    const pace = Number(canvas.dataset.pace ?? 1)
+    // stopped: what is falling lands, nothing new comes, and the cursor still works
+    still = !pace; alone = !!rain && !still; ptr.alone = alone
     drawField(pace || 1)
     if (!clearing?.width) return
     ctx!.globalAlpha = 1
@@ -1138,9 +1145,9 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     ctx!.fillRect(0, 0, width, height)
 
     const now = performance.now()
-    const dt = Math.min(3, (now - last) / 16.667) * pace
+    const dt = Math.min(3, (now - last) / 16.667) * (pace || 1) * calm
     last = now
-    time += (breathe ? 0.009 : water ? 0.009 : (trailMode ? 0.02 : 0.01)) * dt
+    if (!still || water && !sim && !twinkle) time += (breathe ? 0.009 : water ? 0.009 : (trailMode ? 0.02 : 0.01)) * dt
 
     if (sim) { drawSim(dt); animId = requestAnimationFrame(draw); return }
 
@@ -1209,7 +1216,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
             val = Math.max(0, Math.min(1, cipherPattern(c, r) + influence * 0.9))
             hot = influence
           }
-          const rate = inline ? 0.045 + hot * 0.15 : 0.12 + val * 0.5 + hot * 0.4
+          const rate = still ? hot * 0.4 : inline ? 0.045 + hot * 0.15 : 0.12 + val * 0.5 + hot * 0.4
           if (!written && Math.random() < rate * dt) cidx[i] = Math.floor(Math.random() * chars.length)
           const opacity = Math.max(lightMode ? 0.12 : 0.05, Math.min(0.95, (lightMode ? 0.2 : 0.12) + val * (lightMode ? 0.95 : 0.8)))
           glyph(cidx[i], opacity, 0, px, py)
