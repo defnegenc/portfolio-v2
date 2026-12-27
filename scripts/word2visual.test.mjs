@@ -695,3 +695,29 @@ test('the city in the about text takes you to another one, and go dark turns int
   assert.equal(await page.locator('.lab-fill').count(), 1)
   assert.deepEqual(errors, [])
 })
+
+test('a canvas never draws without the cursor', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 1300, height: 900 } })
+  const canvas = page.locator('canvas').first()
+  const picture = () => canvas.evaluate(el => {
+    const { data } = el.getContext('2d').getImageData(0, 0, el.width, el.height)
+    return Array.from({ length: Math.floor(data.length / 52) }, (_, i) => data[i * 52] + data[i * 52 + 1] + data[i * 52 + 2])
+  })
+  // the tiles shimmer a little at rest, and a stroke changes them by far more
+  const drawn = (a, b) => a.some((value, i) => Math.abs(value - b[i]) > 40)
+  await page.locator('.bio-page').focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  for (const w of ['bird', 'garden', 'foil']) {
+    await page.keyboard.type(w + ' ')
+    await page.waitForTimeout(1900)
+    const before = await picture()
+    await page.waitForTimeout(400)
+    assert.equal(drawn(before, await picture()), false, w)
+  }
+  const before = await picture()
+  await page.mouse.move(100, 300)
+  await page.mouse.move(180, 500, { steps: 12 })
+  await page.waitForTimeout(200)
+  assert.equal(drawn(before, await picture()), true)
+  assert.deepEqual(errors, [])
+})

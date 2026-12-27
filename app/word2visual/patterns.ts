@@ -4,7 +4,7 @@ import { secretLook } from '@/components/secretWords'
 
 type Look = Omit<FieldProps, 'color'> & { color?: string | null }
 
-// a canvas a word opens moves by itself. The ones made of light keep to lighter shades of their color, the rest go through a rainbow
+// weather and light move by themselves, and the rest wait for the cursor. The ones made of light keep to lighter shades of their color, the rest go through a rainbow
 const own = { render: 'tiles', hover: 'rainbow', breathe: false, rain: true, rest: 0.18 } as const
 
 const patterns: Record<string, Look> = {
@@ -21,10 +21,9 @@ const patterns: Record<string, Look> = {
   Rays: { ...own, hover: 'mono', motion: 'rays', color: '#F5B83D' },
   Stardust: { ...own, hover: 'mono', motion: 'stardust', color: '#B9A6F5' },
   Slices: { ...own, motion: 'breathe', breathe: true, shape: 'slices', color: '#F26A4B' },
-  // these two shuffle by themselves, and only the cursor lights them up
-  Cipher: { ...LOOKS.night.fog, rain: false },
+  Cipher: LOOKS.night.fog,
   // the alphabet, shuffling
-  Letters: { ...LOOKS.late.fog, chars: 'abcdefghijklmnopqrstuvwxyz', rain: false },
+  Letters: { ...LOOKS.late.fog, chars: 'abcdefghijklmnopqrstuvwxyz' },
   Storm: LOOKS.day.storm,
   Snow: LOOKS.night.snow,
   Threads: { ...LOOKS.dusk.wind, motion: 'geometric', color: '#f26eae' },
@@ -34,7 +33,7 @@ const patterns: Record<string, Look> = {
   // paper in the colors of the homepage, over quiet tiles
   Confetti: { render: 'tiles', motion: 'confetti', hover: 'rainbow', color: '#F2B26B', hues: '#F26A4B,#F5C04B,#7FA8F5,#F08AA8,#93B573,#B9A6F5', rest: 0.2 },
   // numbers that light up here and there. They never fall, that's the rain
-  Code: { ...LOOKS.late.rain, motion: 'brush', rain: false, shape: 'twinkle', chars: '01', rest: 0.42 },
+  Code: { ...LOOKS.late.rain, motion: 'brush', shape: 'twinkle', chars: '01', rest: 0.42 },
   Sunset: LOOKS.dusk.clear,
   Night: LOOKS.night.clear,
   Cloud: { ...LOOKS.dawn.cloud, render: 'glyphs', chars: '·:°oO', color: '#e5a05a' },
@@ -42,7 +41,7 @@ const patterns: Record<string, Look> = {
 /** On the page these keep the color the canvas already has. Their own is for a drop cap, which has none before. */
 export const borrows = new Set(['Puddle', 'Foil', 'Aurora', 'Glisten', 'Sheen', 'Stardust', 'Slices'])
 export const fieldPatterns: Record<string, FieldProps> = Object.fromEntries(Object.entries(patterns).map(([name, look]) => [name, {
-  rest: look.render === 'cipher' ? 0.34 : 0.48, // all but the breathing ones and the confetti play by themselves until somebody hovers
+  rest: look.render === 'cipher' ? 0.34 : 0.48,
   rain: look.motion !== 'breathe' && look.motion !== 'confetti', breathe: look.motion === 'breathe',
   ...look, color: look.color ?? undefined, inline: true,
 }]))

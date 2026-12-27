@@ -18,7 +18,7 @@ export type Region = Box & { hidden?: Box }
 
 export interface FieldProps {
   inline?: boolean
-  /** Plays by itself, and hands over to the cursor when there is one. */
+  /** Rain falls, lightning strikes and water ripples by themselves. Nothing ever draws without the cursor. */
   rain?: boolean
   chars?: string
   trailMode?: boolean
@@ -628,18 +628,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     }))
   }
 
-  /* Where the cursor is, or a slow round of its own when the canvas plays by
-     itself. It keeps to the edges, since text often covers the middle. */
-  function lead() {
-    if (mouse.x > -999) return mouse
-    if (!rain) return null
-    const { x, y, w, h } = region?.current ?? { x: 0, y: 0, w: width, h: height }
-    const a = time * (slices ? 0.2 : 0.4) + 1.3, loose = slices ? 0 : 0.06
-    return {
-      x: x + w * (0.5 + 0.42 * Math.sin(a) + loose * Math.sin(a * 4.3)),
-      y: y + h * (0.5 - 0.42 * Math.cos(a) + loose * Math.sin(a * 3.1 + 1)),
-    }
-  }
+  const lead = () => mouse.x > -999 ? mouse : null
 
   // ── Web ──────────────────────────────────────────────────────────────
   function stepWeb() {
@@ -748,13 +737,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   }
 
   // ── Brush ────────────────────────────────────────────────
-  let drawing = false   // the stroke is its own, not the pointer's
   function fadeBrush(dt: number) {
-    if (rain && (!pen || drawing)) {
-      drawing = true
-      const at = lead()!
-      brushPoint(at.x, at.y, performance.now())
-    } else if (pen && performance.now() - pen.time > 50) finishStroke()
+    if (pen && performance.now() - pen.time > 50) finishStroke()
     const k = Math.pow(0.996, dt)
     for (let i = 0; i < field.length; i++) { field[i] *= k; hotf[i] *= k }
   }
@@ -891,7 +875,6 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let image: ImageData, ink32: Uint32Array
   // for each variant, the pixels it covers (as offsets into the image) and how much
   let stamps: { at: Int32Array; cover: Uint8Array }[] = []
-  let greeted = false
   let simRows = 0, simClock = 0, stampW = 0, stampH = 0
   const ptr: Pointer = { on: false, x: 0, y: 0, path: [], alone: !!rain, view: { x: 0, y: 0, w: 0, h: 0 } }
   let trail: number[] = []
@@ -977,16 +960,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   function drawSim(dt: number) {
     const vis = region?.current
     ptr.view = { x: (vis?.x ?? 0) / cellW, y: (vis?.y ?? 0) / cellW, w: (vis?.w ?? width) / cellW, h: (vis?.h ?? height) / cellW }
-    let on = mouse.x > -999, mx = mouse.x, my = mouse.y
-    if (on) greeted = true
-    // called by its word, it crosses the field once by itself, then waits for the cursor
-    if (rain && !greeted && motion !== 'puddle' && simClock < 3.4) {
-      const go = simClock / 3.4, view = vis ?? { x: 0, y: 0, w: width, h: height }
-      on = true
-      mx = view.x + view.w * (0.12 + 0.76 * go * go * (3 - 2 * go)); my = view.y + view.h * (0.62 + 0.14 * Math.sin(go * 7))
-      trace(mx, my)
-    }
-    const x = mx / cellW - 0.5, y = my / cellW - 0.5
+    const on = mouse.x > -999
+    const x = mouse.x / cellW - 0.5, y = mouse.y / cellW - 0.5
     if (on) { ptr.x = x; ptr.y = y } else knot = null
     // the curve stops halfway to the newest point, so finish it: nothing trails behind the cursor
     if (on && trail.length) trail.push(x, y)
@@ -1296,7 +1271,6 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
   const paint = (event: PointerEvent) => {
     if (!event.isPrimary || !cellW || !cellH) return
-    if (drawing) { drawing = false; finishStroke(); pen = null }
     const rect = canvas.getBoundingClientRect()
     const samples = event.getCoalescedEvents?.()
     if (samples?.length) {
@@ -1306,7 +1280,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     }
   }
   const lift = (event: PointerEvent) => {
-    if (!event.isPrimary || drawing) return
+    if (!event.isPrimary) return
     if (pen && event.type === 'pointerleave' && event.relatedTarget) paint(event)
     finishStroke()
     pen = null
