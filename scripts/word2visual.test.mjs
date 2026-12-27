@@ -746,6 +746,38 @@ test('a canvas never draws without the cursor', async t => {
   assert.deepEqual(errors, [])
 })
 
+test('times of day switch the lights, deleting leaves the canvas alone, and fire is never blue', async t => {
+  const { page, errors } = await open(t, '/word2visual')
+  const box = page.locator('.bio-page'), theme = () => page.locator('main').getAttribute('data-theme')
+  const lit = () => box.locator('[aria-pressed=true]').evaluateAll(els => els.map(el => el.textContent))
+  const write = async text => { await page.keyboard.type(text, { delay: 20 }); await settle(page) }
+  const wipe = async () => { await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.press('Backspace'); await settle(page) }
+  await box.focus()
+  await wipe()
+  for (const [name, mode] of [['evening ', 'dark'], ['morning ', 'light'], ['asleep ', 'dark'], ['awake ', 'light'], ['midnight ', 'dark']]) {
+    await write(name)
+    assert.equal(await theme(), mode, name)
+  }
+  await wipe()
+  assert.equal(await theme(), 'dark')
+  await page.keyboard.press('ControlOrMeta+z')
+  assert.equal(await box.textContent(), 'evening morning asleep awake midnight ')
+  await wipe()
+  await write('light the sky is blue ')
+  assert.deepEqual([await theme(), await lit()], ['light', ['light', 'sky', 'blue']])
+  // fire has a color of its own, unless it is called blue
+  await write('and fire ')
+  assert.deepEqual(await lit(), ['light', 'fire'])
+  await write('or blue fire ')
+  assert.deepEqual(await lit(), ['light', 'blue', 'fire'])
+  // rainbow is instead of a color, and a color is instead of rainbow
+  await write('rainbow ')
+  assert.deepEqual(await lit(), ['light', 'fire', 'rainbow'])
+  await write('pink ')
+  assert.deepEqual(await lit(), ['light', 'fire', 'pink'])
+  assert.deepEqual(errors, [])
+})
+
 /* How much of a canvas changes in a moment. The tiles shimmer a little at rest, far less than anything that falls or strikes. */
 const moving = async (page, where = 'canvas') => {
   const picture = () => page.locator(where).first().evaluate(el => {
