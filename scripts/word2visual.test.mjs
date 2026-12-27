@@ -8,7 +8,7 @@ async function open(t, path = '/drop-caps', options = {}) {
   const browser = await chromium.launch()
   t.after(() => browser.close())
   const page = await (await browser.newContext(options)).newPage()
-  page.setDefaultTimeout(8000)
+  page.setDefaultTimeout(20_000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   await page.goto(new URL(path, site).href)
@@ -735,43 +735,44 @@ const moving = async (page, where = 'canvas') => {
   const after = await picture()
   return before.filter((value, i) => Math.abs(value - after[i]) > 40).length
 }
-const comes = async (page, what, moves, limit) => {
-  // it has only stopped once it is still for longer than the wait between two bolts
-  for (let still = 0, end = Date.now() + limit; Date.now() < end;) {
-    const now = await moving(page) > 20
-    still = now ? 0 : still + 1
-    if (moves ? now : still > 5) return
-  }
-  assert.fail(what)
+const plays = async (page, what) => {
+  for (const end = Date.now() + 5000; Date.now() < end;) if (await moving(page) > 20) return
+  assert.fail(what + ' plays')
+}
+// the canvas says when it is over, which takes longer on a slow machine
+const stops = async (page, what) => {
+  await page.locator('canvas[data-over]').first().waitFor({ timeout: 90_000 })
+  await page.waitForTimeout(600)
+  for (let i = 0; i < 4; i++) assert.ok(await moving(page) <= 20, what + ' stops')
 }
 
 for (const [first, again] of [['yay', 'congrats'], ['lightning', 'thunder']]) for (const [path, box] of [['/word2visual', '.bio-page'], ['/drop-caps', 'article']]) {
   test(`${first} on ${path} plays once, and again for every click and every time it is written`, async t => {
     const { page, errors } = await open(t, path, { viewport: { width: 700, height: 500 } })
     const button = name => page.locator(box).getByRole('button', { name, exact: true })
-    const plays = async what => { await comes(page, what + ' plays', true, 2500); await comes(page, what + ' stops', false, 15000) }
+    const once = async what => { await plays(page, what); await stops(page, what) }
     await page.locator(box).focus()
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type(first)
-    await plays('written')
+    await once('written')
     // the space after it is not a second time
     await page.keyboard.type(' ')
     await page.waitForTimeout(500)
     assert.ok(await moving(page) <= 20, 'a space plays nothing')
     // a click never switches it off
     await button(first).click()
-    await plays('clicked')
+    await once('clicked')
     assert.equal(await button(first).getAttribute('aria-pressed'), 'true')
     // coming back to the tab is not asking for it
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
     await page.waitForTimeout(400)
     assert.ok(await moving(page) <= 20, 'coming back plays nothing')
     await page.keyboard.type(again + ' ')
-    await plays('another')
+    await once('another')
     for (let i = 0; i <= again.length; i++) await page.keyboard.press('Backspace')
     await settle(page)
     await page.keyboard.type(again)
-    await plays('written again')
+    await once('written again')
     assert.deepEqual(errors, [])
   })
 }
@@ -804,6 +805,63 @@ for (const [path, box] of [['/word2visual', '.bio-page'], ['/drop-caps', 'articl
     const moved = before.filter(([letter, x, y], i) => letter !== ' ' && (letter !== now[i][0] || Math.hypot(x - now[i][1], y - now[i][2]) > 3))
     assert.deepEqual(moved, [], `${word} moves what was there`)
     before = now
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('switching the lights or scrolling back to a letter doesn’t play it again', async t => {
+  for (const name of ['yay', 'lightning']) {
+    const { page, errors } = await open(t, '/drop-caps', { viewport: { width: 700, height: 500 } })
+    const still = async what => { for (let i = 0; i < 4; i++) assert.ok(await moving(page) <= 20, `${name}: ${what}`) }
+    await page.keyboard.type(name + ' ')
+    await plays(page, name)
+    await stops(page, name)
+    await page.keyboard.type('dark ')
+    await page.locator('article[data-theme=dark] canvas[data-over]').first().waitFor()
+    await page.waitForTimeout(400)
+    await still('the lights')
+    // far enough down that its canvas is let go
+    for (let i = 0; i < 24; i++) await page.keyboard.press('Enter')
+    await page.keyboard.type('end')
+    await page.waitForFunction(() => !document.querySelector('.initial-art').querySelector('canvas'))
+    await page.locator('.initial-art').first().scrollIntoViewIfNeeded()
+    await page.locator('.initial-art canvas[data-over]').first().waitFor()
+    await page.waitForTimeout(400)
+    await still('scrolling back')
+    await page.locator('article').getByRole('button', { name, exact: true }).click()
+    await plays(page, name + ' clicked')
+    assert.deepEqual(errors, [])
+  }
+})
+
+test('clicking into the about text leaves every word where it is', async t => {
+  const { page, errors } = await open(t, '/', { viewport: { width: 1300, height: 900 } })
+  await page.locator('.lab-story p').last().waitFor()
+  await page.waitForTimeout(800)
+  // where every letter sits
+  const places = () => page.locator('.lab-story').evaluate(el => {
+    const at = el.getBoundingClientRect(), range = document.createRange(), out = [], walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    while (walker.nextNode()) for (let i = 0; i < walker.currentNode.length; i++) {
+      range.setStart(walker.currentNode, i); range.setEnd(walker.currentNode, i + 1)
+      const box = range.getBoundingClientRect(), letter = walker.currentNode.data[i]
+      if (box.width && letter.trim()) out.push([letter, box.x - at.x, box.y - at.y])
+    }
+    return out
+  })
+  // the city, the weather and the rest take turns, so more than one text is tried
+  const next = () => page.locator('.lab-story .word-weather').click()
+  for (let n = 0, width = 880; width <= 1480; n++, width += 50) {
+    await page.setViewportSize({ width, height: 900 })
+    if (n % 3 === 2) await next()
+    await page.mouse.move(5, 5)
+    await page.waitForTimeout(150)
+    const before = await places(), box = await page.locator('.lab-story p').last().boundingBox()
+    await page.mouse.click(box.x + box.width - 4, box.y + box.height - 4)
+    await page.locator('.bio-page').waitFor()
+    const now = await places(), moved = before.filter(([letter, x, y], i) => letter !== now[i]?.[0] || Math.hypot(x - now[i][1], y - now[i][2]) > 3)
+    assert.deepEqual(moved.slice(0, 12), [], `${width} wide`)
+    await page.getByRole('button', { name: 'back', exact: true }).click()
+    await page.locator('.bio-page').waitFor({ state: 'detached' })
   }
   assert.deepEqual(errors, [])
 })

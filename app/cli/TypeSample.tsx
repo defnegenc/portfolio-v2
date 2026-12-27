@@ -64,7 +64,7 @@ export default function TypeSample({ treatment, controls }: { treatment: Treatme
     }}>{forecast.word}</button>,</span> turn the pixels <span><button className="word-action word-color" style={swatch} onClick={() => {
       setColor(tint.hex)
       nextTint()
-    }}>{tint.word}</button>,</span> or <span>go <button className="word-action word-mode" onClick={toggleTheme}>{light ? 'dark' : 'light'}</button>.</span>
+    }}>{tint.word}</button>,</span> or go <span><button className="word-action word-mode" onClick={toggleTheme}>{light ? 'dark' : 'light'}</button>.</span>
   </>
   return (
     <>
@@ -76,7 +76,10 @@ export default function TypeSample({ treatment, controls }: { treatment: Treatme
       </p>}
       {historical ? <BioParagraph text={CLI_HISTORY} /> : <>
         {!original && <p>{CLI_BIO.weather}</p>}
-        <p>{beforeArea}{afterArea !== undefined && <button className="word-action word-mode" onClick={controls.travel}>{controls.area}</button>}{afterArea}<button className="word-action word-play" title="Open weather settings" data-weather-trigger aria-expanded={controls.weatherOpen} onClick={play}>play</button> with{afterPlay} {examples}{' '}
+        <p>{beforeArea}{afterArea !== undefined && // not a button, which would keep a long name in one piece until the writing starts
+          <span role="button" tabIndex={0} className="word-action word-mode" onClick={controls.travel} onKeyDown={event => {
+            if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); controls.travel() }
+          }}>{controls.area}</span>}{afterArea}<button className="word-action word-play" title="Open weather settings" data-weather-trigger aria-expanded={controls.weatherOpen} onClick={play}>play</button> with{afterPlay} {examples}{' '}
           <span className="canvas-hover-hint">Then hover over the canvas, or click into this text and type!</span>
           <span className="canvas-touch-hint">Then swipe across the canvas!</span>
         </p>

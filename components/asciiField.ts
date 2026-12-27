@@ -207,7 +207,9 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let strikeAcc = 0, nextStrike = 0.1
   // how much longer lightning strikes by itself, in seconds
   const STORM = 5
-  let storm = STORM
+  // the page says so when it already played, and only its canvas is new
+  const over = canvas.dataset.over !== undefined
+  let storm = over ? 0 : STORM
   let flash = 0
   const slices = shape === 'slices' && tiles && breathe
   const twinkle = shape === 'twinkle' && cipher
@@ -538,7 +540,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     nodes = []; threads = []; lastNode.x = -1e9
     // confetti only falls once, so what is in the air stays there
     drops = confetti ? drops.map(d => ({ ...d, x: d.x * cols / were.cols, y: d.y * rows / were.rows })) : []
-    if (cols !== were.cols) heaps = []
+    if (cols !== were.cols) { heaps = []; piled = !shower && !drops.length }
     if (slices) cutStrips()
     buildAtlas()
     if (letter && width && height) clearLetter()
@@ -591,7 +593,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
   // ── Confetti ─────────────────────────────────────────────────────────
   // one shower from the top, and then it is over until it is asked for again
-  let shower = true, tossed = { c: -1, r: -1 }
+  let shower = !over, piled = false, tossed = { c: -1, r: -1 }
   let heaps: number[][] = []
   function stepConfetti(dt: number) {
     const sec = dt / 60, fall = 4 + rows * 0.28, pull = rows * 1.1, small = Math.max(0, Math.min(1, (40 - rows) / 20)), enough = Math.min(1800, Math.ceil(cols * rows * (0.04 + 0.3 * small)))
@@ -602,6 +604,10 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       drops = drops.filter(d => d.y >= 0)
       for (let n = 0; n < enough; n++) piece(Math.random() * cols, -Math.random() * rows * 0.6, 0, fall)
     }
+    // on a small canvas the pieces land in a heap, deeper in some places than others
+    const room = (col: number, heap: number[]) => small > 0 && heap.length < 2.2 * small + Math.sin(col * 0.9) + Math.sin(col * 2.3)
+    if (piled) for (let col = 0; col < cols; col++) for (const heap = heaps[col] ??= []; room(col, heap);) heap.push(1 + Math.floor(Math.random() * HUE_TONES))
+    piled = false
     // the cursor tosses a few as it moves
     if (mouseCell.c >= 0 && (mouseCell.c !== tossed.c || mouseCell.r !== tossed.r) && drops.length < enough * 2 && Math.random() < 0.5 * dt) piece(mouseCell.c, mouseCell.r, (Math.random() - 0.5) * 30, -Math.random() * 26)
     tossed = { ...mouseCell }
@@ -614,8 +620,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       d.y += d.vy * sec
       const col = Math.max(0, Math.min(cols - 1, Math.round(d.x))), heap = heaps[col] ??= []
       if (d.y >= rows - (d.vy > 0 ? heap.length : 0)) {
-        // on a small canvas the pieces land in a heap, deeper in some places than others
-        if (small && heap.length < 2.2 * small + Math.sin(col * 0.9) + Math.sin(col * 2.3)) heap.push(1 + d.hot)
+        if (room(col, heap)) heap.push(1 + d.hot)
         drops.splice(i, 1)
         continue
       }
@@ -1085,7 +1090,9 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let take = canvas.dataset.take
   function draw() {
     // the page asked for it again
-    if (canvas.dataset.take !== take) { take = canvas.dataset.take; shower = true; storm = STORM }
+    if (canvas.dataset.take !== take) { take = canvas.dataset.take; shower = true; storm = STORM; delete canvas.dataset.over }
+    // what plays once has played
+    if (confetti ? !shower && !drops.length : lightning && storm <= 0) canvas.dataset.over ??= take ?? ''
     // the page can hold a field still, or change its pace, without starting it over
     const pace = Number(canvas.dataset.pace ?? 1), now = performance.now()
     if (!pace && now - started > 1500) {
@@ -1369,6 +1376,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   const stop = () => {
     if (apiRef) apiRef.current = null
     cancelAnimationFrame(animId)
+    delete canvas.dataset.over
     dropSheet()
     canvas.removeEventListener('contextlost', onLost)
     canvas.removeEventListener('contextrestored', renew)
