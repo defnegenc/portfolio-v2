@@ -1211,6 +1211,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           }
           const rate = still ? hot * 0.4 : inline ? 0.045 + hot * 0.15 : 0.12 + val * 0.5 + hot * 0.4
           if (!written && Math.random() < rate * dt) cidx[i] = Math.floor(Math.random() * chars.length)
+          // at rest 0 there is nothing but paper where nothing is drawn
+          if (!restLevel && val < 0.01) continue
           const opacity = Math.max(lightMode ? 0.12 : 0.05, Math.min(0.95, (lightMode ? 0.2 : 0.12) + val * (lightMode ? 0.95 : 0.8)))
           glyph(cidx[i], opacity, 0, px, py)
           if (hot > 0.05) glyph(cidx[i], Math.min(1, opacity * hot), rainbow ? rainbowTone(swirl(nx, ny)) : 1, px, py)
@@ -1222,6 +1224,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           const rest = restLevel + grain[i] * restLevel * 0.6
           const val = Math.max(rest, field[i] + flash + (tiles ? grain[i] * 0.08 : 0))
           const hot = hotf[i]
+          if (!restLevel && field[i] + flash < 0.01) continue
           const charIdx = tiles
             ? Math.min(TILE_VARIANTS - 1, Math.floor(val * TILE_VARIANTS))
             : Math.floor(Math.abs(val * chars.length * 2) % chars.length)

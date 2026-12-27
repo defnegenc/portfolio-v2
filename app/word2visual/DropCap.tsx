@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { exportDocument, exportImage } from './export'
 import Back from './Back'
 import type { Mode } from './Canvas'
-import Foot from './Foot'
+import Controls from './Controls'
 import Sheet from './Sheet'
 import { useReplay } from './replay'
 import { makeDoc, undo } from './typing'
@@ -47,14 +47,14 @@ export default function DropCap({ embedded, shared }: Mode) {
   useEffect(() => { if (!embedded && !shared) paper.current!.focus({ preventScroll: true }) }, [])   // eslint-disable-line react-hooks/exhaustive-deps
 
   return <main ref={page} className={css.page} data-theme={light ? 'light' : 'dark'}>
-    {!shared && !embedded && <Back />}
+    {!embedded && <Back sent={!!shared} />}
     <div className={css.sheet} onClick={flip}>
       <Sheet reading={!!shared} playing={playing} letters={playing ? undefined : shared?.letters} ref={paper} doc={shown} onChange={change} light={light} placeholder={opening} className={css.paper} />
       {!doc.text && <button className={css.undo} onClick={() => undo(paper.current!)}>undo</button>}
     </div>
-    <Foot home={!embedded && !!shared} again={shared && again} sound={sound} link={() => linkTo({ text: doc.text, letters: lettersOf(paper.current!), light })} saves={!shared && doc.text.trim() && doc.text !== opening ? {
-      Picture: () => exportImage(paper.current!),
-      'Web page': () => exportDocument(paper.current!),
-    } : undefined} />
+    <footer className={css.foot}><Controls again={shared && again} sound={sound} link={() => linkTo({ text: doc.text, letters: lettersOf(paper.current!), light })} saves={!shared && doc.text.trim() && doc.text !== opening ? {
+      picture: () => exportImage(paper.current!),
+      'web page': () => exportDocument(paper.current!),
+    } : undefined} /></footer>
   </main>
 }

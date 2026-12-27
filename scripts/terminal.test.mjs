@@ -20,7 +20,6 @@ for (const mode of ['cli', 'gui']) {
     await page.addInitScript(() => {
       Object.defineProperty(window, 'speechSynthesis', { value: { cancel() {}, speak() {} } })
       sessionStorage.setItem('lab-tip-gui-closed', 'seen')
-      sessionStorage.setItem('lab-tip-write', 'seen')
     })
     await page.goto(new URL('/' + mode, base).href)
     const desktop = mode === 'gui'
@@ -197,7 +196,6 @@ test('compact CLI keeps command history inside the project column', async t => {
   page.setDefaultTimeout(10000)
   await page.addInitScript(() => {
     sessionStorage.setItem('lab-tip-gui-closed', 'seen')
-    sessionStorage.setItem('lab-tip-write', 'seen')
   })
   await page.route('https://**', route => route.abort())
   await page.goto(new URL('/cli', base).href)

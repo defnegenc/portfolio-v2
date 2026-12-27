@@ -378,7 +378,7 @@ test('paper is saved as a picture, with the canvas around it', async t => {
     assert.match(file.suggestedFilename(), /^word2visual\.png$/)
     assert.ok((await readFile(await file.path())).length > least, name)
   }
-  assert.equal(await page.locator('footer [role=alert]').count(), 0)
+  assert.equal(await page.locator('[data-controls] [role=alert]').count(), 0)
   assert.deepEqual(errors, [])
 })
 
@@ -399,11 +399,11 @@ test('a link types itself out, and ends up just as it was sent', async t => {
     await other.waitForFunction(() => /^Con/.test(document.querySelector('[data-story]')?.textContent))
     assert.ok((await box.innerText()).length < 38)
     await box.click()
-    await other.getByRole('button', { name: 'Play again' }).waitFor()
+    await other.getByRole('button', { name: 'replay' }).waitFor()
     await other.locator('canvas').first().waitFor()
     await settle(other)
     assert.equal(await other.locator('[contenteditable=true]').count(), 0)
-    assert.equal(await other.getByRole('navigation').count(), 0)
+    assert.equal(await other.getByRole('navigation').innerText(), 'home')
     return other
   }
   const lit = view => view.locator('.bio-page [aria-pressed=true]').allTextContents()
@@ -419,13 +419,13 @@ test('a link types itself out, and ends up just as it was sent', async t => {
   assert.deepEqual(await lit(paper), sent)
   await paper.locator('.bio-page').getByRole('button', { name: 'Congrats' }).click()
   assert.ok((await lit(paper)).includes('Congrats'))
-  await paper.getByRole('link', { name: 'Write your own' }).click()
+  await paper.getByRole('link', { name: 'write yours' }).click()
   await paper.locator('.bio-page[contenteditable=true]').waitFor()
 
   // again, and this time to the end
   await paper.goBack()
   await paper.getByRole('button', { name: 'Skip' }).waitFor()
-  await paper.getByRole('button', { name: 'Play again' }).waitFor()
+  await paper.getByRole('button', { name: 'replay' }).waitFor()
   assert.deepEqual([await text(paper, '.bio-page'), await lit(paper)], ['Congrats, Ayşe! “Snow” in pink, faster.', sent])
 
   await page.goto(new URL('/drop-caps', site).href)
@@ -466,22 +466,31 @@ test('a poem that was sent can be played with the sound of its keys', async t =>
     sent.on('pageerror', error => errors.push(error.message))
     await sent.goto(link)
     const heard = () => sent.evaluate(() => window.heard)
-    // nothing is heard until it is asked for, and then it starts over
+    // nothing is heard until it is asked for, and then it carries on from where it is
     await sent.waitForFunction(() => document.querySelector('[data-shared] .bio-page, article')?.textContent.length > 3)
     assert.deepEqual(await heard(), [])
-    await sent.getByRole('button', { name: 'Play with sound' }).click()
-    await sent.getByRole('button', { name: 'Mute' }).waitFor()
-    await sent.getByRole('button', { name: 'Play again' }).waitFor()
-    const all = await heard()
+    const sound = on => sent.getByRole('button', { name: 'sound', pressed: on })
+    await sound(false).click()
+    await sound(true).waitFor()
+    await sent.getByRole('button', { name: 'replay' }).waitFor()
+    // from the start all of it is heard
+    const some = (await heard()).length
+    await sent.getByRole('button', { name: 'replay' }).click()
+    await sent.waitForFunction(n => window.heard.length > n, some)
+    await sent.getByRole('button', { name: 'replay' }).waitFor()
+    const all = (await heard()).slice(some)
     assert.ok(all.length > 6 && all.length <= 21, `${path}: ${all.length} keys`)
     assert.ok(all.every(loud => loud > 0.1))
     // again with sound, until it is muted
-    await sent.getByRole('button', { name: 'Play again' }).click()
-    await sent.waitForFunction(n => window.heard.length > n, all.length)
-    await sent.getByRole('button', { name: 'Mute' }).click()
+    await sent.getByRole('button', { name: 'replay' }).click()
+    await sent.waitForFunction(n => window.heard.length > n, some + all.length)
+    await sound(true).click()
     const muted = (await heard()).length
-    await sent.getByRole('button', { name: 'Play again' }).waitFor()
+    await sent.getByRole('button', { name: 'replay' }).waitFor()
     assert.ok((await heard()).length <= muted + 1)
+    // once it is over, asking for the sound plays it from the start
+    await sound(false).click()
+    await sent.waitForFunction(n => window.heard.length > n, muted + 1)
     await sent.close()
     if (path === '/drop-caps') break
     await page.goto(new URL('/drop-caps', site).href)
@@ -506,22 +515,106 @@ test('the keys can be heard while writing', async t => {
     await page.keyboard.type('Pink ', { delay: 30 })
     assert.equal(await heard(), 0)
     // the caret stays where it was
-    await page.getByRole('button', { name: 'Type with sound' }).click()
-    await page.getByRole('button', { name: 'Mute' }).waitFor()
+    const sound = on => page.getByRole('button', { name: 'sound', pressed: on })
+    await sound(false).click()
+    await sound(true).waitFor()
+    // one press lets you hear what was switched on
+    assert.equal(await heard(), 1)
     await page.keyboard.type('rain', { delay: 30 })
     await page.keyboard.press('Enter')
     await page.keyboard.press('Backspace')
-    assert.equal(await heard(), 6)
+    assert.equal(await heard(), 7)
     await page.keyboard.press('ArrowLeft')
     await page.keyboard.press('ControlOrMeta+a')
-    assert.equal(await heard(), 6)
+    assert.equal(await heard(), 7)
     assert.equal(await text(page, box), 'Pink rain')
-    await page.getByRole('button', { name: 'Mute' }).click()
+    await sound(true).click()
     await page.keyboard.press('End')
     await page.keyboard.type('s', { delay: 30 })
-    assert.equal(await heard(), 6)
+    assert.equal(await heard(), 7)
     assert.deepEqual(errors, [])
   }
+})
+
+test('the page opens on a calm canvas, and each canvas has one color', async t => {
+  const { page, errors } = await open(t, '/word2visual')
+  const lit = () => page.locator('.bio-page [aria-pressed=true]').allTextContents()
+  assert.deepEqual(await lit(), [])
+  await page.locator('.bio-page').focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Rain, foil and rain, foil and reset ', { delay: 30 })
+  await settle(page)
+  assert.deepEqual(await lit(), ['reset'])
+  const colors = await page.locator('.bio-page [data-key^="rain"], .bio-page [data-key^="foil"]').evaluateAll(all => all.map(el => el.style.getPropertyValue('--word-color')))
+  assert.equal(colors.length, 4)
+  assert.equal(new Set(colors).size, 2)
+  assert.deepEqual(errors, [])
+})
+
+test('the buttons stay on one line on a phone, and sound never moves', async t => {
+  for (const width of [360, 375, 390]) {
+    const { page, errors } = await open(t, '/word2visual', { viewport: { width, height: 780 }, permissions: ['clipboard-read', 'clipboard-write'] })
+    const sound = page.getByRole('button', { name: 'sound' }), before = await sound.boundingBox()
+    await page.locator('.bio-page').focus()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('Snow ', { delay: 30 })
+    await settle(page)
+    const line = page => page.locator('footer').locator('a:visible, button:visible').evaluateAll(all => all.map(el => el.getBoundingClientRect()).map(box => [box.left, box.right, box.top]))
+    const fits = boxes => boxes.forEach(([left, right, top], i) => assert.ok(top === boxes[0][2] && right <= width && left >= (boxes[i - 1]?.[1] ?? 0), JSON.stringify(boxes)))
+    fits(await line(page))
+    assert.equal((await line(page)).length, 5)
+    await page.getByRole('button', { name: 'Copy link' }).click()
+    await page.getByRole('button', { name: 'Copied' }).waitFor()
+    fits(await line(page))
+    // the paper is as tall as the writing, so only sideways
+    assert.equal((await sound.boundingBox()).x, before.x)
+    assert.deepEqual(errors, [])
+    if (width > 360) continue
+    const sent = await page.context().newPage()
+    await sent.goto(await page.evaluate(() => navigator.clipboard.readText()))
+    await sent.getByRole('button', { name: 'replay' }).waitFor()
+    fits(await line(sent))
+    // the way home works while it is played back
+    await sent.getByRole('button', { name: 'replay' }).click()
+    await sent.getByRole('link', { name: 'home' }).click()
+    await sent.waitForURL(new URL('/', site).href)
+  }
+})
+
+test('the question mark says what the page is, and leaves everything as it was', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 900, height: 560 }, permissions: ['clipboard-read', 'clipboard-write'] })
+  const note = page.getByRole('dialog'), ask = page.getByRole('button', { name: 'About this page' })
+  await page.locator('.bio-page').focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Snow over', { delay: 30 })
+  await ask.click()
+  assert.equal(await note.getByRole('link', { name: 'my website' }).getAttribute('href'), '/')
+  // the way out is Escape, the cross or anywhere around it, and the writing goes on where it was
+  await page.keyboard.press('Escape')
+  await note.waitFor({ state: 'hidden' })
+  await page.keyboard.type(' the town', { delay: 30 })
+  await settle(page)
+  assert.equal((await page.locator('.bio-page').innerText()).trim(), 'Snow over the town')
+  await ask.click()
+  await note.getByRole('button', { name: 'Close' }).click()
+  await note.waitFor({ state: 'hidden' })
+  await ask.click()
+  await page.mouse.click(20, 20)
+  await note.waitFor({ state: 'hidden' })
+  // it doesn't end a playback either
+  await page.locator('.bio-page').focus()
+  await page.keyboard.insertText(', and everyone in it is asleep'.repeat(15))
+  await settle(page)
+  await page.getByRole('button', { name: 'Copy link' }).click()
+  await page.getByRole('button', { name: 'Copied' }).waitFor()
+  const sent = await page.context().newPage()
+  await sent.goto(await page.evaluate(() => navigator.clipboard.readText()))
+  await sent.getByRole('button', { name: 'skip' }).waitFor()
+  await sent.getByRole('button', { name: 'About this page' }).click()
+  await sent.keyboard.press('Escape')
+  await sent.getByRole('dialog').waitFor({ state: 'hidden' })
+  assert.equal(await sent.getByRole('button', { name: 'skip' }).count(), 1)
+  assert.deepEqual(errors, [])
 })
 
 test('every word gets its turn in the playback, even when an earlier one was clicked last', async t => {
@@ -538,23 +631,25 @@ test('every word gets its turn in the playback, even when an earlier one was cli
   await other.goto(await page.evaluate(() => window.sent))
   await on('$1')
   await on('congrats')
-  await other.getByRole('button', { name: 'Play again' }).waitFor()
+  await other.getByRole('button', { name: 'replay' }).waitFor()
   await on('$1')
   assert.deepEqual(errors, [])
 })
 
 test('writing after a mark leaves the mark alone, and a color only changes the color', async t => {
-  const { page, errors } = await open(t, '/', { viewport: { width: 1300, height: 900 } })
-  const last = page.locator('.lab-story p').last()
-  await last.waitFor()
-  await page.waitForTimeout(800)
-  const box = await last.boundingBox(), lit = () => page.locator('.bio-page [aria-pressed=true]').allTextContents()
-  await page.mouse.click(box.x + 262, box.y + 10)
-  await page.locator('.bio-page').waitFor()
-  await page.evaluate(() => { const at = getSelection(); at.selectAllChildren(document.querySelector('.bio-page').lastElementChild); at.collapseToEnd() })
-  assert.match(await page.locator('.bio-page').innerText(), /\?\s*$/)
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 1300, height: 900 } })
+  const lit = () => page.locator('.bio-page [aria-pressed=true]').allTextContents()
+  await page.locator('.bio-page').focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  // pasted, so the mark was already there
+  await page.keyboard.insertText('What is it?')
+  await settle(page)
+  await page.locator('.bio-page').getByRole('button', { name: '?' }).click()
+  assert.deepEqual(await lit(), [])
+  await page.keyboard.press('ControlOrMeta+End')
+  await page.keyboard.press('End')
   // the size of the pixels changes with the canvas
-  const row = () => page.locator('.lab-field canvas').first().getAttribute('data-row'), before = await row()
+  const row = () => page.locator('canvas').first().getAttribute('data-row'), before = await row()
   await page.keyboard.type(' pink ', { delay: 40 })
   await settle(page)
   assert.deepEqual(await lit(), ['pink'])
@@ -586,11 +681,10 @@ test('darkness turns off the lights', async t => {
   assert.deepEqual(errors, [])
 })
 
-test('on the homepage stop lets the rain finish, the next canvas moves again, and clear empties it', async t => {
-  const { page, errors } = await open(t, '/', { viewport: { width: 1300, height: 900 } })
-  await page.getByRole('button', { name: /^Click into this text/ }).click()
-  const box = page.locator('.bio-page'), canvas = page.locator('.lab-field canvas').first(), on = () => box.locator('[aria-pressed=true]').allTextContents()
-  await box.waitFor()
+test('stop lets the rain finish, and the next canvas moves again', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 1300, height: 400 } })
+  const box = page.locator('.bio-page'), canvas = page.locator('canvas').first(), on = () => box.locator('[aria-pressed=true]').allTextContents()
+  await box.focus()
   await page.keyboard.press('ControlOrMeta+a')
   const write = async words => { await page.keyboard.type(words + ' ', { delay: 20 }); await settle(page) }
   // how many cells are painted strongly
@@ -600,29 +694,18 @@ test('on the homepage stop lets the rain finish, the next canvas moves again, an
     for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] < 330) n++
     return n
   })
-  // it is dark at night, and this counts dark pixels
-  await write('lights on')
   await write('rain')
-  await page.waitForFunction(() => { const el = document.querySelector('.lab-field canvas'), { data } = el.getContext('2d').getImageData(0, 0, el.width, el.height); let n = 0; for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] < 330) n++; return n > 500 })
+  await page.waitForFunction(() => { const el = document.querySelector('canvas'), { data } = el.getContext('2d').getImageData(0, 0, el.width, el.height); let n = 0; for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] < 330) n++; return n > 500 })
   await write('stop')
-  assert.deepEqual([await on(), await canvas.getAttribute('data-pace')], [['lights on', 'rain', 'stop'], '0'])
-  for (let i = 0; i < 30 && await wet(); i++) await page.waitForTimeout(300)
-  assert.equal(await wet(), 0)
+  assert.deepEqual([await on(), await canvas.getAttribute('data-pace')], [['rain', 'stop'], '0'])
+  // dry for good, not only between the last two drops
+  let dry = 0
+  for (let i = 0; i < 60 && dry < 4; i++) { dry = await wet() ? 0 : dry + 1; await page.waitForTimeout(250) }
+  assert.equal(dry, 4)
   await write('brush')
-  assert.deepEqual([await on(), await canvas.getAttribute('data-pace')], [['lights on', 'brush'], '1'])
+  assert.deepEqual([await on(), await canvas.getAttribute('data-pace')], [['brush'], '1'])
   await write('stop the snow')
-  assert.deepEqual([await on(), await canvas.getAttribute('data-pace')], [['lights on', 'stop', 'snow'], '0'])
-  await write('clear')
-  assert.deepEqual(await on(), ['lights on', 'clear'])
-  await page.waitForTimeout(800)
-  assert.equal(await wet(), 0)
-  await box.getByRole('button', { name: 'clear' }).click()
-  assert.deepEqual(await on(), ['lights on', 'stop', 'snow'])
-  // the lights stay as they are
-  await page.keyboard.press('ControlOrMeta+a')
-  await write('darkness')
-  await write('clear')
-  assert.deepEqual(await on(), ['darkness', 'clear'])
+  assert.deepEqual([await on(), await canvas.getAttribute('data-pace')], [['stop', 'snow'], '0'])
   assert.deepEqual(errors, [])
 })
 
@@ -687,43 +770,23 @@ test('the page fits a phone and shows nothing to save before anything is written
   assert.deepEqual(errors, [])
 })
 
-test('the about text on the homepage can be rewritten, and undone', async t => {
+test('the about text on the homepage only offers the weather, a city, a color and the lights', async t => {
   const { page, errors } = await open(t, '/', { viewport: { width: 1300, height: 900 } })
-  const last = page.locator('.lab-story p').last()
-  await last.waitFor()
-  await page.waitForTimeout(800)
-  const before = (await last.innerText()).trim(), box = await last.boundingBox()
-  const height = () => page.locator('.lab-field').evaluate(el => Math.round(el.getBoundingClientRect().height))
-  const row = () => page.locator('.lab-field canvas').first().getAttribute('data-row').then(Number)
-  const high = await height(), small = await row()
-  await page.mouse.click(box.x + 262, box.y + 10)
-  await page.locator('.bio-page').waitFor()
-  await page.evaluate(() => { const at = getSelection(); at.selectAllChildren(document.querySelector('.bio-page').lastElementChild); at.collapseToEnd() })
-  // a rest after each word, which is when it lights up
-  for (const w of ['Plants', 'music', 'bigger', 'faster', 'glow']) {
-    await page.keyboard.type(' ' + w)
-    await settle(page)
+  const story = page.locator('.lab-story'), offered = kind => story.locator('.word-' + kind).first()
+  await offered('weather').waitFor()
+  // each one is in the weather button's own list, and they come round again
+  const made = []
+  for (let i = 0; i < 8; i++) {
+    made.push(await offered('weather').innerText())
+    await offered('weather').click()
+    await page.waitForFunction(was => document.querySelector('.word-weather').textContent !== was, made.at(-1))
   }
-  assert.equal((await text(page, '.bio-page')).split('\n').pop(), before + ' Plants music bigger faster glow')
-  const button = name => page.locator('.bio-page').getByRole('button', { name, exact: true })
-  const canvas = page.locator('.lab-field canvas').first()
-  assert.equal(await page.locator('[data-theme=light]').count() > 0, true)
-  assert.equal(await canvas.getAttribute('data-pace'), '1.8')
-  // bigger pixels, in the same canvas
-  assert.equal(await height(), high)
-  assert.ok(await row() > small * 1.4)
-  assert.equal(await button('Plants').getAttribute('aria-pressed'), 'false')
-  await button('glow').click()
-  await page.keyboard.type(' and')
+  assert.deepEqual([...new Set(made)].sort(), ['foggy', 'rain', 'snow', 'stormy', 'sunny'])
+  // it is only to be read, so a click doesn't open it for writing
+  const last = await story.locator('p').last().boundingBox()
+  await page.mouse.click(last.x + 200, last.y + 10)
   await settle(page)
-  assert.equal(await button('glow').getAttribute('aria-pressed'), 'false')
-  await button('music').click()
-  assert.equal(await button('Plants').getAttribute('aria-pressed'), 'true')
-  assert.equal(await page.locator('.lab-input').first().inputValue(), '')
-  await page.getByRole('button', { name: 'back', exact: true }).click()
-  assert.equal((await last.innerText()).trim(), before)
-  assert.equal(await height(), high)
-  assert.equal(await canvas.getAttribute('data-pace'), '1')
+  assert.equal(await page.locator('.bio-page, [contenteditable=true]').count(), 0)
   assert.deepEqual(errors, [])
 })
 
@@ -745,52 +808,11 @@ test('the city on offer in the about text takes you there, and go dark turns int
   await story.locator('.word-weather').click()
   await page.waitForFunction(() => document.querySelector('.lab-story').textContent.includes('weather in London.'))
 
-  // the tip about writing comes first, and clicking it starts
-  await page.getByRole('button', { name: /^Click into this text/ }).click()
-  const box = page.locator('.bio-page'), theme = () => page.locator('[data-theme]').first().getAttribute('data-theme')
-  await box.waitFor()
-  const was = await theme()
-  // the same while it is written, all the way round to the visitor's own city
-  assert.equal(await here(box), 'London')
-  for (const [name, then] of [['Istanbul', 'Stanford'], ['Stanford', 'San Francisco'], ['San Francisco', 'New York City'], ['New York City', 'London']]) {
-    assert.equal(await box.locator('[data-picture=place]').innerText(), name)
-    await box.locator('[data-picture=place]').click()
-    await page.waitForFunction(then => document.querySelector('[data-picture=place]').textContent === then, then)
-    assert.match(await here(box), name === 'New York City' ? /^New York City$/ : new RegExp(`^${name} \\(rainy \\w+\\)$`))
-  }
-  for (const word of ['New York', 'go']) assert.equal(await box.getByRole('button', { name: word, exact: true }).count(), 0)
-  const [now, next] = was === 'light' ? ['go dark', 'go light'] : ['go light', 'go dark']
-  await box.getByRole('button', { name: now }).click()
-  await box.getByRole('button', { name: next }).waitFor()
-  assert.notEqual(await theme(), was)
-  assert.equal(await box.getByRole('button', { name: 'pixels' }).count(), 0)
+  const theme = () => page.locator('[data-theme]').first().getAttribute('data-theme'), was = await theme(), other = was === 'light' ? 'dark' : 'light'
+  await story.getByRole('button', { name: other, exact: true }).click()
+  await story.getByRole('button', { name: was, exact: true }).waitFor()
+  assert.equal(await theme(), other)
 
-  // asleep turns the lights off and awake turns them on, and the offer keeps up
-  await box.locator('p').nth(1).click()
-  await page.keyboard.press('End')
-  for (const [word, mode, offers] of [['asleep', 'dark', 'light'], ['awake', 'light', 'dark']]) {
-    await page.keyboard.type(` ${word} `)
-    await page.waitForFunction(([mode, offers]) => document.querySelector('[data-theme]').dataset.theme === mode && document.querySelector('.bio-page').textContent.includes('or go ' + offers), [mode, offers])
-  }
-
-  // the color and the weather keep offering the next one, as they do before the writing starts
-  const offer = async (before, name) => {
-    await box.getByRole('button', { name, exact: true }).click()
-    await page.waitForFunction(([before, name]) => !document.querySelector('.bio-page').textContent.includes(before + name), [before, name])
-    return offered(before)
-  }
-  const offered = async before => (await box.innerText()).split(before)[1].match(/^\w+/)[0]
-  const seen = [await offered('turn the pixels ')]
-  while (seen.length < 5) seen.push(await offer('turn the pixels ', seen.at(-1)))
-  assert.equal(new Set(seen).size, 5)
-  // weather and other things that move take turns, and the color stays
-  const made = [await offered(', make it ')]
-  while (made.length < 4) made.push(await offer(', make it ', made.at(-1)))
-  assert.equal(new Set(made).size, 4)
-  const weather = ['sunny', 'rain', 'snow', 'stormy', 'foggy']
-  assert.ok(made.some(word => weather.includes(word)) && made.some(word => !weather.includes(word)), made.join())
-
-  await page.getByRole('button', { name: 'back', exact: true }).click()
   await page.getByRole('button', { name: /^View Word-to-Visual Canvas/ }).click()
   // straight there, in the same tab
   await page.waitForURL(url => url.pathname === '/word2visual')

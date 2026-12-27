@@ -3,11 +3,13 @@
 import { useRef, useState } from 'react'
 import AsciiCanvas from '@/components/AsciiCanvas'
 import type { FieldProps } from '@/components/asciiField'
+import { rainIn, strong } from '@/components/color'
 import EditableBio, { type CanvasState } from '../cli/EditableBio'
 import '../cli/lab.css'
+import About from './About'
 import Back from './Back'
 import type { Mode } from './Canvas'
-import Foot from './Foot'
+import Controls from './Controls'
 import { exportPaper } from './export'
 import { fieldPatterns } from './patterns'
 import { useReplay } from './replay'
@@ -23,7 +25,9 @@ Turn it pink. Turn off the lights. Say congratulations.
 Move this page left, right, up or down.
 Okay, now reset. Or clear the page and write your own.`
 const none: CanvasState = { lit: [], opened: [], pace: 1, size: 0, times: 1, apart: 1, x: 0, y: 0 }
-const { inline, ...quiet } = fieldPatterns.Quiet
+const { inline, color: _, ...quiet } = fieldPatterns.Quiet
+// before a word has said anything: barely darker than the paper, or lighter than the night
+const blank = { light: { color: '#d3cec2', accent: '#8f8a7d' }, dark: { color: '#3b3934', accent: '#a39e92' } }
 const plain = Object.entries(fieldPatterns).filter(([name]) => name !== 'Quiet').map(([, { inline, ...look }]) => ({ ...look, rest: 0.18 }))
 
 /* A sheet of paper with the canvas all around it. What is written on the sheet changes the canvas. */
@@ -34,24 +38,26 @@ export default function Paper({ embedded, shared }: Mode) {
   const [used, setUsed] = useState(false), [text, setText] = useState(shared?.text ?? example)
   const sheet = useRef<HTMLDivElement>(null), behind = useRef<HTMLDivElement>(null), now = useRef<{ text: string; on: string[] }>(null)
   const { upTo, page, again, sound } = useReplay(shared?.text ?? '', !!shared)
-  const light = state.light ?? true, last = state.opened.at(-1), look = last ? { ...last.look, color: last.look.color ?? last.own } : base
-  // whether it started from the example, whose rain comes back with a reset
-  const begun = shared ? !!shared.begun : true
+  const light = state.light ?? true, last = state.opened.at(-1), look = last?.look ?? base
+  const color = state.color ?? look.color, empty = color ? undefined : blank[light ? 'light' : 'dark']
 
   return <main ref={page} className={css.page} data-mode="paper" data-shared={shared && ''} data-theme={light ? 'light' : 'dark'}>
     <div ref={behind} className={css.behind}>
-      <AsciiCanvas {...look} zoom={Math.max(0.7, 1.6 ** state.size * state.times)} apart={state.apart} color={state.color ?? look.color} exact={!!state.color} spectrum={state.rainbow} lightMode={light} pace={state.pace} take={state.take} />
+      <AsciiCanvas {...look} zoom={Math.max(0.7, 1.6 ** state.size * state.times)} apart={state.apart} color={color ?? empty!.color} exact={!!state.color || !!empty}
+        accent={empty?.accent ?? strong(color!, light)} {...last?.scene === 'Rain' && rainIn(color!, light)} spectrum={state.rainbow} lightMode={light} pace={state.pace} take={state.take} />
     </div>
-    {!shared && !embedded && <Back />}
     {/* as far as the edge of the window, and never over the top of it */}
-    <div ref={sheet} className={css.sheetOfPaper} style={{ translate: `clamp(50% - 50vw + 16px, ${state.x * 120}px, 50vw - 50% - 16px) ${Math.max(-1, state.y) * 60}px` }}>
-      <EditableBio arranging start={shared?.text ?? example} reading={!!shared} upTo={upTo} example={begun ? example : undefined}
-        begin={begun ? ['rain#0'] : []} on={shared?.on}
+    <div ref={sheet} className={css.sheetOfPaper} style={{ translate: `clamp(50% - 50vw + 16px, ${state.x * 120}px, 50vw - 50% - 16px) max(0px - var(--air), ${state.y * 60}px)` }}>
+      <EditableBio start={shared?.text ?? example} reading={!!shared} upTo={upTo} on={shared?.on}
         onWrite={(text, on) => { if (now.current && (now.current.text !== text || now.current.on !== on)) setUsed(true); now.current = { text, on }; setText(text) }}
         controls={{ light, apply: setState, shuffle: () => setBase(plain[Math.floor(Math.random() * plain.length)]) }} />
       {!text && <button className={css.undo} onClick={() => undo(sheet.current!.querySelector('.bio-page')!)}>undo</button>}
+      <footer className={css.foot}>
+        {!embedded && <Back sent={!!shared} />}
+        <Controls again={shared && again} sound={sound} link={() => linkTo(now.current!)}
+          saves={used && !shared && text.trim() ? { picture: () => exportPaper(sheet.current!, behind.current!.querySelector('canvas')!) } : undefined} />
+        <About embedded={embedded} />
+      </footer>
     </div>
-    <Foot home={!embedded && !!shared} again={shared && again} sound={sound} link={() => linkTo({ ...now.current!, begun })}
-      saves={used && !shared && text.trim() ? { Picture: () => exportPaper(sheet.current!, behind.current!.querySelector('canvas')!) } : undefined} />
   </main>
 }

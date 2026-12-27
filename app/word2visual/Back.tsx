@@ -1,6 +1,6 @@
 import css from './drop.module.css'
 
-/** The way back to the homepage, in the same words and place as in the terminal */
-export default function Back() {
-  return <nav className={css.nav} aria-label="Site"><a href="/">← back</a></nav>
+/** The way to the homepage, in the same place as in the terminal. Someone who was sent a poem has not been there yet. */
+export default function Back({ sent }: { sent?: boolean }) {
+  return <nav className={css.nav} aria-label="Site"><a href="/">{sent ? 'home' : '← back'}</a></nav>
 }

@@ -1,7 +1,7 @@
 import WindowClose from '@/components/WindowClose'
 import { useEffect, useRef, useState } from 'react'
 
-type Tip = 'write' | 'gui'
+type Tip = 'gui'
 
 function remembered(key: string) {
   try { return sessionStorage.getItem(key) === 'seen' }
@@ -13,25 +13,16 @@ function remember(key: string) {
 }
 
 const guiClosedKey = 'lab-tip-gui-closed'
-const writeKey = 'lab-tip-write'
-// a mouse can click into the text, a finger can't, and in a narrow window the text waits behind a toggle
-const canWrite = () => matchMedia('(hover: hover) and (min-width: 841px)').matches
-
-// Show one hint at a time: first that the text can be changed, then the GUI. A link with ?tip=write or ?tip=gui previews it again.
+// A hint about the GUI, once per visit. A link with ?tip=gui previews it again.
 export function useLabTips(busy: boolean, comparing: boolean) {
   const [tip, setTip] = useState<Tip | null>(null)
   const [guiClosed, setGuiClosed] = useState<boolean | null>(null)
   useEffect(() => { setGuiClosed(remembered(guiClosedKey)) }, [])
   useEffect(() => {
-    if (guiClosed === null || busy || window.self !== window.top) {
-      if (tip === 'write') setTip(null)
-      return
-    }
+    if (guiClosed === null || busy || window.self !== window.top) return
     const url = new URL(window.location.href)
-    const preview = url.searchParams.get('tip')
-    const next = preview === 'gui' || preview === 'write' ? preview
-      : canWrite() && !remembered(writeKey) ? 'write' : !guiClosed ? 'gui' : null
-    if (!next || tip || (comparing && !preview)) return
+    const preview = url.searchParams.get('tip') === 'gui'
+    if (guiClosed && !preview || tip || (comparing && !preview)) return
     const show = () => {
       if (document.activeElement?.closest('input, textarea') || document.querySelector('.lab-resize:active')) {
         timer = window.setTimeout(show, 1000)
@@ -41,31 +32,11 @@ export function useLabTips(busy: boolean, comparing: boolean) {
         url.searchParams.delete('tip')
         window.history.replaceState(null, '', url)
       }
-      if (next === 'write') remember(writeKey)
-      setTip(next)
+      setTip('gui')
     }
-    let timer = window.setTimeout(show, preview ? 100 : next === 'gui' ? 8000 : 4500)
+    let timer = window.setTimeout(show, preview ? 100 : 8000)
     return () => window.clearTimeout(timer)
   }, [busy, comparing, tip, guiClosed])
-  useEffect(() => {
-    if (tip !== 'write') return
-    const long = window.setTimeout(() => setTip(null), 15_000)
-    const away = (e: Event) => {
-      if (!(e.target as Element).closest('.lab-tip')) setTip(null)
-    }
-    const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' || (e.target as Element).closest('input, textarea, .lab-resize')) setTip(null)
-    }
-    window.addEventListener('pointerdown', away)
-    window.addEventListener('focusin', away)
-    window.addEventListener('keydown', key)
-    return () => {
-      window.clearTimeout(long)
-      window.removeEventListener('pointerdown', away)
-      window.removeEventListener('focusin', away)
-      window.removeEventListener('keydown', key)
-    }
-  }, [tip])
   const dismiss = () => {
     if (tip === 'gui') {
       remember(guiClosedKey)
@@ -75,7 +46,6 @@ export function useLabTips(busy: boolean, comparing: boolean) {
   }
   return {
     tip, dismiss, guiClosed,
-    markWritten: () => { remember(writeKey); setTip(null) },
     previewGui: () => setTip('gui'),
   }
 }
@@ -187,15 +157,6 @@ export function GuiTip({ href, dismiss, mascot, face }: { face: Face; href: stri
           <a href={href}>Switch to GUI ↗</a>
         </div>
       </div>
-    </aside>
-  )
-}
-
-export function WriteTip({ write, dismiss }: { write: () => void; dismiss: () => void }) {
-  return (
-    <aside className="lab-tip write-tip" aria-label="Writing tip">
-      <button aria-label="Dismiss writing tip" onClick={dismiss}>×</button>
-      <button onClick={write}>Click into this text and type a word, like snow.</button>
     </aside>
   )
 }

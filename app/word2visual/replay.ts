@@ -29,16 +29,17 @@ function rhythm(text: string) {
 export function useReplay(text: string, on: boolean) {
   const [upTo, setUpTo] = useState<number | undefined>(() => on && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : undefined)
   const page = useRef<HTMLElement>(null), playing = upTo !== undefined
+  const still = useRef(playing)
+  still.current = playing
   // each time it starts over
   const [take, setTake] = useState(0), { heard, key, listen, mute } = useKeys(page)
   const play = () => { setTake(take => take + 1); setUpTo(0) }, skip = () => setUpTo(undefined)
-  const playAloud = async () => { await listen(); if (page.current) play() }
+  // it is heard from here on, and once it is over there is only something to hear from the start
+  const listenIn = async () => { await listen(); if (key.current && page.current && !still.current) play() }
   useEffect(() => {
     if (!playing) return
     // whole characters, so an emoji is never cut in half
     const chars = Array.from(text), times = rhythm(text), ends = chars.reduce<number[]>((all, char) => [...all, (all.at(-1) ?? 0) + char.length], [])
-    // asking for the sound starts over, so the time before that ends as quietly as it began
-    const aloud = !!key.current
     let frame = 0, n = 0, start = 0, last = 0
     const step = (now: number) => {
       frame = requestAnimationFrame(step)
@@ -48,22 +49,22 @@ export function useReplay(text: string, on: boolean) {
       last = now
       const was = n
       while (n < times.length && times[n] <= now - start) n++
-      if (n !== was) { setUpTo(ends[n - 1]); if (aloud) key.current?.(chars[n - 1]) }
+      if (n !== was) { setUpTo(ends[n - 1]); key.current?.(chars[n - 1]) }
       if (n === times.length && now - start > times[n - 1] + 1200) skip()
     }
     frame = requestAnimationFrame(step)
     // a click anywhere shows all of it, and does nothing else
     const events = new AbortController(), options = { signal: events.signal, capture: true }
     window.addEventListener('click', event => {
-      if ((event.target as Element).closest('footer')) return
+      if ((event.target as Element).closest('nav, [data-controls]')) return
       event.preventDefault(); event.stopPropagation(); skip()
     }, options)
-    window.addEventListener('keydown', event => { if (event.key === 'Escape') skip() }, options)
+    window.addEventListener('keydown', event => { if (event.key === 'Escape' && !document.querySelector('dialog[open]')) skip() }, options)
     return () => { cancelAnimationFrame(frame); events.abort() }
   }, [playing, take, text, key])
   // the page scrolls along with the writing
   useEffect(() => { if (playing) page.current?.querySelector('.replay-caret')?.scrollIntoView({ block: 'nearest' }) }, [playing, upTo])
-  // once it has been played there is nothing to mute, but there always is while writing
-  const sound = !heard ? { name: on ? 'Play with sound' : 'Type with sound', press: on ? playAloud : listen } : playing || !on ? { name: 'Mute', press: mute } : undefined
+  // one press is heard right away, so it is clear what was switched on
+  const sound = { on: heard, press: heard ? mute : on ? listenIn : async () => { await listen(); key.current?.('a') } }
   return { upTo, page, sound, again: { playing, press: playing ? skip : play } }
 }

@@ -1,26 +1,11 @@
 import type { FieldProps, startField } from '@/components/asciiField'
 
-// The colors of the homepage, in the order a canvas goes through them. Things with a color of their own keep to it.
-const shades: Record<string, string[]> = {
-  Snow: ['#A8D8F0', '#7FA8F5', '#6FD7E8', '#C9D6E8'],
-  Rain: ['#7FA8F5', '#6FD7E8', '#5f8fd0', '#58c4b4'],
-  Puddle: ['#6FD7E8', '#7FA8F5', '#A8D8F0', '#2fa3c7'],
-  Sunset: ['#F26A4B', '#F2B26B', '#F08AA8', '#F5C04B'],
-  Love: [],
-  Confetti: [],
-  Night: ['#7FA8F5', '#8a6cf0', '#2fa3c7'],
-  any: ['#7FA8F5', '#F08AA8', '#6FD7E8', '#F2B26B', '#B9A6F5', '#93B573', '#F26A4B', '#F5E06B'],
-}
 /** How far apart the pixels are after another tighter or sparser. Any closer and they would be one flat color. */
 export const spread = (apart: number, format: string, times = 1.35) => Math.max(0.5, Math.min(8, format === 'tighter' ? apart / times : format === 'sparser' ? apart * times : apart))
 /** These play once and stop, so clicking or writing their word again plays them again. */
 export const once = (scene?: string) => scene === 'Confetti' || scene === 'Storm'
 /** The marks that belong to a sentence. Yay! is about the yay, so they don't replace a picture by themselves, only when clicked. */
 export const passing = (word: string) => /^[!?"“”‘’'«»():;\-–—]+$/.test(word)
-export function shade(scene: string, own: string, n: number) {
-  const list = [own, ...(shades[scene] ?? shades.any).filter(s => s.toLowerCase() !== own.toLowerCase())]
-  return list[n % list.length]
-}
 
 // Both the preview and an offline export mount just the visible initials.
 export function mountStory(article: HTMLElement, field: typeof startField, site: string) {

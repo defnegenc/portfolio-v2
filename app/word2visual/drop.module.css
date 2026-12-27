@@ -5,14 +5,34 @@
 /* the title is for screen readers and search */
 .title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 .sheet { flex: 1; display: grid; width: min(820px, 89vw); margin: 0 auto; padding: 40px 0 56px }
-.nav { position: relative; display: flex; padding: 24px 16px; pointer-events: none }
-.nav a { pointer-events: auto; padding: 2px 8px; color: var(--accent); text-decoration: none; background: var(--bg) }
-.nav a:is(:hover, :focus-visible) { background: var(--accent); color: var(--bg); outline: 0 }
+/* plain words in the ink of the page, so the canvas is the only thing in color */
+.nav { padding: 20px 16px }
+.controls { position: relative; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 8px; margin-left: auto }
+.nav a, .about > button, .controls :is(a, button) { display: inline-block; padding: 6px 8px; border: 0; font: inherit; white-space: nowrap; text-decoration: none; cursor: pointer; color: inherit; background: none }
+/* as wide as before once it says copied */
+.controls .link { min-width: calc(9ch + 16px) }
+:is(.nav a, .about > button, .controls :is(a, button)):focus-visible { outline: 2px solid; outline-offset: -2px }
+/* a hover is only a tint, since solid means it is on, as it does for the words on the page */
+@media (hover: hover) { :is(.nav a, .about > button, .controls :is(a, button)):hover:not([aria-pressed=true], [aria-busy=true]) { background: color-mix(in srgb, var(--ink) 10%, var(--bg)) } }
+.controls :is([aria-pressed=true], [aria-busy=true]) { color: var(--bg); background: var(--ink) }
+.controls [role=alert] { position: absolute; right: 0; bottom: calc(100% + 4px); width: max-content; max-width: min(520px, 76vw); padding: 6px 8px; background: var(--bg) }
+/* apart from its neighbor like the rest */
+.about { margin-left: 8px }
+/* a note on the same paper, with the page dimmed behind it */
+.about dialog { box-sizing: border-box; width: min(540px, 89vw); max-height: 89dvh; margin: auto; padding: 0; border: 0; font: 16px/1.7 var(--font-mono); color: var(--ink); background: var(--bg); outline: 0 }
+/* a step lighter than the paper at night, where dimming it hardly shows */
+.page[data-theme=dark] .about dialog { background: #242320 }
+.about dialog::backdrop { background: rgb(0 0 0 / 0.35) }
+.about dialog > div { padding: 12px 40px 40px }
+.about dialog button { display: block; width: 40px; height: 40px; margin: 0 -28px 0 auto; padding: 0; border: 0; font: 24px/1 var(--font-mono); cursor: pointer; color: inherit; background: none }
+.about dialog a { color: inherit; text-underline-offset: 4px }
+.about dialog a:hover { color: var(--bg); background: var(--ink) }
+.about dialog :is(a, button):focus-visible { outline: 2px solid }
 /* under the line that asks for a new text */
 .undo { justify-self: start; align-self: start; margin-top: 1em; padding: 2px 8px; border: 0; font: inherit; cursor: pointer; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--bg)) }
 .undo:is(:hover, :focus-visible) { background: var(--accent); color: var(--bg); outline: 0 }
 /* the caret of a text that types itself */
-.page :global(.replay-caret) { display: inline-block; width: 1ch; height: 1.2em; vertical-align: -0.2em; background: var(--ink); scroll-margin-block: 24px 96px }
+.page :global(.replay-caret) { display: inline-block; width: 1ch; height: 1.2em; vertical-align: -0.2em; background: var(--ink); scroll-margin-block: 24px 120px }
 
 .paper { font: 18px/1.72 var(--font-mono); background: var(--bg); color: var(--ink); overflow-wrap: anywhere; cursor: text; outline: 0; caret-color: var(--accent) }
 .paper p { display: flow-root; white-space: pre-wrap }
@@ -20,40 +40,32 @@
 .paper[data-empty] p::after { content: 'Write something'; opacity: 0.6 }
 .paper[data-empty] br { display: none }
 
-.foot { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; padding: 10px max(5.5vw, calc(50vw - 410px)); background: var(--bg) }
-.foot div { margin-left: auto; display: flex; align-items: center; gap: 6px }
-.foot :is(a, button) { padding: 6px 8px; border: 0; background: none; color: var(--accent); font: inherit; text-decoration: none; cursor: pointer }
-.foot > a { margin-left: -8px; color: inherit }
-.foot > button { margin-left: -8px }
-.foot :is(a, button) { white-space: nowrap }
-.foot .link { margin-left: 16px }
-/* nothing over it, so it sits in the middle */
-.page[data-shared] .sheetOfPaper { margin-block: 72px }
+.foot { position: sticky; bottom: 0; padding: 10px max(5.5vw, calc(50vw - 410px)); background: var(--bg) }
+.foot .controls { margin-right: -8px }
 .broken { max-width: 34em; margin: auto; padding: 24px; font-size: 18px }
 .broken a { color: var(--accent) }
-.foot :is(a, button):is(:hover, :focus-visible), .foot [aria-busy=true] { color: var(--bg); background: var(--accent); outline: 0 }
 
 /* the canvas all around a sheet of paper: a whole page to begin with, and longer when the writing is */
 .behind { position: fixed; inset: 0 }
 .page[data-mode=paper] { --award: var(--accent) }
-.sheetOfPaper { position: relative; flex: none; box-sizing: border-box; width: min(660px, 89vw); min-height: calc(100dvh - 176px); margin: 32px auto 64px; padding: 56px 56px 96px; background: var(--bg); transition: translate 0.25s }
+.sheetOfPaper { --air: 64px; position: relative; flex: none; box-sizing: border-box; display: flex; flex-direction: column; width: min(660px, 89vw); min-height: calc(100dvh - 2 * var(--air)); margin: var(--air) auto; padding: 56px 56px 0; background: var(--bg); transition: translate 0.25s }
+/* the last line of the paper. It stays in sight when the writing is longer than the window */
+.sheetOfPaper .foot { display: flex; align-items: center; margin: auto -8px 0; padding: 48px 0 20px; font: 14px/1.5 var(--font-mono) }
+.sheetOfPaper .nav { padding: 0 }
+.sheetOfPaper .foot .controls { margin-right: 0 }
 .sheetOfPaper p { margin: 0 }
 .sheetOfPaper p + p { margin-top: 1.5em }
 .sheetOfPaper p:only-child:has(> br:only-child)::before { content: 'Write something'; opacity: 0.6; float: left; width: 0; white-space: nowrap }
-/* nothing between the canvas and the buttons over it */
-.page[data-mode=paper] .foot { margin-top: auto; background: none; padding-inline: 16px; pointer-events: none }
-.page[data-mode=paper] .foot > * { background: var(--bg); pointer-events: auto; margin-left: 0 }
-.page[data-mode=paper] .foot div { margin-left: auto; padding-left: 8px }
-.page[data-mode=paper] .foot a:is(:hover, :focus-visible) { background: var(--accent) }
-
 @media (max-width: 700px) {
   /* as tall as the writing, so the canvas has the rest of the screen */
-  .sheetOfPaper { min-height: 42dvh; padding: 32px 24px 48px }
-  .foot div { flex-wrap: wrap; justify-content: flex-end; gap: 0 4px }
-  /* beside Home, not under it */
-  .foot > a + div { max-width: calc(100% - 76px) }
-  .foot :is(a, button) { padding-inline: 5px }
-  .foot .link { margin-left: 4px }
+  .sheetOfPaper { --air: 28px; min-height: 42dvh; padding: 32px 24px 0 }
+  .sheetOfPaper .foot { padding: 32px 0 14px }
+  .sheetOfPaper .foot .controls { flex-wrap: nowrap; gap: 5px }
+  .about { margin-left: 5px }
+  .sheetOfPaper .foot :is(a, button) { padding: 9px 5px }
+  .sheetOfPaper .foot .link { min-width: calc(9ch + 10px) }
+  .about dialog > div { padding: 8px 24px 28px }
+  .about dialog button { margin-right: -16px }
   .paper { font-size: 16px }
   .sheet { padding-top: 28px }
   .nav { padding: 12px 8px }
