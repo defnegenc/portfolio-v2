@@ -336,17 +336,10 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
     if (top < 12) popup.style.translate = `0 ${12 - top}px`
   }, [weather.open])
   // Clicking into the about text with a mouse makes it writable, from the place that was clicked.
-  const [grown, setGrown] = useState({ size: 0, times: 1 })
-  // how tall the canvas was before the writing, which is what bigger adds to
-  const tall = useRef(270)
-  const height = grown.size || grown.times !== 1
-    ? Math.max(40, Math.min(window.innerHeight * 0.75, ((size?.height ?? tall.current) + grown.size * 60) * grown.times))
-    : size?.height
   const story = useRef<HTMLDivElement>(null)
   const written = () => Array.from(story.current!.querySelectorAll('p')).map(p => p.innerText.replace(/\s+/g, ' ').trim())
   function begin(start: string, caret: number) {
     markWritten()
-    tall.current = scroll.current?.querySelector('.lab-field')?.getBoundingClientRect().height || tall.current
     setWriting({ start, caret })
   }
   function write(event: React.MouseEvent<HTMLDivElement>) {
@@ -369,8 +362,8 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
     <div className={solo ? 'lab-about' : 'lab-intro'} data-bio={bioStyle}>
       {bioStyle === 'window'
         ? <h2 className="window-bar"><span className="window-caption">about.txt</span></h2>
-        : !solo && <h2><CommandPrefix />{writing ? <>nano about <button className="word-action word-play" onClick={() => { setWriting(null); setGrown({ size: 0, times: 1 }); controls.words.apply({ lit: [], opened: [], pace: 1, size: 0, times: 1, apart: 1, x: 0, y: 0 }) }}>back</button></> : 'cat about'}</h2>}
-      {writing ? <EditableBio {...writing} controls={{ ...controls.words, apply: state => { setGrown({ size: state.size, times: state.times }); controls.words.apply(state) } }} /> : <div ref={story} className="lab-story" onClick={write}>
+        : !solo && <h2><CommandPrefix />{writing ? <>nano about <button className="word-action word-play" onClick={() => { setWriting(null); controls.words.apply({ lit: [], opened: [], pace: 1, size: 0, times: 1, apart: 1, x: 0, y: 0 }) }}>back</button></> : 'cat about'}</h2>}
+      {writing ? <EditableBio {...writing} controls={controls.words} /> : <div ref={story} className="lab-story" onClick={write}>
         {typeSample ? <TypeSample treatment={bioStyle as Treatment} controls={{ ...controls, play: toggleWeather, weatherOpen: weather.open }} /> : <>
           {bioStyle !== 'hci' && <p className="lab-headline"><span className="bio-focus">{school}</span>{degree}<span className="bio-focus">{fieldOfStudy}</span></p>}
           <BioParagraph text={ABOUT_PARAS[1].replace(/^HCI\b/, 'Human-Computer Interaction')} />
@@ -424,7 +417,7 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
           </header>
           <main className="lab-main" style={size ? { '--field-width': `${size.width}px` } as CSSProperties : undefined}>
             <div className="lab-field" data-grown={raised || undefined}
-              style={{ height, '--rest': height ? `${height}px` : undefined } as CSSProperties}>
+              style={{ height: size?.height, '--rest': size ? `${size.height}px` : undefined } as CSSProperties}>
               {guiClosed && !tip && !busy && !menuOpen && !project && <GuiPeek mascot={mascot} onCatch={keyboard => {
                 previewGui()
                 requestAnimationFrame(() => {
