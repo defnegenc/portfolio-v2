@@ -344,7 +344,7 @@ export default function LayoutLab({ layout, change, field, terminal, back, scrol
     setWriting({ start, caret })
   }
   function write(event: React.MouseEvent<HTMLDivElement>) {
-    if ((event.target as Element).closest('a, button') || !matchMedia('(hover: hover)').matches || !getSelection()?.isCollapsed) return
+    if ((event.target as Element).closest('a, button, [role=button]') || !matchMedia('(hover: hover)').matches || !getSelection()?.isCollapsed) return
     const paragraphs = Array.from(event.currentTarget.querySelectorAll('p')), text = written()
     const at = getSelection()!, n = paragraphs.findIndex(p => p.contains(at.anchorNode))
     let caret = text.join('\n').length

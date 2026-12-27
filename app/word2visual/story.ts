@@ -28,6 +28,9 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
   const running = new Map<HTMLElement, ReturnType<typeof startField>>()
   let dialog: HTMLDialogElement | undefined
   function hide(layer: HTMLElement) {
+    // what played to its end, and which time that was
+    const { scene, over } = layer.querySelector('canvas')?.dataset ?? {}
+    if (over !== undefined) layer.dataset.over = scene + ' ' + over
     running.get(layer)?.()
     running.delete(layer)
     layer.replaceChildren()
@@ -40,6 +43,9 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     canvas.dataset.pace = layer.dataset.pace
     canvas.dataset.take = layer.dataset.take ?? ''
     canvas.dataset.goes = layer.dataset.goes ?? ''
+    canvas.dataset.scene = layer.dataset.pattern
+    // scrolling back to it or switching the lights is not asking for it again
+    if (layer.dataset.over === canvas.dataset.scene + ' ' + canvas.dataset.take) canvas.dataset.over = canvas.dataset.take
     const config = JSON.parse(layer.dataset.field)
     const restart = () => {
       if (canvas.parentNode === layer) { hide(layer); show(layer) }

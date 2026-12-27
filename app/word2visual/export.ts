@@ -25,7 +25,7 @@ async function embeddedFace(family: string) {
 export async function exportDocument(paper: HTMLElement) {
   const theme = paper.dataset.theme
   const copy = paper.cloneNode(true) as HTMLElement
-  copy.querySelectorAll('.initial-art').forEach(art => { art.replaceChildren(); art.removeAttribute('contenteditable') })
+  copy.querySelectorAll('.initial-art').forEach(art => { art.replaceChildren(); art.removeAttribute('contenteditable'); art.removeAttribute('data-over') })
   // nothing to clear in a page that can't be written on
   copy.querySelectorAll('[data-format=clear]').forEach(word => word.replaceWith(...word.childNodes))
   const style = getComputedStyle(paper)
@@ -200,6 +200,8 @@ export async function exportImage(paper: HTMLElement) {
       source = document.createElement('canvas')
       source.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'
       art.append(source)
+      // as it looks once it has played
+      source.dataset.over = ''
       stop = startField(source, () => {}, JSON.parse(art.dataset.field!))
     }
     ctx.drawImage(source, ...box)

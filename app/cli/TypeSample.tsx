@@ -56,15 +56,19 @@ export default function TypeSample({ treatment, controls }: { treatment: Treatme
   const swatch = { '--word-color': light ? forLight(tint.hex) : tint.hex } as CSSProperties
   const own = forecast.scene && fieldPatterns[forecast.scene].color
   const glow = own ? { '--word-color': light ? forLight(own) : own } as CSSProperties : undefined
+  // not a button, which would keep San Francisco in one piece until the writing starts
+  const nextStop = <span role="button" tabIndex={0} className="word-action word-mode" onClick={controls.travel} onKeyDown={event => {
+    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); controls.travel() }
+  }}>{controls.nextStop}</span>
   const examples = <>
-    go to <span><button className="word-action word-mode" onClick={controls.travel}>{controls.nextStop}</button>,</span> make it <span><button className="word-action word-weather" data-sky={forecast.sky} style={glow} onClick={() => {
+    go to {nextStop}, make it <span><button className="word-action word-weather" data-sky={forecast.sky} style={glow} onClick={() => {
       if (forecast.sky) setSky(forecast.sky)
       else setScene(forecast.scene!)
       nextForecast()
     }}>{forecast.word}</button>,</span> turn the pixels <span><button className="word-action word-color" style={swatch} onClick={() => {
       setColor(tint.hex)
       nextTint()
-    }}>{tint.word}</button>,</span> or <span>go <button className="word-action word-mode" onClick={toggleTheme}>{light ? 'dark' : 'light'}</button>.</span>
+    }}>{tint.word}</button>,</span> or go <span><button className="word-action word-mode" onClick={toggleTheme}>{light ? 'dark' : 'light'}</button>.</span>
   </>
   return (
     <>
