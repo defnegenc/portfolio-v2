@@ -7,7 +7,7 @@ import type { Sky } from '@/components/ambient'
 import BlockCaret from './BlockCaret'
 import { offerAt, sceneLook } from './offers'
 import { borrows, fieldPatterns } from '../word2visual/patterns'
-import { passing, shade, spread } from '../word2visual/story'
+import { once, passing, shade, spread } from '../word2visual/story'
 import { clear, editable, lines, makeDoc, placeCaret, splice } from '../word2visual/typing'
 import { layouts } from '../word2visual/associations'
 import { parseStory } from '../word2visual/words'
@@ -15,7 +15,7 @@ import { parseStory } from '../word2visual/words'
 /** One canvas a word has opened. */
 export type Opened = { key: string; word: string; look: FieldProps; scene?: string; /** its own color, for when there was none before it */ own?: string }
 /** What the words that are switched on add up to. Nothing on means the canvas that was there before. */
-export type CanvasState = { lit: string[]; opened: Opened[]; color?: string; pace: number; light?: boolean; size: number; times: number; /** how far apart the pixels are */ apart: number
+export type CanvasState = { lit: string[]; opened: Opened[]; /** how often a canvas that plays once was asked for */ take?: number; color?: string; pace: number; light?: boolean; size: number; times: number; /** how far apart the pixels are */ apart: number
   /** how many steps the page was moved */
   x: number; y: number }
 export type CanvasWords = {
@@ -130,6 +130,7 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
   // where the caret is, while the word before it may still be growing
   const [growing, setGrowing] = useState<number>()
   const [drawn, setDrawn] = useState(0)
+  const [take, setTake] = useState(0)
   const latest = useRef({ doc, controls, onWrite })
   latest.current = { doc, controls, onWrite }
   const finished = useRef('')
@@ -147,9 +148,12 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
   const withPicks = (state: CanvasState): CanvasState => ({ ...state, ...picked && { color: state.color ?? picked },
     ...made && !state.opened.length && { opened: [{ key: 'made', word: made, scene: made, look: sceneLook(made) }] } })
   const state = rows.flat().some(word => word.format === 'reset' && on.includes(word.key)) ? sum : withPicks(sum)
-  const summary = JSON.stringify(state)
+  const summary = JSON.stringify({ ...state, take })
+  // while it is played back, each word that is reached gets to play
+  const reached = playing ? state.opened.at(-1) : undefined
+  useEffect(() => { if (once(reached?.scene)) setTake(n => n + 1) }, [reached?.key])   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const applied = useRef(JSON.stringify(withPicks(addUp(rows, []))))
+  const applied = useRef(JSON.stringify({ ...withPicks(addUp(rows, [])), take: 0 }))
   useEffect(() => {
     if (summary === applied.current) return
     applied.current = summary
@@ -194,6 +198,8 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
       swap(word.end - word.word.length, word.word, word.word.slice(0, 3) + (word.light ? 'dark' : 'light'))
       return
     }
+    const again = once(word.scene) && !word.format && !word.color
+    if (again) setTake(n => n + 1)
     const start = word.end - word.word.length
     const offer = !typed && !lit && latest.current.controls.setSky ? offerAt(latest.current.doc.text.slice(0, start), word.word) : undefined
     if (offer) {
@@ -212,7 +218,7 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
     }
     setActive(on => {
       const rest = on.filter(key => key !== word.key && key !== '-' + word.key)
-      if (!lit || typed) return [...rest, word.key]
+      if (!lit || typed || again) return [...rest, word.key]
       // still on without being asked for, so it came with a reset
       return standing(read(), rest, begin).includes(word.key) ? [...rest, '-' + word.key] : rest
     })
@@ -233,6 +239,8 @@ export default function EditableBio({ start, caret, controls, begin = [], arrang
   }, [])   // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => editable(root.current!, () => latest.current.doc, (next, typing) => {
     latest.current.doc = next
+    // a word that was deleted can be written again
+    if (finished.current && !read().flat().some(word => word.key + word.end === finished.current)) finished.current = ''
     setDoc(next)
     setGrowing(typing)
   }, (end, added, follows) => {

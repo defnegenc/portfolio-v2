@@ -691,12 +691,10 @@ test('the city in the about text takes you to another one, and go dark turns int
 
   await page.getByRole('button', { name: 'back', exact: true }).click()
   await page.getByRole('button', { name: /^View Word-to-Visual Canvas/ }).click()
-  await page.locator('.lab-fill').getByRole('heading', { name: 'Word-to-Visual Canvas' }).waitFor()
+  // straight there, in the same tab
+  await page.waitForURL(url => url.pathname === '/word2visual')
+  await page.locator('.bio-page').waitFor()
   assert.equal(browser.contexts()[0].pages().length, 1)
-  // clicking the open project goes to its page, in a new tab
-  const [tab] = await Promise.all([page.waitForEvent('popup'), page.locator('.fill-pic').click()])
-  assert.equal(new URL(tab.url()).pathname, '/word2visual')
-  assert.equal(await page.locator('.lab-fill').count(), 1)
   assert.deepEqual(errors, [])
 })
 
@@ -725,3 +723,55 @@ test('a canvas never draws without the cursor', async t => {
   assert.equal(drawn(before, await picture()), true)
   assert.deepEqual(errors, [])
 })
+
+/* How much of a canvas changes in a moment. The tiles shimmer a little at rest, far less than anything that falls or strikes. */
+const moving = async (page, where = 'canvas') => {
+  const picture = () => page.locator(where).first().evaluate(el => {
+    const { data } = el.getContext('2d').getImageData(0, 0, el.width, el.height)
+    return Array.from({ length: Math.floor(data.length / 52) }, (_, i) => data[i * 52] + data[i * 52 + 1] + data[i * 52 + 2])
+  })
+  const before = await picture()
+  await page.waitForTimeout(250)
+  const after = await picture()
+  return before.filter((value, i) => Math.abs(value - after[i]) > 40).length
+}
+const comes = async (page, what, moves, limit) => {
+  // it has only stopped once it is still for longer than the wait between two bolts
+  for (let still = 0, end = Date.now() + limit; Date.now() < end;) {
+    const now = await moving(page) > 20
+    still = now ? 0 : still + 1
+    if (moves ? now : still > 5) return
+  }
+  assert.fail(what)
+}
+
+for (const [first, again] of [['yay', 'congrats'], ['lightning', 'thunder']]) for (const [path, box] of [['/word2visual', '.bio-page'], ['/drop-caps', 'article']]) {
+  test(`${first} on ${path} plays once, and again for every click and every time it is written`, async t => {
+    const { page, errors } = await open(t, path, { viewport: { width: 700, height: 500 } })
+    const button = name => page.locator(box).getByRole('button', { name, exact: true })
+    const plays = async what => { await comes(page, what + ' plays', true, 2500); await comes(page, what + ' stops', false, 15000) }
+    await page.locator(box).focus()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type(first)
+    await plays('written')
+    // the space after it is not a second time
+    await page.keyboard.type(' ')
+    await page.waitForTimeout(500)
+    assert.ok(await moving(page) <= 20, 'a space plays nothing')
+    // a click never switches it off
+    await button(first).click()
+    await plays('clicked')
+    assert.equal(await button(first).getAttribute('aria-pressed'), 'true')
+    // coming back to the tab is not asking for it
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await page.waitForTimeout(400)
+    assert.ok(await moving(page) <= 20, 'coming back plays nothing')
+    await page.keyboard.type(again + ' ')
+    await plays('another')
+    for (let i = 0; i <= again.length; i++) await page.keyboard.press('Backspace')
+    await settle(page)
+    await page.keyboard.type(again)
+    await plays('written again')
+    assert.deepEqual(errors, [])
+  })
+}
