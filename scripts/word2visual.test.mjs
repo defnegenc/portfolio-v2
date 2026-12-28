@@ -261,12 +261,9 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['So cute', 'cute', { pattern: 'Code', repeat: ':3' }],
     ['Loops', 'Loops', { pattern: 'Code', repeat: 'o' }],
     ['A wedding ring', 'ring', { pattern: 'Code', repeat: 'o' }],
-    ['A kiss', 'kiss', { pattern: 'Love', motion: 'love' }],
-    ['Send kisses', 'kisses', { pattern: 'Love', motion: 'love' }],
-    ['Love', 'Love', { pattern: 'Code', repeat: '<3' }],
-    ['Falling in love', 'Falling in love', { repeat: '<3' }],
-    ['Send <3', '<3', { repeat: '<3' }],
-    ['My heart', 'heart', { motion: 'love' }],
+    ...['heart', 'hearts', 'heartbeat', 'heartbeats', 'kiss', 'kisses', '❤', '❤️', 'love', 'falling in love', '<3'].map(word =>
+      ['Send ' + word, word, { pattern: 'Code', repeat: '<3', color: '#ed3030' }]),
+    ['A blue heart', 'heart', { pattern: 'Code', repeat: '<3', color: '#697cff' }],
     ['So shiny', 'shiny', { pattern: 'Foil' }],
     ['They glisten', 'glisten', { pattern: 'Glisten', color: '#7FA8F5' }],
     ['Make it shimmer.', 'shimmer', { pattern: 'Glisten', color: '#F08AA8' }],
@@ -1011,7 +1008,7 @@ test('rain, snow and metal keep their color, other effects light up in a rainbow
   const { page, errors } = await open(t, '/drop-caps', { viewport: { width: 900, height: 600 } })
   const write = async text => { await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.insertText(text); await settle(page); return looks(page) }
   for (const { pattern, hover } of await write('Rain\nSnow\nSilver\nGold\nPlatinum')) assert.equal(hover, 'mono', pattern)
-  for (const { pattern, hover, spectrum } of await write('Fire\nBlood\nSun\nStorm\nLove\nCode\nCloud\nNight\nBrush\nPurple\nCute\nLoops\nFierce\nMusic\nMirror\nHeart')) assert.deepEqual([hover, spectrum], ['rainbow', undefined], pattern)
+  for (const { pattern, hover, spectrum } of await write('Fire\nBlood\nSun\nStorm\nCode\nCloud\nNight\nBrush\nPurple\nCute\nLoops\nFierce\nMusic\nMirror')) assert.deepEqual([hover, spectrum], ['rainbow', undefined], pattern)
   // whatever color came before. One named with it or after it wins
   for (const { pattern, spectrum } of await write('Slice\nTulip\nA leaf\nPurple, then a slice')) assert.equal(spectrum, true, pattern)
   for (const { pattern, spectrum, color } of await write('Purple foil\nFoil, then purple')) assert.deepEqual([spectrum, color], [undefined, '#7a3fd0'], pattern)
@@ -1147,6 +1144,34 @@ const stops = async (page, what) => {
   await page.waitForTimeout(600)
   for (let i = 0; i < 4; i++) assert.ok(await moving(page) <= 20, what + ' stops')
 }
+
+test('the sample offers both mirror words and draws red hearts under the pointer', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 1280, height: 800 } })
+  const box = page.locator('.bio-page')
+  const word = name => box.getByRole('button', { name, exact: true })
+  for (const name of ['mirror', 'cursor']) assert.equal(await word(name).getAttribute('data-picture'), 'Mirror')
+  await word('heart').click()
+  for (const theme of ['light', 'dark']) {
+    if (theme === 'dark') await word('Turn off the lights').click()
+    await page.locator('main[data-theme=' + theme + ']').waitFor()
+    await page.mouse.move(90, 160)
+    await page.mouse.move(220, 480, { steps: 12 })
+    await settle(page)
+    const { red, other } = await page.locator('main canvas').first().evaluate(canvas => {
+      const { data } = canvas.getContext('2d').getImageData(0, 0, 300, canvas.height)
+      let red = 0, other = 0
+      for (let i = 0; i < data.length; i += 4) {
+        const [r, g, b] = [data[i], data[i + 1], data[i + 2]]
+        if (Math.max(r, g, b) - Math.min(r, g, b) < 50) continue
+        if (r > Math.max(g, b) && Math.abs(g - b) < 30) red++
+        else other++
+      }
+      return { red, other }
+    })
+    assert.ok(red > 1000 && other < red * 0.01, JSON.stringify({ theme, red, other }))
+  }
+  assert.deepEqual(errors, [])
+})
 
 test('the reflected cursor moves across the opposite margin in both themes', async t => {
   const { page, errors } = await open(t, '/word2visual', { viewport: { width: 1320, height: 760 } })
@@ -1415,6 +1440,8 @@ test('the tips go by themselves, stay on a small phone and never come back', asy
     await page.waitForTimeout(600)
     const { x, y, width, height } = await tip.boundingBox()
     assert.ok(x >= 0 && y >= 0 && x + width <= 320 && y + height <= 568, JSON.stringify({ x, y, width, height }))
+    const writing = await page.locator('.bio-page').boundingBox()
+    assert.ok(y >= writing.y + writing.height, 'the tip sits below the sample')
     await tip.waitFor({ state: 'detached' })
   }
   await page.waitForTimeout(2500)
