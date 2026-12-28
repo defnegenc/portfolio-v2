@@ -1168,7 +1168,7 @@ for (const [device, options] of [['a computer', { viewport: { width: 1280, heigh
     const box = page.locator('.bio-page'), before = await text(page, '.bio-page')
     await demo(page).waitFor()
     await page.waitForFunction(() => document.querySelector('.bio-page [aria-pressed=true]')?.textContent === 'rain')
-    await page.waitForFunction(() => document.querySelector('.bio-page [aria-pressed=true]')?.textContent === 'flowers')
+    await page.waitForFunction(() => document.querySelector('.bio-page [aria-pressed=true]')?.textContent === 'flowers', undefined, { timeout: 60_000 })
     assert.equal(await box.locator('p').last().textContent().then(line => 'Give it flowers.'.startsWith(line)), true)
     await page.getByText('the canvas!').waitFor()
     // and leaves nothing behind

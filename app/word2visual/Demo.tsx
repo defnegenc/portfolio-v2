@@ -78,8 +78,8 @@ export default function Demo({ page, stop }: {
 
     function draw(now: number) {
       frame = requestAnimationFrame(draw)
-      // it waits while nobody is looking
-      clock += Math.min(200, last ? now - last : 0)
+      // it waits while nobody is looking, and keeps its pace on a computer that is slow
+      clock += Math.min(1000, last ? now - last : 0)
       last = now
       const lit = at(light), tip = at(hands), words = caption.current!, spot = beside()
       hole.current!.style.translate = `${lit.x}px ${lit.y}px`
