@@ -251,8 +251,11 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['So cute', 'cute', { pattern: 'Code', repeat: ':3' }],
     ['Loops', 'Loops', { pattern: 'Code', repeat: 'o' }],
     ['A wedding ring', 'ring', { pattern: 'Code', repeat: 'o' }],
-    ['A kiss', 'kiss', { motion: 'kiss' }],
-    ['Love', 'Love', { motion: 'love' }],
+    ['A kiss', null, {}],
+    ['Love', 'Love', { pattern: 'Code', repeat: '<3' }],
+    ['Falling in love', 'Falling in love', { repeat: '<3' }],
+    ['Send <3', '<3', { repeat: '<3' }],
+    ['My heart', 'heart', { motion: 'love' }],
     ['So shiny', 'shiny', { pattern: 'Foil' }],
     ['They glisten', 'glisten', { pattern: 'Glisten' }],
     ['Every sparkle', 'sparkle', { pattern: 'Glisten' }],
@@ -269,21 +272,21 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Some jazz', 'jazz', { pattern: 'Music' }],
     ['They talk', 'talk', { pattern: 'Letters' }],
     ['A quiet hum', 'hum', { pattern: 'Voice' }],
-    ['Dance fortissimo', 'fortissimo', { pattern: 'Dance', pace: '1.8' }],
+    ['Dance fortissimo', 'fortissimo', { pattern: 'Brush', pace: '1.8' }],
     ['Music pianissimo', 'pianissimo', { pattern: 'Music', pace: String(1 / 1.8) }],
     ['A song', 'song', { pattern: 'Voice' }],
-    ['The chorus', 'chorus', { pattern: 'Chorus', motion: 'chorus' }],
-    ['We dance', 'dance', { pattern: 'Dance', motion: 'dance' }],
-    ['A dance party', 'dance party', { pattern: 'Dance' }],
+    ['The chorus', 'chorus', { pattern: 'Voice', motion: 'voice' }],
+    ['We dance', 'dance', { pattern: 'Brush', motion: 'brush' }],
+    ['A dance party', 'dance party', { pattern: 'Confetti' }],
     ['Wind chimes', 'Wind chimes', { pattern: 'Music' }],
     ['A voice note', 'voice note', { pattern: 'Voice' }],
     ['Two eighth notes', 'eighth notes', { pattern: 'Code', repeat: '♪♫' }],
-    ['Sing along', 'Sing along', { pattern: 'Chorus' }],
+    ['Sing along', 'Sing along', { pattern: 'Voice' }],
     ['An echo chamber', 'echo chamber', { pattern: 'Sound' }],
     ['Ocean waves', 'Ocean waves', { pattern: 'Waves', color: '#2fa3c7' }],
     ['A deep breath', 'deep breath', { pattern: 'Breath' }],
     ['Conversation', 'Conversation', { pattern: 'Letters' }],
-    ['Dance allegretto', 'allegretto', { pattern: 'Dance', pace: '1.8' }],
+    ['Dance allegretto', 'allegretto', { pattern: 'Brush', pace: '1.8' }],
     ['Music andante', 'andante', { pattern: 'Music', pace: String(1 / 1.8) }],
     ['A buzz', 'buzz', { pattern: 'Cipher' }],
     ['The notes', 'notes', { pattern: 'Code', repeat: '♪♫' }],
@@ -1069,6 +1072,24 @@ const stops = async (page, what) => {
   await page.waitForTimeout(600)
   for (let i = 0; i < 4; i++) assert.ok(await moving(page) <= 20, what + ' stops')
 }
+
+test('fun throws colored confetti over the gold tiles', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 960, height: 600 } })
+  await page.locator('.bio-page').focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('fun ')
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('main canvas')
+    const { data } = canvas.getContext('2d').getImageData(0, 0, 140, canvas.height)
+    let blue = 0, green = 0
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 2] > data[i] + 45) blue++
+      if (data[i + 1] > data[i] + 20) green++
+    }
+    return blue > 10 && green > 10
+  })
+  assert.deepEqual(errors, [])
+})
 
 for (const [first, again] of [['yay', 'congrats'], ['lightning', 'thunder']]) for (const [path, box] of [['/word2visual', '.bio-page'], ['/drop-caps', 'article']]) {
   test(`${first} on ${path} plays once, and again for every click and every time it is written`, async t => {

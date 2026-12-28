@@ -64,6 +64,8 @@ export interface FieldProps {
   /** A letter standing in the middle of the field, which leaves a thin edge around it. */
   letter?: { text: string; font: string }
   apiRef?: { current: CanvasApi | null }
+  /** An opaque sheet the reflected pointer should stay clear of. */
+  cover?: { current: HTMLElement | null }
   /** The part of the canvas that's actually on screen, in CSS px. Cells
    *  outside it aren't drawn, and the cursor's reach is sized to it. */
   // `hidden` is a part of the region that something opaque covers
@@ -179,7 +181,7 @@ export type Colors = Pick<FieldProps, 'color' | 'lightMode' | 'exact' | 'accent'
 export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   inline, rain, chars: charsStr, trailMode = false, breathe: breatheProp = false,
   lightMode = false, color, render = 'glyphs', motion = 'breathe', hover = 'mono',
-  accent, hues, spectrum, crisp, message, shape = 'sun', exact, repeat, rest: restLevel = 0.05, zoom = 1, apart = 1, letter, apiRef, region,
+  accent, hues, spectrum, crisp, message, shape = 'sun', exact, repeat, rest: restLevel = 0.05, zoom = 1, apart = 1, letter, apiRef, cover, region,
 }: FieldProps) {
   const container = canvas.parentElement
   if (!container) return
@@ -287,7 +289,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     const stroke = noteBrush && !accent ? hslToRgb((hue + 0.29) % 1, 0.86, lightMode ? 0.4 : 0.78) : mono
     tones = [[chR, chG, chB], stroke]
     if (spectrum && !confetti) for (let i = 0; i < HUE_TONES; i++) tones.push(wheel(i / HUE_TONES))
-    else if (rainbow) {
+    // The pieces use their own palette even with a single-color hover.
+    else if (rainbow || confetti) {
       // Keep muted dark palettes soft even at the brightest part of a stroke.
       const muted = satBase < 0.5 && (!lightMode && !inline || satBase > 0.2)
       const sat = muted ? satBase : Math.max(0.65, satBase)
@@ -921,7 +924,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
   // Narrower seams keep the brightest tiles from disappearing into cream paper.
   const pearl = motion === 'music' || motion === 'waves'
-  const imprint = motion === 'love' || motion === 'kiss'
+  const imprint = motion === 'love'
   let stampRatio = 1
   function startSim(ratio: number) {
     sim = null
@@ -968,7 +971,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     for (let i = 0; i < 256; i++) {
       if (spectrum) { shades.set(wheel(i / 256), i * 3); continue }
       // green goes soft, where it would be neon. An aurora goes through more of the rainbow
-      const at = (hue + Math.sin(i / 256 * Math.PI * 2) * (motion === 'aurora' || motion === 'dance' ? 0.3 : 0.17) + 1) % 1, sat = Math.min(lightMode ? 0.72 : 0.9, Math.max(0.65, satBase))
+      const at = (hue + Math.sin(i / 256 * Math.PI * 2) * (motion === 'aurora' ? 0.3 : 0.17) + 1) % 1, sat = Math.min(lightMode ? 0.72 : 0.9, Math.max(0.65, satBase))
       const green = Math.max(0, Math.min(1, (0.17 - Math.abs(at - 0.35)) / 0.06))
       const [r, g, b] = hslToRgb(at, sat + (0.38 - sat) * green, lightMode ? Math.max(0.44, Math.min(litBase, 0.5)) : Math.min(0.78, Math.max(litBase, 0.68)))
       shades.set([r, g, b], i * 3)
@@ -1016,6 +1019,10 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     const vis = region?.current
     ptr.view = { x: (vis?.x ?? 0) / cellW, y: (vis?.y ?? 0) / cellW, w: (vis?.w ?? width) / cellW, h: (vis?.h ?? height) / cellW }
     const on = mouse.x > -999
+    if (on && cover?.current) {
+      const sheet = cover.current.getBoundingClientRect(), frame = canvas.getBoundingClientRect()
+      ptr.cover = { x: (sheet.x - frame.x) / cellW, y: (sheet.y - frame.y) / cellW, w: sheet.width / cellW, h: sheet.height / cellW }
+    }
     const x = mouse.x / cellW - 0.5, y = mouse.y / cellW - 0.5
     if (on) { ptr.x = x; ptr.y = y } else knot = null
     // the curve stops halfway to the newest point, so finish it: nothing trails behind the cursor
@@ -1066,7 +1073,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           stamp(tiles ? Math.min(TILE_VARIANTS - 1, Math.floor(Math.min(1, base + val * 0.45 + light * (lightMode ? 0.9 : 0.5)) * TILE_VARIANTS)) : cidx[i], c, r, mix(ownR, 0), mix(ownG, 1), mix(ownB, 2), alpha)
           continue
         }
-        const rest = (motion === 'dance' ? 0.065 : restLevel) * Math.max(0, 1 + grain[i] * 0.6)
+        const rest = restLevel * Math.max(0, 1 + grain[i] * 0.6)
         const hot = Math.min(1, val * 2.4)
         const size = Math.max(rest * 1.2, val + (val > 0.03 ? grain[i] * 0.08 : 0))
         const alpha = Math.max(rest * 2.1, Math.min(1, val * 0.95 + light * 0.2))
@@ -1166,7 +1173,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     }
     const alpha = soft ? 0.08 : (trailMode ? 0.2 : 1)
     // Clear previous characters on miniature fields so they never overprint.
-    ctx!.fillStyle = `rgba(${bgR}, ${bgG}, ${bgB}, ${crisp || motion === 'dance' || inline && (!rain || brush || web || lightning) ? 1 : sim ? 0.4 : water ? 0.2 : alpha})`
+    ctx!.fillStyle = `rgba(${bgR}, ${bgG}, ${bgB}, ${crisp || inline && (!rain || brush || web || lightning) ? 1 : sim ? 0.4 : water ? 0.2 : alpha})`
     ctx!.fillRect(0, 0, width, height)
 
     const now = performance.now()

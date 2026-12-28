@@ -8,7 +8,7 @@ type Look = Omit<FieldProps, 'color'> & { color?: string | null }
 const own = { render: 'tiles', breathe: false, rain: true, rest: 0.18 } as const
 
 // Use nearby shades to separate strands and show reflections.
-const tintedFields = new Set(['Mirror', 'Love', 'Kiss', 'Sound', 'Music', 'Voice', 'Chorus', 'Dance', 'Waves', 'Breath'])
+const tintedFields = new Set(['Mirror', 'Love', 'Sound', 'Music', 'Voice', 'Waves', 'Breath'])
 
 const patterns: Record<string, Look> = {
   // before a word has said anything
@@ -28,8 +28,6 @@ const patterns: Record<string, Look> = {
   Sound: { ...own, motion: 'sound', color: '#7CB9CE' },
   Music: { ...own, motion: 'music', color: '#A393D0' },
   Voice: { ...own, motion: 'voice', color: '#D596AC' },
-  Chorus: { ...own, motion: 'chorus', color: '#D596AC' },
-  Dance: { ...own, motion: 'dance', color: '#ED84B5' },
   Waves: { ...own, motion: 'waves', color: '#70BABD' },
   Breath: { ...own, motion: 'breath', color: '#DCB391' },
   Slices: { ...own, motion: 'breathe', breathe: true, shape: 'slices', color: '#F26A4B' },
@@ -43,7 +41,6 @@ const patterns: Record<string, Look> = {
   Mirror: { ...own, motion: 'mirror', color: '#8CAFC6' },
   Metal: { ...own, motion: 'metal', color: '#ACB6C0' },
   Love: { ...own, motion: 'love', color: '#D26080' },
-  Kiss: { ...own, motion: 'kiss', color: '#C43B5C' },
   // paper in the colors of the homepage, over quiet tiles
   Confetti: { render: 'tiles', motion: 'confetti', color: '#F2B26B', hues: '#F26A4B,#F5C04B,#7FA8F5,#F08AA8,#93B573,#B9A6F5', rest: 0.2 },
   // numbers that light up here and there. They never fall, that's the rain

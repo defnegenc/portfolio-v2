@@ -3,7 +3,7 @@ import { secretWords } from '@/components/secretWords'
 /* What each word brings to mind. This is the list to edit: add a word between
    the bars and it works everywhere. A trailing s is matched too. A color after
    the canvas tints it, so fire is the sunset, in orange. */
-export type Canvas = 'Rain' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Metal' | 'Kiss' | 'Love' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Code' | 'Cipher' | 'Letters' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'Stardust' | 'Sound' | 'Music' | 'Voice' | 'Chorus' | 'Dance' | 'Waves' | 'Breath' | 'Slices' | 'pixels' | 'site'
+export type Canvas = 'Rain' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Metal' | 'Love' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Code' | 'Cipher' | 'Letters' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'Stardust' | 'Sound' | 'Music' | 'Voice' | 'Waves' | 'Breath' | 'Slices' | 'pixels' | 'site'
 
 export const associations: [Canvas, string | null, string][] = [
   ['Threads', '#4f9e3a', 'leaf|leaves|foliage|tea|matcha|salad|basil|plant|vine|ivy|garden|gardener|flower|root|jungle|forest|tree|branch|branches|seed|sprout|grow|grows|growing|grew|bloom|blooming|blossom|weed|moss|fern|meadow|orchard|wilderness|nature|botanical|greenhouse|spring|springtime|picnic'],
@@ -44,11 +44,11 @@ export const associations: [Canvas, string | null, string][] = [
     'sinewave|seismic wave|wavefront|oscillation|oscillating|undulation'],
   ['Waves', '#2fa3c7', 'sea|tide|' +
     'tidal|tidal wave|ocean wave|sea wave|high tide|low tide|surf|surfing|surfer|whitecap|crashing waves|rolling waves|🌊'],
-  ['Chorus', null, 'chorus|choruses|choir|choral|refrain|' +
+  ['Voice', null, 'chorus|choruses|choir|choral|refrain|' +
     'chorale|choirboy|chorister|duet|trio|quartet|quintet|ensemble|a cappella|acapella|sing along|sing-along|singalong|sing together|singing together|backing vocals|backing singer|harmonize|harmonise|harmonizing|harmonising|unison|chant|chanting'],
-  ['Dance', null, 'dance|dancing|dancer|danced|boogie|groove|groovy|dance floor|dancefloor|choreography|choreograph|ballet|ballroom|waltz|tango|salsa|bop|jive|' +
+  ['Brush', null, 'dance|dancing|dancer|danced|boogie|groove|groovy|dance floor|dancefloor|choreography|choreograph|ballet|ballroom|waltz|tango|salsa|bop|jive|' +
     'grooving|grooved|boogieing|bopping|choreographer|choreographed|ballerina|pirouette|twirl|twirling|twirled|waltzing|foxtrot|jitterbug|flamenco|samba|rumba|bachata|cha cha|cha-cha|' +
-    'tap dance|tap dancing|tap dancer|breakdance|breakdancing|breakdancer|moonwalk|moonwalking|two-step|swing dance|swing dancing|line dance|line dancing|disco dancing|disco dance|dance party|dance off|dance-off|dance move|dance routine|nightclub|rave|mosh pit|bust a move|💃|🕺'],
+    'tap dance|tap dancing|tap dancer|breakdance|breakdancing|breakdancer|moonwalk|moonwalking|two-step|swing dance|swing dancing|line dance|line dancing|disco dancing|disco dance|dance off|dance-off|dance move|dance routine|nightclub|rave|mosh pit|bust a move|💃|🕺'],
   ['Breath', null, 'breath|breathe|breathing|breathed|inhale|inhaling|inhaled|inhalation|exhale|exhaling|exhaled|exhalation|sigh|sighing|sighed|breathless|' +
     'breathwork|breathe in|breathe out|deep breath|deep breathing|breather|breathy|out of breath|catch my breath|catch your breath|gasp|gasping|gasped|panting|yawn|yawning|yawned'],
   // the tiles in bands that slide past each other
@@ -79,15 +79,14 @@ export const associations: [Canvas, string | null, string][] = [
   ['Tiles', null, 'tile|square|grid|blocks|peace|tender|good morning|morning|dawn|daybreak|sunrise|daytime|daylight|mosaic|quilt|checkerboard|chess|bathroom|lego|minecraft|tetris|meditate|meditation|yoga'],
   ['Brush', null, 'brush|brushes|paint|painting|painter|painted|stroke|bristle|art|artist|draw|drawing|drew|sketch|sketching|ink|calligraphy|handwriting|mess|messy|doodle|graffiti|mascara|makeup|grass|hair'],
   ['Threads', null, 'thread|web|geometric|lines|string|wind|windy|breeze|spider|spiderweb|cobweb|network|connect|connected|connection|constellation|knot|sew|sewing|knit|knitting|crochet|weave|weaving|yarn|fabric|textile|friend|friendship|together|community|family|families|relationship|memory|memories|nostalgia|brain|mind|neuron|thought|map|tangled'],
-  ['Love', null, 'love|loved|lover|loving|in love|falling in love|heart|heartbeat|crush|hug|soulmate|marriage|wedding|valentine|adore|adored|affection|❤|❤️'],
-  ['Kiss', null, 'kiss|kisses|kissed|kissing|smooch|smooches|smooched|lipstick|lips|mwah|💋'],
+  ['Love', null, 'heart|heartbeat|❤|❤️'],
   ['Code', null, 'code|coding|coded|binary|ones and zeros|ones and zeroes|zeros and ones|zero|zeroes|bit|byte|digit|matrix|computer|laptop|software|program|programmer|programming|algorithm|hacker|hacking|robot|machine|data|database|digital|internet|technology|developer|engineer|engineering|terminal|command line|keyboard|screen|bug|debug|ai|artificial intelligence|math|calculator|number|numbers|statistics|spreadsheet|homework|money|taxes'],
   ['Cipher', null, 'cipher|scramble|scrambled|decrypt|encrypt|symbol|punctuation|fog|foggy|secret|mystery|mysteries|mysterious|riddle|puzzle|puzzled|password|spy|spies|hidden|unknown|confused|confusing|confusion|noise|static|buzz|buzzed|buzzing|buzzy|clamor|clamoring|clamorous|clamour|clamouring|commotion|racket|ruckus|hubbub|cacophony|chatter|chattering|bustle|bustling|hectic|swarm|swarming|bee|beehive|hive|gibberish|nonsense|alien|language|translate|translation|foreign|overthinking|lost'],
 
   ['Letters', null, 'word|letters|alphabet|writing|typing|spelling|message|messaged|messaging|text message|texting|texted|email|mail|postcard|telegram|talk|talking|talked|' +
     'conversation|conversing|dialogue|dialog|chat|chatting|chatted|pen pal'],
 
-  ['Confetti', null, 'confetti|fun|explode|exploded|exploding|explosion|kaboom|firework|yay|yayy|yayyy|yaay|yaaay|hooray|hurray|hurrah|hip hip hooray|woohoo|woo hoo|woo|yippee|congrats|congratulations|congratulate|congratulated|congratulating|celebrate|celebrated|celebrating|celebration|celebratory|party|parties|birthday|happy birthday|anniversary|cheers|bravo|tada|ta-da|graduate|graduated|graduating|graduation|winner|champion|victory|victorious|triumph|triumphant|we did it|you did it|i did it|new year|proud|glitter|sprinkles|piñata|festive|carnival'],
+  ['Confetti', null, 'confetti|fun|dance party|dance parties|explode|exploded|exploding|explosion|kaboom|firework|yay|yayy|yayyy|yaay|yaaay|hooray|hurray|hurrah|hip hip hooray|woohoo|woo hoo|woo|yippee|congrats|congratulations|congratulate|congratulated|congratulating|celebrate|celebrated|celebrating|celebration|celebratory|party|parties|birthday|happy birthday|anniversary|cheers|bravo|tada|ta-da|graduate|graduated|graduating|graduation|winner|champion|victory|victorious|triumph|triumphant|we did it|you did it|i did it|new year|proud|glitter|sprinkles|piñata|festive|carnival'],
 
   ['pixels', null, 'shuffle|random|surprise|surprise me|anything|magic|magical|wild|kaleidoscope'],
   ['site', null, 'my website'],
@@ -120,6 +119,7 @@ export const layouts = {
 
 /* Words the canvas answers, in its own words. These don't match a trailing s, since his isn't a greeting */
 export const replies: [string, string, string][] = [
+  ['<3', '#d26080', 'love|loves|loved|lover|lovers|loving|in love|falling in love|crush|crushes|hug|hugs|soulmate|soulmates|marriage|marriages|wedding|weddings|valentine|valentines|adore|adores|adored|affection|<3'],
   [':3', '#e680a5', 'cute|cuter|cutest|cutie|cuties|adorable|:3'],
   ['o', '#77a7c6', 'loop|loops|looping|looped|circle|circles|circular|circling|circled|ring|rings|hoop|hoops|oval|ovals|round|round and round|orbit|orbits'],
   ['♪♫', '#a393d0', 'note|notes|musical note|musical notes|quarter note|quarter notes|eighth note|eighth notes|half note|half notes|whole note|whole notes|sixteenth note|sixteenth notes|quaver|quavers|crotchet|crotchets|treble clef|bass clef|music notation|musical notation|🎵|🎶|🎼'],

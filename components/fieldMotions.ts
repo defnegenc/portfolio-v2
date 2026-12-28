@@ -10,7 +10,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'breath' | 'dance' | 'chorus' | 'mirror' | 'metal' | 'kiss' | 'love'
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'breath' | 'mirror' | 'metal' | 'love'
 
 export type Pointer = {
   /** on the field right now */
@@ -24,6 +24,7 @@ export type Pointer = {
   alone: boolean
   /** the part of the field that is on screen, in cells */
   view: { x: number; y: number; w: number; h: number }
+  cover?: { x: number; y: number; w: number; h: number }
 }
 
 export type Sim = {
@@ -630,104 +631,6 @@ const breath: Maker = (w, h) => {
   } }
 }
 
-// A little chorus line. The dancers pass a kick down the row, then
-// break formation and jump where the pointer has swept past.
-const dance: Maker = (w, h) => {
-  const o = blank(w * h)
-  const cols = Math.max(1, Math.round(w / 16)), rows = Math.max(1, Math.round(h / 16))
-  const crowd = Array.from({ length: cols * rows }, (_, i) => ({
-    x: Math.floor((i % cols + 0.5) * w / cols),
-    y: Math.floor((Math.floor(i / cols) + 0.62) * h / rows),
-    tint: hash(i, 7, 2) * 0.46 - 0.23, style: Math.floor(hash(i, 9, 4) * 3), jump: 0,
-    delay: hash(i, 8, 7) * 0.16, solo: 1, inside: false,
-  }))
-  return { ...o, step(dt, t, p) {
-    o.v.fill(0); o.lit.fill(0)
-    for (const d of crowd) {
-      const near = p.on && Math.abs(p.x - d.x) < 8 && Math.abs(p.y - d.y) < 8
-      d.jump = near ? 1 : Math.max(0, d.jump - dt * 1.3)
-      for (let k = 0; k < p.path.length && d.jump < 1; k += 2) {
-        if (Math.abs(p.path[k] - d.x) < 8 && Math.abs(p.path[k + 1] - d.y) < 8) d.jump = 1
-      }
-      // Crossing a dancer starts a complete little solo, even on a fast pass.
-      if (!d.inside && d.jump === 1 && d.solo > 0.65) d.solo = 0
-      d.inside = near
-      d.solo = Math.min(1, d.solo + dt / (0.56 + d.delay))
-      const flourish = Math.sin(Math.PI * d.solo)
-      const beat = t * 1.75 - d.x / 55 + d.y / 76 + d.delay
-      const side = Math.floor(beat) % 2 ? -1 : 1
-      const high = Math.sin((beat - Math.floor(beat)) * Math.PI)
-      const kick = high > 0.62
-      const turn = d.style === 1 && flourish > 0.48
-      const step = d.style === 2 ? Math.round(2 * Math.sin(TAU * d.solo)) : 0
-      const x = d.x + step + (kick && !step ? side : 0)
-      const hop = d.style === 0 ? 4 * flourish : d.style === 1 ? 2 * flourish : Math.abs(step) * 0.6
-      const y = d.y - Math.round(high * (1 + d.jump) + hop)
-      const tint = d.tint + d.jump * 0.1
-      const dot = (dx: number, dy: number, light = 0) => {
-        const c = x + dx, r = y + dy
-        if (c < 0 || r < 0 || c >= w || r >= h) return
-        const i = r * w + c
-        o.v[i] = 0.87 + d.jump * 0.13; o.lit[i] = light + d.jump * 0.16; o.hue[i] = tint
-      }
-      // One jumps, one spins through profile, one shuffles sideways.
-      const profile = turn && flourish < 0.86, half = profile ? 1 : 2
-      for (let dy = -3; dy <= 1; dy++) for (let dx = -half; dx <= half; dx++) {
-        if ((dy === -3 || dy === 1) && Math.abs(dx) === half) continue
-        if (dy === -1 && (!turn && Math.abs(dx) === 1 || profile && dx === (d.solo < 0.5 ? 1 : -1))) continue
-        dot(dx, dy, dy === -3 ? 0.34 : 0.05)
-      }
-      for (const s of [-1, 1]) {
-        if (d.style === 1) dot(s * half, -4)
-        if (d.style === 2) dot(s, -4)
-        if (profile) { dot(2 * s, 0); dot(s, 2); dot(s, 3); continue }
-        const up = step ? s === Math.sign(step) : d.jump > 0.25 || (s === side && kick)
-        dot(s * 3, -1); dot(s * 4, up ? -2 : 0, 0.26)
-        if (up) dot(s * 4, -3, 0.5)
-        const foot = kick && (s === side || d.jump > 0.55)
-        dot(s, 2); dot(s * (foot ? 2 : 1), foot ? 2 : 3)
-        dot(s * (foot ? 3 : 2), foot ? 1 : 3, 0.32)
-      }
-      if (d.jump > 0.05) glint(o, w, h, x - side * 5, y - 5, d.jump * high, 1.5, tint)
-    }
-  } }
-}
-
-// Three voices share a phrase. The high one follows the hand first.
-// The others arrive a little later, separating on a turn and rejoining at rest.
-const chorus: Maker = (w, h) => {
-  const o = blank(w * h), span = clamp(w * 0.32, 16, 52)
-  const voices = [14, 6, 3.2].map((rate, i) => ({ hand: follow(), rate, part: i - 1 }))
-  return { ...o, shines: true, glare: 0.7, step(dt, t, p) {
-    const { view } = p, height = view.h, center = view.y + height * 0.5
-    o.v.fill(0); o.lit.fill(0); o.hue.fill(0)
-    for (const { hand, rate, part } of voices) {
-      const a = hand(p, dt, rate)
-      for (let x = 0; x < w; x++) {
-        const u = x / span + t * 0.2, phase = u * TAU + 0.65 * Math.sin(u * 3.5)
-        const near = a.here * Math.exp(-(((x - a.x) / (span * 0.58)) ** 2))
-        const phrase = 0.5 + 0.5 * Math.cos(phase + part * 0.65)
-        const air = noise(u * 3, t * 0.42, part + 5)
-        const pitch = 0.5 + 0.5 * Math.sin(x * (2.4 + part * 0.32) + air * 6 + t * (1.5 + part * 0.2))
-        const line = part * (0.08 + 0.045 * Math.sin(phase * 0.72 - t)) + (air - 0.5) * 0.13
-        const mid = center + line * height * (1 - 0.75 * near) + near * (a.y - center) * 0.91
-        const amp = 1.2 + height * (0.035 + phrase ** 2 * (0.12 + 0.17 * air) + near * 0.13)
-        const hue = part * 0.135 + 0.055 * Math.sin(phase * 0.5)
-        for (let y = Math.max(0, Math.floor(mid - amp * 2)); y <= Math.min(h - 1, mid + amp * 2); y++) {
-          const i = y * w + x, d = Math.abs(y - mid), r = d / amp
-          const core = 1 / (1 + d * d * 0.5)
-          const grain = 0.77 + hash(x, y, part) * 0.32
-          const bar = clamp((0.4 + 0.6 * pitch - r) * 3) * grain
-          const v = (0.23 * core + bar * (0.2 + pitch * 0.37) + 0.22 * clamp(1 - r * 0.5) ** 2) * (0.8 + near * 0.4)
-          o.hue[i] += (hue - o.hue[i]) * v / (v + o.v[i] + 0.0001)
-          o.v[i] = clamp(o.v[i] + v * (1 - o.v[i] * 0.7))
-          o.lit[i] = clamp(o.lit[i] + (0.37 * core + 0.27 * pitch * bar) * (0.8 + near * 0.3))
-        }
-      }
-    }
-  } }
-}
-
 // Curved silvered glass. A reversed, enlarged pointer swims below the
 // surface. The glass bends its edges and scatters the light above it.
 const mirror: Maker = (w, h) => {
@@ -737,8 +640,27 @@ const mirror: Maker = (w, h) => {
   return { ...o, shines: true, glare: 0.92, step(dt, t, p) {
     const a = hand(p, dt, 9), { view } = p
     const size = clamp(Math.min(view.w, view.h) * 0.43, 7, 38)
-    const mx = view.x * 2 + view.w - 1 - a.x
-    const scale = size * (1 + 0.22 * Math.sin(a.y / size * 2))
+    // Keep the folds broad. Only the image of the hand shrinks to fit
+    // the opposite margin, even when the writer moves the paper.
+    const sheet = p.cover
+    let left = view.x, right = view.x + view.w, top = view.y, bottom = view.y + view.h
+    let across = (a.x + 0.5 - left) / view.w
+    if (sheet) {
+      if (a.y < sheet.y) bottom = sheet.y
+      else if (a.y > sheet.y + sheet.h) top = sheet.y + sheet.h
+      else {
+        const before = sheet.x - left, after = right - sheet.x - sheet.w
+        const fromLeft = a.x < sheet.x + sheet.w / 2
+        across = fromLeft ? (a.x - left) / Math.max(1, before) : 1 - (right - a.x) / Math.max(1, after)
+        const toRight = Math.min(before, after) < 5 ? after > before : fromLeft
+        if (toRight) left = sheet.x + sheet.w
+        else right = sheet.x
+      }
+    }
+    const scale = Math.max(2, Math.min(size * (0.53 + 0.075 * Math.sin(a.y / size * 2)), (right - left) * 0.98, (bottom - top) * 0.78))
+    const pad = scale * 0.43
+    const mx = right - pad - clamp(across) * (right - left - 2 * pad) - 0.5
+    const my = clamp(a.y, top + scale * 0.56, bottom - scale * 0.56)
     for (let y = 0, i = 0; y < h; y++) {
       const seam = Math.sin(y * 0.12 + t * 0.4) + Math.sin(y * 0.24 - t * 0.22) * 0.35
       for (let x = 0; x < w; x++, i++) {
@@ -749,8 +671,8 @@ const mirror: Maker = (w, h) => {
         const facet = Math.sin(u * 5 + t * 0.19 + mist * 3)
         const silver = 0.5 + 0.5 * Math.cos(4 * u + facet * 1.45 - t * 0.27)
         // A signed distance to the two sides of the arrowhead and its stem.
-        const v = dy + 0.32 + ice * 0.06
-        const r = (mx - x) / scale + 0.18 + seam * 0.07 + ice * 0.11
+        const v = (y - my) / scale + 0.5 + ice * 0.06
+        const r = (mx - x) / scale + 0.26 + seam * 0.05 + ice * 0.09
         const edge = Math.min(Math.max(-r, r - v * 0.91, v - 0.83 + r * 0.51),
           Math.max(Math.abs(r - v * 0.41) - 0.084, v - 1, 0.32 - v))
         const reflection = a.here * clamp(0.55 - edge * scale * 0.45)
@@ -797,7 +719,7 @@ const love: Maker = (w, h) => {
   const tails = [-1, 1].map(side => ({ side, x: w / 2, y: h / 2 }))
   return { ...o, shines: true, glare: 0.76, step(dt, t, p) {
     const a = hand(p, dt, 15), { view } = p
-    const r = clamp(Math.min(view.w, view.h) * 0.21, 3, 18)
+    const r = clamp(Math.min(view.w, view.h) * 0.14, 3, 12)
     const beat = (0.5 + 0.5 * Math.cos(t * 4)) ** 8
     const size = r * (1 + beat * 0.095)
     const fade = Math.exp(-dt * 2.6)
@@ -830,45 +752,4 @@ const love: Maker = (w, h) => {
   } }
 }
 
-// A lipstick impression on glass. The two halves press together, then
-// the pigment lifts away unevenly, leaving the fine creases visible.
-const kiss: Maker = (w, h) => {
-  const o = blank(w * h), marks: { x: number; y: number; time: number; angle: number }[] = []
-  let entered = false, number = 0
-  return { ...o, shines: true, glare: 0.55, step(_, t, p) {
-    const size = clamp(Math.min(p.view.w, p.view.h) * 0.19, 4, 15)
-    if (p.on) {
-      const last = marks.at(-1)
-      if (!entered || !last || Math.hypot(p.x - last.x, p.y - last.y) > size * 1.9) {
-        marks.push({ x: p.x, y: p.y, time: t, angle: hash(++number, 6, 0) * 1.1 - 0.55 })
-        if (marks.length > 7) marks.shift()
-      }
-    }
-    entered = p.on
-    while (marks.length && t - marks[0].time > 3 && (!p.on || marks.length > 1)) marks.shift()
-    o.v.fill(0); o.lit.fill(0)
-    for (const m of marks) {
-      const age = t - m.time, held = p.on && m === marks.at(-1)
-      const press = 1 - Math.exp(-age * 14), fade = held ? 1 : clamp(1.3 - age * 0.44)
-      const c = Math.cos(m.angle), s = Math.sin(m.angle), r = size * (0.78 + press * 0.22)
-      for (let y = Math.max(0, Math.floor(m.y - size)); y <= Math.min(h - 1, m.y + size); y++) {
-        for (let x = Math.max(0, Math.floor(m.x - size)); x <= Math.min(w - 1, m.x + size); x++) {
-          const u = ((x - m.x) * c + (y - m.y) * s) / r, v = ((y - m.y) * c - (x - m.x) * s) / r
-          const i = y * w + x, grain = hash(x, y, 42), taper = 1 - u * u
-          const lip = v + 0.075 * Math.cos(u * 5) * taper
-          const width = taper * (lip < 0 ? 0.25 + 0.2 * Math.sin(u * 5) ** 2 : 0.44)
-          const fold = noise(u * 32 + v * u * 6, v * 2, m.x)
-          const ink = clamp((width - Math.abs(lip)) * r * 1.5) * clamp(Math.abs(lip) * r - (1 - press) * 2)
-          const pigment = clamp(fade * (0.56 + 0.54 * fold + grain * 0.28) - 0.28 * (1 - grain))
-          const strength = ink * pigment * press
-          if (strength <= o.v[i]) continue
-          o.v[i] = strength
-          o.lit[i] = strength * (0.1 + 0.55 * grain ** 6 + (1 - press) * 0.64)
-          o.hue[i] = 0.035 * (fold + v)
-        }
-      }
-    }
-  } }
-}
-
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands, sound, music, voice, waves, breath, dance, chorus, mirror, metal, love, kiss }
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands, sound, music, voice, waves, breath, mirror, metal, love }
