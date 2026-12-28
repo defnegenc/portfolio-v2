@@ -915,8 +915,9 @@ test('everything but rain and snow lights up in a rainbow, slices and threads ar
     assert.ok(await hues() > 7, w)
   }
   // foil and water are calm until the cursor comes, and calm again once it stops
+  const away = () => page.mouse.move(450, 300)   // on the paper, so off the canvas
   for (const w of ['foil', 'puddle']) {
-    await page.mouse.move(2, 2)
+    await away()
     await page.keyboard.type('purple, then ' + w + ' ')
     await page.waitForTimeout(1500)
     assert.ok(await hues() < 4, w + ' at rest')
@@ -931,6 +932,7 @@ test('everything but rain and snow lights up in a rainbow, slices and threads ar
       await page.waitForTimeout(500)
     }
   }
+  await away()
   await page.keyboard.type('purple ')
   await page.waitForTimeout(1500)
   assert.ok(await hues() < 4, 'purple')
