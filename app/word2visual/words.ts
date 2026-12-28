@@ -7,7 +7,7 @@ export type Effect = { scene: Canvas | 'color' | 'format' | 'lights'; /** turns 
   /** 2.5 in 2.5x bigger */
   times?: number }
 
-/** Fire and blood have a color of their own, and water and foil have one with a rainbow at the cursor, which wins over one named earlier. In blue fire it doesn't. */
+/** Fire and blood have a color of their own, and water, foil, slices and threads have one with a rainbow at the cursor, which wins over one named earlier. In blue fire it doesn't. */
 export const ownColor = (parts: { word: string; scene?: string; ink?: string; chars?: string; color?: string }[], i: number) =>
   (!!parts[i].ink || !!fieldPatterns[parts[i].scene!]?.spectrum) && !parts[i].chars && !(parts[i - 2]?.color && /^\s+$/.test(parts[i - 1].word))
 

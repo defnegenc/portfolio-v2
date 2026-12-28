@@ -39,6 +39,8 @@ export type Sim = {
   oil?: number
   /** how much of the light is the cursor's own, 0..1. Only that part goes through the rainbow, where the rest is one color. All of it when left out */
   mine?: Float32Array
+  /** where that light sits in the whole rainbow, in turns, when it isn't `hue` split by `oil` */
+  wheel?: Float32Array
   step: (dt: number, t: number, p: Pointer) => void
 }
 
@@ -377,9 +379,10 @@ const stardust: Maker = (w, h) => {
 // ── Strands ─────────────────────────────────────────────────────────────
 // Loose threads lying across the field. They lie still until the cursor comes, then they sway slowly and gather toward it.
 const strands: Maker = (w, h) => {
-  const o = blank(w * h), hand = follow(), many = clamp(Math.round(h / 10), 3, 10), gap = h / many, soft = clamp(gap * 0.16, 0.9, 1.7)
+  const o = blank(w * h), mine = new Float32Array(w * h), wheel = new Float32Array(w * h)
+  const hand = follow(), many = clamp(Math.round(h / 10), 3, 10), gap = h / many, soft = clamp(gap * 0.16, 0.9, 1.7)
   let t = 0
-  return { ...o, step(dt, _, p) {
+  return { ...o, mine, wheel, step(dt, _, p) {
     const a = hand(p, dt, 3), R = 26 * scaleOf(h)
     t += dt * a.here
     o.v.fill(0); o.lit.fill(0)
@@ -388,10 +391,15 @@ const strands: Maker = (w, h) => {
       const near = a.here * Math.exp(-(((x - a.x) / R) ** 2) - ((y - a.y) / (gap * 2.2)) ** 2)
       y += (a.y - y) * near * 0.6
       // the light along a thread wanders, so no two are equally bright
-      const bright = 0.4 + 0.5 * noise(x * 0.02 - t * 0.12, k * 7.3, t * 0.06) + near * 0.25
+      const bright = 0.6 + 0.38 * noise(x * 0.02 - t * 0.12, k * 7.3, t * 0.06) + near * 0.25
       for (let r = Math.max(0, Math.ceil(y - soft * 2.5)); r <= Math.min(h - 1, y + soft * 2.5); r++) {
         const v = bright * Math.exp(-(((r - y) / soft) ** 2)), i = r * w + x
-        if (v > o.v[i]) { o.v[i] = v; o.lit[i] = v * v * 0.25; o.hue[i] = 0.05 * Math.sin(k * 2.1) }
+        if (v > o.v[i]) {
+          o.v[i] = v; o.lit[i] = v * v * 0.25; o.hue[i] = 0.05 * Math.sin(k * 2.1)
+          // each thread runs through the colors, a step ahead of the one above it
+          mine[i] = clamp(1.7 * a.here * Math.exp(-(((x - a.x) ** 2 + (r - a.y) ** 2) / (R * R * 1.6))))
+          wheel[i] = (x - a.x) / R * 0.3 + k * 0.17
+        }
       }
     }
   } }
