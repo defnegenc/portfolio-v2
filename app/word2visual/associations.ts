@@ -3,7 +3,7 @@ import { secretWords } from '@/components/secretWords'
 /* What each word brings to mind. This is the list to edit: add a word between
    the bars and it works everywhere. A trailing s is matched too. A color after
    the canvas tints it, so fire is the sunset, in orange. */
-export type Canvas = 'Rain' | 'Dewy' | 'Juicy' | 'Love' | 'Human' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Metal' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Pulse' | 'Cipher' | 'Letters' | 'Texts' | 'Feed' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'Stardust' | 'Sound' | 'Music' | 'Voice' | 'Waves' | 'Air' | 'Updraft' | 'Breath' | 'Slices' | 'pixels' | 'site'
+export type Canvas = 'Rain' | 'Dewy' | 'Juicy' | 'Love' | 'Human' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Trippy' | 'Kaleidoscope' | 'Dizzy' | 'Drunk' | 'Metal' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Pulse' | 'Cipher' | 'Letters' | 'Texts' | 'Feed' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'Stardust' | 'Sound' | 'Music' | 'Voice' | 'Waves' | 'Air' | 'Updraft' | 'Breath' | 'Slices' | 'pixels' | 'site'
 
 export const associations: [Canvas, string | null, string][] = [
   ['Threads', '#4f9e3a', 'leaf|leaves|foliage|tea|matcha|basil|plant|vine|ivy|garden|gardener|flower|root|jungle|forest|tree|branch|branches|seed|sprout|grow|grows|growing|grew|bloom|blooming|blossom|weed|moss|fern|meadow|orchard|wilderness|nature|botanical|greenhouse|spring|springtime|picnic'],
@@ -21,6 +21,10 @@ export const associations: [Canvas, string | null, string][] = [
   ['Puddle', null, secretWords.puddle + '|fish|fishes|goldfish|fishing|fishbowl|aquarium|trout|minnow'],
   ['Foil', null, secretWords.foil + '|glossy|gleaming|polished|brilliant|brilliance|dazzle|dazzled|dazzling|lustre|luster|burnished|sleek|flint|stone|quartz|mica|marble|granite|mineral|ore|geode|shard|coin|sword|blade'],
   ['Mirror', null, 'cursor|mirror|mirrored|mirroring|reflect|reflected|reflecting|reflective|reflection|looking glass|glass|glassy|frosted glass|mirror image|magnifying mirror|funhouse mirror|rearview mirror|🪞'],
+  ['Trippy', null, 'trippy|trippier|trippiest|hallucinate|hallucinating|hallucination|mind bending|mind-bending'],
+  ['Kaleidoscope', null, 'kaleidoscope|kaleidoscopic'],
+  ['Dizzy', null, 'dizzy|dizziness|dizzying|vertigo|head spinning|room spinning|😵‍💫'],
+  ['Drunk', null, 'drunk|high|drunken|tipsy|woozy|double vision|seeing double|🥴'],
   ['Metal', '#f8b445', 'gold|golden|gilded|gold leaf'],
   ['Metal', '#b76e79', 'rose gold'],
   ['Metal', '#c0c0c0', 'silver|silvery|sterling silver|silvered'],
@@ -33,6 +37,7 @@ export const associations: [Canvas, string | null, string][] = [
   // light on the tiles. These come after the hidden ones, so ethereal and heavenly are the aurora only in the terminal
   ['Glisten', null, 'glisten|glistened|glistening|sparkle|sparkled|sparkling|sparkly|twinkle|twinkled|twinkling|glimmer|glimmering|glint|glittery|glittering'],
   ['Glisten', '#F08AA8', 'shimmer|shimmered|shimmering|shimmery'],
+  ['Sheen', '#df396f', 'woman|women'],
   ['Sheen', null, 'shine|shined|shining|shone|shiny|shinier|shiniest|sheen|silk|silky|satin|velvet|pearly|opal|lustrous|ambient|ambience|god|godly|serene|serenity|tranquil|tranquility|placid|bliss|blissful|luminous|aspire|aspiring|aspiration|aspirational|hope|hopeful|inspire|inspired|inspiring|inspiration|optimistic|optimism'],
   // saying yes to something shines too. All right is one phrase, so it never moves the page to the right
   ['Sheen', null, 'okay|ok|okayy|okayyy|o k a y|okey dokey|okie dokie|all right|alright|alrighty|all good|sounds good|it\'s okay|it’s okay|it\'s ok|it’s ok|it\'s all right|it’s all right|it\'s alright|it’s alright'],
@@ -102,14 +107,14 @@ export const associations: [Canvas, string | null, string][] = [
 
   ['Confetti', null, 'confetti|fun|dance party|dance parties|explode|exploded|exploding|explosion|kaboom|firework|yay|yayy|yayyy|yaay|yaaay|hooray|hurray|hurrah|hip hip hooray|woohoo|woo hoo|woo|yippee|congrats|congratulations|congratulate|congratulated|congratulating|celebrate|celebrated|celebrating|celebration|celebratory|birthday|happy birthday|anniversary|cheers|bravo|tada|ta-da|graduate|graduated|graduating|graduation|winner|champion|victory|victorious|triumph|triumphant|we did it|you did it|i did it|new year|proud|glitter|sprinkles|piñata|festive|carnival'],
 
-  ['pixels', null, 'shuffle|random|surprise|surprise me|anything|magic|magical|wild|kaleidoscope'],
+  ['pixels', null, 'shuffle|random|surprise|surprise me|anything|magic|magical|wild'],
   ['site', null, 'my website'],
 ]
 
 /* Words that change the letter itself (weight, size, typeface) or how fast things move behind it */
 export const shapes = {
   bold: 'bold|heavy|strong|thick|brave|muscle',
-  italic: 'italic|slanted|tilt|tilted|lean|leaning|slouch|dizzy|tipsy',
+  italic: 'italic|slanted|tilt|tilted|lean|leaning|slouch',
   big: 'big|huge|giant|enormous|massive|gigantic|elephant|mountain|dinosaur',
   mixed: 'mixed color|mixed colour',
   hard: 'go hard|goes hard|party|parties|rave|club|nightclub',
@@ -136,7 +141,7 @@ export const layouts = {
 
 /* Words the canvas answers, in its own words. These don't match a trailing s, since his isn't a greeting */
 export const replies: [string, string, string][] = [
-  ['<3', '#ed3030', '❤|❤️|<3|babe|babes'],
+  ['<3', '#ed3030', 'girly|❤|❤️|<3|babe|babes'],
   [':3', '#e680a5', 'cute|cuter|cutest|cutie|cuties|adorable|:3'],
   ['o', '#77a7c6', 'loop|loops|looping|looped|circle|circles|circular|circling|circled|ring|rings|hoop|hoops|oval|ovals|round|round and round|orbit|orbits'],
   ['♪♫', '#a393d0', 'note|notes|musical note|musical notes|quarter note|quarter notes|eighth note|eighth notes|half note|half notes|whole note|whole notes|sixteenth note|sixteenth notes|quaver|quavers|crotchet|crotchets|treble clef|bass clef|music notation|musical notation|🎵|🎶|🎼'],
