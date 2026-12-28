@@ -1309,7 +1309,7 @@ const texts: Maker = (w, h) => {
       since += dt
       if (p.alone && since > (p.on ? 0.7 : 2.6)) { since = 0; turns++ }
       const me = turns % 2 === 0, grown = clamp(0.4 + since * 5)
-      shell(me ? w - 2 : 1, h - 1, Math.max(4, Math.round((w - 3) * grown)), Math.max(4, Math.round((h - 2) * grown)), me, 1, here > 0.1 ? turns * 0.19 : 0)
+      shell(me ? w - 2 : 1, h - 2, Math.max(4, Math.round((w - 3) * grown)), Math.max(4, Math.round((h - 3) * grown)), me, 1, here > 0.1 ? turns * 0.19 : 0)
       return
     }
     const where = lanes(p, TALL + 2), now = where.map(lane => lane.h === p.view.h ? 'side' : 'row').join()
@@ -1408,8 +1408,8 @@ const feed: Maker = (w, h) => {
     if (w < 26 || h < 26) {
       here += ((p.on ? 1 : 0) - here) * ease(6, dt)
       if (p.alone && since > (p.on ? 0.7 : 2.6)) { since = 0; count++ }
-      const grown = clamp(0.4 + since * 5), ww = Math.round((w - 2) * grown), wh = Math.round((h - 2) * grown)
-      frame((w - ww) >> 1, h - 1 - wh, ww, wh, 1, here > 0.1 ? count * 0.19 : 0, 2)
+      const grown = clamp(0.4 + since * 5), ww = Math.round((w - 2) * grown), wh = Math.round((h - 3) * grown)
+      frame((w - ww) >> 1, h - 2 - wh, ww, wh, 1, here > 0.1 ? count * 0.19 : 0, 2)
       return
     }
     const where = lanes(p, 26), now = where.map(lane => lane.h === p.view.h ? 'side' : 'row').join()
