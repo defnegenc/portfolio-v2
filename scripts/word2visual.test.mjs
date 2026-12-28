@@ -4,12 +4,12 @@ import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 
 const site = process.env.PORTFOLIO_URL ?? 'http://localhost:3000'
-async function open(t, path = '/drop-caps', { demo, ...options } = {}) {
+async function open(t, path = '/drop-caps', { tips, ...options } = {}) {
   const browser = await chromium.launch()
   t.after(() => browser.close())
   const context = await browser.newContext(options), page = await context.newPage()
-  // the demo plays by itself the first time
-  if (!demo) await context.addInitScript(() => { try { localStorage.setItem('word2visual-demo', 'seen') } catch {} })
+  // the tips open by themselves the first time
+  if (!tips) await context.addInitScript(() => { try { for (const tip of ['type', 'move']) localStorage.setItem('word2visual-tip-' + tip, 'seen') } catch {} })
   page.setDefaultTimeout(20_000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
@@ -1139,79 +1139,52 @@ test('on the word canvas a click on a word that is on does it again', async t =>
   assert.deepEqual(errors, [])
 })
 
-test('the sample text says what to do, until there is something else on the page', async t => {
-  const { page, errors } = await open(t, '/word2visual')
-  const hint = page.getByText(/a word to apply the effect/), box = page.locator('.bio-page')
-  await hint.waitFor()
+const tips = page => page.locator('.gui-tip')
+const typeTip = page => tips(page).filter({ hasText: 'Type words to change the canvas.' })
+const moveTip = page => tips(page).filter({ hasText: 'the canvas, too!' })
+
+test('the first visit gets two tips, which go when somebody does what they say', async t => {
+  const { page, errors } = await open(t, '/word2visual', { tips: true, viewport: { width: 1280, height: 800 } })
+  const box = page.locator('.bio-page')
+  await typeTip(page).waitFor()
+  // there is nothing to click, and a word can still be clicked
+  assert.equal(await tips(page).locator('button, a, [tabindex]').count(), 0)
   await box.getByRole('button', { name: 'snow' }).click()
-  assert.ok(await hint.isVisible())
+  assert.equal(await box.getByRole('button', { name: 'snow' }).getAttribute('aria-pressed'), 'true')
   const at = (await box.boundingBox()).y
   await box.focus()
   await page.keyboard.press('ControlOrMeta+End')
   await page.keyboard.type(' Hello')
-  await settle(page)
-  // it is in the way of somebody who is writing, and the writing holds still when it goes
-  assert.ok(await hint.isHidden())
+  assert.equal(await typeTip(page).count(), 0)
   assert.equal((await box.boundingBox()).y, at)
-  await page.keyboard.press('ControlOrMeta+a')
-  await page.keyboard.type('Make it rain')
-  await hint.waitFor({ state: 'detached' })
+  // the other one waits for a break in the writing, and leaves the caret where it is
+  assert.equal(await moveTip(page).count(), 0)
+  await moveTip(page).waitFor()
+  await page.keyboard.type(' you')
+  assert.match(await text(page, '.bio-page'), / Hello you$/)
+  assert.equal(await moveTip(page).count(), 1)
+  await page.waitForTimeout(1600)
+  for (let i = 0; i < 4; i++) { await page.mouse.move(40, 200); await page.mouse.move(200, 600, { steps: 20 }) }
+  await moveTip(page).waitFor({ state: 'detached', timeout: 4000 })
+  await page.reload()
+  await page.waitForTimeout(2500)
+  assert.equal(await tips(page).count(), 0)
   assert.deepEqual(errors, [])
 })
 
-const demo = page => page.getByRole('button', { name: 'skip', exact: true })
-const lit = page => page.locator('.bio-page [aria-pressed=true]').allTextContents()
-
-for (const [device, options] of [['a computer', { viewport: { width: 1280, height: 800 } }], ['a phone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]])
-  test(`the first visit shows how it works, on ${device}`, async t => {
-    const { page, errors } = await open(t, '/word2visual', { demo: true, ...options })
-    const box = page.locator('.bio-page'), before = await text(page, '.bio-page')
-    await demo(page).waitFor()
-    await page.waitForFunction(() => document.querySelector('.bio-page [aria-pressed=true]')?.textContent === 'rain')
-    await page.waitForFunction(() => document.querySelector('.bio-page [aria-pressed=true]')?.textContent === 'flowers', undefined, { timeout: 60_000 })
-    assert.equal(await box.locator('p').last().textContent().then(line => 'Give it flowers.'.startsWith(line)), true)
-    await page.getByText('the canvas!').waitFor()
-    // and leaves nothing behind
-    await demo(page).waitFor({ state: 'detached' })
-    assert.equal(await text(page, '.bio-page'), before)
-    assert.deepEqual(await lit(page), [])
-    await page.reload()
-    await page.waitForTimeout(1800)
-    assert.equal(await demo(page).count(), 0)
-    assert.deepEqual(errors, [])
-  })
-
-test('doing something ends the demo, and still counts', async t => {
-  const { page, errors } = await open(t, '/word2visual', { demo: true })
-  const box = page.locator('.bio-page'), sample = await text(page, '.bio-page')
-  const again = async () => {
-    await page.getByRole('button', { name: 'About this page' }).click()
-    await page.getByRole('button', { name: 'Show me how' }).click()
-    await demo(page).waitFor()
+test('the tips go by themselves, stay on a small phone and never come back', async t => {
+  const { page, errors } = await open(t, '/word2visual', { tips: true, viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true })
+  for (const tip of [typeTip(page), moveTip(page)]) {
+    await tip.waitFor()
+    await page.waitForTimeout(600)
+    const { x, y, width, height } = await tip.boundingBox()
+    assert.ok(x >= 0 && y >= 0 && x + width <= 320 && y + height <= 568, JSON.stringify({ x, y, width, height }))
+    await tip.waitFor({ state: 'detached' })
   }
-  await demo(page).waitFor()
-  await box.getByRole('button', { name: 'snow' }).click()
-  assert.equal(await demo(page).count(), 0)
-  assert.deepEqual(await lit(page), ['snow'])
-  // what was there comes back
-  await again()
-  await page.waitForFunction(() => document.querySelector('.bio-page [aria-pressed=true]')?.textContent === 'rain')
-  await demo(page).click()
-  assert.deepEqual(await lit(page), ['snow'])
-  await again()
-  await page.waitForFunction(() => document.querySelector('.bio-page').lastElementChild.textContent.startsWith('Give'))
-  await page.keyboard.press('ControlOrMeta+z')
-  assert.equal(await demo(page).count(), 0)
-  assert.equal(await text(page, '.bio-page'), sample)
-  await again()
-  await page.keyboard.press('Escape')
-  assert.equal(await text(page, '.bio-page'), sample)
-  await again()
-  await page.keyboard.type('Hello')
-  assert.equal(await demo(page).count(), 0)
-  assert.equal(await text(page, '.bio-page'), sample + 'Hello')
-  await again()
-  await demo(page).click()
-  assert.equal(await text(page, '.bio-page'), sample + 'Hello')
+  await page.waitForTimeout(2500)
+  assert.equal(await tips(page).count(), 0)
+  await page.reload()
+  await page.waitForTimeout(2500)
+  assert.equal(await tips(page).count(), 0)
   assert.deepEqual(errors, [])
 })

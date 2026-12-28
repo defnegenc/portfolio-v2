@@ -1,5 +1,5 @@
 import WindowClose from '@/components/WindowClose'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 
 type Tip = 'gui'
 
@@ -116,6 +116,22 @@ export function Computer({ variant, face, sparkles = true }: { variant: Mascot; 
   )
 }
 
+/** The small window every tip on the site comes in. */
+export function TipWindow({ bar, close, mascot = 'classic', face = 'happy', children, ...tip }: ComponentProps<'aside'> & { bar?: ComponentProps<'div'>; close?: ReactNode; mascot?: Mascot; face?: Face }) {
+  return (
+    <aside className="lab-tip gui-tip" {...tip}>
+      <div className="window-bar" {...bar}>
+        {close}
+        <span className="window-caption">defne.exe</span>
+      </div>
+      <div className="gui-tip-body">
+        <Computer variant={mascot} face={face} />
+        <div>{children}</div>
+      </div>
+    </aside>
+  )
+}
+
 export function GuiTip({ href, dismiss, mascot, face }: { face: Face; href: string; dismiss: () => void; mascot: Mascot }) {
   const tip = useRef<HTMLElement>(null)
   const drag = useRef<{ x: number; y: number } | null>(null)
@@ -128,16 +144,17 @@ export function GuiTip({ href, dismiss, mascot, face }: { face: Face; href: stri
     return () => window.removeEventListener('resize', reset)
   }, [moved])
   return (
-    <aside ref={tip} className="lab-tip gui-tip" aria-label="Try the GUI" data-moved={moved || undefined}
-      style={position && { ...position, right: 'auto', bottom: 'auto' }}>
-      <div className="window-bar"
-        onPointerDown={e => {
+    <TipWindow ref={tip} aria-label="Try the GUI" data-moved={moved || undefined} mascot={mascot} face={face}
+      style={position && { ...position, right: 'auto', bottom: 'auto' }}
+      close={<WindowClose label="Dismiss GUI tip" onClose={dismiss} />}
+      bar={{
+        onPointerDown: e => {
           if (!e.isPrimary || e.button !== 0 || !tip.current) return
           const box = tip.current.getBoundingClientRect()
           drag.current = { x: e.clientX - box.left, y: e.clientY - box.top }
           e.currentTarget.setPointerCapture(e.pointerId)
-        }}
-        onPointerMove={e => {
+        },
+        onPointerMove: e => {
           const el = tip.current
           if (!el?.offsetParent || !drag.current || !e.currentTarget.hasPointerCapture(e.pointerId)) return
           const parent = el.offsetParent.getBoundingClientRect()
@@ -145,18 +162,11 @@ export function GuiTip({ href, dismiss, mascot, face }: { face: Face; href: stri
             left: Math.max(6, Math.min(e.clientX - drag.current.x, innerWidth - el.offsetWidth - 10)) - parent.left,
             top: Math.max(6, Math.min(e.clientY - drag.current.y, innerHeight - el.offsetHeight - 10)) - parent.top,
           })
-        }}
-        onLostPointerCapture={() => { drag.current = null }}>
-        <WindowClose label="Dismiss GUI tip" onClose={dismiss} />
-        <span className="window-caption">defne.exe</span>
-      </div>
-      <div className="gui-tip-body">
-        <Computer variant={mascot} face={face} />
-        <div>
-          <p><strong>Wait!</strong> Did you know this site has a desktop version?</p>
-          <a href={href}>Switch to GUI ↗</a>
-        </div>
-      </div>
-    </aside>
+        },
+        onLostPointerCapture: () => { drag.current = null },
+      }}>
+      <p><strong>Wait!</strong> Did you know this site has a desktop version?</p>
+      <a href={href}>Switch to GUI ↗</a>
+    </TipWindow>
   )
 }
