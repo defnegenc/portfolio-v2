@@ -132,7 +132,7 @@ export const layouts = {
 
 /* Words the canvas answers, in its own words. These don't match a trailing s, since his isn't a greeting */
 export const replies: [string, string, string][] = [
-  ['<3', '#ed3030', '❤|❤️|<3'],
+  ['<3', '#ed3030', '❤|❤️|<3|babe|babes'],
   [':3', '#e680a5', 'cute|cuter|cutest|cutie|cuties|adorable|:3'],
   ['o', '#77a7c6', 'loop|loops|looping|looped|circle|circles|circular|circling|circled|ring|rings|hoop|hoops|oval|ovals|round|round and round|orbit|orbits'],
   ['♪♫', '#a393d0', 'note|notes|musical note|musical notes|quarter note|quarter notes|eighth note|eighth notes|half note|half notes|whole note|whole notes|sixteenth note|sixteenth notes|quaver|quavers|crotchet|crotchets|treble clef|bass clef|music notation|musical notation|🎵|🎶|🎼'],

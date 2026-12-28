@@ -303,7 +303,7 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ...['heart', 'hearts', 'heartbeat', 'heartbeats', 'kiss', 'kisses', 'love', 'falling in love'].map(word =>
       ['Send ' + word, word, { pattern: 'Love', motion: 'love' }]),
     ['Erotic', 'Erotic', { pattern: 'Sheen', color: '#981534' }],
-    ...['❤', '❤️', '<3'].map(word =>
+    ...['❤', '❤️', '<3', 'babe', 'babes'].map(word =>
       ['Send ' + word, word, { pattern: 'Code', repeat: '<3', color: '#ed3030' }]),
     ['A blue heart', 'heart', { pattern: 'Love', color: '#697cff' }],
     ['So shiny', 'shiny', { pattern: 'Sheen' }],
