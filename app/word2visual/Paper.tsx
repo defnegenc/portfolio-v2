@@ -39,7 +39,7 @@ export default function Paper({ embedded, shared }: Mode) {
   const [used, setUsed] = useState(false), [text, setText] = useState(shared?.text ?? example)
   const sheet = useRef<HTMLDivElement>(null), behind = useRef<HTMLDivElement>(null), now = useRef<{ text: string; on: string[] }>(null)
   const { upTo, page, again, sound } = useReplay(shared?.text ?? '', !!shared)
-  const tip = useTips(!shared, text, behind)
+  const tip = useTips(!shared, used, text, behind)
   const light = state.light ?? true, last = state.opened.at(-1), look = last?.look ?? base
   const color = state.color ?? look.color, empty = color ? undefined : blank[light ? 'light' : 'dark']
 

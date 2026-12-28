@@ -9,7 +9,7 @@ async function open(t, path = '/drop-caps', { tips, ...options } = {}) {
   t.after(() => browser.close())
   const context = await browser.newContext(options), page = await context.newPage()
   // the tips open by themselves the first time
-  if (!tips) await context.addInitScript(() => { try { for (const tip of ['type', 'move']) localStorage.setItem('word2visual-tip-' + tip, 'seen') } catch {} })
+  if (!tips) await context.addCookies(['type', 'move'].map(tip => ({ name: 'word2visual-tip-' + tip, value: 'seen', url: site })))
   page.setDefaultTimeout(20_000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
@@ -1140,17 +1140,15 @@ test('on the word canvas a click on a word that is on does it again', async t =>
 })
 
 const tips = page => page.locator('.gui-tip')
-const typeTip = page => tips(page).filter({ hasText: 'Type words to change the canvas.' })
+const typeTip = page => tips(page).filter({ hasText: 'words to change the canvas.' })
 const moveTip = page => tips(page).filter({ hasText: 'the canvas, too!' })
 
 test('the first visit gets two tips, which go when somebody does what they say', async t => {
   const { page, errors } = await open(t, '/word2visual', { tips: true, viewport: { width: 1280, height: 800 } })
   const box = page.locator('.bio-page')
   await typeTip(page).waitFor()
-  // there is nothing to click, and a word can still be clicked
+  // there is nothing to click
   assert.equal(await tips(page).locator('button, a, [tabindex]').count(), 0)
-  await box.getByRole('button', { name: 'snow' }).click()
-  assert.equal(await box.getByRole('button', { name: 'snow' }).getAttribute('aria-pressed'), 'true')
   const at = (await box.boundingBox()).y
   await box.focus()
   await page.keyboard.press('ControlOrMeta+End')
@@ -1166,6 +1164,18 @@ test('the first visit gets two tips, which go when somebody does what they say',
   await page.waitForTimeout(1600)
   for (let i = 0; i < 4; i++) { await page.mouse.move(40, 200); await page.mouse.move(200, 600, { steps: 20 }) }
   await moveTip(page).waitFor({ state: 'detached', timeout: 4000 })
+  await page.reload()
+  await page.waitForTimeout(2500)
+  assert.equal(await tips(page).count(), 0)
+  assert.deepEqual(errors, [])
+})
+
+test('clicking a word is enough for the first tip, and a tip that was open is not shown twice', async t => {
+  const { page, errors } = await open(t, '/word2visual', { tips: true, viewport: { width: 1280, height: 800 } })
+  await typeTip(page).waitFor()
+  await page.locator('.bio-page').getByRole('button', { name: 'snow' }).click()
+  await typeTip(page).waitFor({ state: 'detached', timeout: 4000 })
+  await moveTip(page).waitFor()
   await page.reload()
   await page.waitForTimeout(2500)
   assert.equal(await tips(page).count(), 0)

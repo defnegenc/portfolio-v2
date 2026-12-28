@@ -1,12 +1,14 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useState, type RefObject } from 'react'
 import { TipWindow } from '../cli/LabTips'
 import css from './drop.module.css'
 
 const order = ['type', 'move'] as const
 type Tip = typeof order[number]
-const seen = (tip: Tip) => 'word2visual-tip-' + tip
+const cookie = (tip: Tip) => `word2visual-tip-${tip}=seen`
+const seen = (tip: Tip) => document.cookie.split('; ').includes(cookie(tip))
+const remember = (tip: Tip) => { document.cookie = cookie(tip) + '; path=/; max-age=34560000; samesite=lax' }
 /** long enough to read one twice */
 const READ = 9000
 
@@ -20,20 +22,24 @@ function later(ms: number, go: () => void) {
 }
 
 /* Which tip is on the page, on the first visit. There is nothing to click: one goes
-   when somebody does what it says, or once there was time to read it, and never comes back. */
-export function useTips(on: boolean, text: string, canvas: RefObject<HTMLElement | null>) {
+   when somebody does what it says, or once there was time to read it. None is shown twice. */
+export function useTips(on: boolean, used: boolean, text: string, canvas: RefObject<HTMLElement | null>) {
   const [left, setLeft] = useState<Tip[]>([]), [tip, setTip] = useState<Tip>()
-  const start = useRef(text), next = left[0]
+  const next = left[0]
   const done = useCallback((tip: Tip) => {
-    try { localStorage.setItem(seen(tip), 'seen') } catch {}
     setLeft(left => left.filter(other => other !== tip))
     setTip(now => now === tip ? undefined : now)
   }, [])
-  // a browser that can't remember them would show them every time
-  useEffect(() => { try { if (on) setLeft(order.filter(tip => !localStorage.getItem(seen(tip)))) } catch {} }, [on])
-  useEffect(() => { if (on && text !== start.current) done('type') }, [on, text, done])
+  useEffect(() => {
+    // a browser without cookies would show them every time
+    if (!on || !navigator.cookieEnabled) return
+    // Safari forgets a cookie after a week, so each visit renews them
+    order.filter(seen).forEach(remember)
+    setLeft(order.filter(tip => !seen(tip)))
+  }, [on])
+  useEffect(() => { if (used) done('type') }, [used, done])
   // the next one waits for a break in the writing
-  useEffect(() => { if (next && !tip) return later(1500, () => setTip(next)) }, [next, tip, text])
+  useEffect(() => { if (next && !tip) return later(1500, () => { remember(next); setTip(next) }) }, [next, tip, text])
   useEffect(() => { if (tip) return later(READ, () => done(tip)) }, [tip, done])
   useEffect(() => {
     if (tip !== 'move') return
@@ -50,7 +56,9 @@ export function useTips(on: boolean, text: string, canvas: RefObject<HTMLElement
 
 /* A screen reader says them as they open. They are never in the way of a click, and since only paragraphs are, not in a saved picture either. */
 export function TypeTip({ open }: { open: boolean }) {
-  return <div role="status" className={css.typeTip}>{open && <TipWindow><strong>Type</strong> words to change the canvas.</TipWindow>}</div>
+  return <div role="status" className={css.typeTip}>{open && <TipWindow>
+    <strong>Type or <span className="canvas-hover-hint">click</span><span className="canvas-touch-hint">tap</span></strong> words to change the canvas.
+  </TipWindow>}</div>
 }
 export function MoveTip({ open }: { open: boolean }) {
   return <div role="status" className={css.moveTip}>{open && <TipWindow data-moved>
