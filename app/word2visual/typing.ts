@@ -104,6 +104,7 @@ export function editable(root: HTMLElement, read: () => Doc, write: (doc: Doc, t
   function step(from: typeof undo, to: typeof undo) {
     const entry = from.pop()
     if (!entry) return
+    root.focus({ preventScroll: true })
     to.push({ doc: read(), caret: selected()[1] })
     lastKind = ''
     show(entry.doc, entry.caret, false, from === undo)
@@ -159,14 +160,15 @@ export function editable(root: HTMLElement, read: () => Doc, write: (doc: Doc, t
     placeCaret(page, caret)
     typed(caret, event.data, true)
   }, options)
-  root.addEventListener('keydown', event => {
-    if (!(event.metaKey || event.ctrlKey)) return
+  // undo works wherever the last click was, on the canvas or on a button
+  window.addEventListener('keydown', event => {
+    if (!(event.metaKey || event.ctrlKey) || (event.target as Element).closest?.('input, textarea, dialog')) return
     const key = event.key.toLowerCase()
     if (key === 'z' || key === 'y') {
       event.preventDefault()
       if (key === 'y' || event.shiftKey) step(redo, undo)
       else step(undo, redo)
-    } else if (key === 'b' || key === 'i' || key === 'u') event.preventDefault()
+    } else if (root.contains(event.target as Node) && (key === 'b' || key === 'i' || key === 'u')) event.preventDefault()
   }, options)
   for (const kind of ['copy', 'cut'] as const) root.addEventListener(kind, event => {
     const [from, to] = selected()
@@ -187,8 +189,4 @@ export function clear(root: HTMLElement) {
   root.focus({ preventScroll: true })
   getSelection()!.selectAllChildren(root)
   root.dispatchEvent(new InputEvent('beforeinput', { inputType: 'deleteContentBackward', cancelable: true }))
-}
-export function undo(root: HTMLElement) {
-  root.focus({ preventScroll: true })
-  root.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', metaKey: true, cancelable: true }))
 }

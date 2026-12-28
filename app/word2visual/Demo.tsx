@@ -155,6 +155,8 @@ export default function Demo({ page, stop }: {
       else if (writing) carryOn()
     }, options)
     window.addEventListener('keydown', event => {
+      // undo would take back what the demo wrote
+      if (event.isTrusted && (event.metaKey || event.ctrlKey) && /^[zy]$/i.test(event.key)) { event.preventDefault(); event.stopPropagation(); return end.current() }
       if (!event.isTrusted || event.metaKey || event.ctrlKey || event.altKey || (event.target as Element).closest?.('button, a')) return
       if (event.key !== 'Escape' && event.key.length > 1) return
       end.current()

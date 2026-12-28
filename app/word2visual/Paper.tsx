@@ -17,7 +17,6 @@ import { fieldPatterns } from './patterns'
 import { once } from './story'
 import { useReplay } from './replay'
 import { linkTo } from './share'
-import { undo } from './typing'
 import css from './drop.module.css'
 
 const example = `Make it rain. Make it rain faster. Strike it with lightning.
@@ -30,7 +29,7 @@ Okay, now reset. Or clear the page and write your own.`
 const none: CanvasState = { lit: [], opened: [], pace: 1, zoom: 1, apart: 1, x: 0, y: 0 }
 const { inline, color: _, ...quiet } = fieldPatterns.Quiet
 // before a word has said anything: barely darker than the paper, or lighter than the night
-const blank = { light: { color: '#d3cec2', accent: '#8f8a7d' }, dark: { color: '#3b3934', accent: '#a39e92' } }
+const blank = { light: '#d3cec2', dark: '#3b3934' }
 const plain = Object.entries(fieldPatterns).filter(([name]) => name !== 'Quiet').map(([, { inline, ...look }]) => ({ ...look, rest: 0.18 }))
 
 const seen = 'word2visual-demo'
@@ -39,7 +38,7 @@ const seen = 'word2visual-demo'
 export default function Paper({ embedded, shared }: Mode) {
   const [state, setState] = useState(none)
   const [base, setBase] = useState<FieldProps>({ ...quiet, rest: 0.3 })
-  // there is something to save once anything was written or clicked, and something to undo once it was all cleared
+  // there is something to save once anything was written or clicked
   const [used, setUsed] = useState(false), [text, setText] = useState(shared?.text ?? example)
   const sheet = useRef<HTMLDivElement>(null), behind = useRef<HTMLDivElement>(null), now = useRef<{ text: string; on: string[] }>(null)
   const { upTo, page, again, sound } = useReplay(shared?.text ?? '', !!shared)
@@ -71,15 +70,14 @@ export default function Paper({ embedded, shared }: Mode) {
   return <main ref={page} className={css.page} data-mode="paper" data-shared={shared && ''} data-theme={light ? 'light' : 'dark'}>
     <div ref={behind} className={css.behind}>
       {/* a canvas that keeps going starts over when its word is clicked again. One that plays once does so by itself */}
-      <AsciiCanvas key={once(last?.scene) ? undefined : state.take} {...look} zoom={state.zoom} apart={state.apart} color={color ?? empty!.color} exact={!!state.color || !!empty}
-        accent={empty?.accent ?? strong(color!, light)} {...last?.scene === 'Rain' && rainIn(color!, light)} spectrum={state.rainbow} lightMode={light} pace={state.pace} take={state.take} />
+      <AsciiCanvas key={once(last?.scene) ? undefined : state.take} {...look} zoom={state.zoom} apart={state.apart} color={color ?? empty} exact={!!state.color || !!empty}
+        accent={look.hover === 'mono' ? strong(color!, light) : undefined} {...last?.scene === 'Rain' && rainIn(color!, light)} spectrum={state.rainbow || look.spectrum && !state.color} lightMode={light} pace={state.pace} take={state.take} />
     </div>
     {/* two steps to the edge of the window, and never over the top of it */}
     <div ref={sheet} className={css.sheetOfPaper} style={{ translate: `calc(max(0px, 50vw - 50% - 16px) * ${state.x / 2}) max(0px - var(--air), ${state.y * 60}px)` }}>
       <EditableBio key={paper.n} start={paper.text} reading={!!shared} upTo={upTo} on={paper.on}
         onWrite={(text, on) => { if (showing.current) return; if (now.current && (now.current.text !== text || now.current.on !== on)) setUsed(true); now.current = { text, on }; setText(text) }}
         controls={{ light, apply: setState, shuffle: () => setBase(plain[Math.floor(Math.random() * plain.length)]) }} />
-      {!text && !demo && <button className={css.undo} onClick={() => undo(sheet.current!.querySelector('.bio-page')!)}>undo</button>}
       {/* what to do here, until something is written. It is under the writing, which holds still when this goes */}
       {!shared && !demo && text === example && <div className={css.hint}>
         <span className="canvas-hover-hint">Click</span><span className="canvas-touch-hint">Tap</span> a word to apply the effect.<br />Type words to change the canvas.

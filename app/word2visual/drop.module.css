@@ -31,8 +31,6 @@
 .about dialog a:hover { color: var(--bg); background: var(--ink) }
 .about dialog :is(a, button):focus-visible { outline: 2px solid }
 /* under the line that asks for a new text */
-.undo { justify-self: start; align-self: start; margin-top: 1em; padding: 2px 8px; border: 0; font: inherit; cursor: pointer; color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--bg)) }
-.undo:is(:hover, :focus-visible) { background: var(--accent); color: var(--bg); outline: 0 }
 /* the caret of a text that types itself */
 .page :global(.replay-caret) { display: inline-block; width: 1ch; height: 1.2em; vertical-align: -0.2em; background: var(--ink); scroll-margin-block: 24px 120px }
 
