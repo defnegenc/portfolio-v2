@@ -4,13 +4,14 @@
    Every frame it fills three numbers per cell and the engine paints them with
    the same tiles, sizes and paper as everything else:
 
-     v     how strongly the cell is lit, 0..1 (size and opacity of the tile)
+     v     how strongly the cell is lit, 0..1 (size and opacity of the tile).
+           Below 0 it is left empty, so the paper shows
      hue   where it sits in the rainbow, in turns
      lit   how close it is to white, 0..1 */
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love'
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts'
 
 export type Pointer = {
   /** on the field right now */
@@ -1180,4 +1181,157 @@ const human: Maker = (w, h) => {
   } }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, metal, dewy, juicy, human, pulse, love }
+// ── Texts ───────────────────────────────────────────────────────────────
+/* Somebody is texting. Messages pop up from the bottom, theirs on the left and
+   yours on the right, and push the older ones up. The cursor types too: its
+   bubble follows it, and as it moves it keeps sending. */
+
+// lowercase letters in tiles: the row each one starts on, of nine, and its rows from there
+const TYPE: Record<string, [number, string]> = {
+  a: [2, '.##./...#/.###/#..#/.###'], b: [0, '#.../#.../###./#..#/#..#/#..#/###.'], c: [2, '.###/#.../#.../#.../.###'], d: [0, '...#/...#/.###/#..#/#..#/#..#/.###'],
+  e: [2, '.##./#..#/####/#.../.###'], f: [0, '.##/#../###/#../#../#../#..'], g: [2, '.###/#..#/#..#/#..#/.###/...#/.##.'], h: [0, '#.../#.../###./#..#/#..#/#..#/#..#'],
+  i: [0, '#/./#/#/#/#/#'], j: [0, '.#/../.#/.#/.#/.#/.#/.#/#.'], k: [0, '#.../#.../#..#/#.#./##../#.#./#..#'], l: [0, '#./#./#./#./#./#./.#'], m: [2, '####./#.#.#/#.#.#/#.#.#/#.#.#'],
+  n: [2, '###./#..#/#..#/#..#/#..#'], o: [2, '.##./#..#/#..#/#..#/.##.'], p: [2, '###./#..#/#..#/#..#/###./#.../#...'], r: [2, '#.#/##./#../#../#..'], s: [2, '.###/#.../.##./...#/###.'],
+  t: [0, '.#./.#./###/.#./.#./.#./.##'], u: [2, '#..#/#..#/#..#/#..#/.###'], v: [2, '#.#/#.#/#.#/#.#/.#.'], w: [2, '#.#.#/#.#.#/#.#.#/#.#.#/.#.#.'], x: [2, '#.#/#.#/.#./#.#/#.#'], y: [2, '#..#/#..#/#..#/#..#/.###/...#/.##.'], z: [2, '####/...#/.##./#.../####'],
+  2: [0, '.##./#..#/...#/..#./.#../#.../####'], 3: [0, '###./...#/...#/.##./...#/...#/###.'], '?': [0, '.##./#..#/...#/..#./.#../..../.#..'], '!': [0, '#/#/#/#/#/./#'], '<': [1, '...#/..#./.#../..#./...#'], ':': [2, '#/./././#'], ')': [0, '#./.#/.#/.#/.#/.#/#.'], ' ': [2, '..'],
+}
+// yours start with >
+const CHATS = ['wyd|>nm hbu|same lol', 'u up?|>ya|omg hi', 'omw|>k|>hurry!!', 'brb|>k|back|>yay', 'omg|>wut|omg|>tell me', 'ily|>ily2 <3', 'gtg ttyl|>cya :)', 'tysm|>np!!|ur the best', 'wut dee|>wut dee', 'r u ok?|>ya jus tired|gn <3', 'lmk|>k will do', 'lol|>lmao|im crying', 'idk|>idk either|rip',
+  // short enough for a narrow margin
+  'omg|>wut|lol', 'wyd|>nm|>u?', 'ily|>ily2', 'gn|>gn', 'hi|>hi|omg', 'brb|>k', 'omw|>yay']
+const SENT = ['omg', 'lol', 'brb', 'ttyl', 'hi', 'wyd', 'ily', 'idk', 'omw', 'k', '<3', 'tysm', ':)', 'gn']
+const wide = (text: string) => [...text].reduce((n, char) => n + TYPE[char][1].split('/')[0].length + 1, -1)
+const TALL = 12, DOTS = 10
+
+const texts: Maker = (w, h) => {
+  const o = blank(w * h)
+  type Text = { text: string; me: boolean; age: number; /** when the dots turn into words */ typed: number; up: number }
+  type Thread = { list: Text[]; next: string[]; wait: number }
+  type Lane = { x: number; y: number; w: number; h: number }
+  let threads: Thread[] = [], shape = ''
+  // every chat gets its turn before one comes back, on either side
+  let deck: string[] = []
+  const sent: { text: string; x: number; y: number; age: number; hue: number }[] = []
+  let went = 0, rested = 0, count = Math.floor(Math.random() * SENT.length), here = 0
+
+  const put = (x: number, y: number, v: number, lit = 0, hue = 0) => {
+    if (x < 0 || y < 0 || x >= w || y >= h) return
+    const i = y * w + x
+    o.v[i] = v; o.lit[i] = lit; o.hue[i] = hue
+  }
+  /** The shape of a bubble, from its bottom corner on the side it was sent from. */
+  function shell(x: number, bottom: number, bw: number, bh: number, me: boolean, there: number, hue: number) {
+    const left = me ? x - bw : x, top = bottom - bh, fill = (me ? 0.95 : 0.34) * there
+    // an empty line around it, so one on top of another still reads
+    if (there > 0.6) for (let r = -1; r <= bh; r++) for (let c = -1; c <= bw; c++) put(left + c, top + r, -1)
+    for (let r = 0; r < bh; r++) {
+      const edge = Math.min(r, bh - 1 - r), cut = edge === 0 ? 2 : edge === 1 ? 1 : 0
+      for (let c = 0; c < bw; c++) {
+        // the corner it is sent from is square
+        const tail = r > bh - 3 && (me ? c >= bw - 2 : c < 2)
+        if (tail || c >= cut && c < bw - cut) put(left + c, top + r, fill, 0, hue)
+      }
+    }
+    put(me ? x : x - 1, bottom - 1, fill, 0, hue)
+  }
+  /** One with something in it. The words are cut out of yours and written on theirs. */
+  function bubble(x: number, bottom: number, me: boolean, text: string, dots: number, grown: number, there: number, hue = 0) {
+    const full = (dots < 0 ? wide(text) : DOTS) + 6
+    const bw = Math.max(4, Math.round(full * grown)), bh = Math.max(4, Math.round(TALL * grown)), left = me ? x - bw : x, top = bottom - bh
+    const mark = me ? -1 : there
+    shell(x, bottom, bw, bh, me, there, hue)
+    if (grown < 1) return
+    if (dots >= 0) {
+      for (let d = 0; d < 3; d++) {
+        const hop = Math.sin(dots * 7 - d * 0.9) > 0.55 ? 1 : 0
+        for (let k = 0; k < 4; k++) put(left + 3 + d * 4 + (k & 1), top + 5 + (k >> 1) - hop, mark, 0, hue)
+      }
+      return
+    }
+    let at = left + 3
+    for (const char of text) {
+      const [from, rows] = TYPE[char], lines = rows.split('/')
+      lines.forEach((line, r) => { for (let c = 0; c < line.length; c++) if (line[c] === '#') put(at + c, top + 2 + from + r, mark, 0, hue) })
+      at += lines[0].length + 1
+    }
+  }
+
+  /** Where there is room to text: on both sides of the paper, or above and under it on a phone. */
+  function lanes({ view: a, cover: b }: Pointer): Lane[] {
+    const all = { x: a.x, y: a.y, w: a.w, h: a.h }
+    if (!b) return [all]
+    const sides = [{ ...all, w: b.x - a.x }, { ...all, x: b.x + b.w, w: a.x + a.w - b.x - b.w }].filter(lane => lane.w > 27)
+    if (sides.length) return sides
+    const rows = [{ ...all, h: b.y - a.y }, { ...all, y: b.y + b.h, h: a.y + a.h - b.y - b.h }].filter(lane => lane.h > TALL + 2)
+    return rows.length ? rows : [all]
+  }
+
+  function chat(lane: Lane, thread: Thread, dt: number, alone: boolean) {
+    const { list } = thread, pad = lane.w > 36 ? 4 : 2, room = lane.w - pad * 2 - 1
+    const newest = list.at(-1)
+    if (alone && (!newest || newest.age > newest.typed) && (thread.wait -= dt) < 0) {
+      if (!thread.next.length) {
+        const fits = (chat: string) => chat.split('|').every(text => wide(text.replace('>', '')) + 6 <= room)
+        if (!deck.some(fits)) deck = [...CHATS].sort(() => Math.random() - 0.5)
+        const pick = deck.find(fits)
+        if (!pick) return
+        deck = deck.filter(chat => chat !== pick)
+        thread.next = pick.split('|')
+      }
+      const next = thread.next.shift()!, me = next[0] === '>', text = me ? next.slice(1) : next
+      // the first ones come quickly, so there is a conversation right away
+      const early = list.length * (TALL + 2) < lane.h * 0.55
+      list.push({ text, me, age: 0, typed: me ? 0 : early ? 0.35 : 0.9 + text.length * 0.05, up: 0 })
+      thread.wait = early ? 0.22 : 0.9 + Math.random() * 0.9
+    }
+    let under = 0
+    for (let n = list.length - 1; n >= 0; n--) {
+      const one = list[n], after = list[n + 1]
+      one.age += dt
+      // two in a row from the same person sit closer
+      if (after) under += TALL + (after.me === one.me ? 1 : 3)
+      one.up += (under - one.up) * ease(13, dt)
+      const bottom = Math.round(lane.y + lane.h - pad - one.up)
+      if (bottom < lane.y) { list.splice(0, n + 1); break }
+      const typing = one.age < one.typed
+      const grown = clamp(0.35 + one.age * 6)
+      bubble(Math.round(one.me ? lane.x + lane.w - pad : lane.x + pad), bottom, one.me, one.text, typing ? one.age : -1, grown, 1)
+    }
+  }
+
+  let turns = 0, since = 0
+  return { ...o, step(dt, t, p) {
+    o.v.fill(0); o.lit.fill(0); o.hue.fill(0)
+    // behind a first letter there is only room for one bubble, and the letter is what it says
+    if (w < 26 || h < 26) {
+      here += ((p.on ? 1 : 0) - here) * ease(6, dt)
+      since += dt
+      if (p.alone && since > (p.on ? 0.7 : 2.6)) { since = 0; turns++ }
+      const me = turns % 2 === 0, grown = clamp(0.4 + since * 5)
+      shell(me ? w - 2 : 1, h - 1, Math.max(4, Math.round((w - 3) * grown)), Math.max(4, Math.round((h - 2) * grown)), me, 1, here > 0.1 ? turns * 0.19 : 0)
+      return
+    }
+    const where = lanes(p), now = where.map(lane => lane.h === p.view.h ? 'side' : 'row').join()
+    if (now !== shape) { shape = now; threads = where.map((_, n) => ({ list: [], next: [], wait: n * 0.5 })) }
+    where.forEach((lane, n) => chat(lane, threads[n], dt, p.alone))
+
+    // the cursor's own
+    const moved = p.path.length / 2
+    went += moved; rested = moved ? 0 : rested + dt
+    here = p.on ? Math.min(1, here + dt * 8) : 0
+    // it stays on its own side of the paper
+    const lane = where.find(lane => p.x >= lane.x && p.x < lane.x + lane.w) ?? p.view, x = Math.round(p.x) + 1, y = Math.round(p.y) - 1, hue = count * 0.19
+    const beside = (text: string) => clamp(x + (text ? wide(text) : DOTS) + 6, lane.x + 18, lane.x + lane.w - 2)
+    if (p.on && (went > 46 || went > 5 && rested > 0.45)) {
+      const text = SENT[count % SENT.length]
+      sent.push({ text, x: Math.round(beside(text)), y, age: 0, hue })
+      if (sent.length > 12) sent.shift()
+      count++; went = 0; here = 0
+    }
+    for (let n = sent.length - 1; n >= 0; n--) if ((sent[n].age += dt) > 2.4) sent.splice(n, 1)
+    for (const one of sent) bubble(one.x, Math.round(one.y - one.age * one.age * 3.2 - one.age * 3), true, one.text, -1, clamp(0.5 + one.age * 6), clamp((2.4 - one.age) / 0.7), one.hue)
+    if (here && rested < 1.5) bubble(Math.round(beside('')), y, true, '', t, clamp(0.4 + here), 1, count * 0.19)
+  } }
+}
+
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, metal, dewy, juicy, human, pulse, love, texts }

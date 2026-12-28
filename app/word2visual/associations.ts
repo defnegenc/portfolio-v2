@@ -3,7 +3,7 @@ import { secretWords } from '@/components/secretWords'
 /* What each word brings to mind. This is the list to edit: add a word between
    the bars and it works everywhere. A trailing s is matched too. A color after
    the canvas tints it, so fire is the sunset, in orange. */
-export type Canvas = 'Rain' | 'Dewy' | 'Juicy' | 'Love' | 'Human' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Metal' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Pulse' | 'Cipher' | 'Letters' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'Stardust' | 'Sound' | 'Music' | 'Voice' | 'Waves' | 'Air' | 'Updraft' | 'Breath' | 'Slices' | 'pixels' | 'site'
+export type Canvas = 'Rain' | 'Dewy' | 'Juicy' | 'Love' | 'Human' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Metal' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Pulse' | 'Cipher' | 'Letters' | 'Texts' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'Stardust' | 'Sound' | 'Music' | 'Voice' | 'Waves' | 'Air' | 'Updraft' | 'Breath' | 'Slices' | 'pixels' | 'site'
 
 export const associations: [Canvas, string | null, string][] = [
   ['Threads', '#4f9e3a', 'leaf|leaves|foliage|tea|matcha|salad|basil|plant|vine|ivy|garden|gardener|flower|root|jungle|forest|tree|branch|branches|seed|sprout|grow|grows|growing|grew|bloom|blooming|blossom|weed|moss|fern|meadow|orchard|wilderness|nature|botanical|greenhouse|spring|springtime|picnic'],
@@ -90,8 +90,11 @@ export const associations: [Canvas, string | null, string][] = [
   ['Code', null, 'code|coding|coded|binary|ones and zeros|ones and zeroes|zeros and ones|zero|zeroes|bit|byte|digit|matrix|computer|laptop|software|program|programmer|programming|algorithm|hacker|hacking|robot|machine|data|database|digital|internet|technology|developer|engineer|engineering|terminal|command line|keyboard|screen|bug|debug|ai|artificial intelligence|math|calculator|number|numbers|statistics|spreadsheet|homework|money|taxes'],
   ['Cipher', null, 'cipher|scramble|scrambled|decrypt|encrypt|symbol|punctuation|fog|foggy|secret|mystery|mysteries|mysterious|riddle|puzzle|puzzled|password|spy|spies|hidden|unknown|confused|confusing|confusion|noise|static|buzz|buzzed|buzzing|buzzy|clamor|clamoring|clamorous|clamour|clamouring|commotion|racket|ruckus|hubbub|cacophony|chatter|chattering|bustle|bustling|hectic|swarm|swarming|bee|beehive|hive|gibberish|nonsense|alien|language|translate|translation|foreign|overthinking|lost'],
 
-  ['Letters', null, 'word|letters|alphabet|writing|typing|spelling|message|messaged|messaging|text message|texting|texted|email|mail|postcard|telegram|talk|talking|talked|' +
-    'conversation|conversing|dialogue|dialog|chat|chatting|chatted|pen pal'],
+  ['Letters', null, 'word|letters|alphabet|writing|typing|spelling|email|mail|postcard|telegram|talk|talking|talked|' +
+    'conversation|conversing|dialogue|dialog|pen pal'],
+  // bubbles going back and forth, and the things people say in them
+  ['Texts', null, 'text|texting|texted|text message|text back|text speak|sms|imessage|message|messaged|messaging|dm|dming|chat|chatting|chatted|group chat|groupchat|group text|reply|replies|replied|replying|notification|unread|left on read|💬|📱|' +
+    'omg|brb|ttyl|wyd|hbu|wbu|idk|ily|tysm|ngl|lmk|omw|gtg|g2g|nvm|smh|tbh|ikr'],
 
   ['Confetti', null, 'confetti|fun|dance party|dance parties|explode|exploded|exploding|explosion|kaboom|firework|yay|yayy|yayyy|yaay|yaaay|hooray|hurray|hurrah|hip hip hooray|woohoo|woo hoo|woo|yippee|congrats|congratulations|congratulate|congratulated|congratulating|celebrate|celebrated|celebrating|celebration|celebratory|birthday|happy birthday|anniversary|cheers|bravo|tada|ta-da|graduate|graduated|graduating|graduation|winner|champion|victory|victorious|triumph|triumphant|we did it|you did it|i did it|new year|proud|glitter|sprinkles|piñata|festive|carnival'],
 

@@ -1119,7 +1119,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     const on = !!lead()
     ptr.basement = hard && spectrum === 'red'
     glow += ((on ? 1 : 0) - glow) * (1 - Math.exp(-dt / 60 * (on ? 8 : 2)))
-    if ((on || motion === 'love' || ptr.basement) && cover?.current) {
+    if ((on || motion === 'love' || motion === 'texts' || ptr.basement) && cover?.current) {
       const sheet = cover.current.getBoundingClientRect(), frame = canvas.getBoundingClientRect()
       ptr.cover = { x: (sheet.x - frame.x) / cellW, y: (sheet.y - frame.y) / cellW, w: sheet.width / cellW, h: sheet.height / cellW }
     }
@@ -1166,6 +1166,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         if (c >= from && c < to) { c = to - 1; continue }
         const i = r * cols + c
         const j = sr * cols + c
+        if (v[j] < 0) continue
         const ours = spectrum === 'lit' ? mine ? mine[j] * glow : glow : 0   // the cursor's part of the light, which is a rainbow and brighter
         const close = gathers && !rainbow && !spectrum ? mine![j] : 0
         const val = Math.min(1, v[j] * (1 + (ours + close) * 0.7)), light = Math.min(1, lit[j] + close * v[j] * 0.6)
