@@ -914,7 +914,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   // for each variant, the pixels it covers (as offsets into the image) and how much
   let stamps: { at: Int32Array; cover: Uint8Array }[] = []
   let simRows = 0, simClock = 0, stampW = 0, stampH = 0
-  let idle = 0   // seconds since the cursor last moved
+  let idle = 0, glow = 0   // seconds since the cursor last moved, and how much of its rainbow is left
   const ptr: Pointer = { on: false, x: 0, y: 0, path: [], alone: !!rain, view: { x: 0, y: 0, w: 0, h: 0 } }
   let trail: number[] = []
   let knot: { x: number; y: number; mx: number; my: number } | null = null
@@ -1003,6 +1003,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // light in every color goes out once the cursor stops
     idle = trail.length ? 0 : idle + dt / 60
     const on = mouse.x > -999 && (spectrum !== 'lit' || idle < 0.6)
+    glow += ((on ? 1 : 0) - glow) * (1 - Math.exp(-dt / 60 * (on ? 8 : 2)))
     const x = mouse.x / cellW - 0.5, y = mouse.y / cellW - 0.5
     if (on) { ptr.x = x; ptr.y = y } else knot = null
     // the curve stops halfway to the newest point, so finish it: nothing trails behind the cursor
@@ -1030,7 +1031,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         if (c >= from && c < to) { c = to - 1; continue }
         const i = r * cols + c
         const j = sr * cols + c
-        const ours = spectrum === 'lit' ? mine ? mine[j] : 1 : 0   // the cursor's part of the light, which is a rainbow and brighter
+        const ours = spectrum === 'lit' ? mine ? mine[j] * glow : glow : 0   // the cursor's part of the light, which is a rainbow and brighter
         const val = Math.min(1, v[j] * (1 + ours * 0.7)), light = lit[j] > 1 ? 1 : lit[j]
         let ownR = chR, ownG = chG, ownB = chB, turn = hu[j], fold = 0
         if (spectrum) {
