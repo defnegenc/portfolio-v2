@@ -884,10 +884,13 @@ test('everything but rain and snow lights up in a rainbow, and foil, slices and 
   const { page, errors } = await open(t, '/drop-caps', { viewport: { width: 900, height: 600 } })
   const write = async text => { await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.insertText(text); await settle(page); return looks(page) }
   for (const { pattern, hover } of await write('Rain\nSnow')) assert.equal(hover, 'mono', pattern)
-  for (const { pattern, hover, spectrum } of await write('Fire\nBlood\nSun\nWater\nStorm\nLove\nCode\nCloud\nNight\nBrush\nPurple')) assert.deepEqual([hover, spectrum], ['rainbow', undefined], pattern)
+  for (const { pattern, hover, spectrum } of await write('Fire\nBlood\nSun\nStorm\nLove\nCode\nCloud\nNight\nBrush\nPurple')) assert.deepEqual([hover, spectrum], ['rainbow', undefined], pattern)
   // whatever color came before. One named with it or after it wins
   for (const { pattern, spectrum } of await write('Foil\nSlice\nTulip\nA leaf\nPurple, then foil')) assert.equal(spectrum, true, pattern)
   for (const { pattern, spectrum, color } of await write('Purple foil\nFoil, then purple')) assert.deepEqual([spectrum, color], [undefined, '#7a3fd0'], pattern)
+  // water stays blue, and its ripples are all of it
+  for (const [i, { pattern, spectrum, color }] of (await write('Puddle\nPurple, then fish\nRainbow water\nPurple splash')).entries())
+    assert.deepEqual([pattern, spectrum, color], ['Puddle', ['lit', 'lit', true, undefined][i], i === 3 ? '#7a3fd0' : '#6FD7E8'])
   assert.deepEqual(errors, [])
 
   // the same on the page with the canvas around it
@@ -901,16 +904,18 @@ test('everything but rain and snow lights up in a rainbow, and foil, slices and 
       const r = data[i], g = data[i + 1], b = data[i + 2], d = Math.max(r, g, b) - Math.min(r, g, b)
       if (d > 40) seen[Math.floor(((Math.atan2(Math.sqrt(3) * (g - b), 2 * r - g - b) / Math.PI / 2 + 1) % 1) * 12)]++
     }
-    return seen.filter(n => n > 20).length
+    // and which one there is most of. Water is blue, which is the seventh
+    return { many: seen.filter(n => n > 20).length, most: seen.indexOf(Math.max(...seen)) }
   })
-  for (const w of ['foil', 'slice', 'tulip']) {
+  for (const w of ['foil', 'slice', 'tulip', 'puddle']) {
     await page.keyboard.type('purple, then ' + w + ' ')
     await page.waitForTimeout(1500)
-    assert.ok(await hues() > 7, w)
+    const { many, most } = await hues()
+    assert.ok(many > 7 && (w !== 'puddle' || most === 6), `${w}: ${many} hues, most of ${most}`)
   }
   await page.keyboard.type('purple ')
   await page.waitForTimeout(1500)
-  assert.ok(await hues() < 4, 'purple')
+  assert.ok((await hues()).many < 4, 'purple')
   assert.deepEqual(errors, [])
 })
 

@@ -15,7 +15,8 @@ const patterns: Record<string, Look> = {
   Rain: { ...LOOKS.dusk.rain, chars: '▓▒░', rest: 0.18 },
   // the rain in red
   Blood: { ...LOOKS.dusk.rain, chars: '▓▒░', rest: 0.18, color: '#d0213a' },
-  Puddle: { ...secretLook('puddle'), color: '#6FD7E8' },
+  // blue water, with ripples in every color
+  Puddle: { ...secretLook('puddle'), color: '#6FD7E8', spectrum: 'lit' },
   Foil: { ...secretLook('foil'), color: '#F2B26B' },
   Aurora: { ...secretLook('aurora'), color: '#64c9c0' },
   Glisten: { ...own, motion: 'glisten', color: '#7FA8F5' },

@@ -32,6 +32,8 @@ export type Sim = {
   glare?: number
   /** a surface that is there before the cursor comes: how much each cell faces the light, 0..1. Only drawn in the whole rainbow */
   folds?: Float32Array
+  /** how far apart the colors split in the whole rainbow, like oil on water */
+  oil?: number
   step: (dt: number, t: number, p: Pointer) => void
 }
 
@@ -80,7 +82,7 @@ const puddle: Maker = (w, h) => {
     }
   }
   let first = true
-  return { ...o, step(dt, t, p) {
+  return { ...o, oil: 3, step(dt, t, p) {
     // a long sweep is shared out along its length, so it never floods the field
     const wake = 0.05 / (1 + p.path.length / 14)
     for (let k = 0; k < p.path.length; k += 2) press(p.path[k], p.path[k + 1], Math.max(1.5, 1.9 * S), wake)

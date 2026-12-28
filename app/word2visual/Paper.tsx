@@ -48,7 +48,7 @@ export default function Paper({ embedded, shared }: Mode) {
     <div ref={behind} className={css.behind}>
       {/* a canvas that keeps going starts over when its word is clicked again. One that plays once does so by itself */}
       <AsciiCanvas key={once(last?.scene) ? undefined : state.take} {...look} zoom={state.zoom} apart={state.apart} color={color ?? empty} exact={!!state.color || !!empty}
-        accent={look.hover === 'mono' ? strong(color!, light) : undefined} {...last?.scene === 'Rain' && rainIn(color!, light)} spectrum={state.rainbow || look.spectrum && !state.color} lightMode={light} pace={state.pace} take={state.take} />
+        accent={look.hover === 'mono' ? strong(color!, light) : undefined} {...last?.scene === 'Rain' && rainIn(color!, light)} spectrum={state.rainbow || (state.color ? undefined : look.spectrum)} lightMode={light} pace={state.pace} take={state.take} />
     </div>
     {/* two steps to the edge of the window, and never over the top of it */}
     <div ref={sheet} className={css.sheetOfPaper} style={{ translate: `calc(max(0px, 50vw - 50% - 16px) * ${state.x / 2}) max(0px - var(--air), ${state.y * 60}px)` }}>

@@ -49,8 +49,8 @@ export interface FieldProps {
   message?: string
   /** Paints every frame from scratch, with the drops over a background that stays. Otherwise frames fade into each other, and pale colors go gray. */
   crisp?: boolean
-  /** Every tile takes its color from the whole rainbow, which drifts across the field. */
-  spectrum?: boolean
+  /** Every tile takes its color from the whole rainbow, which drifts across the field. 'lit' is only what moves or the cursor touches, over tiles in `color`. */
+  spectrum?: boolean | 'lit'
   /** A number or a mark written over and over across the cipher render, instead of scrambling. */
   repeat?: string
   /** How bright the field sits when the cursor has never touched it, 0..1. The
@@ -1014,7 +1014,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       ptr.path = []
     }
 
-    const { v, hue: hu, lit, shines, folds, glare: most = 1 } = sim!
+    const { v, hue: hu, lit, shines, folds, oil = 0, glare: most = 1 } = sim!
     const tall = cellH / cellW
     const vr = region?.current
     const c0 = vr ? Math.max(0, Math.floor(vr.x / cellW) - 1) : 0, c1 = vr ? Math.min(cols, Math.ceil((vr.x + vr.w) / cellW) + 1) : cols
@@ -1033,7 +1033,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           if (folds) fold = folds[j]
           // neighboring folds catch different colors
           const at = wheelAt(c / cols, r / rows) + (folds ? (fold - 0.5) * 0.3 : 0), k = Math.floor((at - Math.floor(at)) * 256) * 3
-          ownR = shades[k]; ownG = shades[k + 1]; ownB = shades[k + 2]; turn = at + 0.25
+          if (spectrum !== 'lit') { ownR = shades[k]; ownG = shades[k + 1]; ownB = shades[k + 2] }
+          turn = at + 0.25 + hu[j] * oil
         }
         if (shines) {
           // the sun's own field, tinted where the light is near and white where it lands
