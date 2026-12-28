@@ -68,7 +68,7 @@ export default function Demo({ page, stop }: {
       return Object.fromEntries(Object.entries(to).map(([side, value]) => { const from = (trip.from as Record<string, number>)[side]; return [side, from + (value - from) * t] })) as T
     }
     const wait = (ms: number) => new Promise<void>(go => { waiting = { until: clock + ms, go } })
-    const shine = (to: () => Box, ms = 600) => { light = { from: at(light), to, start: clock, ms: still ? 0 : ms }; return wait(ms) }
+    const shine = (to: () => Box, ms = 850) => { light = { from: at(light), to, start: clock, ms: still ? 0 : ms }; return wait(ms) }
     const reach = (to: () => Spot, ms: number) => { hands = { from: at(hands), to, start: clock, ms: still ? 0 : ms }; return wait(ms) }
     const write = (inputType: string, data?: string) => story().dispatchEvent(new InputEvent('beforeinput', { inputType, data, cancelable: true }))
     const under = (box: () => Box) => () => {
@@ -99,7 +99,7 @@ export default function Demo({ page, stop }: {
       const word = () => story().querySelector<HTMLElement>('[data-picture=Rain]')!, aroundWord = () => boxOf(word(), 6)
       beside = under(aroundWord)
       setStep(0)
-      await shine(aroundWord, 700)
+      await shine(aroundWord)
       await reach(() => { const { x, y, w, h } = boxOf(word(), 0); return { x: x + w * 0.55, y: y + h * 0.8 } }, 900)
       await wait(150)
       setClick(n => n + 1)
@@ -139,7 +139,7 @@ export default function Demo({ page, stop }: {
         for (const [x, y] of [[0.75, 0.45], [0.25, 0.6], [0.7, 0.75], [0.4, 0.4]]) await reach(spot(x, y), 700)
         await wait(300)
       }
-      await shine(everything, 500)
+      await shine(everything)
       end.current()
     }
 

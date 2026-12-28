@@ -57,7 +57,7 @@
 /* the demo: one part of the page as it is, and everything around it dark. Nothing in it is in the way of a click */
 .demo { position: fixed; inset: 0; z-index: 10; overflow: hidden; pointer-events: none }
 .demo > * { position: absolute; left: 0; top: 0 }
-.hole { box-shadow: 0 0 0 300vmax rgb(0 0 0 / 0.68) }
+.hole { box-shadow: 0 0 0 300vmax rgb(0 0 0 / 0.4) }
 .caption { display: flex; align-items: center; max-width: calc(100vw - 20px); box-sizing: border-box; font: 16px/1.4 var(--font-mono); color: var(--bg); background: var(--ink) }
 .caption > span { padding: 10px 4px 10px 14px }
 .caption button { padding: 10px 14px; border: 0; font: inherit; color: inherit; background: none; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; pointer-events: auto }
