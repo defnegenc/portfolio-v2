@@ -41,6 +41,8 @@ const patterns: Record<string, Look> = {
   Texts: { ...own, motion: 'texts', color: '#4a8df8', rest: 0.1 },
   // browser windows going by
   Feed: { ...own, motion: 'feed', color: '#9a7bf2', rest: 0.1 },
+  // all of it at once, in every color
+  Overload: { ...own, motion: 'overload', color: '#f26eae', spectrum: true, rest: 0.1 },
   Storm: LOOKS.day.storm,
   Snow: LOOKS.night.snow,
   // one color, and stronger near the cursor
@@ -49,6 +51,8 @@ const patterns: Record<string, Look> = {
   Petals: { ...own, rain: false, motion: 'strands', color: '#e05a8a' },
   Brush: LOOKS.day.wind,
   Mirror: { ...own, motion: 'mirror', color: '#8CAFC6' },
+  // quiet glass that cracks where the cursor is held
+  Broken: { ...own, motion: 'broken', color: '#8CAFC6' },
   Metal: { ...own, motion: 'metal', color: '#ACB6C0' },
   // paper in the colors of the homepage, over quiet tiles
   Confetti: { render: 'tiles', motion: 'confetti', color: '#F2B26B', hues: '#F26A4B,#F5C04B,#7FA8F5,#F08AA8,#93B573,#B9A6F5', rest: 0.2 },
