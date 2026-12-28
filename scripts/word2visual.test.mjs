@@ -230,12 +230,33 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['It cost $1,984', '$1,984', { repeat: '$1,984', color: '#3fae49' }],
     ['Who knows?!', '?!', { repeat: '?!' }],
     ['All ones and zeros', 'ones and zeros', { pattern: 'Code', chars: '01' }],
+    ['I do, my software goes hard', 'goes hard', { pattern: 'Pulse', chars: '01', hard: true }],
+    ['Go hard', 'Go hard', { pattern: 'Pulse', motion: 'pulse' }],
+    ['The sun goes hard', 'sun', { pattern: 'Rays', motion: 'rays', hard: true, pace: '8' }],
+    ['The sun goes hard then calms down', 'calms down', { pattern: 'Rays', hard: undefined, pace: '1' }],
+    ['Slow waves go hard then calm down', 'calm down', { pattern: 'Waves', hard: undefined, pace: String(1 / 1.8) }],
+    ['Waves go hard', 'go hard', { pattern: 'Waves', hard: true, pace: '8' }],
+    ['Mixed colors blue', 'Mixed colors', { pattern: 'Tiles', color: '#697cff', spectrum: 'mixed' }],
+    ['Blue software goes hard in mixed colours', 'Blue', { pattern: 'Pulse', color: '#697cff', spectrum: 'mixed' }],
+    ['Software', 'Software', { pattern: 'Code' }],
     ['My robot', 'robot', { pattern: 'Code', chars: '01' }],
     ['My computer', 'computer', { pattern: 'Code', color: '#6FD7E8', chars: '01' }],
     ['Is it ai or not', 'ai', { pattern: 'Code', chars: '01' }],
     ['All this anguish', 'anguish', { pattern: 'Storm' }],
     ['Some byzantine', 'byzantine', { color: '#bd33a4', exact: true }],
     ['Deep maroon now', 'Deep maroon', { exact: true }],
+    ['Gay', 'Gay', { pattern: 'Tiles', spectrum: true }],
+    ['Queer', 'Queer', { pattern: 'Tiles', spectrum: true }],
+    ['Homoerotic', 'Homoerotic', { pattern: 'Tiles', spectrum: true }],
+    ['LGBT', 'LGBT', { pattern: 'Tiles', spectrum: true }],
+    ['Gay puddle', 'Gay', { pattern: 'Puddle', spectrum: true }],
+    ['Fuchsia', 'Fuchsia', { color: '#ff00ff', exact: true }],
+    ['Fuschia', 'Fuschia', { color: '#ff00ff' }],
+    ['Fucsia', 'Fucsia', { color: '#ff00ff' }],
+    ['Fuchsia pink', 'Fuchsia pink', { color: '#ff55c8' }],
+    ['Blue violet', 'Blue violet', { color: '#8a2be2' }],
+    ['Lemon chiffon', 'Lemon chiffon', { color: '#fffacd' }],
+    ['Sea foam green', 'Sea foam green', { color: '#8fe3bd' }],
     ['Quite chartreuse', 'chartreuse', { color: '#7fff00' }],
     ['So bitter', 'bitter', { color: '#8f5f42' }],
     ['Two blackberries', 'blackberries', { color: '#43275f' }],
@@ -251,6 +272,9 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Try #f80 here', '#f80', { color: '#ff8800' }],
     ['A dark red door', 'dark red', { color: '#8b0000' }],
     ['It rains, right?', 'rains', { pattern: 'Rain' }],
+    ['Very funny', 'funny', { pattern: 'Code', repeat: 'ha' }],
+    ['Humorous', 'Humorous', { repeat: 'ha' }],
+    ['Hahaha', 'Hahaha', { repeat: 'ha' }],
     ['Oh hello, you', 'hello', { pattern: 'Code', repeat: 'hi' }],
     ['A mirror', 'mirror', { pattern: 'Mirror' }],
     ['A reflection', 'reflection', { motion: 'mirror' }],
@@ -262,9 +286,12 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['So cute', 'cute', { pattern: 'Code', repeat: ':3' }],
     ['Loops', 'Loops', { pattern: 'Code', repeat: 'o' }],
     ['A wedding ring', 'ring', { pattern: 'Code', repeat: 'o' }],
-    ...['heart', 'hearts', 'heartbeat', 'heartbeats', 'kiss', 'kisses', '❤', '❤️', 'love', 'falling in love', '<3'].map(word =>
+    ...['heart', 'hearts', 'heartbeat', 'heartbeats', 'kiss', 'kisses', 'love', 'falling in love'].map(word =>
+      ['Send ' + word, word, { pattern: 'Love', motion: 'love' }]),
+    ['Erotic', 'Erotic', { pattern: 'Sheen', color: '#981534' }],
+    ...['❤', '❤️', '<3'].map(word =>
       ['Send ' + word, word, { pattern: 'Code', repeat: '<3', color: '#ed3030' }]),
-    ['A blue heart', 'heart', { pattern: 'Code', repeat: '<3', color: '#697cff' }],
+    ['A blue heart', 'heart', { pattern: 'Love', color: '#697cff' }],
     ['So shiny', 'shiny', { pattern: 'Foil' }],
     ['They glisten', 'glisten', { pattern: 'Glisten', color: '#7FA8F5' }],
     ['Make it shimmer.', 'shimmer', { pattern: 'Glisten', color: '#F08AA8' }],
@@ -280,7 +307,12 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['The sun', 'sun', { pattern: 'Rays', color: '#f5b83d' }],
     ['Its rays', 'rays', { pattern: 'Rays', color: '#f5b83d' }],
     ['How heavenly', 'heavenly', { pattern: 'Rays', color: '#9a9fff' }],
-    ['An ethereal air', 'ethereal', { pattern: 'Stardust' }],
+    ['An ethereal moment', 'ethereal', { pattern: 'Stardust' }],
+    ['An ethereal air', 'air', { pattern: 'Air', motion: 'air' }],
+    ['Step into the fresh air', 'fresh air', { pattern: 'Air', motion: 'air' }],
+    ['Hot air', 'Hot air', { pattern: 'Updraft', motion: 'updraft' }],
+    ['A spark', 'spark', { pattern: 'Updraft', motion: 'updraft' }],
+    ['Sparks', 'Sparks', { pattern: 'Updraft', motion: 'updraft' }],
     ['A sound', 'sound', { pattern: 'Sound', motion: 'sound' }],
     ['A melody', 'melody', { pattern: 'Music', motion: 'music' }],
     ['A jazz piano', 'piano', { pattern: 'Music' }],
@@ -313,6 +345,15 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Sound waves', 'Sound waves', { pattern: 'Waves' }],
     ['Take a breath', 'breath', { pattern: 'Breath', motion: 'breath' }],
     ['Breathe', 'Breathe', { pattern: 'Breath' }],
+    ['Dew', 'Dew', { pattern: 'Puddle' }],
+    ['Dewy', 'Dewy', { pattern: 'Dewy', motion: 'dewy' }],
+    ['So juicy', 'juicy', { pattern: 'Juicy', motion: 'juicy' }],
+    ['Honey', 'Honey', { pattern: 'Juicy', motion: 'juicy' }],
+    ['Honey rain', 'Honey', { pattern: 'Rain', color: '#eca61f' }],
+    ['The viscosity of syrup', 'viscosity', { pattern: 'Juicy', motion: 'juicy' }],
+    ['Viscous', 'Viscous', { pattern: 'Juicy', motion: 'juicy' }],
+    ['Being human', 'human', { pattern: 'Human', motion: 'human', spectrum: undefined }],
+    ['Purple humans', 'humans', { pattern: 'Human', color: '#7a3fd0', spectrum: undefined }],
     ['One slice', 'slice', { pattern: 'Slices', shape: 'slices' }],
     ['Let it explode', 'explode', { pattern: 'Confetti' }],
     ['Have fun', 'fun', { pattern: 'Confetti' }],
@@ -1093,6 +1134,31 @@ test('a canvas never draws without the cursor', async t => {
   assert.deepEqual(errors, [])
 })
 
+test('deleting or reversing goes hard restores the sun and its previous speed', async t => {
+  const { page, errors } = await open(t, '/word2visual')
+  const box = page.locator('.bio-page')
+  const active = () => box.locator('[aria-pressed=true]').allTextContents()
+  const pace = () => page.locator('main canvas').first().getAttribute('data-pace').then(Number)
+  await box.focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Slow sun goes hard ')
+  await settle(page)
+  assert.equal(await pace(), 8)
+  for (const _ of 'goes hard ') await page.keyboard.press('Backspace')
+  await settle(page)
+  assert.deepEqual(await active(), ['Slow', 'sun'])
+  assert.equal(await pace(), 1 / 1.8)
+  await page.keyboard.type('goes hard then calms down ')
+  await settle(page)
+  assert.deepEqual(await active(), ['Slow', 'sun', 'calms down'])
+  assert.equal(await pace(), 1 / 1.8)
+  await page.keyboard.type('go hard calm down ')
+  await settle(page)
+  assert.deepEqual(await active(), ['Slow', 'sun', 'calm down'])
+  assert.equal(await pace(), 1 / 1.8)
+  assert.deepEqual(errors, [])
+})
+
 test('times of day switch the lights, deleting only takes the lights back, and fire is never blue', async t => {
   const { page, errors } = await open(t, '/word2visual')
   const box = page.locator('.bio-page'), theme = () => page.locator('main').getAttribute('data-theme')
@@ -1223,30 +1289,20 @@ test('a poem opens in the theme it was made in, and an old link in light', async
   }
 })
 
-test('the sample offers both mirror words and draws red hearts under the pointer', async t => {
+test('the sample offers both mirror words and moving light for love', async t => {
   const { page, errors } = await open(t, '/word2visual', { viewport: { width: 1280, height: 800 } })
   const box = page.locator('.bio-page')
   const word = name => box.getByRole('button', { name, exact: true })
   for (const name of ['mirror', 'cursor']) assert.equal(await word(name).getAttribute('data-picture'), 'Mirror')
-  await word('heart').click()
+  await word('Fall in love').click()
+  assert.equal(await word('Fall in love').getAttribute('data-picture'), 'Love')
   for (const theme of ['light', 'dark']) {
     if (theme === 'dark') await word('Turn off the lights').click()
     await page.locator('main[data-theme=' + theme + ']').waitFor()
     await page.mouse.move(90, 160)
     await page.mouse.move(220, 480, { steps: 12 })
     await settle(page)
-    const { red, other } = await page.locator('main canvas').first().evaluate(canvas => {
-      const { data } = canvas.getContext('2d').getImageData(0, 0, 300, canvas.height)
-      let red = 0, other = 0
-      for (let i = 0; i < data.length; i += 4) {
-        const [r, g, b] = [data[i], data[i + 1], data[i + 2]]
-        if (Math.max(r, g, b) - Math.min(r, g, b) < 50) continue
-        if (r > Math.max(g, b) && Math.abs(g - b) < 30) red++
-        else other++
-      }
-      return { red, other }
-    })
-    assert.ok(red > 1000 && other < red * 0.01, JSON.stringify({ theme, red, other }))
+    assert.ok(await moving(page) > 20)
   }
   assert.deepEqual(errors, [])
 })
@@ -1288,6 +1344,23 @@ test('the reflected cursor moves across the opposite margin in both themes', asy
     }, margin)
     await margin.dispose()
   }
+  assert.deepEqual(errors, [])
+})
+
+test('human moves for at least five seconds and replays on click', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 900, height: 500 } })
+  const editor = page.locator('.bio-page')
+  await editor.focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('human ')
+  await editor.locator('[data-picture=Human][aria-pressed=true]').waitFor()
+  const start = Date.now()
+  await plays(page, 'human')
+  await page.waitForTimeout(Math.max(0, start + 5000 - Date.now()))
+  assert.ok(await moving(page) > 20)
+  await stops(page, 'human')
+  await editor.getByRole('button', { name: 'human' }).click()
+  await plays(page, 'human again')
   assert.deepEqual(errors, [])
 })
 

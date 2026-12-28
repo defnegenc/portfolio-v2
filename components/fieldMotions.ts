@@ -10,7 +10,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'breath' | 'mirror' | 'metal'
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love'
 
 export type Pointer = {
   /** on the field right now */
@@ -20,6 +20,7 @@ export type Pointer = {
   path: number[]
   /** Smoothed pointer speed in CSS pixels per second, independent of playback pace. */
   speed?: number
+  hard?: boolean
   /** it was asked for by name, so it should run without waiting for the cursor */
   alone: boolean
   /** the part of the field that is on screen, in cells */
@@ -43,6 +44,9 @@ export type Sim = {
   wheel?: Float32Array
   /** it is stronger near the cursor in one color too, where otherwise only a rainbow is */
   gathers?: boolean
+  /** Seconds before a one-shot simulation settles and waits for input. */
+  duration?: number
+  splash?: (x: number, y: number, r: number, amp: number) => void
   step: (dt: number, t: number, p: Pointer) => void
 }
 
@@ -104,7 +108,7 @@ const puddle: Maker = (w, h) => {
     }
   }
   let first = true
-  return { ...o, oil: 3, mine, step(dt, t, p) {
+  return { ...o, oil: 3, mine, splash: press, step(dt, t, p) {
     awake = p.path.length ? 12 : Math.max(0, awake - dt)
     // a long sweep is shared out along its length, so it never floods the field
     const wake = 0.05 / (1 + p.path.length / 14)
@@ -328,11 +332,14 @@ const sheen: Maker = (w, h) => {
 // Light through a high window: long soft shafts that sway. They stay put, and the one you stand in brightens.
 const rays: Maker = (w, h) => {
   const o = blank(w * h), hand = follow()
-  let from = w * 0.5
+  let from = w * 0.5, start: number | undefined
   return { ...o, shines: true, glare: 0.55, step(dt, t, p) {
     const a = hand(p, dt, 3.5)
     const rest = w * (0.5 + 0.12 * Math.sin(t * 0.11)), top = -h * 0.42
     from += (rest + (a.x - rest) * a.here * 0.12 - from) * ease(1.2, dt)
+    start = p.hard ? start ?? t : undefined
+    const elapsed = t - (start ?? t)
+    const color = clamp((elapsed - 1.4) / 3.8)
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
       const dy = y - top, turn = (x - from) / dy
       const n1 = noise(turn * 4.2 + 30, t * 0.07), n2 = noise(turn * 11 + 60 - t * 0.05, t * 0.11)
@@ -343,7 +350,56 @@ const rays: Maker = (w, h) => {
       o.v[i] = 0.95 * clamp(shaft * (1.25 - 0.85 * down) * (0.85 + near * 0.6) + near * 0.16 * (1 - down * 0.5))
       o.lit[i] = clamp(shaft * (1.15 - 0.95 * down) * (0.8 + near * 0.5) + near * 0.12 * (1 - down))
       o.hue[i] = clamp(turn, -1.5, 1.5) * 0.07 + down * 0.05
+      if (p.hard) {
+        o.v[i] *= 0.23
+        o.lit[i] *= 0.16
+        o.hue[i] = 0.11
+      }
     }
+    if (!p.hard) return
+
+    // Each lamp hangs from a fixed point overhead. Its pool of light moves
+    // around a circle, so the beam reaches closer and farther as it turns.
+    function spots(left: number, right: number, top: number, offset: number) {
+      const span = right - left, height = h - top
+      if (span < 2 || height < 2) return
+      const orbit = Math.min(span * 0.32, height * 0.26)
+      const radius = Math.max(1.4, orbit * 0.46)
+      const cx = left + span / 2, cy = top + height * 0.59
+      const reach = a.here * clamp(1 - Math.abs(a.x - cx) / span)
+      for (let lamp = 0; lamp < 3; lamp++) {
+        const angle = elapsed * 0.34 + offset + lamp * TAU / 3
+        const source = left + span * (0.18 + lamp * 0.32)
+        const px = cx + orbit * Math.cos(angle) + reach * clamp(a.x - cx, -orbit, orbit) * 0.3
+        const py = cy + orbit * Math.sin(angle) + reach * clamp(a.y - cy, -orbit, orbit) * 0.3
+        const hue = lamp === 0 ? 0.115 : lamp === 1 ? 0.54 + 0.09 * Math.sin(angle) : 0.86 + 0.09 * Math.cos(angle)
+        const power = lamp === 0 ? 1 : color
+        for (let y = Math.max(0, Math.floor(top)); y < Math.min(h, py + radius * 2); y++) {
+          const along = (y - top) / (py - top)
+          const axis = source + (px - source) * along
+          const width = 0.7 + radius * along * 0.83
+          const foot = (y - py) / radius
+          const spill = Math.max(width * 2, radius * 2)
+          for (let x = Math.max(0, Math.floor(axis - spill)); x < Math.min(w, axis + spill); x++) {
+            const i = y * w + x
+            const across = (x - axis) / width
+            const cone = clamp(1 - across * across * 0.5) ** 2 * clamp(0.62 - foot * 1.6)
+            const d = ((x - px) / radius) ** 2 + foot * foot
+            const pool = 1 / (1 + d * d * 2.5)
+            const beam = power * (cone * (0.82 - 0.28 * along) + pool)
+            if (beam > o.v[i]) o.hue[i] = hue
+            const cross = beam * o.v[i]
+            o.v[i] = clamp(o.v[i] + beam)
+            o.lit[i] = clamp(o.lit[i] + power * (0.19 * cone + 0.73 * pool) + cross * 0.68)
+          }
+        }
+      }
+    }
+    const sheet = p.cover
+    if (sheet && sheet.h > h * 0.55) {
+      spots(0, sheet.x, 0, 0)
+      spots(sheet.x + sheet.w, w, 0, Math.PI)
+    } else spots(0, w, sheet ? Math.max(0, sheet.y + sheet.h) : 0, 0)
   } }
 }
 
@@ -629,6 +685,97 @@ const waves: Maker = (w, h) => {
   } }
 }
 
+// Specks of light trace the air. Cool currents cross the page in loose
+// ribbons. In hot air, sparks fan out, cool and fall back through the plume.
+const current = (warm: boolean): Maker => (w, h) => {
+  const o = blank(w * h), hand = follow(), scale = scaleOf(Math.min(w, h))
+  const gentle = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const count = clamp(Math.round(w * h / (warm ? 90 : 64)), 22, 720)
+  const motes = Array.from({ length: count }, (_, i) => ({
+    x: hash(i, 4, 7) * w, y: hash(i, 1, 2) * h,
+    depth: hash(i, 3, 1), age: hash(i, 9, 6), phase: TAU * hash(i, 6, 3),
+  }))
+  let last = 0, next = 0, heat = 0
+  function stir(x: number, y: number) {
+    const m = motes[next++ % Math.ceil(count / 3)]
+    m.age = 0.2
+    // Sparks meet at a single point before their velocities fan them out.
+    m.x = warm ? x : x + Math.cos(m.phase) * scale * 1.8
+    m.y = warm ? y : y + Math.sin(m.phase) * scale * 1.8
+  }
+  return { ...o, step(dt, t, p) {
+    const a = hand(p, dt, 7), speed = gentle ? 0.16 : warm ? 0.55 : 0.48
+    const elapsed = (t - last) * speed, clock = t * speed
+    last = t
+    // A moving hand stirs both fields. Held still in hot air it feeds a plume.
+    // Include the final sample even on a short flick or lift.
+    const first = warm && p.path.length ? (p.path.length - 2) % 8 : 0
+    for (let k = first; k < p.path.length; k += 8) stir(p.path[k], p.path[k + 1])
+    if (warm && p.on) {
+      heat += elapsed * 21
+      while (heat >= 1) { stir(p.x, p.y); heat-- }
+    } else heat = 0
+    const fade = Math.exp(-elapsed * (warm ? 5.2 : 2.5))
+    for (let i = 0; i < o.v.length; i++) {
+      o.v[i] *= fade
+      o.lit[i] *= fade * fade
+      if (warm) o.hue[i] += (-0.045 - o.hue[i]) * (1 - fade)
+    }
+    const radius = 12 * scale
+    for (const m of motes) {
+      m.age += elapsed / (warm ? 1.5 + 2.4 * m.depth : 3.2 + 3 * m.depth)
+      if (m.age > 1 || m.x < -1 || m.x > w || m.y < -1 || m.y > h) {
+        m.age = 0
+        m.x = Math.random() * w
+        m.y = Math.random() * h
+        if (warm) m.y = h - 1 - Math.random() ** 1.6 * h
+        else m.x = Math.random() ** 3 * w
+      }
+      const x = m.x / scale, y = m.y / scale
+      const dx = (m.x - a.x) / radius, dy = (m.y - a.y) / radius
+      const near = a.here * Math.exp(-(dx * dx + dy * dy))
+      const drift = 0.65 + m.depth * 0.65
+      let vx, vy
+      if (warm) {
+        const scatter = Math.sin(m.phase) * (1 - m.age)
+        vx = 14 * scatter + 5 * Math.sin(m.phase + clock * 2.2 + y * 0.09)
+        vy = (34 * m.age - 26) * drift
+        vx += near * (1.6 * clamp(p.x - a.x, -14, 14) + 10 * scatter)
+        vy -= near * 9
+      } else {
+        const bend = x * 0.086 - clock * 0.92 + 1.7 * Math.sin(y * 0.09 + clock * 0.4)
+        vx = 22 * drift + 8 * Math.sin(y * 0.13 - clock)
+        vy = -3 + 8 * Math.cos(bend) + 4 * Math.sin(y * 0.21 + clock * 0.8)
+        // Part the stream around the hand and carry an eddy along with it.
+        vx += near * (38 * dx - 60 * dy + 3 * clamp(p.x - a.x, -14, 14))
+        vy += near * (38 * dy + 60 * dx + 3 * clamp(p.y - a.y, -14, 14))
+      }
+      const mx = vx * scale * elapsed, my = vy * scale * elapsed
+      const heatLeft = warm ? (1 - m.age ** 2) * (1.2 + 0.55 * Math.sin(m.phase + clock * (6 + m.depth * 7))) : 1
+      const light = clamp(Math.min(m.age, 1 - m.age) * 9) * (0.35 + 0.6 * m.depth + 0.55 * near) * heatLeft
+      const steps = Math.max(1, Math.ceil(Math.hypot(mx, my) / 0.65))
+      for (let k = 1; k <= steps; k++) {
+        const px = m.x + mx * k / steps, py = m.y + my * k / steps
+        for (let r = Math.floor(py); r <= py + 1; r++) for (let c = Math.floor(px); c <= px + 1; c++) {
+          if (r < 0 || c < 0 || r >= h || c >= w) continue
+          const i = r * w + c
+          const amount = clamp(light * (1 - Math.abs(px - c)) * (1 - Math.abs(py - r)) * 1.35)
+          if (amount <= o.v[i]) continue
+          o.v[i] = amount
+          o.lit[i] = warm ? amount ** 2 : amount * 0.58
+          o.hue[i] = warm ? 0.085 * amount - 0.04 : (m.depth - 0.5) * 0.07
+        }
+      }
+      m.x += mx; m.y += my
+      if (warm && light > 0.86) {
+        const flare = clamp((light - 0.86) * 2.5)
+        glint(o, w, h, m.x, m.y, flare, flare * m.depth * 1.1, 0.046)
+      }
+    }
+    if (warm && p.on) glint(o, w, h, p.x, p.y, 1, 0.25, 0.046)
+  } }
+}
+
 // Thin veils rising at different speeds. Each part billows in its own
 // time. Passing through parts the mist, which closes softly behind you.
 const breath: Maker = (w, h) => {
@@ -745,4 +892,264 @@ const metal: Maker = (w, h) => {
   } }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands, sound, music, voice, waves, breath, mirror, metal }
+// Paint onto the same moving surface as Puddle. Each bead takes a little
+// momentum from the hand, then surface tension draws it back into shape.
+const dewy: Maker = (w, h) => {
+  const water = puddle(w, h), scale = scaleOf(Math.min(w, h))
+  const { v, hue, lit } = water
+  const dew: { x: number; y: number; vx: number; vy: number; r: number; age: number; life: number; phase: number }[] = []
+  function bead(x: number, y: number, dx: number, dy: number, r: number, ambient = false) {
+    if (!ambient) for (const d of dew) {
+      if (Math.hypot(d.x - x, d.y - y) >= 0.85 * (r + d.r)) continue
+      d.vx = dx; d.vy = dy; d.age = 0
+      return
+    }
+    if (dew.length >= 120) dew.shift()
+    const phase = Math.random() * TAU
+    dew.push({ x, y, vx: dx + Math.cos(phase) * 3, vy: dy + 3, r, phase,
+      age: ambient ? 3 : 0, life: ambient ? Infinity : 3.5 + Math.random() * 2 })
+    if (!ambient) water.splash!(x, y, 1.6 * scale, 0.8)
+  }
+  for (let i = 0; i < w * h / (1250 * scale * scale); i++) {
+    bead(hash(i, 3, 1) * w, hash(i, 2, 1) * h, 0, 0, scale * (1.7 + 1.8 * hash(i, 5, 1)), true)
+  }
+  let lastX = 0, lastY = 0, contact = false
+  return { ...water, shines: true, glare: 0.88, step(dt, t, p) {
+    for (let k = 0; k < p.path.length; k += 2) {
+      const x = p.path[k], y = p.path[k + 1]
+      const dx = contact ? x - lastX : 0, dy = contact ? y - lastY : 0
+      if (contact && Math.hypot(dx, dy) < 5 * scale) continue
+      lastX = x; lastY = y; contact = true
+      const carry = Math.min(1.5, 9 * scale / (Math.hypot(dx, dy) || 1))
+      bead(x, y, dx * carry, dy * carry, scale * (1.8 + Math.random() * 3))
+    }
+    if (!p.on) contact = false
+    water.step(dt, t, { ...p, on: false, alone: false, path: [] })
+    for (let i = 0; i < v.length; i++) {
+      lit[i] += 0.3 * v[i]
+      v[i] *= 0.89
+    }
+    for (let k = dew.length - 1; k >= 0; k--) {
+      const d = dew[k]
+      d.age += dt
+      if (d.age >= d.life) { dew.splice(k, 1); continue }
+      const drag = Math.exp(-2.2 * dt)
+      d.vx *= drag; d.vy *= drag
+      d.x += d.vx * dt; d.y += d.vy * dt
+      const drift = d.phase + t * 1.4
+      const cx = d.x + Math.sin(drift) * d.r * 0.23, cy = d.y + Math.cos(0.8 * drift) * d.r * 0.2
+      const fade = clamp((d.life - d.age) / 1.8)
+      const r = d.r * (0.55 + 0.45 * fade) * (1 - 0.34 * Math.exp(-8 * d.age))
+      const stretch = 1 + 0.2 * Math.exp(-1.6 * d.age) * Math.sin(8 * d.age + d.phase)
+      const shine = 0.35 + 0.22 * Math.sin(drift)
+      const tilt = 0.52 + 0.36 * Math.cos(drift)
+      for (let y = Math.max(0, Math.floor(cy - 1.7 * r)); y <= Math.min(h - 1, cy + 1.7 * r); y++) {
+        for (let x = Math.max(0, Math.floor(cx - 1.7 * r)); x <= Math.min(w - 1, cx + 1.7 * r); x++) {
+          const i = y * w + x, u = (x - cx) / (r * stretch), dy = (y - cy) * stretch / r
+          const dist = Math.hypot(u, dy)
+          const sky = Math.exp(-((u + shine) ** 2 + (dy + 0.38) ** 2) * 8)
+          const rim = Math.exp(-((dist - 0.88) ** 2) * 9)
+          const glint = sky + rim * clamp(dy * 0.76 + u * tilt) ** 2 * 0.56
+          v[i] = Math.max(v[i], fade * (0.7 * rim + 0.65 * glint))
+          lit[i] = Math.max(lit[i], fade * glint)
+          hue[i] += fade * (0.18 * rim - 0.12 * sky)
+        }
+      }
+    }
+  } }
+}
+
+// A thin film clings to the glass. A fast pass pulls a thread, a slow one
+// leaves a wider bead. The thickest part creeps down first, stretching the rim.
+const juicy: Maker = (w, h) => {
+  const o = blank(w * h), s = scaleOf(Math.min(w, h))
+  let film = new Float32Array(w * h), next = new Float32Array(w * h)
+  const pending = new Float32Array(w * h)
+  // Neighbouring strands slip together, with a little more grip between them.
+  const slip = Float32Array.from({ length: w }, (_, x) => 0.3 + noise(x / (5 * s), 3) ** 2)
+  let tipX = 0, tipY = 0, aimX = 0, aimY = 0, touching = false
+  let radius = 2 * s, idle = 0, released = 0
+  return { ...o, shines: true, glare: 0.92, step(dt, t, p) {
+    // Pull the tip through the honey. It rounds fast turns and keeps moving
+    // briefly after lift, but a fresh touch always starts where it landed.
+    const n = p.path.length
+    if (n) {
+      if (!touching) { tipX = p.path[0]; tipY = p.path[1]; radius = 2 * s }
+      aimX = p.path[n - 2]; aimY = p.path[n - 1]
+    }
+    touching = p.on && (touching || n > 0)
+    const dx = aimX - tipX, dy = aimY - tipY, span = Math.hypot(dx, dy)
+    const drag = ease(10, dt)
+    const steps = n || span > 0.12 ? Math.max(1, Math.ceil(span * drag / 0.8)) : 0
+    const speed = p.speed ?? 0
+    const target = steps ? s * (1.65 + 3.9 / (1 + speed / 420)) : 2 * s
+    const strength = 0.48 + 0.52 / (1 + (speed / 1450) ** 2)
+    for (let k = 1; k <= steps; k++) {
+      const px = tipX + dx * drag * k / steps, py = tipY + dy * drag * k / steps
+      // Let honey pool unevenly along a steady pass. Sample the surface at
+      // contact so a new pass can differ without making old edges wobble.
+      const u = px / (8 * s), v = py / (8 * s)
+      const pool = clamp(0.45 + 2.4 * (noise(u, v, t * 0.42) - 0.5))
+      const swell = radius * pool * 0.56
+      const r = Math.max(1.6, radius * 0.85 + swell)
+      const x = px + swell * (noise(u * 0.6, v * 0.6, 17) - 0.5)
+      const y = py + swell * 0.46
+      for (let row = Math.max(0, Math.ceil(y - r)); row <= Math.min(h - 1, y + r); row++) {
+        for (let col = Math.max(0, Math.ceil(x - r)); col <= Math.min(w - 1, x + r); col++) {
+          const i = row * w + col, d = ((col - x) ** 2 + (row - y) ** 2) / (r * r)
+          pending[i] = Math.max(pending[i], strength * (1 - d * d) - film[i])
+        }
+      }
+    }
+    tipX += dx * drag; tipY += dy * drag
+    radius += (target - radius) * ease(8, dt)
+    idle = n ? 0 : idle + dt
+    released += ((!p.on || idle > 0.09 ? 1 : 0) - released) * ease(4, dt)
+
+    // Let the film swell into the stroke over a few beats, even after lift.
+    const gather = ease(6, dt)
+    for (let i = 0; i < film.length; i++) {
+      const added = pending[i] * gather
+      film[i] += added
+      pending[i] -= added
+    }
+
+    // As the hand slows, thicker beads pull away and the thin wake disperses.
+    const decay = Math.exp(-dt * (0.15 + 0.38 * clamp((idle - 1.8) / 2)))
+    const flow = dt * s * (0.7 + 5.4 * released)
+    const spread = dt * (0.1 + 0.14 * released)
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+      const f = film[i], up = film[i - w] ?? 0, down = film[i + w] ?? 0
+      const left = x ? film[i - 1] : f, right = x + 1 < w ? film[i + 1] : f
+      const level = (left + right + up + down - 4 * f) * spread
+      next[i] = (f + level + flow * slip[x] * (up * up - f * f)) * decay
+
+      // Keep the breathing tiles visible through the centre. A strip of
+      // reflected light slides along one edge, with amber on the opposite lip.
+      const dx = right - left, dy = down - up
+      const slope = dx * (0.6 + 0.16 * Math.sin(t * 1.4 + y * 0.09)) + dy * 0.8
+      const edge = Math.sqrt(dx * dx + dy * dy)
+      const gleam = clamp(1.95 * slope) ** 1.5
+      o.v[i] = clamp(0.08 * f + 1.42 * edge)
+      o.lit[i] = 0.78 * gleam + 0.22 * clamp(-slope)
+      o.hue[i] = 0.21 * slope + 0.155 * Math.sin(x * 0.11 + y * 0.07 + f * 2 - t * 0.92)
+    }
+    ;[film, next] = [next, film]
+  } }
+}
+
+// Two currents lean into each other. One follows a touch immediately, the
+// other catches up, so the brightest point is where they finally meet.
+const love: Maker = (w, h) => {
+  const o = blank(w * h), quick = follow(), slow = follow()
+  return { ...o, step(dt, t, p) {
+    const a = quick(p, dt, 14), b = slow(p, dt, 3.6)
+    o.v.fill(0); o.lit.fill(0)
+    function pair(start: number, end: number, offset: number) {
+      const span = end - start
+      if (span < 1) return
+      const width = clamp(span * 0.068, 1.25, 4)
+      const reach = clamp(h * 0.2, 5, 32)
+      const touch = (hand: typeof a, y: number) => {
+        const dx = hand.x - clamp(hand.x, start, end)
+        return hand.here * Math.exp(-(dx * dx + (y - hand.y) ** 2) / (reach * reach))
+      }
+      for (let y = 0; y < h; y++) {
+        const u = y / h, phase = u * 6.8 - t * 0.74 + offset
+        const center = start + span * (0.5 + 0.13 * Math.sin(phase * 0.8 + t * 1.13))
+        const gap = span * 0.24 * Math.sin(phase + 0.55 * Math.sin(phase + t * 0.4))
+        const near = touch(a, y), lag = touch(b, y)
+        const first = center + gap + (a.x - center - gap) * near
+        const second = center - gap + (b.x - center + gap) * lag
+        const swell = 0.8 + 0.25 * Math.sin(phase * 1.5 + t * 0.4)
+        for (let x = Math.max(0, Math.floor(start)); x < Math.min(w, end); x++) {
+          const i = y * w + x
+          const rose = 1 / (1 + ((x - first) / (width * swell)) ** 2)
+          const gold = 1 / (1 + ((x - second) / (width * (1.6 - swell))) ** 2)
+          const together = Math.sqrt(rose * gold)
+          const glimmer = noise(x * 0.32, y * 0.36 - t * 0.45, t * 0.4)
+          o.v[i] = clamp((rose + gold) * (0.68 + glimmer * 0.46) + together * 0.45)
+          o.lit[i] = clamp(together * 1.35 + glimmer ** 5 * o.v[i])
+          o.hue[i] = (0.15 * gold - 0.055 * rose) / (gold + rose + 0.01)
+        }
+      }
+    }
+    if (p.cover && p.cover.w < p.view.w * 0.89 && p.cover.h > p.view.h * 0.55) {
+      pair(0, p.cover.x, 0)
+      pair(p.cover.x + p.cover.w, w, 1.4)
+    } else pair(0, w, 0)
+  } }
+}
+
+// Stationary columns of binary. Light runs straight down alternate columns
+// on the beat and offbeat, with a longer afterglow behind each bright tip.
+const pulse: Maker = (w, h) => {
+  const o = blank(w * h), hand = follow()
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  return { ...o, step(dt, t, p) {
+    const a = hand(p, dt, 9), view = p.view
+    const gap = clamp(view.w / 14, 5, 12)
+    const clock = t * (reduced ? 0.42 : 2.1)
+    for (let x = 0; x < w; x++) {
+      const across = (x - view.x + 0.5 - view.w / 2) / gap
+      const lane = Math.round(across), off = Math.abs(lane % 2)
+      const distance = (across - lane) * gap
+      const reach = a.here / (1 + ((x - a.x) / (gap * 0.65)) ** 2)
+      const width = 0.65 + gap * 0.045 + reach * 0.85
+      const core = 1 / (1 + (distance / width) ** 2)
+      const halo = 1 / (1 + (distance / (width * 2.6)) ** 2)
+      const phase = clock - off * 0.5
+      const kick = reduced ? 0.35 : (0.5 + 0.5 * Math.cos(TAU * phase)) ** 5
+      for (let y = 0; y < h; y++) {
+        const i = y * w + x, down = (y - view.y + 0.5) / view.h
+        const at = phase - down * 1.12
+        const age = at - Math.floor(at + 0.2)
+        const head = (age < 0 ? 1 - (age / 0.2) ** 2 : 1 - age / 0.8) / (1 + (age / (reduced ? 0.14 : 0.075)) ** 2)
+        const tail = age < 0 ? head : (1 - age / 0.8) ** 2
+        const touch = reach / (1 + ((y - a.y) / (gap * 1.3)) ** 2)
+        const surge = (reduced ? 0.52 : 1) * (head + tail * 0.6)
+        o.v[i] = clamp(core * (0.16 + kick * 0.42 + surge) + halo * (0.32 * surge + touch))
+        o.lit[i] = clamp(core * (0.68 * surge + kick * 0.28 + touch))
+        o.hue[i] = off * 0.5 - 0.065 + 0.045 * head
+      }
+    }
+  } }
+}
+
+// A bank of mist gathers, then rain exposes the water underneath. The
+// sunlight and floating specks outlast the storm. Only the water is iridescent.
+const human: Maker = (w, h) => {
+  const water = puddle(w, h), mist = breath(w, h), sun = rays(w, h), dust = stardust(w, h)
+  const { v, hue, lit } = water
+  const duration = 8.8
+  const smooth = (t: number) => { const x = clamp(t); return x * x * (3 - 2 * x) }
+  return { ...water, duration, step(dt, t, p) {
+    water.step(dt, t, { ...p, on: false, alone: false })
+    const haze = 0.72 * smooth(t / 0.9) * smooth((5.8 - t) / 3)
+    const light = smooth((t - 5.25) / 1.8) * smooth((duration - t) / 1.6)
+    const sparks = smooth((t - 4) / 2) * smooth((duration - t) / 1.2)
+    const tide = smooth((7.8 - t) / 1.9)
+    if (haze) mist.step(dt, t, p)
+    if (light) sun.step(dt, t, p)
+    if (t > 2.7 && t < duration) dust.step(dt, t, { ...p, alone: true })
+    for (let i = 0; i < v.length; i++) {
+      const ripple = v[i] * Math.max(tide, water.mine![i])
+      const cloud = mist.v[i] * haze, beam = sun.v[i] * light * 1.35, mote = dust.v[i] * sparks * 2.1
+      const peak = Math.max(ripple, cloud, beam, mote)
+      v[i] = peak
+      if (!peak) { lit[i] = 0; continue }
+      if (peak === ripple) {
+        hue[i] = i % w / w + Math.floor(i / w) / h * 0.65 - t * 0.055 + hue[i] * 1.4
+        lit[i] *= ripple
+      } else if (peak === cloud) {
+        hue[i] = 0.735; lit[i] = mist.lit[i] * haze * 0.45
+      } else if (peak === beam) {
+        hue[i] = 0.075; lit[i] = sun.lit[i] * light * 0.7
+      } else {
+        hue[i] = 0.97; lit[i] = mote * 0.62
+      }
+    }
+  } }
+}
+
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, metal, dewy, juicy, human, pulse, love }

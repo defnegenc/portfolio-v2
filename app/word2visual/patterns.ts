@@ -16,6 +16,10 @@ const patterns: Record<string, Look> = {
   // the rain in red
   Blood: { ...LOOKS.dusk.rain, chars: '▓▒░', rest: 0.18, color: '#d0213a' },
   Puddle: { ...secretLook('puddle'), color: '#6FD7E8' },
+  Dewy: { ...own, motion: 'dewy', color: '#799e7d' },
+  Juicy: { ...own, motion: 'juicy', color: '#b8a17e' },
+  Love: { ...own, motion: 'love', color: '#dc5c74', rest: 0.095 },
+  Human: { ...own, motion: 'human', color: '#a694d6', rest: 0.1 },
   Foil: { ...secretLook('foil'), color: '#F2B26B' },
   Aurora: { ...secretLook('aurora'), color: '#64c9c0' },
   Glisten: { ...own, motion: 'glisten', color: '#7FA8F5' },
@@ -26,6 +30,8 @@ const patterns: Record<string, Look> = {
   Music: { ...own, motion: 'music', color: '#A393D0' },
   Voice: { ...own, motion: 'voice', color: '#D596AC' },
   Waves: { ...own, motion: 'waves', color: '#70BABD' },
+  Air: { ...own, motion: 'air', color: '#78b8ca', rest: 0.045 },
+  Updraft: { ...own, motion: 'updraft', color: '#ef9960', rest: 0.055 },
   Breath: { ...own, motion: 'breath', color: '#DCB391' },
   Slices: { ...own, motion: 'breathe', breathe: true, shape: 'slices', color: '#F26A4B' },
   Cipher: LOOKS.night.fog,
@@ -43,6 +49,7 @@ const patterns: Record<string, Look> = {
   // paper in the colors of the homepage, over quiet tiles
   Confetti: { render: 'tiles', motion: 'confetti', color: '#F2B26B', hues: '#F26A4B,#F5C04B,#7FA8F5,#F08AA8,#93B573,#B9A6F5', rest: 0.2 },
   // numbers that light up here and there. They never fall, that's the rain
+  Pulse: { ...own, render: 'cipher', motion: 'pulse', color: '#537ff5', chars: '01', rest: 0.065 },
   Code: { ...LOOKS.late.rain, motion: 'brush', shape: 'twinkle', chars: '01', rest: 0.42 },
   Sunset: LOOKS.dusk.clear,
   Night: LOOKS.night.clear,

@@ -28,6 +28,17 @@ for (const [name, words] of Object.entries(hours)) for (const word of words.spli
 for (const [chars, ink, words] of replies) for (const word of words.split('|')) effects.set(word, { scene: 'Code', chars, ink })
 
 const palette: Record<string, string> = { ...cssColors, ...colorNames }
+// CSS runs these names together. In a sentence the whole name wins over either half.
+for (const name of [
+  'alice blue', 'antique white', 'blanched almond', 'blue violet', 'cadet blue', 'dim gray', 'dim grey',
+  'dodger blue', 'floral white', 'ghost white', 'green yellow', 'indian red', 'lavender blush', 'lawn green',
+  'lemon chiffon', 'mint cream', 'misty rose', 'navajo white', 'old lace', 'olive drab', 'orange red',
+  'papaya whip', 'peach puff', 'rebecca purple', 'rosy brown', 'saddle brown', 'sandy brown',
+  'slate gray', 'slate grey', 'white smoke', 'yellow green',
+]) {
+  const css = name.replaceAll(' ', '') as keyof typeof cssColors
+  palette[name] ??= cssColors[css]
+}
 // A word that already means a canvas, like snow, stays one
 for (const name of Object.keys(palette)) if (effects.has(name)) delete palette[name]
 
@@ -88,7 +99,7 @@ const keywords = new RegExp(
   "|(?:(?![.,…]|.\\uFE0F|[\\u{10000}-\\u{10FFFF}]|(?<=[\\p{L}\\p{N}])['’-])[\\p{P}\\p{S}]|" +
   '(?<![\\p{L}])\\d+(?:[.,:]\\d+)*(?![\\d.,:]* ?[x×](?![\\p{L}])))+)', 'giu')
 
-// Gold is a canvas on its own, but a color in "gold shimmer" or "shimmer in gold".
+// Gold and honey are canvases on their own, but colors in "gold shimmer" or "rain in honey".
 function colorsPicture(parts: string[], i: number) {
   const picture = (word?: string) => {
     if (!word) return false
@@ -105,6 +116,7 @@ export function parseStory(paragraphs: string[], arranging = false) {
     return text.split(keywords).map((word, i, parts) => {
       if (i % 2 === 0) return { word, occurrence: 0 }
       let effect = effectOf(word)
+      if (word.toLowerCase() === 'honey' && !colorsPicture(parts, i)) effect = { scene: 'Juicy' }
       if (effect.scene === 'Metal' && effect.ink && colorsPicture(parts, i)) effect = { scene: 'color', color: effect.ink }
       if (!arranging && effect.format! in layouts) return { word, occurrence: 0 }
       const id = effect.color ?? effect.format ?? effect.scene

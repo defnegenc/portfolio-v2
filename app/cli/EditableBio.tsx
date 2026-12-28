@@ -13,7 +13,7 @@ import { ownColor, parseStory } from '../word2visual/words'
 /** One canvas a word has opened. */
 export type Opened = { key: string; word: string; look: FieldProps; scene?: string }
 /** What the words that are switched on add up to. Nothing on means the canvas that was there before. */
-export type CanvasState = { lit: string[]; opened: Opened[]; /** how often a canvas that plays once was asked for */ take?: number; color?: string; /** every color at once, instead of one */ rainbow?: boolean; pace: number; light?: boolean; /** how big the pixels are */ zoom: number; /** how far apart the pixels are */ apart: number
+export type CanvasState = { lit: string[]; opened: Opened[]; /** how often a canvas that plays once was asked for */ take?: number; color?: string; spectrum?: true | 'mixed'; hard?: boolean; pace: number; light?: boolean; /** how big the pixels are */ zoom: number; /** how far apart the pixels are */ apart: number
   /** how many steps the page was moved. Two to a side is as far as it goes, and one up */
   x: number; y: number }
 export type CanvasWords = {
@@ -22,12 +22,12 @@ export type CanvasWords = {
   shuffle: () => void
 }
 type Word = ReturnType<typeof parseStory>[number][number] & { end: number; key: string; /** it has a color of its own, like fire */ own?: boolean }
-const tempo: Record<string, (pace: number) => number> = { stop: () => 0, go: () => 1, fast: p => Math.max(p, Math.min(8, (p || 1) * 1.8)), slow: p => Math.min(p || 1, Math.max(0.1, (p || 1) / 1.8)) }
+const tempo: Record<string, (pace: number) => number> = { stop: () => 0, go: () => 1, hard: p => Math.max(8, p), calm: p => p, fast: p => Math.max(p, Math.min(8, (p || 1) * 1.8)), slow: p => Math.min(p || 1, Math.max(0.1, (p || 1) / 1.8)) }
 const sizes: Record<string, number> = { big: 2, small: -2, bigger: 1, smaller: -1 }
 const within = (least: number, value: number, most: number) => Math.max(least, Math.min(most, value))
 // these add up, so each click on one is one more
 const adds = (format = '') => format === 'fast' || format === 'slow' || format in sizes || format in layouts || spread(1, format) !== 1
-const works = ({ scene, format }: Partial<Word>) => scene && scene !== 'site' && (scene !== 'format' || format === 'reset' || format === 'rainbow' || format! in tempo || format! in sizes || format === 'clear' || format! in layouts || spread(1, format!) !== 1)
+const works = ({ scene, format }: Partial<Word>) => scene && scene !== 'site' && (scene !== 'format' || format === 'reset' || format === 'rainbow' || format === 'mixed' || format! in tempo || format! in sizes || format === 'clear' || format! in layouts || spread(1, format!) !== 1)
 
 // every word with its place in the text
 function rowsOf(text: string): Word[][] {
@@ -43,8 +43,8 @@ function rowsOf(text: string): Word[][] {
     return placed
   })
 }
-/* A deleted word leaves the page the way it made it, until another word changes
-   that. Only the lights go back. It is kept under a key of its own, dark#0~1, so writing it again counts again. */
+/* Keep deleted words under their own keys for undo and replay. Lights and
+   changes to "goes hard" only apply while the words are still on the page. */
 const deleted = (key: string) => /#\d+~\d+$/.test(key), before = (key: string) => key.replace(/~\d+$/, '')
 const deletedIn = (on: string[]) => [...new Set(on.filter(deleted))].flatMap(key => rowsOf(key.slice(0, key.lastIndexOf('#'))).flat().filter(word => word.scene).slice(0, 1).map(word => ({ ...word, key })))
 // "stop the rain" is about the rain, but a canvas asked for later on starts moving again
@@ -54,9 +54,16 @@ const inkOf = (word: Word) => word.color ?? word.ink ?? (word.scene! in fieldPat
 
 /* Which words count, in order. Reset switches off everything before it. */
 function standing(rows: Word[][], active: string[]) {
+  const formats = new Map(rows.flat().map(word => [word.key, word.format]))
   let on: string[] = []
   for (const key of active) {
-    const words = rows.flat(), format = words.find(word => word.key === key)?.format
+    const format = formats.get(key)
+    // Remove the boost before adding up the speeds, so "calm down" restores
+    // the original pace, including any slower or faster words around it.
+    if (format === 'hard' || format === 'calm' || format === 'go') {
+      if (deleted(key) && format !== 'go') continue
+      on = on.filter(k => formats.get(k) !== 'hard' && formats.get(k) !== 'calm')
+    }
     if (format === 'reset') on = [key]
     else if (adds(format)) on = [...on, key]
     else on = [...on.filter(k => k !== key), key]
@@ -74,12 +81,19 @@ function addUp(rows: Word[][], active: string[], old?: boolean): CanvasState {
     const { scene, format, times } = word, light = old || !deleted(key) ? word.light : undefined
     if (scene === 'lights' && light === undefined) continue
     if (format === 'reset') { showing.set(key, key); continue }
-    showing.set(word.color || format === 'rainbow' ? 'color' : scene === 'lights' ? 'lights' : !format ? 'canvas' : key, key)
-    if (word.color) { state.color = word.color; delete state.rainbow }
-    else if (format === 'rainbow') { state.rainbow = true; delete state.color }
+    const slot = word.color ? 'color' : format === 'rainbow' || format === 'mixed' ? 'spectrum'
+      : scene === 'lights' ? 'lights' : !format ? 'canvas' : format === 'hard' ? 'hard' : key
+    showing.set(slot, key)
+    if (word.color) {
+      state.color = word.color
+      if (state.spectrum === true) { delete state.spectrum; showing.delete('spectrum') }
+    }
+    else if (format === 'rainbow') { state.spectrum = true; delete state.color; showing.delete('color') }
+    else if (format === 'mixed') state.spectrum = 'mixed'
     else if (scene === 'lights') state.light = light
     else if (format && spread(1, format) !== 1) state.apart = spread(state.apart, format, times)
     else if (format) {
+      if (format === 'hard') state.hard = true
       if (times && format in tempo) state.pace = within(0.02, (state.pace || 1) * (format === 'fast' ? times : 1 / times), 60)
       else if (times) state.zoom = within(0.7, state.zoom * (format === 'bigger' ? times : 1 / times), 1000)
       else if (format in tempo) state.pace = tempo[format](state.pace)
@@ -98,8 +112,14 @@ function addUp(rows: Word[][], active: string[], old?: boolean): CanvasState {
         state.pace = 1
         for (const on of showing.keys()) if (words.find(w => w.key === on)?.format === 'stop') showing.delete(on)
       }
-      state.opened.push({ key, word: word.word, scene, look: { ...look, color: inkOf(word), rest: 0.18, repeat: word.chars, goes: times } })
+      state.opened.push({ key, word: word.word, scene, look: { ...look, color: inkOf(word), rest: Math.min(0.18, look.rest ?? 0.18), repeat: word.chars, goes: times } })
     }
+  }
+  // A beat on its own, or through the ones and zeros already on the page.
+  const last = state.opened.at(-1)
+  if (state.hard && (!last || last.scene === 'Code' && !last.look.repeat)) {
+    const { inline, ...look } = fieldPatterns.Pulse
+    state.opened.push({ key: showing.get('hard')!, word: last?.word ?? '', scene: 'Pulse', look })
   }
   state.lit = [...showing.values()]
   return state
@@ -169,7 +189,7 @@ export default function EditableBio({ start, controls, on: already = [], old, re
     const lit = state.lit.includes(word.key), more = lit && adds(word.format)
     // writing on after a word that was clicked a few times leaves it at that
     if (typed && more) return
-    if (!word.format && !word.color && word.scene !== 'lights' && (once(word.scene) || lit && !typed)) setTake(n => n + 1)
+    if (word.format === 'hard' && once(state.opened.at(-1)?.scene) || !word.format && !word.color && word.scene !== 'lights' && (once(word.scene) || lit && !typed)) setTake(n => n + 1)
     setActive(on => more ? [...on, word.key] : [...on.filter(key => key !== word.key), word.key])
   }
   function playAt(end: number) {

@@ -3,7 +3,7 @@ import { secretWords } from '@/components/secretWords'
 /* What each word brings to mind. This is the list to edit: add a word between
    the bars and it works everywhere. A trailing s is matched too. A color after
    the canvas tints it, so fire is the sunset, in orange. */
-export type Canvas = 'Rain' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Metal' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Cipher' | 'Letters' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'Stardust' | 'Sound' | 'Music' | 'Voice' | 'Waves' | 'Breath' | 'Slices' | 'pixels' | 'site'
+export type Canvas = 'Rain' | 'Dewy' | 'Juicy' | 'Love' | 'Human' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Metal' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Pulse' | 'Cipher' | 'Letters' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'Stardust' | 'Sound' | 'Music' | 'Voice' | 'Waves' | 'Air' | 'Updraft' | 'Breath' | 'Slices' | 'pixels' | 'site'
 
 export const associations: [Canvas, string | null, string][] = [
   ['Threads', '#4f9e3a', 'leaf|leaves|foliage|tea|matcha|salad|basil|plant|vine|ivy|garden|gardener|flower|root|jungle|forest|tree|branch|branches|seed|sprout|grow|grows|growing|grew|bloom|blooming|blossom|weed|moss|fern|meadow|orchard|wilderness|nature|botanical|greenhouse|spring|springtime|picnic'],
@@ -13,6 +13,11 @@ export const associations: [Canvas, string | null, string][] = [
 
   ['Rain', null, 'rain|rains|rained|rainy|raining|rainfall|raindrop|drizzle|shower|trickle|downpour|tears|cry|cries|crying|cried|weep|weeping|sad|sadness|sorrow|grief|melancholy|heartbreak|heartbroken|goodbye|umbrella|faucet|leak|waterfall|river|stream|monday'],
   // hidden ones, the same words as in the terminal. They keep the color the canvas already has
+  ['Dewy', null, 'dewy'],
+  ['Juicy', null, 'juicy|viscosity|viscous'],
+  ['Love', null, 'heart|heartbeat|kiss|kisses|love|loved|lover|loving|in love|fall in love|falling in love|crush|crushes|hug|soulmate|marriage|wedding|valentine|adore|adored|affection'],
+  ['Sheen', '#981534', 'erotic'],
+  ['Human', null, 'human'],
   ['Puddle', null, secretWords.puddle + '|fish|fishes|goldfish|fishing|fishbowl|aquarium|trout|minnow'],
   ['Foil', null, secretWords.foil + '|shiny|shinier|shiniest|glossy|gleaming|polished|brilliant|brilliance|dazzle|dazzled|dazzling|lustre|luster|burnished|sleek|flint|stone|quartz|mica|marble|granite|mineral|ore|geode|shard|coin|sword|blade'],
   ['Mirror', null, 'cursor|mirror|mirrored|mirroring|reflect|reflected|reflecting|reflective|reflection|looking glass|glass|glassy|frosted glass|mirror image|magnifying mirror|funhouse mirror|rearview mirror|🪞'],
@@ -50,6 +55,8 @@ export const associations: [Canvas, string | null, string][] = [
   ['Brush', null, 'dance|dancing|dancer|danced|boogie|groove|groovy|dance floor|dancefloor|choreography|choreograph|ballet|ballroom|waltz|tango|salsa|bop|jive|' +
     'grooving|grooved|boogieing|bopping|choreographer|choreographed|ballerina|pirouette|twirl|twirling|twirled|waltzing|foxtrot|jitterbug|flamenco|samba|rumba|bachata|cha cha|cha-cha|' +
     'tap dance|tap dancing|tap dancer|breakdance|breakdancing|breakdancer|moonwalk|moonwalking|two-step|swing dance|swing dancing|line dance|line dancing|disco dancing|disco dance|dance off|dance-off|dance move|dance routine|nightclub|rave|mosh pit|bust a move|💃|🕺'],
+  ['Air', null, 'air|fresh air|open air|cool air|airflow|air flow|oxygen'],
+  ['Updraft', null, 'hot air|warm air|updraft|updraught|rising air|spark'],
   ['Breath', null, 'breath|breathe|breathing|breathed|inhale|inhaling|inhaled|inhalation|exhale|exhaling|exhaled|exhalation|sigh|sighing|sighed|breathless|' +
     'breathwork|breathe in|breathe out|deep breath|deep breathing|breather|breathy|out of breath|catch my breath|catch your breath|gasp|gasping|gasped|panting|yawn|yawning|yawned'],
   // the tiles in bands that slide past each other
@@ -64,7 +71,7 @@ export const associations: [Canvas, string | null, string][] = [
     'film|movie|cinema|television|tv|tape|cassette|video|channel|signal|lag|laggy'],
 
   ['Blood', '#d0213a', 'blood|bleed|bleeding|wound|vampire'],
-  ['Storm', null, 'storm|stormed|stormy|thunder|lightning|thunderstorm|bolt|electric|electricity|electrical|energy|spark|shock|shocked|zap|flash|power|powerful|idea|eureka|genius|adrenaline|caffeine|panic|panicked|headache|migraine|pain|painful|hurt|hurting|hurtful|ache|aching|agony|agonizing|anguish|anguished|turmoil|torment|tormented|torture|tortured|suffer|suffering|suffered|despair|distress|distressed|misery|miserable|trauma|traumatic|crisis|upheaval|unrest|conflict|struggle|struggling|violence|violent|terror|horror|nightmare|stress|stressed|stressful|tension|frustrated|frustration|overwhelmed|overwhelming|restless|tumult|turbulent|turbulence|chaos|chaotic|crazy|crazier|craziest|insane|insanity|erratic|erratically|unpredictable|volatile|unstable|frenzy|frenzied|manic|jitter|jittery|twitchy|anxiety|anxious'],
+  ['Storm', null, 'storm|stormed|stormy|thunder|lightning|thunderstorm|bolt|electric|electricity|electrical|energy|shock|shocked|zap|flash|power|powerful|idea|eureka|genius|adrenaline|caffeine|panic|panicked|headache|migraine|pain|painful|hurt|hurting|hurtful|ache|aching|agony|agonizing|anguish|anguished|turmoil|torment|tormented|torture|tortured|suffer|suffering|suffered|despair|distress|distressed|misery|miserable|trauma|traumatic|crisis|upheaval|unrest|conflict|struggle|struggling|violence|violent|terror|horror|nightmare|stress|stressed|stressful|tension|frustrated|frustration|overwhelmed|overwhelming|restless|tumult|turbulent|turbulence|chaos|chaotic|crazy|crazier|craziest|insane|insanity|erratic|erratically|unpredictable|volatile|unstable|frenzy|frenzied|manic|jitter|jittery|twitchy|anxiety|anxious'],
   ['Storm', '#f2341d', 'anger|angry|rage|fury|furious|scream|screaming|danger|dangerous|alarm|war'],
   ['Snow', null, 'snow|snowed|snowy|snowing|snowfall|snowflake|blizzard|flurries|winter|december|january|cold|ice|icy|frost|frozen|freeze|freezing|glacier|igloo|penguin|dust|ash|ashes|dandruff'],
   ['Snow', '#e03a3a', 'christmas|santa|holiday'],
@@ -97,8 +104,11 @@ export const shapes = {
   bold: 'bold|heavy|strong|thick|brave|muscle',
   italic: 'italic|slanted|tilt|tilted|lean|leaning|slouch|dizzy|tipsy',
   big: 'big|huge|giant|enormous|massive|gigantic|elephant|mountain|dinosaur',
+  mixed: 'mixed color|mixed colour',
+  hard: 'go hard|goes hard',
+  calm: 'calm down|calms down',
   // the whole canvas in every color, until another color or a reset. Nothing on the site mentions it
-  rainbow: 'rainbow|rainbow mode|colorful|colourful|multicolor|multicolored|technicolor|psychedelic|iridescence|unicorn|every color|every colour|all the colors|all the colours',
+  rainbow: 'rainbow|rainbow mode|gay|queer|homoerotic|lgbt|colorful|colourful|multicolor|multicolored|technicolor|psychedelic|iridescence|unicorn|every color|every colour|all the colors|all the colours',
   small: 'tiny|mini|miniature|shy|ant|crumb|atom|microscopic',
   bigger: 'bigger|biggest|taller|larger|enlarge|enlarged|zoomed in|magnify|expand|maximize|maximise|scale up|zoom|zoom in', smaller: 'smaller|smallest|shrunk|shrank|shrinking|zoomed out|zoom out|shorter|shrink|minimize|minimise|reduce|compress|scale down',
   // how far apart the pixels are
@@ -106,7 +116,7 @@ export const shapes = {
   georgia: 'georgia', arial: 'arial|helvetica|sans serif', courier: 'courier|typewriter', comic: 'comic sans',
   // sounds and moods are speeds: loud and eager are fast, quiet and tired are slow, silent and stubborn stop
   stop: 'stubborn|stubbornly|obstinate|defiant|refuse|refused|refusing|won’t budge|won\'t budge|stuck|immovable|paralyzed|procrastinate|procrastinating|procrastination|silence|silent|silently|mute|muted|stop|stopped|stopping|pause|paused|halt|hold still|stand still', go: 'go|continue|continuing|resume|unpause|carry on|keep going|play|a tempo|tempo primo',
-  slow: 'reluctant|reluctantly|hesitant|hesitate|hesitating|hesitation|patient|patiently|patience|tired|weary|exhausted|lethargic|drowsy|bored|boredom|cautious|cautiously|groggy|quiet|quieter|quietest|quietly|quiet down|calm|calmer|calmest|calmly|calm down|calming|gentle|gentler|gently|peaceful|peacefully|hush|hushed|whisper|whispered|whispering|mellow|soothing|relax|relaxed|relaxing|murmur|slow|slower|slowest|slowly|slowed|slowing|slow down|slower down|slowed down|slowing down|slow it down|slow motion|sluggish|lazy|leisurely|crawl|crawling|linger|lingering|unhurried|turtle|tortoise|snail|sloth|molasses|adagio|' +
+  slow: 'reluctant|reluctantly|hesitant|hesitate|hesitating|hesitation|patient|patiently|patience|tired|weary|exhausted|lethargic|drowsy|bored|boredom|cautious|cautiously|groggy|quiet|quieter|quietest|quietly|quiet down|calm|calmer|calmest|calmly|calming|gentle|gentler|gently|peaceful|peacefully|hush|hushed|whisper|whispered|whispering|mellow|soothing|relax|relaxed|relaxing|murmur|slow|slower|slowest|slowly|slowed|slowing|slow down|slower down|slowed down|slowing down|slow it down|slow motion|sluggish|lazy|leisurely|crawl|crawling|linger|lingering|unhurried|turtle|tortoise|snail|sloth|molasses|adagio|' +
     'largo|lento|larghetto|pianissimo|pianississimo|mezzo piano|mezzo-piano|decrescendo|diminuendo|ritardando|rallentando|andante|adagietto|sotto voce|morendo|smorzando|pp|ppp|mp',
   fast: 'eager|eagerly|eagerness|excited|excitedly|excitement|enthusiastic|enthusiasm|impatient|impatiently|impatience|keen|hyper|giddy|frantic|frantically|urgent|urgently|energetic|ambitious|zoomies|loud|louder|loudest|loudly|noisy|noisier|blaring|booming|deafening|roar|roaring|rowdy|shout|shouted|shouting|yell|yelling|fast|faster|fastest|sped up|speeding|speeding up|speed it up|quick|quicker|quickly|rapid|rapidly|swift|swiftly|speed|speedy|speed up|hurry|rush|accelerate|sprint|race|racing|turbo|rabbit|cheetah|presto|allegro|' +
     'vivace|prestissimo|forte|fortissimo|fortississimo|mezzo forte|mezzo-forte|crescendo|accelerando|allegretto|vivacissimo|con brio|sforzando|ff|fff|mf|sfz',
@@ -119,10 +129,11 @@ export const layouts = {
 
 /* Words the canvas answers, in its own words. These don't match a trailing s, since his isn't a greeting */
 export const replies: [string, string, string][] = [
-  ['<3', '#ed3030', 'heart|hearts|heartbeat|heartbeats|kiss|kisses|❤|❤️|love|loves|loved|lover|lovers|loving|in love|falling in love|crush|crushes|hug|hugs|soulmate|soulmates|marriage|marriages|wedding|weddings|valentine|valentines|adore|adores|adored|affection|<3'],
+  ['<3', '#ed3030', '❤|❤️|<3'],
   [':3', '#e680a5', 'cute|cuter|cutest|cutie|cuties|adorable|:3'],
   ['o', '#77a7c6', 'loop|loops|looping|looped|circle|circles|circular|circling|circled|ring|rings|hoop|hoops|oval|ovals|round|round and round|orbit|orbits'],
   ['♪♫', '#a393d0', 'note|notes|musical note|musical notes|quarter note|quarter notes|eighth note|eighth notes|half note|half notes|whole note|whole notes|sixteenth note|sixteenth notes|quaver|quavers|crotchet|crotchets|treble clef|bass clef|music notation|musical notation|🎵|🎶|🎼'],
+  ['ha', '#f26a4b', 'funny|funnier|funniest|humor|humour|humorous|humourous|hilarious|hysterical|comical|laugh|laughs|laughed|laughing|laughter|giggle|giggles|giggling|chuckle|chuckles|chuckling|ha|haha|hahaha|hahahaha|hehe|lol|lmao'],
   ['hi', '#f2b26b', 'hello|hello there|hi|hii|hiii|hi there|hey|heyy|hey there|hiya|howdy|hola|merhaba|greetings'],
 ]
 
@@ -169,6 +180,8 @@ export const colorNames: Record<string, string> = {
   ...taste('spicy|spicier|spiciest|spice|peppery|hot sauce', '#d8401f'), ...taste('savory|savoury|umami|smoky|meaty', '#a85f38'), ...taste('bland|tasteless|flavorless', '#a5a198'),
   // CSS has both of these on magenta, which looks pink
   purple: '#7a3fd0', violet: '#9466ee',
+  fuschia: '#ff00ff', fucsia: '#ff00ff', 'fuschia pink': '#ff55c8', 'fucsia pink': '#ff55c8',
+  'blush pink': '#eeb4b9', 'sea foam': '#8fe3bd', 'seafoam green': '#8fe3bd', 'sea foam green': '#8fe3bd',
   pink: '#ff78ac', rose: '#ff78ac', blue: '#697cff', green: '#3fae49', gold: '#f8b445',
   mint: '#98dfc0', lilac: '#c8a2c8', ruby: '#c81345', lavender: '#b69ce0', emerald: '#2fa866',
   amber: '#ffbf00', mauve: '#b784a7', sky: '#87ceeb', sage: '#9caf88', scarlet: '#ff2400',

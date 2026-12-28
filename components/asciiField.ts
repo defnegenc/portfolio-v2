@@ -50,7 +50,9 @@ export interface FieldProps {
   /** Paints every frame from scratch, with the drops over a background that stays. Otherwise frames fade into each other, and pale colors go gray. */
   crisp?: boolean
   /** Every tile takes its color from the whole rainbow, which drifts across the field. 'lit' is only the light the cursor makes, over tiles in `color`, and it goes out when the cursor stops. */
-  spectrum?: boolean | 'lit'
+  spectrum?: boolean | 'lit' | 'mixed'
+  /** Faster motion with extra light between the sun's rays. */
+  hard?: boolean
   /** A number or a mark written over and over across the cipher render, instead of scrambling. */
   repeat?: string
   /** How bright the field sits when the cursor has never touched it, 0..1. The
@@ -94,7 +96,7 @@ function hexToRgb(hex: string): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
 }
 
-type Drop = { x: number; y: number; vx: number; vy: number; int: number; hot: number; ph: number; life: number }
+type Drop = { x: number; y: number; vx: number; vy: number; int: number; hot: number; ph: number; life: number; land?: number }
 
 /* Drawing tens of thousands of characters one by one is what makes a big field
    slow. The graphics card draws them all in one go: a list of where each one
@@ -176,12 +178,12 @@ function makePainter(): Painter | null {
 }
 
 /** What can change while a field is running. */
-export type Colors = Pick<FieldProps, 'color' | 'lightMode' | 'exact' | 'accent' | 'hues' | 'spectrum'>
+export type Colors = Pick<FieldProps, 'color' | 'lightMode' | 'exact' | 'accent' | 'hues' | 'spectrum' | 'hard'>
 
 export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   inline, rain, chars: charsStr, trailMode = false, breathe: breatheProp = false,
   lightMode = false, color, render = 'glyphs', motion = 'breathe', hover = 'mono',
-  accent, hues, spectrum, crisp, message, shape = 'sun', exact, repeat, rest: restLevel = 0.05, zoom = 1, apart = 1, letter, apiRef, cover, region,
+  accent, hues, spectrum, hard, crisp, message, shape = 'sun', exact, repeat, rest: restLevel = 0.05, zoom = 1, apart = 1, letter, apiRef, cover, region,
 }: FieldProps) {
   const container = canvas.parentElement
   if (!container) return
@@ -209,6 +211,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   const web = motion === 'geometric'
   const brush = motion === 'brush'
   const lightning = motion === 'lightning'
+  const human = motion === 'human'
   const confetti = motion === 'confetti'
   const makeSim = SIMS[motion as SecretMotion | GlistenMotion] as Maker | undefined
   let sim: Sim | null = null
@@ -248,6 +251,12 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let bgR = 0, bgG = 0, bgB = 0, chR = 0, chG = 0, chB = 0, hue = 0, satBase = 0, litBase = 0, mono: RGB = [0, 0, 0], tones: RGB[] = []
   // the whole color wheel. Green goes soft, where it would be neon, and on paper yellow and cyan go deeper, where they would be too pale to see
   function wheel(at: number): RGB {
+    if (spectrum === 'mixed') {
+      // Hold each color for a little while, with a narrow blend in between.
+      const other = hue > 0.26 && hue < 0.79 ? [255, 53, 68] : [72, 105, 255]
+      const mix = Math.max(0, Math.min(1, 0.5 - Math.cos(at * Math.PI * 2)))
+      return [chR + (other[0] - chR) * mix, chG + (other[1] - chG) * mix, chB + (other[2] - chB) * mix]
+    }
     const green = Math.max(0, Math.min(1, (0.17 - Math.abs(at - 0.35)) / 0.06))
     const pale = Math.max(0, 1 - Math.abs(at - 0.14) / 0.09, 1 - Math.abs(at - 0.5) / 0.1)
     return hslToRgb(at, 0.85 - 0.4 * green, lightMode ? 0.54 - 0.07 * pale : 0.68)
@@ -290,7 +299,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // Hand-drawn notes stand out from the symbols twinkling on their own.
     const stroke = noteBrush && !accent ? hslToRgb((hue + 0.29) % 1, 0.86, lightMode ? 0.4 : 0.78) : mono
     tones = [[chR, chG, chB], stroke]
-    if (spectrum && !confetti) for (let i = 0; i < HUE_TONES; i++) tones.push(wheel(i / HUE_TONES))
+    if (spectrum && (!confetti || spectrum === 'mixed')) for (let i = 0; i < HUE_TONES; i++) tones.push(wheel(i / HUE_TONES))
     // The pieces use their own palette even with a single-color hover.
     else if (rainbow || confetti) {
       // Keep muted dark palettes soft even at the brightest part of a stroke.
@@ -474,7 +483,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
   function glyph(charIdx: number, opacity: number, tone: number, px: number, py: number) {
     // what the cursor lights up is a quarter of the wheel ahead. Straight across, the two would mix to gray
-    if (spectrum === true && !confetti) tone = rainbowTone(wheelAt(px / width, py / height) + (tone ? 0.25 : 0))
+    if ((spectrum === true || spectrum === 'mixed') && !confetti) tone = rainbowTone(wheelAt(px / width, py / height) + (tone ? 0.25 : 0))
     if (exact || spectrum === true && lightMode) opacity = 1 - (1 - opacity) ** 2   // thin paint would let the page through and change it
     const l = Math.min(LEVELS - 1, Math.max(0, Math.round(opacity * LEVELS) - 1))
     const sx = ((tone % perRow) * nVariants + charIdx) * spriteW
@@ -508,7 +517,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     ctx!.scale(ratio, ratio)
     // small cells, so the field reads as texture on a big monitor too
     // at its largest one cell is the whole canvas
-    const targetCW = Math.min(width || Infinity, zoom * apart * ((cipher || letters) ? 7 : tiles ? 7 : trailMode ? 8 : 6))
+    const fine = motion === 'juicy' || motion === 'dewy'
+    const targetCW = Math.min(width || Infinity, zoom * apart * (fine ? 5 : cipher || letters || tiles ? 7 : trailMode ? 8 : 6))
     // Keep large monitors from multiplying per-frame sprite work without limit.
     const baseCellH = tiles ? targetCW : targetCW * ((trailMode || soft) ? 1.5 : 1.4)
     // only the visible part costs anything, so size the budget to it
@@ -575,12 +585,17 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   }
 
   // ── Trickle ──────────────────────────────────────────────────────────
-  function spawnTrickle(x: number, y: number, int: number, hot: number) {
+  function spawnTrickle(x: number, y: number, int: number, hot: number, vy = 9 + Math.random() * 26, land?: number) {
     if (drops.length > 7000) return
-    drops.push({ x, y, vx: 0, vy: 9 + Math.random() * 26, int, hot, ph: Math.random() * Math.PI * 2, life: Infinity })
+    drops.push({ x, y, vx: 0, vy, int, hot, land, ph: Math.random() * Math.PI * 2, life: Infinity })
   }
 
   function deposit(idx: number, int: number, hot: number) {
+    // Human keeps the source of the strongest mark for its color and decay.
+    if (human) {
+      if (int >= field[idx]) { field[idx] = int; hotf[idx] = hot }
+      return
+    }
     if (int > field[idx]) field[idx] = int
     if (hot > hotf[idx]) hotf[idx] = hot
   }
@@ -599,14 +614,28 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     if (mouseCell.c >= 0) for (let k = 0; k < 2; k++) if (Math.random() < 0.7) {
       spawnTrickle(mouseCell.c + (Math.random() - 0.5) * 5 * cursorScale, mouseCell.r + (Math.random() - 0.5) * 2 * cursorScale, 0.75 + Math.random() * 0.25, 1)
     }
+    advanceDrops(dt)
+  }
+
+  function advanceDrops(dt: number) {
+    const sec = dt / 60
     const k = Math.pow(0.9, dt), kh = Math.pow(0.93, dt)
-    for (let i = 0; i < field.length; i++) { field[i] *= k; hotf[i] *= kh }
+    const boltFade = Math.pow(0.961, dt)
+    for (let i = 0; i < field.length; i++) {
+      field[i] *= human && hotf[i] ? boltFade : k
+      if (!human) hotf[i] *= kh
+    }
     // Advance drops; crawl = speed pulses, tiny sideways drift; deposit along the path
     for (let i = drops.length - 1; i >= 0; i--) {
       const d = drops[i]
       const crawl = 0.55 + 0.45 * Math.sin(time * 6 + d.ph)
       const y0 = d.y
-      d.y += d.vy * crawl * sec
+      d.y += d.vy * (human ? 0.72 + 0.28 * crawl : crawl) * sec
+      const landed = d.land !== undefined && d.y >= d.land
+      if (landed) {
+        d.y = d.land!
+        sim!.splash!(d.x, d.y, 1.9, 1.35)
+      }
       if (Math.random() < 0.06) d.x += (Math.random() - 0.5) * 1.2
       const c = Math.round(d.x)
       if (c >= 0 && c < cols) {
@@ -614,7 +643,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         const rh = Math.round(d.y)
         if (rh >= 0 && rh < rows) deposit(rh * cols + c, Math.min(1, d.int + 0.15), d.hot)
       }
-      if (d.y >= rows || c < 0 || c >= cols) drops.splice(i, 1)
+      if (landed || d.y >= rows || c < 0 || c >= cols) drops.splice(i, 1)
     }
   }
 
@@ -934,6 +963,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     if (!width || !height) return
     simRows = Math.ceil(height / cellW) + 1
     sim = makeSim!(cols, simRows)
+    if (sim.duration && canvas.dataset.over !== undefined) simClock = sim.duration
     ptr.on = false; ptr.path = []; trail = []; knot = null
     // a very large canvas is drawn a little less sharp, so it still moves smoothly
     ratio = Math.min(ratio, Math.sqrt(4e6 / (width * height)))
@@ -950,17 +980,23 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   function buildStamps(ratio: number) {
     const gutter = (pearl && lightMode ? 1 : 2) * ratio
     const shapes = document.createElement('canvas')
-    shapes.width = stampW * nVariants; shapes.height = stampH
+    // Cache four glow levels for the pulse so only the crest blooms.
+    const count = motion === 'pulse' ? 4 * nVariants : nVariants
+    shapes.width = stampW * count; shapes.height = stampH
     const a = shapes.getContext('2d', { willReadFrequently: true })!
     a.font = `${Math.max(8, cellH * fuller * 0.9) * ratio}px "Fragment Mono", monospace`
     a.textAlign = 'center'; a.textBaseline = 'middle'
-    for (let c = 0; c < nVariants; c++) {
+    for (let c = 0; c < count; c++) {
+      if (c >= nVariants) {
+        a.shadowBlur = 3.5 * ratio
+        a.shadowColor = `rgba(0,0,0,${Math.floor(c / nVariants) / 3})`
+      }
       if (tiles) {
         const frac = 0.45 + 0.55 * (c / (TILE_VARIANTS - 1)), tw = tileSize(stampW, gutter, frac), th = tileSize(stampH, gutter, frac)
         a.fillRect(c * stampW + (stampW - tw) / 2, (stampH - th) / 2, tw, th)
-      } else a.fillText(chars[c], (c + 0.5) * stampW, stampH / 2)
+      } else a.fillText(chars[c % nVariants], (c + 0.5) * stampW, stampH / 2)
     }
-    stamps = Array.from({ length: nVariants }, (_, c) => {
+    stamps = Array.from({ length: count }, (_, c) => {
       const { data } = a.getImageData(c * stampW, 0, stampW, stampH), at: number[] = [], cover: number[] = []
       for (let k = 0; k < stampW * stampH; k++) if (data[k * 4 + 3] > 3) {
         at.push(Math.floor(k / stampW) * plate.width + k % stampW)
@@ -972,9 +1008,25 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
   function mixShades() {
     for (let i = 0; i < 256; i++) {
-      if (spectrum) { shades.set(wheel(i / 256), i * 3); continue }
-      // green goes soft, where it would be neon. An aurora goes through more of the rainbow
-      const at = (hue + Math.sin(i / 256 * Math.PI * 2) * (motion === 'aurora' ? 0.3 : 0.17) + 1) % 1, sat = Math.min(lightMode ? 0.72 : 0.9, Math.max(0.65, satBase))
+      if (spectrum || human && !exact || hard && motion === 'rays') { shades.set(wheel(i / 256), i * 3); continue }
+      if (motion === 'juicy') {
+        // The amber rim picks up mint and lilac reflections as the film tilts.
+        const tilt = Math.sin(i / 256 * Math.PI * 2)
+        const rim = hslToRgb((hue + 0.044 * tilt + 1) % 1, 0.85, lightMode ? 0.39 : 0.63)
+        const pearl = hslToRgb(tilt > 0 ? 0.48 : 0.79, 0.68, lightMode ? 0.38 : 0.76)
+        const shine = exact ? 0 : tilt ** 4
+        shades.set(rim.map((channel, k) => channel + (pearl[k] - channel) * shine), i * 3)
+        continue
+      }
+      if (motion === 'dewy') {
+        // Soft greens with a cooler reflection on the water.
+        const at = (hue + 0.09 * Math.sin(i / 256 * Math.PI * 2) + 1) % 1
+        shades.set(hslToRgb(at, 0.32, lightMode ? 0.28 : 0.62), i * 3)
+        continue
+      }
+      // Ordinary sunlight stays close to gold. The extra rays use the full wheel above.
+      const arc = motion === 'rays' ? 0.028 : motion === 'aurora' ? 0.3 : 0.17
+      const at = (hue + Math.sin(i / 256 * Math.PI * 2) * arc + 1) % 1, sat = Math.min(lightMode ? 0.72 : 0.9, Math.max(0.65, satBase))
       const green = Math.max(0, Math.min(1, (0.17 - Math.abs(at - 0.35)) / 0.06))
       const [r, g, b] = hslToRgb(at, sat + (0.38 - sat) * green, lightMode ? Math.max(0.44, Math.min(litBase, 0.5)) : Math.min(0.78, Math.max(litBase, 0.68)))
       shades.set([r, g, b], i * 3)
@@ -989,7 +1041,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     const mx = (knot.x + x) / 2, my = (knot.y + y) / 2
     const len = Math.hypot(knot.x - knot.mx, knot.y - knot.my) + Math.hypot(mx - knot.x, my - knot.y)
     if (len < 0.05) return
-    if (motion === 'voice') {
+    if (motion === 'voice' || motion === 'juicy') {
       const ms = Math.max(1, time - knot.time)
       const speed = Math.min(4000, Math.hypot(x - knot.x, y - knot.y) * cellW * 1000 / ms)
       ptr.speed = speed + ((ptr.speed ?? 0) - speed) * Math.exp(-ms / 50)
@@ -1018,12 +1070,51 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     return [Math.ceil(h.x / cellW), Math.floor((h.x + h.w) / cellW)]
   }
 
+  const gentle = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  // A few heavy drops land in the margins. Lightning hits the same water.
+  const impacts = [
+    // time, horizontal position, depth, lightning
+    [0.5, 0.13, 0.61, false], [1.45, 0.89, 0.75, false],
+    [2.7, 0.08, 0.48, true], [3.45, 0.82, 0.36, false],
+    [4.25, 0.93, 0.64, true], [4.73, 0.16, 0.8, false],
+    [5.16, 0.86, 0.82, false], [5.48, 0.11, 0.56, true],
+  ] as const
+  function stormFront(dt: number, prev: number) {
+    const { x, y, w, h } = ptr.view
+    const t = simClock
+    if (t > prev) {
+      const intensity = Math.max(0, Math.min(1, (t - 0.3) / 5, (6.1 - t) / 0.8))
+      if (!gentle && t < 6.1) {
+        streamAcc += dt * w * (0.085 + 2.6 * intensity ** 2)
+        for (; streamAcc >= 1; streamAcc--) {
+          spawnTrickle(x + Math.random() * w, y, 0.6 + Math.random() * 0.38, 0, h * (0.95 + Math.random() * 1.3))
+        }
+      }
+      for (const [at, side, depth, strike] of impacts) {
+        if (prev > at || t <= at) continue
+        const cx = x + w * (h > w ? 0.15 + side * 0.7 : side)
+        const cy = y + h * (h > w ? 0.48 + depth * 0.5 : depth)
+        if (strike && !gentle) {
+          const start = cx + (Math.random() - 0.5) * w * 0.18
+          bolt(start, y, cx, cy, 1, 0)
+          bolt(start, y, cx + w * (side > 0.5 ? -0.08 : 0.08), y + (cy - y) * 0.86, 0.82, 0)
+          sim!.splash!(cx, cy, 2.4, 1.9)
+        } else if (gentle) {
+          if (strike) sim!.splash!(cx, cy, 2, 1.2)
+        } else {
+          spawnTrickle(cx, y, 1, 0, h * 1.35, cy)
+        }
+      }
+    }
+    advanceDrops(dt * 60)
+  }
+
   function drawSim(dt: number) {
     const vis = region?.current
     ptr.view = { x: (vis?.x ?? 0) / cellW, y: (vis?.y ?? 0) / cellW, w: (vis?.w ?? width) / cellW, h: (vis?.h ?? height) / cellW }
     const on = !!lead()
     glow += ((on ? 1 : 0) - glow) * (1 - Math.exp(-dt / 60 * (on ? 8 : 2)))
-    if (on && cover?.current) {
+    if ((on || motion === 'love' || hard && motion === 'rays') && cover?.current) {
       const sheet = cover.current.getBoundingClientRect(), frame = canvas.getBoundingClientRect()
       ptr.cover = { x: (sheet.x - frame.x) / cellW, y: (sheet.y - frame.y) / cellW, w: sheet.width / cellW, h: sheet.height / cellW }
     }
@@ -1032,16 +1123,31 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // the curve stops halfway to the newest point, so finish it: nothing trails behind the cursor
     if (on && trail.length) trail.push(x, y)
     ptr.on = on
+    ptr.hard = hard
     ptr.path = trail; trail = []
-    // a long frame takes more steps instead of bigger ones, so it stays smooth
-    const steps = Math.min(4, Math.max(1, Math.ceil(dt / 60 / 0.034 - 0.01))), each = Math.min(0.034, dt / 60 / steps)
+    // Only the physics needs substeps. Beams can go straight to the new time.
+    const beams = motion === 'rays' || motion === 'pulse'
+    const steps = beams ? 1 : Math.min(4, Math.max(1, Math.ceil(dt / 60 / 0.034 - 0.01)))
+    const each = beams ? dt / 60 : Math.min(0.034, dt / 60 / steps)
     for (let k = 0; k < steps; k++) {
+      const prev = simClock
       if (!still) simClock += each
+      if (human && (simClock < sim!.duration! || drops.length)) stormFront(each, prev)
       sim!.step(each, simClock, ptr)
       ptr.path = []
     }
 
     const { v, hue: hu, lit, shines, folds, oil = 0, mine, wheel: round, gathers, glare: most = 1 } = sim!
+    if (human && simClock < 7.7) {
+      const fade = Math.max(0, Math.min(1, (7.7 - simClock) / 1.2))
+      for (let j = 0; j < field.length; j++) {
+        const rain = field[j] * fade
+        if (rain <= v[j]) continue
+        v[j] = rain
+        hu[j] = hotf[j] ? 0.115 : 0.59
+        lit[j] = hotf[j] ? rain * 0.58 : rain ** 4 * 0.24
+      }
+    }
     const tall = cellH / cellW
     const vr = region?.current
     const c0 = vr ? Math.max(0, Math.floor(vr.x / cellW) - 1) : 0, c1 = vr ? Math.min(cols, Math.ceil((vr.x + vr.w) / cellW) + 1) : cols
@@ -1058,7 +1164,10 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         const close = gathers && !rainbow && !spectrum ? mine![j] : 0
         const val = Math.min(1, v[j] * (1 + (ours + close) * 0.7)), light = Math.min(1, lit[j] + close * v[j] * 0.6)
         let ownR = chR, ownG = chG, ownB = chB, turn = hu[j], fold = 0
-        if (spectrum) {
+        if (spectrum === 'mixed' && motion === 'pulse') {
+          const k = (Math.round((turn + 1) * 256) & 255) * 3
+          ownR = shades[k]; ownG = shades[k + 1]; ownB = shades[k + 2]
+        } else if (spectrum) {
           if (folds && spectrum !== 'lit') fold = folds[j]
           // neighboring folds catch different colors
           const at = wheelAt(c / cols, r / rows) + (folds && spectrum !== 'lit' ? (fold - 0.5) * 0.3 : 0), k = Math.floor((at - Math.floor(at)) * 256) * 3
@@ -1077,7 +1186,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
             const m = (from + (shades[h * 3 + k] - from) * near) * depth
             return m + (255 - m) * white * most
           }
-          const quiet = Math.max(lightMode ? 0.26 : 0.04, base * (lightMode ? 0.8 : 0.5) + g * 0.1)
+          const quiet = Math.max(lightMode ? 0.26 : 0.04, base * (lightMode ? 0.8 : 0.5) + g * 0.1) * (hard && motion === 'rays' ? 0.46 : 1)
           const alpha = Math.min(1, quiet + val * (lightMode ? 0.35 : 0.4) + light * (lightMode ? 0.9 : 0.6))
           stamp(tiles ? Math.min(TILE_VARIANTS - 1, Math.floor(Math.min(1, base + val * 0.45 + light * (lightMode ? 0.9 : 0.5)) * TILE_VARIANTS)) : cidx[i], c, r, mix(ownR, 0), mix(ownG, 1), mix(ownB, 2), alpha)
           continue
@@ -1091,8 +1200,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           let eR = ownR, eG = ownG, eB = ownB
           const wide = rainbow || !!spectrum && !!round
           if (wide) { const h = (((turn % 1) + 1) * 256 | 0) & 255; eR = shades[h * 3]; eG = shades[h * 3 + 1]; eB = shades[h * 3 + 2] }
-          const s = wide ? light * 0.85 : 0.2 + light * 0.8
-          const [wR, wG, wB] = spectrum ? WHITE : mono
+          const s = wide ? light * (spectrum === 'mixed' ? 0.42 : 0.85) : 0.2 + light * 0.8
+          const [wR, wG, wB] = spectrum || human || motion === 'love' ? WHITE : mono
           eR += (wR - eR) * s; eG += (wG - eG) * s; eB += (wB - eB) * s
           if (spectrum === 'lit' && ours < 1) {
             const m = ours, k = 0.2 + light * 0.8
@@ -1106,10 +1215,11 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         const glint = Math.max(0, fold - 0.78) * 2.6
         R += (255 - R) * glint; G += (255 - G) * glint; B += (255 - B) * glint
         if (alpha < 0.015) continue
-        if (cipher && Math.random() < ((still ? 0 : 0.12) + val * 0.6) * dt) cidx[i] = Math.floor(Math.random() * chars.length)
+        if (cipher && !still && Math.random() < (0.003 + val * val * 0.21) * dt) cidx[i] = Math.floor(Math.random() * chars.length)
         const variant = tiles ? Math.min(TILE_VARIANTS - 1, Math.floor(size * TILE_VARIANTS))
           : cipher || letters ? cidx[i] : Math.floor(Math.abs(size * chars.length * 2) % chars.length)
-        stamp(variant, c, r, R, G, B, alpha)
+        const bloom = motion === 'pulse' ? Math.round(light * 3) * nVariants : 0
+        stamp(variant + bloom, c, r, R, G, B, alpha)
       }
     }
     plateCtx.putImageData(image, 0, 0, c0 * stampW, r0 * stampH, (c1 - c0) * stampW, (r1 - r0) * stampH)
@@ -1175,14 +1285,22 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let take = canvas.dataset.take
   function draw() {
     // the page asked for it again
-    if (canvas.dataset.take !== take) { take = canvas.dataset.take; shower = true; storm = STORM; delete canvas.dataset.over }
+    if (canvas.dataset.take !== take) {
+      take = canvas.dataset.take; shower = true; storm = STORM; delete canvas.dataset.over
+      if (sim?.duration) {
+        simClock = 0; streamAcc = 0; drops = []; field.fill(0); hotf.fill(0)
+        sim = makeSim!(cols, simRows)
+      }
+    }
     // what plays once has played
-    if (confetti ? !shower && !goes && !drops.length : lightning && storm <= 0) canvas.dataset.over ??= take ?? ''
+    if ((confetti && !shower && !goes && !drops.length) || (lightning && storm <= 0) || (sim?.duration && simClock >= sim.duration)) canvas.dataset.over ??= take ?? ''
     // the page can stop a field, or change its pace, without starting it over
     const pace = Number(canvas.dataset.pace ?? 1)
     // stopped: what is falling lands, nothing new comes, and the cursor still works
-    still = !pace; alone = !!rain && !still; ptr.alone = alone
-    drawField(pace || 1)
+    still = !pace; alone = !!rain && !still; ptr.alone = alone && !human
+    // The binary beat has its own clock. Keep the lights travelling between beats.
+    const rate = !hard ? pace : gentle ? Math.min(1, pace) : motion === 'pulse' ? pace / 8 : pace
+    drawField(rate || 1)
     if (!clearing?.width) return
     ctx!.globalAlpha = 1
     ctx!.globalCompositeOperation = 'destination-out'
@@ -1207,7 +1325,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     if (!still || water && !sim && !twinkle) time += (breathe ? 0.009 : water ? 0.009 : (trailMode ? 0.02 : 0.01)) * dt
 
     idle += dt / 60
-    if (sim) { drawSim(dt); animId = requestAnimationFrame(draw); return }
+    if (sim) { drawSim(sim.duration || hard && (motion === 'pulse' || motion === 'rays') ? dt / calm : dt); animId = requestAnimationFrame(draw); return }
 
     if (slices) stepSlices(dt / 60)
     if (web) {
@@ -1275,8 +1393,9 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
               hot = Math.min(1, hot * 1.4)
             }
             if (twinkle) {
-              // each one lights up on its own, in its own time, and nothing travels
-              const h = Math.sin(c * 91.17 + r * 47.31) * 43758.5453, own = h - Math.floor(h)
+              // Each laugh lights up as a pair, while the other marks twinkle separately.
+              const at = repeat === 'ha' ? Math.floor(c / 3) : c
+              const h = Math.sin(at * 91.17 + r * 47.31) * 43758.5453, own = h - Math.floor(h)
               const lit = Math.max(0, Math.sin(time * (1.7 + own * 1.3) + own * 97) - 0.72) / 0.28
               const glow = lit * lit * (3 - 2 * lit)
               val = Math.max(val, restLevel + glow * (0.9 - restLevel))
@@ -1518,9 +1637,9 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
   /** Other colors, without starting over: the rain that is falling keeps falling. */
   const recolor = (next: Colors) => {
-    if (next.color === color && next.lightMode === lightMode && next.exact === exact && next.accent === accent && next.hues === hues && next.spectrum === spectrum) return
+    if (next.color === color && next.lightMode === lightMode && next.exact === exact && next.accent === accent && next.hues === hues && next.spectrum === spectrum && next.hard === hard) return
     const rebuild = sim && pearl && lightMode !== !!next.lightMode
-    ;({ color, lightMode = false, exact, accent, hues, spectrum } = next)
+    ;({ color, lightMode = false, exact, accent, hues, spectrum, hard } = next)
     if (rebuild) buildStamps(stampRatio)
     mixColors()
     if (width && height) buildAtlas()
