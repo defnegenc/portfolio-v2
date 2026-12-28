@@ -10,7 +10,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'breath' | 'mirror' | 'metal' | 'love'
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'breath' | 'mirror' | 'metal'
 
 export type Pointer = {
   /** on the field right now */
@@ -743,45 +743,4 @@ const metal: Maker = (w, h) => {
   } }
 }
 
-// Two threads begin at the cleft and meet at the tip. Each remembers
-// a different amount of the hand's motion, like two ends of one ribbon.
-const love: Maker = (w, h) => {
-  const o = blank(w * h), hand = follow()
-  const ink = new Float32Array(w * h)
-  const tails = [-1, 1].map(side => ({ side, x: w / 2, y: h / 2 }))
-  return { ...o, shines: true, glare: 0.76, step(dt, t, p) {
-    const a = hand(p, dt, 15), { view } = p
-    const r = clamp(Math.min(view.w, view.h) * 0.14, 3, 12)
-    const beat = (0.5 + 0.5 * Math.cos(t * 4)) ** 8
-    const size = r * (1 + beat * 0.095)
-    const fade = Math.exp(-dt * 2.6)
-    for (let i = 0; i < ink.length; i++) ink[i] *= fade
-    for (const tail of tails) {
-      const k = ease(tail.side < 0 ? 10 : 5, dt)
-      tail.x += ((view.x + view.w / 2) * (1 - a.here) + a.x * a.here - tail.x) * k
-      tail.y += ((view.y + view.h / 2) * (1 - a.here) + a.y * a.here - tail.y) * k
-      const steps = Math.ceil(r * 6)
-      for (let j = 0; j <= steps; j++) {
-        const angle = j / steps * Math.PI
-        const curl = Math.sin(angle)
-        const cx = tail.x + tail.side * size * curl ** 3
-        const cy = tail.y - size * (13 * Math.cos(angle) - 5 * Math.cos(2 * angle) - 2 * Math.cos(3 * angle) - Math.cos(4 * angle)) / 16
-        const flare = 0.5 + 0.5 * Math.cos(angle * 2 - t * 4)
-        const radius = 1 + r * (0.08 + 0.1 * flare)
-        for (let y = Math.max(0, Math.ceil(cy - radius)); y <= Math.min(h - 1, cy + radius); y++) {
-          for (let x = Math.max(0, Math.ceil(cx - radius)); x <= Math.min(w - 1, cx + radius); x++) {
-            const i = y * w + x, d = ((x - cx) ** 2 + (y - cy) ** 2) / (radius * radius)
-            const v = (1 - d) * (0.42 + 0.45 * flare + 0.14 * hash(x, y, 22))
-            if (v > ink[i]) { ink[i] = v; o.hue[i] = tail.side * 0.047 + flare * 0.035 }
-          }
-        }
-      }
-    }
-    for (let i = 0; i < ink.length; i++) {
-      o.v[i] = ink[i]
-      o.lit[i] = ink[i] ** 3 * 0.85
-    }
-  } }
-}
-
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands, sound, music, voice, waves, breath, mirror, metal, love }
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands, sound, music, voice, waves, breath, mirror, metal }

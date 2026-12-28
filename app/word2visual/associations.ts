@@ -3,7 +3,7 @@ import { secretWords } from '@/components/secretWords'
 /* What each word brings to mind. This is the list to edit: add a word between
    the bars and it works everywhere. A trailing s is matched too. A color after
    the canvas tints it, so fire is the sunset, in orange. */
-export type Canvas = 'Rain' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Metal' | 'Love' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Code' | 'Cipher' | 'Letters' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'Stardust' | 'Sound' | 'Music' | 'Voice' | 'Waves' | 'Breath' | 'Slices' | 'pixels' | 'site'
+export type Canvas = 'Rain' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Metal' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Code' | 'Cipher' | 'Letters' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'Stardust' | 'Sound' | 'Music' | 'Voice' | 'Waves' | 'Breath' | 'Slices' | 'pixels' | 'site'
 
 export const associations: [Canvas, string | null, string][] = [
   ['Threads', '#4f9e3a', 'leaf|leaves|foliage|tea|matcha|salad|basil|plant|vine|ivy|garden|gardener|flower|root|jungle|forest|tree|branch|branches|seed|sprout|grow|grows|growing|grew|bloom|blooming|blossom|weed|moss|fern|meadow|orchard|wilderness|nature|botanical|greenhouse|spring|springtime|picnic'],
@@ -80,7 +80,6 @@ export const associations: [Canvas, string | null, string][] = [
   ['Tiles', null, 'tile|square|grid|blocks|peace|tender|good morning|morning|dawn|daybreak|sunrise|daytime|daylight|mosaic|quilt|checkerboard|chess|bathroom|lego|minecraft|tetris|meditate|meditation|yoga'],
   ['Brush', null, 'brush|brushes|paint|painting|painter|painted|stroke|bristle|art|artist|draw|drawing|drew|sketch|sketching|ink|calligraphy|handwriting|mess|messy|doodle|graffiti|mascara|makeup|grass|hair'],
   ['Threads', null, 'thread|web|geometric|lines|string|wind|windy|breeze|spider|spiderweb|cobweb|network|connect|connected|connection|constellation|knot|sew|sewing|knit|knitting|crochet|weave|weaving|yarn|fabric|textile|friend|friendship|together|community|family|families|relationship|memory|memories|nostalgia|brain|mind|neuron|thought|map|tangled'],
-  ['Love', null, 'heart|heartbeat|kiss|kisses|❤|❤️'],
   ['Code', null, 'code|coding|coded|binary|ones and zeros|ones and zeroes|zeros and ones|zero|zeroes|bit|byte|digit|matrix|computer|laptop|software|program|programmer|programming|algorithm|hacker|hacking|robot|machine|data|database|digital|internet|technology|developer|engineer|engineering|terminal|command line|keyboard|screen|bug|debug|ai|artificial intelligence|math|calculator|number|numbers|statistics|spreadsheet|homework|money|taxes'],
   ['Cipher', null, 'cipher|scramble|scrambled|decrypt|encrypt|symbol|punctuation|fog|foggy|secret|mystery|mysteries|mysterious|riddle|puzzle|puzzled|password|spy|spies|hidden|unknown|confused|confusing|confusion|noise|static|buzz|buzzed|buzzing|buzzy|clamor|clamoring|clamorous|clamour|clamouring|commotion|racket|ruckus|hubbub|cacophony|chatter|chattering|bustle|bustling|hectic|swarm|swarming|bee|beehive|hive|gibberish|nonsense|alien|language|translate|translation|foreign|overthinking|lost'],
 
@@ -120,7 +119,7 @@ export const layouts = {
 
 /* Words the canvas answers, in its own words. These don't match a trailing s, since his isn't a greeting */
 export const replies: [string, string, string][] = [
-  ['<3', '#d26080', 'love|loves|loved|lover|lovers|loving|in love|falling in love|crush|crushes|hug|hugs|soulmate|soulmates|marriage|marriages|wedding|weddings|valentine|valentines|adore|adores|adored|affection|<3'],
+  ['<3', '#ed3030', 'heart|hearts|heartbeat|heartbeats|kiss|kisses|❤|❤️|love|loves|loved|lover|lovers|loving|in love|falling in love|crush|crushes|hug|hugs|soulmate|soulmates|marriage|marriages|wedding|weddings|valentine|valentines|adore|adores|adored|affection|<3'],
   [':3', '#e680a5', 'cute|cuter|cutest|cutie|cuties|adorable|:3'],
   ['o', '#77a7c6', 'loop|loops|looping|looped|circle|circles|circular|circling|circled|ring|rings|hoop|hoops|oval|ovals|round|round and round|orbit|orbits'],
   ['♪♫', '#a393d0', 'note|notes|musical note|musical notes|quarter note|quarter notes|eighth note|eighth notes|half note|half notes|whole note|whole notes|sixteenth note|sixteenth notes|quaver|quavers|crotchet|crotchets|treble clef|bass clef|music notation|musical notation|🎵|🎶|🎼'],

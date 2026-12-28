@@ -19,15 +19,15 @@ import { linkTo } from './share'
 import { MoveTip, TypeTip, useTips } from './Tips'
 import css from './drop.module.css'
 
-const example = `Make it rain. Make it rain faster. Strike it with lightning.
-Make it snow instead, or fill it with words. Set it on fire.
-Make it shimmer. Slice it. Crumple it like foil. Add a fish.
+const example = `Make it rain. Make it snow. Add lightning. Set it on fire.
+Make it shimmer. Slice it. Crumple it like foil.
+Find your cursor in the mirror. Draw a heart.
 Take a breath. Give sound a voice. Make waves and music.
-From a note to a chorus. Dance pianissimo, then fortissimo.
-Make it 2x bigger, then 3x smaller. Make it loud, then calm.
+Play a note. Dance faster.
+Make it 2x bigger, 3x smaller.
 Turn it pink. Turn off the lights. Say congratulations.
-Move this page left, right, up or down.
-Okay, now reset. Or clear the page and write your own.`
+Move left, right, up or down.
+Now reset. Or clear the page and write your own.`
 const none: CanvasState = { lit: [], opened: [], pace: 1, zoom: 1, apart: 1, x: 0, y: 0 }
 const { inline, color: _, ...quiet } = fieldPatterns.Quiet
 // before a word has said anything: barely darker than the paper, or lighter than the night

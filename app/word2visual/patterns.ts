@@ -37,7 +37,6 @@ const patterns: Record<string, Look> = {
   Brush: LOOKS.day.wind,
   Mirror: { ...own, motion: 'mirror', color: '#8CAFC6' },
   Metal: { ...own, motion: 'metal', color: '#ACB6C0' },
-  Love: { ...own, motion: 'love', color: '#D26080' },
   // paper in the colors of the homepage, over quiet tiles
   Confetti: { render: 'tiles', motion: 'confetti', color: '#F2B26B', hues: '#F26A4B,#F5C04B,#7FA8F5,#F08AA8,#93B573,#B9A6F5', rest: 0.2 },
   // numbers that light up here and there. They never fall, that's the rain
