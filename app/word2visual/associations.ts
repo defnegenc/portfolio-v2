@@ -3,7 +3,7 @@ import { secretWords } from '@/components/secretWords'
 /* What each word brings to mind. This is the list to edit: add a word between
    the bars and it works everywhere. A trailing s is matched too. A color after
    the canvas tints it, so fire is the sunset, in orange. */
-export type Canvas = 'Rain' | 'Dewy' | 'Juicy' | 'Love' | 'Human' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Metal' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Pulse' | 'Cipher' | 'Letters' | 'Texts' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'Stardust' | 'Sound' | 'Music' | 'Voice' | 'Waves' | 'Air' | 'Updraft' | 'Breath' | 'Slices' | 'pixels' | 'site'
+export type Canvas = 'Rain' | 'Dewy' | 'Juicy' | 'Love' | 'Human' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Metal' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Pulse' | 'Cipher' | 'Letters' | 'Texts' | 'Feed' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'Stardust' | 'Sound' | 'Music' | 'Voice' | 'Waves' | 'Air' | 'Updraft' | 'Breath' | 'Slices' | 'pixels' | 'site'
 
 export const associations: [Canvas, string | null, string][] = [
   ['Threads', '#4f9e3a', 'leaf|leaves|foliage|tea|matcha|salad|basil|plant|vine|ivy|garden|gardener|flower|root|jungle|forest|tree|branch|branches|seed|sprout|grow|grows|growing|grew|bloom|blooming|blossom|weed|moss|fern|meadow|orchard|wilderness|nature|botanical|greenhouse|spring|springtime|picnic'],
@@ -64,7 +64,7 @@ export const associations: [Canvas, string | null, string][] = [
     // cut
     'cut|cutting|slash|slashed|chop|chopped|chopping|split|splitting|rip|ripped|ripping|scissors|knife|knives|razor|fragment|fragmented|fracture|fractured|shatter|shattered|broken|dissect|' +
     // moving sideways
-    'glide|gliding|slip|slipped|slippery|skate|skating|skateboard|ski|skiing|sway|swaying|swipe|scroll|scrolling|escalator|elevator|train|railway|highway|earthquake|' +
+    'glide|gliding|slip|slipped|slippery|skate|skating|skateboard|ski|skiing|sway|swaying|swipe|escalator|elevator|train|railway|highway|earthquake|' +
     // in stripes and layers
     'ribbon|zebra|tiger|barcode|plaid|ladder|stairs|staircase|bookshelf|stack|stacked|strata|canyon|sediment|horizon|cake|bacon|pancake|croissant|' +
     // pictures that jump
@@ -95,6 +95,8 @@ export const associations: [Canvas, string | null, string][] = [
   // bubbles going back and forth, and the things people say in them
   ['Texts', null, 'text|texting|texted|text message|text back|text speak|sms|imessage|message|messaged|messaging|dm|dming|chat|chatting|chatted|group chat|groupchat|group text|reply|replies|replied|replying|notification|unread|left on read|💬|📱|' +
     'omg|brb|ttyl|wyd|hbu|wbu|idk|ily|tysm|ngl|lmk|omw|gtg|g2g|nvm|smh|tbh|ikr'],
+  // browser windows popping up and scrolling by
+  ['Feed', null, 'scroll|scrolling|scrolled|doomscroll|doomscrolling|feed|newsfeed|news feed|browser|browse|browsing|website|webpage|web page|pop-up|popup|social media|instagram|tiktok|twitter|fyp|for you page|screen time'],
 
   ['Confetti', null, 'confetti|fun|dance party|dance parties|explode|exploded|exploding|explosion|kaboom|firework|yay|yayy|yayyy|yaay|yaaay|hooray|hurray|hurrah|hip hip hooray|woohoo|woo hoo|woo|yippee|congrats|congratulations|congratulate|congratulated|congratulating|celebrate|celebrated|celebrating|celebration|celebratory|birthday|happy birthday|anniversary|cheers|bravo|tada|ta-da|graduate|graduated|graduating|graduation|winner|champion|victory|victorious|triumph|triumphant|we did it|you did it|i did it|new year|proud|glitter|sprinkles|piñata|festive|carnival'],
 

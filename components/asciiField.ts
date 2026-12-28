@@ -1119,7 +1119,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     const on = !!lead()
     ptr.basement = hard && spectrum === 'red'
     glow += ((on ? 1 : 0) - glow) * (1 - Math.exp(-dt / 60 * (on ? 8 : 2)))
-    if ((on || motion === 'love' || motion === 'texts' || ptr.basement) && cover?.current) {
+    if ((on || motion === 'love' || motion === 'texts' || motion === 'feed' || ptr.basement) && cover?.current) {
       const sheet = cover.current.getBoundingClientRect(), frame = canvas.getBoundingClientRect()
       ptr.cover = { x: (sheet.x - frame.x) / cellW, y: (sheet.y - frame.y) / cellW, w: sheet.width / cellW, h: sheet.height / cellW }
     }

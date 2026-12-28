@@ -278,6 +278,8 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Two messages', 'messages', { pattern: 'Texts' }],
     ['The group chat', 'group chat', { pattern: 'Texts' }],
     ['Then brb', 'brb', { pattern: 'Texts' }],
+    ['Then scroll', 'scroll', { pattern: 'Feed', color: '#9a7bf2' }],
+    ['My feed', 'feed', { pattern: 'Feed' }],
     ['A voice message', 'voice message', { pattern: 'Voice' }],
     ['She said: okay', ':', { repeat: ':' }],
     ['One (two', '(', { repeat: '(' }],

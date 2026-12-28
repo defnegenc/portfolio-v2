@@ -11,7 +11,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts'
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed'
 
 export type Pointer = {
   /** on the field right now */
@@ -1203,22 +1203,33 @@ const SENT = ['omg', 'lol', 'brb', 'ttyl', 'hi', 'wyd', 'ily', 'idk', 'omw', 'k'
 const wide = (text: string) => [...text].reduce((n, char) => n + TYPE[char][1].split('/')[0].length + 1, -1)
 const TALL = 12, DOTS = 10
 
+/** Lights one tile of a picture, if it is on the canvas. */
+const plot = (o: Omit<Sim, 'step'>, w: number, h: number) => (x: number, y: number, v: number, lit = 0, hue = 0) => {
+  if (x < 0 || y < 0 || x >= w || y >= h) return
+  const i = y * w + x
+  o.v[i] = v; o.lit[i] = lit; o.hue[i] = hue
+}
+type Lane = { x: number; y: number; w: number; h: number }
+/** Where there is room for a column of things: on both sides of the paper, or above and under it on a phone. */
+function lanes({ view: a, cover: b }: Pointer, tall: number): Lane[] {
+  const all = { x: a.x, y: a.y, w: a.w, h: a.h }
+  if (!b) return [all]
+  const sides = [{ ...all, w: b.x - a.x }, { ...all, x: b.x + b.w, w: a.x + a.w - b.x - b.w }].filter(lane => lane.w > 27)
+  if (sides.length) return sides
+  const rows = [{ ...all, h: b.y - a.y }, { ...all, y: b.y + b.h, h: a.y + a.h - b.y - b.h }].filter(lane => lane.h > tall)
+  return rows.length ? rows : [all]
+}
+
 const texts: Maker = (w, h) => {
-  const o = blank(w * h)
+  const o = blank(w * h), put = plot(o, w, h)
   type Text = { text: string; me: boolean; age: number; /** when the dots turn into words */ typed: number; up: number }
   type Thread = { list: Text[]; next: string[]; wait: number }
-  type Lane = { x: number; y: number; w: number; h: number }
   let threads: Thread[] = [], shape = ''
   // every chat gets its turn before one comes back, on either side
   let deck: string[] = []
   const sent: { text: string; x: number; y: number; age: number; hue: number }[] = []
   let went = 0, rested = 0, count = Math.floor(Math.random() * SENT.length), here = 0
 
-  const put = (x: number, y: number, v: number, lit = 0, hue = 0) => {
-    if (x < 0 || y < 0 || x >= w || y >= h) return
-    const i = y * w + x
-    o.v[i] = v; o.lit[i] = lit; o.hue[i] = hue
-  }
   /** The shape of a bubble, from its bottom corner on the side it was sent from. */
   function shell(x: number, bottom: number, bw: number, bh: number, me: boolean, there: number, hue: number) {
     const left = me ? x - bw : x, top = bottom - bh, fill = (me ? 0.95 : 0.34) * there
@@ -1254,16 +1265,6 @@ const texts: Maker = (w, h) => {
       lines.forEach((line, r) => { for (let c = 0; c < line.length; c++) if (line[c] === '#') put(at + c, top + 2 + from + r, mark, 0, hue) })
       at += lines[0].length + 1
     }
-  }
-
-  /** Where there is room to text: on both sides of the paper, or above and under it on a phone. */
-  function lanes({ view: a, cover: b }: Pointer): Lane[] {
-    const all = { x: a.x, y: a.y, w: a.w, h: a.h }
-    if (!b) return [all]
-    const sides = [{ ...all, w: b.x - a.x }, { ...all, x: b.x + b.w, w: a.x + a.w - b.x - b.w }].filter(lane => lane.w > 27)
-    if (sides.length) return sides
-    const rows = [{ ...all, h: b.y - a.y }, { ...all, y: b.y + b.h, h: a.y + a.h - b.y - b.h }].filter(lane => lane.h > TALL + 2)
-    return rows.length ? rows : [all]
   }
 
   function chat(lane: Lane, thread: Thread, dt: number, alone: boolean) {
@@ -1311,7 +1312,7 @@ const texts: Maker = (w, h) => {
       shell(me ? w - 2 : 1, h - 1, Math.max(4, Math.round((w - 3) * grown)), Math.max(4, Math.round((h - 2) * grown)), me, 1, here > 0.1 ? turns * 0.19 : 0)
       return
     }
-    const where = lanes(p), now = where.map(lane => lane.h === p.view.h ? 'side' : 'row').join()
+    const where = lanes(p, TALL + 2), now = where.map(lane => lane.h === p.view.h ? 'side' : 'row').join()
     if (now !== shape) { shape = now; threads = where.map((_, n) => ({ list: [], next: [], wait: n * 0.5 })) }
     where.forEach((lane, n) => chat(lane, threads[n], dt, p.alone))
 
@@ -1334,4 +1335,108 @@ const texts: Maker = (w, h) => {
   } }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, metal, dewy, juicy, human, pulse, love, texts }
+// ── Feed ────────────────────────────────────────────────────────────────
+/* Somebody is scrolling. Browser windows pop up from the bottom and flick the
+   older ones up. The cursor drags a window of its own, which leaves copies
+   behind the way a frozen one does, and scrolls the feed it is over. */
+
+// what the windows show, in tiles
+const PICTURES = [
+  '.##...##./####.####/#########/#########/.#######./..#####../...###.../....#....',
+  '##......./####...../######.../########./#########/########./######.../####...../##.......',
+  '.............###.../.............###.../.............###.../......#............/.....###........#../....#####......###./...#######....#####/..#########..######/.##################/###################',
+  '#.......#/##.....##/#########/#########/##.###.##/#########/####.####/.#######./..#####..',
+  '..#####../.#######./##.###.##/##.###.##/#########/#.#####.#/##.....##/.#######./..#####..',
+  '...##.##.../...##.##.../.####.####./.####.####./....###..../.####.####./.####.####./...##.##.../...##.##...',
+].map(picture => picture.split('/'))
+
+const feed: Maker = (w, h) => {
+  const o = blank(w * h), put = plot(o, w, h)
+  type Post = { picture: number; lines: number[]; w: number; h: number; side: number; age: number; up: number }
+  type Thread = { list: Post[]; wait: number }
+  let threads: Thread[] = [], shape = '', shown = Math.floor(Math.random() * PICTURES.length)
+  const copies: { x: number; y: number; age: number; hue: number; picture: number }[] = []
+  let went = 0, rested = 9, here = 0, count = 0, since = 0
+
+  /** One window: a bar with a × and an address in it, a thin frame, and what it shows. */
+  function frame(left: number, top: number, ww: number, wh: number, there: number, hue: number, bar = 5) {
+    if (there > 0.6) for (let r = -1; r <= wh; r++) for (let c = -1; c <= ww; c++) put(left + c, top + r, -1)
+    for (let r = 0; r < wh; r++) for (let c = 0; c < ww; c++) {
+      const edge = c === 0 || r === wh - 1 || c === ww - 1
+      const cross = bar === 5 && r > 0 && r < 4 && c > 1 && c < 5 && (c - 2 === r - 1 || c - 2 === 3 - r)
+      const address = bar === 5 && r > 0 && r < 4 && c > 6 && c < ww - 2
+      put(left + c, top + r, r < bar && !cross && !address || edge ? 0.95 * there : -1, 0, hue)
+    }
+  }
+  function show(left: number, top: number, ww: number, tall: number, picture: number, there: number, hue: number) {
+    for (let r = 0; r < tall; r++) for (let c = 0; c < ww; c++) put(left + c, top + r, 0.3 * there, 0, hue)
+    const rows = PICTURES[picture], x = left + ((ww - rows[0].length) >> 1), y = top + (picture === 2 ? tall - rows.length : (tall - rows.length) >> 1)
+    rows.forEach((row, r) => { for (let c = 0; c < row.length; c++) if (row[c] === '#') put(x + c, y + r, there, 0, hue) })
+  }
+
+  function scroll(lane: Lane, thread: Thread, dt: number, alone: boolean, pushed: number) {
+    const { list } = thread, ww = Math.round(clamp(lane.w * 0.64, 23, 36)), gap = 2
+    // moving the cursor over it scrolls it on
+    if (alone && (thread.wait -= dt + pushed * 0.018) < 0) {
+      const early = list.reduce((n, post) => n + post.h + gap, 0) < lane.h * 0.6
+      const lines = Array.from({ length: 1 + Math.floor(Math.random() * 3) }, () => 0.45 + Math.random() * 0.55)
+      const last = list.at(-1)?.side ?? Math.random()
+      list.push({ picture: shown++ % PICTURES.length, lines, w: ww, h: 5 + 1 + 12 + 1 + lines.length * 2 + 1, side: (last + 0.35 + Math.random() * 0.3) % 1, age: 0, up: 0 })
+      thread.wait = early ? 0.3 : 1 + Math.random() * 0.9
+    }
+    let under = 0
+    for (let n = list.length - 1; n >= 0; n--) {
+      const post = list[n]
+      post.age += dt
+      if (n < list.length - 1) under += list[n + 1].h + gap
+      post.up += (under - post.up) * ease(9, dt)
+      const bottom = Math.round(lane.y + lane.h - 3 - post.up)
+      if (bottom < lane.y) { list.splice(0, n + 1); break }
+      const grown = clamp(0.35 + post.age * 5), bw = Math.max(9, Math.round(post.w * grown)), bh = Math.max(7, Math.round(post.h * grown))
+      const left = Math.round(lane.x + 2 + post.side * (lane.w - post.w - 4) + (post.w - bw) / 2), top = bottom - bh
+      frame(left, top, bw, bh, 1, 0)
+      if (grown < 1) continue
+      show(left + 2, top + 6, bw - 4, 12, post.picture, 1, 0)
+      post.lines.forEach((long, k) => { for (let c = 0; c < Math.round((bw - 4) * long); c++) put(left + 2 + c, top + 19 + k * 2, 0.6) })
+    }
+  }
+
+  return { ...o, step(dt, t, p) {
+    o.v.fill(0); o.lit.fill(0); o.hue.fill(0)
+    since += dt
+    // behind a first letter there is room for one window, with the letter in it
+    if (w < 26 || h < 26) {
+      here += ((p.on ? 1 : 0) - here) * ease(6, dt)
+      if (p.alone && since > (p.on ? 0.7 : 2.6)) { since = 0; count++ }
+      const grown = clamp(0.4 + since * 5), ww = Math.round((w - 2) * grown), wh = Math.round((h - 2) * grown)
+      frame((w - ww) >> 1, h - 1 - wh, ww, wh, 1, here > 0.1 ? count * 0.19 : 0, 2)
+      return
+    }
+    const where = lanes(p, 26), now = where.map(lane => lane.h === p.view.h ? 'side' : 'row').join()
+    if (now !== shape) { shape = now; threads = where.map((_, n) => ({ list: [], wait: n * 0.4 })) }
+    const moved = p.path.length / 2, over = where.find(lane => p.x >= lane.x && p.x < lane.x + lane.w && p.y >= lane.y && p.y < lane.y + lane.h)
+    where.forEach((lane, n) => scroll(lane, threads[n], dt, p.alone, lane === over ? moved : 0))
+
+    // the window in your hand, held by its bar
+    const W = 21, H = 19
+    went += moved; rested = moved ? 0 : rested + dt
+    here = p.on && rested < 1.2 ? Math.min(1, here + dt * 7) : Math.max(0, here - dt * 5)
+    const hue = t * 0.35, x = Math.round(p.x) - 11, y = Math.round(p.y) - 2, picture = count % PICTURES.length === 2 ? 0 : count % PICTURES.length
+    if (p.on && went > 7) {
+      copies.push({ x, y, age: 0, hue, picture })
+      if (copies.length > 16) copies.shift()
+      went = 0
+    }
+    if (rested > 0.5 && !copies.length && since > 1) { since = 0; count++ }
+    for (let n = copies.length - 1; n >= 0; n--) if ((copies[n].age += dt) > 1.1) copies.splice(n, 1)
+    // the copies close one after another, the oldest first
+    for (const copy of copies) frame(copy.x, copy.y, W, H, clamp((1.1 - copy.age) / 0.25), copy.hue)
+    if (p.on && here) {
+      const ww = Math.max(9, Math.round(W * (0.4 + 0.6 * here))), wh = Math.max(7, Math.round(H * (0.4 + 0.6 * here)))
+      frame(x + ((W - ww) >> 1), y, ww, wh, 1, hue)
+      if (here === 1) show(x + 2, y + 6, W - 4, H - 8, picture, 1, hue)
+    }
+  } }
+}
+
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, metal, dewy, juicy, human, pulse, love, texts, feed }
