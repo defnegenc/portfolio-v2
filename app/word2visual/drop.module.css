@@ -50,31 +50,23 @@
 .behind { position: fixed; inset: 0 }
 .page[data-mode=paper] { --award: var(--accent) }
 .sheetOfPaper { --air: 64px; position: relative; flex: none; box-sizing: border-box; display: flex; flex-direction: column; width: min(660px, 89vw); min-height: calc(100dvh - 2 * var(--air)); margin: var(--air) auto; padding: 56px 56px 0; background: var(--bg); transition: translate 0.25s }
-/* the tips from the homepage, only as big as what they say: one points up at the writing, the other is out on the canvas. A click goes through them, except on their × */
-.typeTip, .moveTip { z-index: 1; pointer-events: none }
-.typeTip button, .moveTip button { pointer-events: auto }
-.typeTip :global(.gui-tip), .moveTip :global(.gui-tip) { position: relative; inset: auto; box-sizing: border-box; width: max-content; max-width: 100% }
-.typeTip :global(.window-bar), .moveTip :global(.window-bar) { height: 28px }
-.typeTip :global(.window-close)::before, .moveTip :global(.window-close)::before { inset: -11px }
-.typeTip :global(.gui-tip-body), .moveTip :global(.gui-tip-body) { align-items: center; gap: 10px; padding: 7px 12px 8px 9px }
-.typeTip :global(.gui-tip-body) strong, .moveTip :global(.gui-tip-body) strong { margin-right: 0 }
-.typeTip :global(.gui-tip-body) svg, .moveTip :global(.gui-tip-body) svg { width: 39px }
-/* in sight above the buttons, even when the writing is longer than the window */
-.typeTip { position: sticky; bottom: 72px }
-.typeTip :global(.gui-tip) { --link: 34px; margin-top: 24px }
-.typeTip :global(.gui-tip)::before { display: block }
-.moveTip { position: fixed; right: 28px; top: 58% }
-.moveTip :global(.gui-tip) { transform-origin: center }
+.sheetOfPaper :global(.bio-page) { position: relative; flex: 1 0 auto; min-height: 3lh; overflow-wrap: anywhere; font-size: 16px }
+.sheetOfPaper :global(.bio-page[aria-placeholder]):has(> p:only-child > br:only-child)::before {
+  content: attr(aria-placeholder); position: absolute; left: 1.5ch; right: 0; pointer-events: none; opacity: 0.62; text-wrap: balance
+}
+.sheetOfPaper :global(.bio-page[data-example]):has(> p:only-child > br:only-child)::before {
+  content: attr(data-example); left: 0; right: auto; border-right: 1ch solid; opacity: 0.8
+}
+.sheetOfPaper :global(.bio-page[data-example] + .block-caret) { visibility: hidden }
+.sheetOfPaper :global(.clear-page) { align-self: flex-end; min-height: 44px; margin-right: -8px; padding: 0 8px; border: 0; color: inherit; font: 14px var(--font-mono); background: none; cursor: pointer }
+.sheetOfPaper :global(.clear-page):hover { text-decoration: underline; text-underline-offset: 4px }
 /* the last line of the paper. It stays in sight when the writing is longer than the window */
 .sheetOfPaper .foot { display: flex; align-items: center; margin: auto -8px 0; padding: 48px 0 20px; font: 14px/1.5 var(--font-mono) }
 .sheetOfPaper .nav { padding: 0 }
 .sheetOfPaper .foot .controls { margin-right: 0 }
 .sheetOfPaper p { margin: 0 }
 .sheetOfPaper p + p { margin-top: 1.5em }
-.sheetOfPaper p:only-child:has(> br:only-child)::before { content: 'Write something'; opacity: 0.6; float: left; width: 0; white-space: nowrap }
 @media (max-width: 700px) {
-  .moveTip { inset: auto 10px 28px; display: grid; grid-template-columns: minmax(0, max-content); justify-content: center }
-  .sheetOfPaper :global(.bio-page) { font-size: 13px }
   .sheetOfPaper p + p { margin-top: 1em }
   /* as tall as the writing, so the canvas has the rest of the screen */
   .sheetOfPaper { --air: 28px; width: max(84vw, 286px); min-height: 42dvh; padding: 24px 20px 0 }
@@ -89,7 +81,6 @@
   .sheet { padding-top: 28px }
   .nav { padding: 12px 8px }
 }
-/* Leave room for the first tip below the sample on short phones. */
 @media (max-width: 700px) and (max-height: 640px) {
   .sheetOfPaper { --air: 16px; padding-top: 14px }
   .sheetOfPaper :global(.bio-page) p + p { margin-top: 6px }
