@@ -25,8 +25,6 @@
 .about dialog::backdrop { background: rgb(0 0 0 / 0.35) }
 .about dialog > div { padding: 12px 40px 40px }
 .about dialog button { display: block; width: 40px; height: 40px; margin: 0 -28px 0 auto; padding: 0; border: 0; font: 24px/1 var(--font-mono); cursor: pointer; color: inherit; background: none }
-/* asks for the demo again */
-.about dialog .show { width: auto; margin: 24px 0 0; padding: 0 16px; font: inherit; color: var(--bg); background: var(--ink) }
 .about dialog a { color: inherit; text-underline-offset: 4px }
 .about dialog a:hover { color: var(--bg); background: var(--ink) }
 .about dialog :is(a, button):focus-visible { outline: 2px solid }
@@ -49,25 +47,14 @@
 .behind { position: fixed; inset: 0 }
 .page[data-mode=paper] { --award: var(--accent) }
 .sheetOfPaper { --air: 64px; position: relative; flex: none; box-sizing: border-box; display: flex; flex-direction: column; width: min(660px, 89vw); min-height: calc(100dvh - 2 * var(--air)); margin: var(--air) auto; padding: 56px 56px 0; background: var(--bg); transition: translate 0.25s }
-/* apart from the writing, which can be changed */
-.hint { margin-top: 2em }
-/* the demo: one part of the page as it is, and everything around it dark. Nothing in it is in the way of a click */
-.demo { position: fixed; inset: 0; z-index: 10; overflow: hidden; pointer-events: none }
-.demo > * { position: absolute; left: 0; top: 0 }
-.hole { box-shadow: 0 0 0 300vmax rgb(0 0 0 / 0.4) }
-.caption { display: flex; align-items: center; max-width: calc(100vw - 20px); box-sizing: border-box; font: 16px/1.4 var(--font-mono); color: var(--bg); background: var(--ink) }
-.caption > span { padding: 10px 4px 10px 14px }
-.caption button { padding: 10px 14px; border: 0; font: inherit; color: inherit; background: none; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; pointer-events: auto }
-.caption button:is(:hover, :focus-visible) { color: var(--ink); background: var(--bg); outline: 0 }
-/* the tip of its finger is where it points */
-.hand { position: absolute; left: -10px; top: 0; width: 32px; height: 34px; transform-origin: 10px 0 }
-.hand path:first-child { fill: #1a1918 }
-.hand path:last-child { fill: #fff }
-.hand[data-pressed] { animation: press 0.3s }
-.click { position: absolute; left: -40px; top: -40px; width: 80px; height: 80px; fill: #fff; opacity: 0; animation: click 0.5s 0.1s steps(6) }
-@keyframes press { 40% { transform: scale(0.8) } }
-@keyframes click { 0% { opacity: 1; transform: scale(0.45) } 99% { opacity: 1; transform: scale(1) } 100% { opacity: 0 } }
-@media (prefers-reduced-motion: reduce) { .hand[data-pressed] { animation: none } .click { animation-timing-function: steps(1, start) } }
+/* the tips from the homepage: one points up at the writing, the other is out on the canvas. A click goes through them */
+.typeTip, .moveTip { pointer-events: none }
+/* in sight above the buttons, even when the writing is longer than the window */
+.typeTip { position: sticky; bottom: 72px; z-index: 1 }
+.typeTip :global(.gui-tip) { --link: 34px; position: relative; inset: auto; box-sizing: border-box; max-width: 100%; margin-top: 26px }
+.typeTip :global(.gui-tip)::before { display: block }
+.moveTip { position: fixed; z-index: 1; right: 28px; top: 58% }
+.moveTip :global(.gui-tip) { position: relative; inset: auto; box-sizing: border-box; transform-origin: center }
 /* the last line of the paper. It stays in sight when the writing is longer than the window */
 .sheetOfPaper .foot { display: flex; align-items: center; margin: auto -8px 0; padding: 48px 0 20px; font: 14px/1.5 var(--font-mono) }
 .sheetOfPaper .nav { padding: 0 }
@@ -76,9 +63,7 @@
 .sheetOfPaper p + p { margin-top: 1.5em }
 .sheetOfPaper p:only-child:has(> br:only-child)::before { content: 'Write something'; opacity: 0.6; float: left; width: 0; white-space: nowrap }
 @media (max-width: 700px) {
-  .caption { font-size: 14px }
-  /* each half on a line of its own */
-  .hint { margin-top: 1.5em; font-size: 13px }
+  .moveTip { inset: auto 0 28px; display: grid; justify-content: center }
   .sheetOfPaper :global(.bio-page) { font-size: 13px }
   .sheetOfPaper p + p { margin-top: 1em }
   /* as tall as the writing, so the canvas has the rest of the screen */
