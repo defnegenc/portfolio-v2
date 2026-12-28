@@ -10,7 +10,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'breath' | 'dance' | 'chorus'
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'breath' | 'dance' | 'chorus' | 'mirror' | 'metal' | 'kiss' | 'love'
 
 export type Pointer = {
   /** on the field right now */
@@ -728,4 +728,147 @@ const chorus: Maker = (w, h) => {
   } }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands, sound, music, voice, waves, breath, dance, chorus }
+// Curved silvered glass. A reversed, enlarged pointer swims below the
+// surface. The glass bends its edges and scatters the light above it.
+const mirror: Maker = (w, h) => {
+  const o = blank(w * h), hand = follow()
+  const frost = Float32Array.from(o.v, (_, i) => hash(i % w, Math.floor(i / w), 51) - 0.5)
+  const ripple = Float32Array.from(o.v, (_, i) => noise(i % w * 0.08, Math.floor(i / w) * 0.18) - 0.5)
+  return { ...o, shines: true, glare: 0.92, step(dt, t, p) {
+    const a = hand(p, dt, 9), { view } = p
+    const size = clamp(Math.min(view.w, view.h) * 0.43, 7, 38)
+    const mx = view.x * 2 + view.w - 1 - a.x
+    const scale = size * (1 + 0.22 * Math.sin(a.y / size * 2))
+    for (let y = 0, i = 0; y < h; y++) {
+      const seam = Math.sin(y * 0.12 + t * 0.4) + Math.sin(y * 0.24 - t * 0.22) * 0.35
+      for (let x = 0; x < w; x++, i++) {
+        const ice = ripple[i] + frost[i] * 0.28
+        const u = (x + 0.44 * y) / size + ice * 0.13 + seam * 0.06
+        const dx = (x - a.x) / size, dy = (y - a.y) / size
+        const mist = a.here / (1 + (dx * dx + dy * dy) * 7)
+        const facet = Math.sin(u * 5 + t * 0.19 + mist * 3)
+        const silver = 0.5 + 0.5 * Math.cos(4 * u + facet * 1.45 - t * 0.27)
+        // A signed distance to the two sides of the arrowhead and its stem.
+        const v = dy + 0.32 + ice * 0.06
+        const r = (mx - x) / scale + 0.18 + seam * 0.07 + ice * 0.11
+        const edge = Math.min(Math.max(-r, r - v * 0.91, v - 0.83 + r * 0.51),
+          Math.max(Math.abs(r - v * 0.41) - 0.084, v - 1, 0.32 - v))
+        const reflection = a.here * clamp(0.55 - edge * scale * 0.45)
+        const rim = a.here / (1 + (edge * scale) ** 2)
+        const shine = silver ** 7 * (0.46 + ice * 0.2)
+        o.v[i] = clamp((0.08 + silver * 0.27 + shine + mist * 0.6) * (1 - reflection * 0.94) + rim * 0.91)
+        o.lit[i] = clamp((shine + mist * (0.54 + frost[i] * 0.46)) * (1 - reflection) + rim * 1.2)
+        o.hue[i] = 0.053 * facet - 0.075 * rim
+      }
+    }
+  } }
+}
+
+// Anisotropic highlights along the grain of brushed metal.
+const metal: Maker = (w, h) => {
+  const o = blank(w * h), hand = follow()
+  const grain = Float32Array.from(o.v, (_, i) => noise(i % w * 0.075, Math.floor(i / w) * 1.64) - 0.5)
+  return { ...o, shines: true, glare: 0.96, step(dt, t, p) {
+    const a = hand(p, dt, 7), { view } = p
+    const span = clamp(view.w * 0.43, 12, 64)
+    const at = view.x + view.w * (0.5 + 0.25 * Math.sin(t * 0.46))
+    const aim = at + (a.x - at) * a.here
+    const tilt = (a.y - view.y) / view.h - 0.5
+    for (let y = 0, i = 0; y < h; y++) {
+      const dy = (y - view.y) / view.h - 0.5
+      const slope = dy * (0.54 + tilt * a.here) + 0.24 * dy * dy
+      for (let x = 0; x < w; x++, i++) {
+        const u = (x - aim) / span + slope + grain[i] * 0.078
+        const band = 0.5 + 0.5 * Math.cos(u * 5 + 0.55 * Math.sin(7 * u + t * 0.48))
+        const flash = 1 / (1 + (u * 17) ** 2)
+        const shine = band ** 8 * 0.57 + flash * a.here * 0.52
+        o.v[i] = clamp(0.09 + band * 0.68 + 0.19 * grain[i] + flash * 0.24)
+        o.lit[i] = clamp(shine * (0.92 + grain[i] * 0.34) + band * 0.1)
+      }
+    }
+  } }
+}
+
+// Two threads begin at the cleft and meet at the tip. Each remembers
+// a different amount of the hand's motion, like two ends of one ribbon.
+const love: Maker = (w, h) => {
+  const o = blank(w * h), hand = follow()
+  const ink = new Float32Array(w * h)
+  const tails = [-1, 1].map(side => ({ side, x: w / 2, y: h / 2 }))
+  return { ...o, shines: true, glare: 0.76, step(dt, t, p) {
+    const a = hand(p, dt, 15), { view } = p
+    const r = clamp(Math.min(view.w, view.h) * 0.21, 3, 18)
+    const beat = (0.5 + 0.5 * Math.cos(t * 4)) ** 8
+    const size = r * (1 + beat * 0.095)
+    const fade = Math.exp(-dt * 2.6)
+    for (let i = 0; i < ink.length; i++) ink[i] *= fade
+    for (const tail of tails) {
+      const k = ease(tail.side < 0 ? 10 : 5, dt)
+      tail.x += ((view.x + view.w / 2) * (1 - a.here) + a.x * a.here - tail.x) * k
+      tail.y += ((view.y + view.h / 2) * (1 - a.here) + a.y * a.here - tail.y) * k
+      const steps = Math.ceil(r * 6)
+      for (let j = 0; j <= steps; j++) {
+        const angle = j / steps * Math.PI
+        const curl = Math.sin(angle)
+        const cx = tail.x + tail.side * size * curl ** 3
+        const cy = tail.y - size * (13 * Math.cos(angle) - 5 * Math.cos(2 * angle) - 2 * Math.cos(3 * angle) - Math.cos(4 * angle)) / 16
+        const flare = 0.5 + 0.5 * Math.cos(angle * 2 - t * 4)
+        const radius = 1 + r * (0.08 + 0.1 * flare)
+        for (let y = Math.max(0, Math.ceil(cy - radius)); y <= Math.min(h - 1, cy + radius); y++) {
+          for (let x = Math.max(0, Math.ceil(cx - radius)); x <= Math.min(w - 1, cx + radius); x++) {
+            const i = y * w + x, d = ((x - cx) ** 2 + (y - cy) ** 2) / (radius * radius)
+            const v = (1 - d) * (0.42 + 0.45 * flare + 0.14 * hash(x, y, 22))
+            if (v > ink[i]) { ink[i] = v; o.hue[i] = tail.side * 0.047 + flare * 0.035 }
+          }
+        }
+      }
+    }
+    for (let i = 0; i < ink.length; i++) {
+      o.v[i] = ink[i]
+      o.lit[i] = ink[i] ** 3 * 0.85
+    }
+  } }
+}
+
+// A lipstick impression on glass. The two halves press together, then
+// the pigment lifts away unevenly, leaving the fine creases visible.
+const kiss: Maker = (w, h) => {
+  const o = blank(w * h), marks: { x: number; y: number; time: number; angle: number }[] = []
+  let entered = false, number = 0
+  return { ...o, shines: true, glare: 0.55, step(_, t, p) {
+    const size = clamp(Math.min(p.view.w, p.view.h) * 0.19, 4, 15)
+    if (p.on) {
+      const last = marks.at(-1)
+      if (!entered || !last || Math.hypot(p.x - last.x, p.y - last.y) > size * 1.9) {
+        marks.push({ x: p.x, y: p.y, time: t, angle: hash(++number, 6, 0) * 1.1 - 0.55 })
+        if (marks.length > 7) marks.shift()
+      }
+    }
+    entered = p.on
+    while (marks.length && t - marks[0].time > 3 && (!p.on || marks.length > 1)) marks.shift()
+    o.v.fill(0); o.lit.fill(0)
+    for (const m of marks) {
+      const age = t - m.time, held = p.on && m === marks.at(-1)
+      const press = 1 - Math.exp(-age * 14), fade = held ? 1 : clamp(1.3 - age * 0.44)
+      const c = Math.cos(m.angle), s = Math.sin(m.angle), r = size * (0.78 + press * 0.22)
+      for (let y = Math.max(0, Math.floor(m.y - size)); y <= Math.min(h - 1, m.y + size); y++) {
+        for (let x = Math.max(0, Math.floor(m.x - size)); x <= Math.min(w - 1, m.x + size); x++) {
+          const u = ((x - m.x) * c + (y - m.y) * s) / r, v = ((y - m.y) * c - (x - m.x) * s) / r
+          const i = y * w + x, grain = hash(x, y, 42), taper = 1 - u * u
+          const lip = v + 0.075 * Math.cos(u * 5) * taper
+          const width = taper * (lip < 0 ? 0.25 + 0.2 * Math.sin(u * 5) ** 2 : 0.44)
+          const fold = noise(u * 32 + v * u * 6, v * 2, m.x)
+          const ink = clamp((width - Math.abs(lip)) * r * 1.5) * clamp(Math.abs(lip) * r - (1 - press) * 2)
+          const pigment = clamp(fade * (0.56 + 0.54 * fold + grain * 0.28) - 0.28 * (1 - grain))
+          const strength = ink * pigment * press
+          if (strength <= o.v[i]) continue
+          o.v[i] = strength
+          o.lit[i] = strength * (0.1 + 0.55 * grain ** 6 + (1 - press) * 0.64)
+          o.hue[i] = 0.035 * (fold + v)
+        }
+      }
+    }
+  } }
+}
+
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands, sound, music, voice, waves, breath, dance, chorus, mirror, metal, love, kiss }

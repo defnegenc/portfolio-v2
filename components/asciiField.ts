@@ -921,6 +921,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
   // Narrower seams keep the brightest tiles from disappearing into cream paper.
   const pearl = motion === 'music' || motion === 'waves'
+  const imprint = motion === 'love' || motion === 'kiss'
   let stampRatio = 1
   function startSim(ratio: number) {
     sim = null
@@ -1055,13 +1056,13 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           // on paper, white alone would vanish, so a light first deepens the color around it
           const glare = lightMode ? Math.max(0, Math.min(1, pearl ? (light - 0.24) / 0.58 : (light - 0.14) / 0.42)) : light
           const white = lightMode ? glare * glare * (3 - 2 * glare) : glare
-          const depth = lightMode && pearl ? 1 - 0.2 * near : 1
+          const depth = lightMode ? 1 - (imprint ? 0.35 : pearl ? 0.2 : 0) * near : 1
           const mix = (from: number, k: number) => {
             const m = (from + (shades[h * 3 + k] - from) * near) * depth
             return m + (255 - m) * white * most
           }
-          const quiet = Math.max(lightMode ? 0.26 : 0.04, base * (lightMode ? 0.8 : 0.5) + g * 0.1)
-          const alpha = Math.min(1, quiet + val * (lightMode ? 0.35 : 0.4) + light * (lightMode ? 0.9 : 0.6))
+          const quiet = imprint ? 0.09 + base * 0.14 : Math.max(lightMode ? 0.26 : 0.04, base * (lightMode ? 0.8 : 0.5) + g * 0.1)
+          const alpha = Math.min(1, quiet + val * (imprint ? 0.76 : lightMode ? 0.35 : 0.4) + light * (lightMode ? 0.9 : 0.6))
           stamp(tiles ? Math.min(TILE_VARIANTS - 1, Math.floor(Math.min(1, base + val * 0.45 + light * (lightMode ? 0.9 : 0.5)) * TILE_VARIANTS)) : cidx[i], c, r, mix(ownR, 0), mix(ownG, 1), mix(ownB, 2), alpha)
           continue
         }

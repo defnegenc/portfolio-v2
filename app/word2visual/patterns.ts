@@ -7,8 +7,8 @@ type Look = Omit<FieldProps, 'color'> & { color?: string | null }
 // weather and light move by themselves, and the rest wait for the cursor
 const own = { render: 'tiles', breathe: false, rain: true, rest: 0.18 } as const
 
-// The audio fields use nearby shades to distinguish overlapping strands and pulses.
-const audioFields = new Set(['Sound', 'Music', 'Voice', 'Chorus', 'Dance', 'Waves', 'Breath'])
+// Use nearby shades to separate strands and show reflections.
+const tintedFields = new Set(['Mirror', 'Love', 'Kiss', 'Sound', 'Music', 'Voice', 'Chorus', 'Dance', 'Waves', 'Breath'])
 
 const patterns: Record<string, Look> = {
   // before a word has said anything
@@ -40,8 +40,10 @@ const patterns: Record<string, Look> = {
   Snow: LOOKS.night.snow,
   Threads: { ...own, rain: false, hover: 'mono', motion: 'strands', color: '#f26eae' },
   Brush: LOOKS.day.wind,
-  // the brush on tiles, with a stroke that goes through pinks and reds
-  Love: { render: 'tiles', motion: 'brush', color: '#b3707f', hues: '#eba6b4,#d4647f,#9e2b42,#cb3a50' },
+  Mirror: { ...own, motion: 'mirror', color: '#8CAFC6' },
+  Metal: { ...own, motion: 'metal', color: '#ACB6C0' },
+  Love: { ...own, motion: 'love', color: '#D26080' },
+  Kiss: { ...own, motion: 'kiss', color: '#C43B5C' },
   // paper in the colors of the homepage, over quiet tiles
   Confetti: { render: 'tiles', motion: 'confetti', color: '#F2B26B', hues: '#F26A4B,#F5C04B,#7FA8F5,#F08AA8,#93B573,#B9A6F5', rest: 0.2 },
   // numbers that light up here and there. They never fall, that's the rain
@@ -54,5 +56,5 @@ export const fieldPatterns: Record<string, FieldProps> = Object.fromEntries(Obje
   rest: look.render === 'cipher' ? 0.34 : 0.48,
   rain: look.motion !== 'breathe' && look.motion !== 'confetti', breathe: look.motion === 'breathe',
   // what the cursor lights up is a stronger shade of the same color
-  ...look, hover: name === 'Blood' || audioFields.has(name) ? 'rainbow' : 'mono', color: look.color ?? undefined, inline: true,
+  ...look, hover: name === 'Blood' || tintedFields.has(name) ? 'rainbow' : 'mono', color: look.color ?? undefined, inline: true,
 }]))
