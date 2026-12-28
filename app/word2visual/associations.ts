@@ -3,7 +3,7 @@ import { secretWords } from '@/components/secretWords'
 /* What each word brings to mind. This is the list to edit: add a word between
    the bars and it works everywhere. A trailing s is matched too. A color after
    the canvas tints it, so fire is the sunset, in orange. */
-export type Canvas = 'Rain' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Love' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Code' | 'Cipher' | 'Letters' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'Stardust' | 'Slices' | 'pixels' | 'site'
+export type Canvas = 'Rain' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Metal' | 'Love' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Code' | 'Cipher' | 'Letters' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'Stardust' | 'Sound' | 'Music' | 'Voice' | 'Waves' | 'Breath' | 'Slices' | 'pixels' | 'site'
 
 export const associations: [Canvas, string | null, string][] = [
   ['Threads', '#4f9e3a', 'leaf|leaves|foliage|tea|matcha|salad|basil|plant|vine|ivy|garden|gardener|flower|root|jungle|forest|tree|branch|branches|seed|sprout|grow|grows|growing|grew|bloom|blooming|blossom|weed|moss|fern|meadow|orchard|wilderness|nature|botanical|greenhouse|spring|springtime|picnic'],
@@ -14,7 +14,16 @@ export const associations: [Canvas, string | null, string][] = [
   ['Rain', null, 'rain|rains|rained|rainy|raining|rainfall|raindrop|drizzle|shower|trickle|downpour|tears|cry|cries|crying|cried|weep|weeping|sad|sadness|sorrow|grief|melancholy|heartbreak|heartbroken|goodbye|umbrella|faucet|leak|waterfall|river|stream|monday'],
   // hidden ones, the same words as in the terminal. They keep the color the canvas already has
   ['Puddle', null, secretWords.puddle + '|fish|fishes|goldfish|fishing|fishbowl|aquarium|trout|minnow'],
-  ['Foil', null, secretWords.foil + '|shiny|shinier|shiniest|glossy|gleaming|polished|brilliant|brilliance|dazzle|dazzled|dazzling|reflect|reflective|reflection|mirror|glass|glassy|lustre|luster|burnished|sleek|flint|stone|quartz|mica|marble|granite|mineral|ore|geode|shard|steel|iron|tin|titanium|nickel|coin|sword|blade'],
+  ['Foil', null, secretWords.foil + '|shiny|shinier|shiniest|glossy|gleaming|polished|brilliant|brilliance|dazzle|dazzled|dazzling|lustre|luster|burnished|sleek|flint|stone|quartz|mica|marble|granite|mineral|ore|geode|shard|coin|sword|blade'],
+  ['Mirror', null, 'cursor|mirror|mirrored|mirroring|reflect|reflected|reflecting|reflective|reflection|looking glass|glass|glassy|frosted glass|mirror image|magnifying mirror|funhouse mirror|rearview mirror|🪞'],
+  ['Metal', '#f8b445', 'gold|golden|gilded|gold leaf'],
+  ['Metal', '#b76e79', 'rose gold'],
+  ['Metal', '#c0c0c0', 'silver|silvery|sterling silver|silvered'],
+  ['Metal', '#d8d8d4', 'platinum|white gold'],
+  ['Metal', '#b87333', 'copper|coppery'],
+  ['Metal', '#a97142', 'bronze|bronzed'],
+  ['Metal', '#c4a03c', 'brass|brassy'],
+  ['Metal', null, 'steel|stainless steel|iron|tin|titanium|nickel|chrome|chromium|polished metal|aluminium|aluminum'],
   ['Aurora', null, secretWords.aurora],
   // light on the tiles. These come after the hidden ones, so ethereal and heavenly are the aurora only in the terminal
   ['Glisten', null, 'glisten|glistened|glistening|sparkle|sparkled|sparkling|sparkly|twinkle|twinkled|twinkling|glimmer|glimmering|glint|glittery|glittering'],
@@ -22,6 +31,26 @@ export const associations: [Canvas, string | null, string][] = [
   ['Rays', '#f5b83d', 'ray|noon|midday|afternoon|daytime|daylight|sun|sunny|sunshine|sunlight|sunray|sunbeam|outside|outside world|outdoors|ray of light|sun ray'],
   ['Rays', '#9a9fff', 'heaven|heavens|heavenly|angel|angelic|divine|holy|sacred|blessed|blessing|cathedral|church|prayer'],
   ['Stardust', null, 'ethereal|stardust|fairy|fairies|fairy dust|pixie|pixie dust|firefly|fireflies|wish|wishes|wishing|dreamy|enchanted|enchanting|starry|starlight'],
+  ['Sound', null, 'sound|sounding|audio|acoustic|echo|echoes|echoing|echoed|resonate|resonance|reverb|vibration|vibrate|vibrating|frequency|frequencies|sonic|sonar|reverberate|listen|listening|hear|hearing|headphones|speaker|' +
+    'heard|listened|audible|earphone|earbud|headset|loudspeaker|stereo|surround sound|sound effect|soundscape|soundcheck|sound system|radio|decibel|hertz|resonant|resonating|resonated|reverberation|reverberating|echo chamber|vibrated|ringing|tuning fork|🎧|🔊'],
+  ['Music', null, 'music|musical|musician|melody|melodies|melodic|harmony|harmonies|chord|rhythm|beat|tune|symphony|orchestra|concert|playlist|soundtrack|piano|harp|guitar|violin|jazz|blues|lullaby|remix|dj|turntable|drum|chime|music box|sheet music|' +
+    'instrument|instrumental|band|orchestral|symphonies|philharmonic|composer|concerto|sonata|overture|arpeggio|cadence|rhythmic|tempo|metronome|bass|treble|' +
+    'percussion|drummer|drumming|drumbeat|bass drum|snare drum|cymbal|tambourine|marimba|xylophone|wind chime|bell|' +
+    'cello|viola|fiddle|banjo|ukulele|mandolin|bass guitar|electric guitar|acoustic guitar|guitarist|strumming|pianist|grand piano|synth|synthesizer|synthesiser|flute|clarinet|saxophone|trumpet|trombone|accordion|' +
+    'classical music|hip hop|hip-hop|pop music|rock music|reggae|techno|vinyl|record player|jukebox|🎹|🎸|🎻|🎷|🥁'],
+  ['Voice', null, 'voice|voiced|vocal|vocalist|speech|speak|speaking|spoken|song|hum|humming|sing|singer|singing|sang|sung|microphone|mic|podcast|waveform|' +
+    'hummed|singsong|songwriter|songwriting|songbird|lyric|lyrical|soloist|serenade|croon|crooning|whistle|whistling|whistled|spoke|speeches|narrate|narration|narrator|voiceover|voice over|voice-over|voice note|voice memo|voice message|voicemail|vocal cords|karaoke|🎤'],
+  ['Waves', null, 'wave|wavy|waving|soundwave|sound wave|swell|swelling|undulate|undulating|wavelength|sine wave|sea swell|seaswell|' +
+    'sinewave|seismic wave|wavefront|oscillation|oscillating|undulation'],
+  ['Waves', '#2fa3c7', 'sea|tide|' +
+    'tidal|tidal wave|ocean wave|sea wave|high tide|low tide|surf|surfing|surfer|whitecap|crashing waves|rolling waves|🌊'],
+  ['Voice', null, 'chorus|choruses|choir|choral|refrain|' +
+    'chorale|choirboy|chorister|duet|trio|quartet|quintet|ensemble|a cappella|acapella|sing along|sing-along|singalong|sing together|singing together|backing vocals|backing singer|harmonize|harmonise|harmonizing|harmonising|unison|chant|chanting'],
+  ['Brush', null, 'dance|dancing|dancer|danced|boogie|groove|groovy|dance floor|dancefloor|choreography|choreograph|ballet|ballroom|waltz|tango|salsa|bop|jive|' +
+    'grooving|grooved|boogieing|bopping|choreographer|choreographed|ballerina|pirouette|twirl|twirling|twirled|waltzing|foxtrot|jitterbug|flamenco|samba|rumba|bachata|cha cha|cha-cha|' +
+    'tap dance|tap dancing|tap dancer|breakdance|breakdancing|breakdancer|moonwalk|moonwalking|two-step|swing dance|swing dancing|line dance|line dancing|disco dancing|disco dance|dance off|dance-off|dance move|dance routine|nightclub|rave|mosh pit|bust a move|💃|🕺'],
+  ['Breath', null, 'breath|breathe|breathing|breathed|inhale|inhaling|inhaled|inhalation|exhale|exhaling|exhaled|exhalation|sigh|sighing|sighed|breathless|' +
+    'breathwork|breathe in|breathe out|deep breath|deep breathing|breather|breathy|out of breath|catch my breath|catch your breath|gasp|gasping|gasped|panting|yawn|yawning|yawned'],
   // the tiles in bands that slide past each other
   ['Slices', null, 'slice|sliced|slicing|slide|sliding|slid|drift|drifted|drifting|shift|shifted|shifting|glitch|glitchy|layer|layered|stripe|striped|stripy|strip|blinds|shutters|collage|torn|shredded|vhs|rewind|sandwich|toast|lasagna|' +
     // cut
@@ -29,34 +58,35 @@ export const associations: [Canvas, string | null, string][] = [
     // moving sideways
     'glide|gliding|slip|slipped|slippery|skate|skating|skateboard|ski|skiing|sway|swaying|swipe|scroll|scrolling|escalator|elevator|train|railway|highway|earthquake|' +
     // in stripes and layers
-    'ribbon|zebra|tiger|barcode|plaid|piano|ladder|stairs|staircase|bookshelf|stack|stacked|strata|canyon|sediment|horizon|cake|bacon|pancake|croissant|' +
+    'ribbon|zebra|tiger|barcode|plaid|ladder|stairs|staircase|bookshelf|stack|stacked|strata|canyon|sediment|horizon|cake|bacon|pancake|croissant|' +
     // pictures that jump
-    'film|movie|cinema|television|tv|tape|cassette|video|channel|signal|lag|laggy|remix|dj|turntable'],
+    'film|movie|cinema|television|tv|tape|cassette|video|channel|signal|lag|laggy'],
 
   ['Blood', '#d0213a', 'blood|bleed|bleeding|wound|vampire'],
   ['Storm', null, 'storm|stormed|stormy|thunder|lightning|thunderstorm|bolt|electric|electricity|electrical|energy|spark|shock|shocked|zap|flash|power|powerful|idea|eureka|genius|adrenaline|caffeine|panic|panicked|headache|migraine|pain|painful|hurt|hurting|hurtful|ache|aching|agony|agonizing|anguish|anguished|turmoil|torment|tormented|torture|tortured|suffer|suffering|suffered|despair|distress|distressed|misery|miserable|trauma|traumatic|crisis|upheaval|unrest|conflict|struggle|struggling|violence|violent|terror|horror|nightmare|stress|stressed|stressful|tension|frustrated|frustration|overwhelmed|overwhelming|restless|tumult|turbulent|turbulence|chaos|chaotic|crazy|crazier|craziest|insane|insanity|erratic|erratically|unpredictable|volatile|unstable|frenzy|frenzied|manic|jitter|jittery|twitchy|anxiety|anxious'],
   ['Storm', '#f2341d', 'anger|angry|rage|fury|furious|scream|screaming|danger|dangerous|alarm|war'],
   ['Snow', null, 'snow|snowed|snowy|snowing|snowfall|snowflake|blizzard|flurries|winter|december|january|cold|ice|icy|frost|frozen|freeze|freezing|glacier|igloo|penguin|dust|ash|ashes|dandruff'],
   ['Snow', '#e03a3a', 'christmas|santa|holiday'],
-  ['Cloud', null, 'cloud|cloudy|overcast|mist|misty|haze|hazy|smoke|steam|breath|sigh|fluffy|cotton|marshmallow|pillow|blanket|daydream|bubble|foam|soda|champagne|boba|fizz|soup|latte|cappuccino'],
+  ['Cloud', null, 'cloud|cloudy|overcast|mist|misty|haze|hazy|smoke|steam|fluffy|cotton|marshmallow|pillow|blanket|daydream|bubble|foam|soda|champagne|boba|fizz|soup|latte|cappuccino'],
   ['Sunset', null, 'sunset|dusk|twilight|evening|golden hour|summer|july|august|heat|warmth|desert|mars|romance|romantic|tequila'],
-  ['Sunset', '#f2541d', 'fire|flame|burn|burning|burnt|ember|lava|volcano|campfire|candle|bonfire|hell'],
-  ['Night', null, 'night|nighttime|nightfall|tonight|midnight|good night|goodnight|moon|moonlight|star|dream|dreaming|insomnia|lullaby|lonely|loneliness|shadow|jazz|blues'],
+  ['Sunset', '#f2541d', 'fire|fierce|fiercely|ferocious|flame|burn|burning|burnt|ember|lava|volcano|campfire|candle|bonfire|hell'],
+  ['Night', null, 'night|nighttime|nightfall|tonight|midnight|good night|goodnight|moon|moonlight|star|dream|dreaming|insomnia|lonely|loneliness|shadow'],
   ['Night', '#8a6cf0', 'space|outer space|galaxy|galaxies|universe|cosmos|cosmic|planet|astronaut'],
-  ['Night', '#2fa3c7', 'ocean|sea|wave|tide|beach|swim|swimming|underwater|whale|dolphin|mermaid|lake|bosphorus|bosporus'],
+  ['Night', '#2fa3c7', 'ocean|oceanic|seaside|seascape|seashore|coastline|beach|swim|swimming|underwater|whale|dolphin|mermaid|lake|bosphorus|bosporus'],
 
   ['Night', '#f5b83d', 'an entire city|entire city|city|cities|skyline|building|skyscraper|downtown|street|traffic|subway|taxi|apartment|rooftop|architecture|new york|manhattan|brooklyn|san francisco|istanbul|london|paris|tokyo|chicago|office|metropolis'],
 
-  ['Tiles', null, 'tile|square|grid|blocks|breathe|breathing|peace|tender|good morning|morning|dawn|daybreak|sunrise|daytime|daylight|mosaic|quilt|checkerboard|chess|bathroom|lego|minecraft|tetris|meditate|meditation|yoga'],
-  ['Brush', null, 'brush|brushes|paint|painting|painter|painted|stroke|bristle|art|artist|draw|drawing|drew|sketch|sketching|ink|calligraphy|handwriting|mess|messy|doodle|graffiti|mascara|makeup|grass|hair|dance|dancing|dancer|music|song|melody'],
+  ['Tiles', null, 'tile|square|grid|blocks|peace|tender|good morning|morning|dawn|daybreak|sunrise|daytime|daylight|mosaic|quilt|checkerboard|chess|bathroom|lego|minecraft|tetris|meditate|meditation|yoga'],
+  ['Brush', null, 'brush|brushes|paint|painting|painter|painted|stroke|bristle|art|artist|draw|drawing|drew|sketch|sketching|ink|calligraphy|handwriting|mess|messy|doodle|graffiti|mascara|makeup|grass|hair'],
   ['Threads', null, 'thread|web|geometric|lines|string|wind|windy|breeze|spider|spiderweb|cobweb|network|connect|connected|connection|constellation|knot|sew|sewing|knit|knitting|crochet|weave|weaving|yarn|fabric|textile|friend|friendship|together|community|family|families|relationship|memory|memories|nostalgia|brain|mind|neuron|thought|map|tangled'],
-  ['Love', null, 'love|loved|lover|loving|heart|crush|kiss|kisses|hug|soulmate|marriage|wedding'],
+  ['Love', null, 'heart|heartbeat|❤|❤️'],
   ['Code', null, 'code|coding|coded|binary|ones and zeros|ones and zeroes|zeros and ones|zero|zeroes|bit|byte|digit|matrix|computer|laptop|software|program|programmer|programming|algorithm|hacker|hacking|robot|machine|data|database|digital|internet|technology|developer|engineer|engineering|terminal|command line|keyboard|screen|bug|debug|ai|artificial intelligence|math|calculator|number|numbers|statistics|spreadsheet|homework|money|taxes'],
-  ['Cipher', null, 'cipher|scramble|scrambled|decrypt|encrypt|symbol|punctuation|fog|foggy|secret|mystery|mysteries|mysterious|riddle|puzzle|puzzled|password|spy|spies|hidden|unknown|confused|confusing|confusion|noise|static|buzz|buzzed|buzzing|buzzy|hum|humming|clamor|clamoring|clamorous|clamour|clamouring|commotion|racket|ruckus|hubbub|cacophony|chatter|chattering|bustle|bustling|hectic|swarm|swarming|bee|beehive|hive|gibberish|nonsense|alien|language|translate|translation|foreign|overthinking|lost'],
+  ['Cipher', null, 'cipher|scramble|scrambled|decrypt|encrypt|symbol|punctuation|fog|foggy|secret|mystery|mysteries|mysterious|riddle|puzzle|puzzled|password|spy|spies|hidden|unknown|confused|confusing|confusion|noise|static|buzz|buzzed|buzzing|buzzy|clamor|clamoring|clamorous|clamour|clamouring|commotion|racket|ruckus|hubbub|cacophony|chatter|chattering|bustle|bustling|hectic|swarm|swarming|bee|beehive|hive|gibberish|nonsense|alien|language|translate|translation|foreign|overthinking|lost'],
 
-  ['Letters', null, 'word|letters|alphabet|writing|typing|spelling|message|messaged|messaging|text message|texting|texted|email|mail|postcard|telegram|talk|talking|talked'],
+  ['Letters', null, 'word|letters|alphabet|writing|typing|spelling|message|messaged|messaging|text message|texting|texted|email|mail|postcard|telegram|talk|talking|talked|' +
+    'conversation|conversing|dialogue|dialog|chat|chatting|chatted|pen pal'],
 
-  ['Confetti', null, 'confetti|explode|exploded|exploding|explosion|kaboom|firework|yay|yayy|yayyy|yaay|yaaay|hooray|hurray|hurrah|hip hip hooray|woohoo|woo hoo|woo|yippee|congrats|congratulations|congratulate|congratulated|congratulating|celebrate|celebrated|celebrating|celebration|celebratory|party|parties|birthday|happy birthday|anniversary|cheers|bravo|tada|ta-da|graduate|graduated|graduating|graduation|winner|champion|victory|victorious|triumph|triumphant|we did it|you did it|i did it|new year|proud|glitter|sprinkles|piñata|festive|carnival'],
+  ['Confetti', null, 'confetti|fun|dance party|dance parties|explode|exploded|exploding|explosion|kaboom|firework|yay|yayy|yayyy|yaay|yaaay|hooray|hurray|hurrah|hip hip hooray|woohoo|woo hoo|woo|yippee|congrats|congratulations|congratulate|congratulated|congratulating|celebrate|celebrated|celebrating|celebration|celebratory|party|parties|birthday|happy birthday|anniversary|cheers|bravo|tada|ta-da|graduate|graduated|graduating|graduation|winner|champion|victory|victorious|triumph|triumphant|we did it|you did it|i did it|new year|proud|glitter|sprinkles|piñata|festive|carnival'],
 
   ['pixels', null, 'shuffle|random|surprise|surprise me|anything|magic|magical|wild|kaleidoscope'],
   ['site', null, 'my website'],
@@ -75,9 +105,11 @@ export const shapes = {
   tighter: 'tight|tighter|tightest|tightly|dense|denser|densest|densely|compact|packed|packed in|closer together|squeeze|squeezed|crowded', sparser: 'sparse|sparser|sparsest|sparsely|loose|looser|loosest|loosely|airy|airier|roomy|spacious|spread out|spaced out|scatter|scattered|farther apart|further apart',
   georgia: 'georgia', arial: 'arial|helvetica|sans serif', courier: 'courier|typewriter', comic: 'comic sans',
   // sounds and moods are speeds: loud and eager are fast, quiet and tired are slow, silent and stubborn stop
-  stop: 'stubborn|stubbornly|obstinate|defiant|refuse|refused|refusing|won’t budge|won\'t budge|stuck|immovable|paralyzed|procrastinate|procrastinating|procrastination|silence|silent|silently|mute|muted|stop|stopped|stopping|pause|paused|halt|hold still|stand still', go: 'go|continue|continuing|resume|unpause|carry on|keep going|play',
-  slow: 'reluctant|reluctantly|hesitant|hesitate|hesitating|hesitation|patient|patiently|patience|tired|weary|exhausted|lethargic|drowsy|bored|boredom|cautious|cautiously|groggy|quiet|quieter|quietest|quietly|quiet down|calm|calmer|calmest|calmly|calm down|calming|gentle|gentler|gently|peaceful|peacefully|hush|hushed|whisper|whispered|whispering|mellow|soothing|relax|relaxed|relaxing|murmur|slow|slower|slowest|slowly|slowed|slowing|slow down|slower down|slowed down|slowing down|slow it down|slow motion|sluggish|lazy|leisurely|crawl|crawling|linger|lingering|unhurried|turtle|tortoise|snail|sloth|molasses|adagio',
-  fast: 'eager|eagerly|eagerness|excited|excitedly|excitement|enthusiastic|enthusiasm|impatient|impatiently|impatience|keen|hyper|giddy|frantic|frantically|urgent|urgently|energetic|ambitious|zoomies|loud|louder|loudest|loudly|noisy|noisier|blaring|booming|deafening|roar|roaring|rowdy|shout|shouted|shouting|yell|yelling|fast|faster|fastest|sped up|speeding|speeding up|speed it up|quick|quicker|quickly|rapid|rapidly|swift|swiftly|speed|speedy|speed up|hurry|rush|accelerate|sprint|race|racing|turbo|rabbit|cheetah|presto|allegro',
+  stop: 'stubborn|stubbornly|obstinate|defiant|refuse|refused|refusing|won’t budge|won\'t budge|stuck|immovable|paralyzed|procrastinate|procrastinating|procrastination|silence|silent|silently|mute|muted|stop|stopped|stopping|pause|paused|halt|hold still|stand still', go: 'go|continue|continuing|resume|unpause|carry on|keep going|play|a tempo|tempo primo',
+  slow: 'reluctant|reluctantly|hesitant|hesitate|hesitating|hesitation|patient|patiently|patience|tired|weary|exhausted|lethargic|drowsy|bored|boredom|cautious|cautiously|groggy|quiet|quieter|quietest|quietly|quiet down|calm|calmer|calmest|calmly|calm down|calming|gentle|gentler|gently|peaceful|peacefully|hush|hushed|whisper|whispered|whispering|mellow|soothing|relax|relaxed|relaxing|murmur|slow|slower|slowest|slowly|slowed|slowing|slow down|slower down|slowed down|slowing down|slow it down|slow motion|sluggish|lazy|leisurely|crawl|crawling|linger|lingering|unhurried|turtle|tortoise|snail|sloth|molasses|adagio|' +
+    'largo|lento|larghetto|pianissimo|pianississimo|mezzo piano|mezzo-piano|decrescendo|diminuendo|ritardando|rallentando|andante|adagietto|sotto voce|morendo|smorzando|pp|ppp|mp',
+  fast: 'eager|eagerly|eagerness|excited|excitedly|excitement|enthusiastic|enthusiasm|impatient|impatiently|impatience|keen|hyper|giddy|frantic|frantically|urgent|urgently|energetic|ambitious|zoomies|loud|louder|loudest|loudly|noisy|noisier|blaring|booming|deafening|roar|roaring|rowdy|shout|shouted|shouting|yell|yelling|fast|faster|fastest|sped up|speeding|speeding up|speed it up|quick|quicker|quickly|rapid|rapidly|swift|swiftly|speed|speedy|speed up|hurry|rush|accelerate|sprint|race|racing|turbo|rabbit|cheetah|presto|allegro|' +
+    'vivace|prestissimo|forte|fortissimo|fortississimo|mezzo forte|mezzo-forte|crescendo|accelerando|allegretto|vivacissimo|con brio|sforzando|ff|fff|mf|sfz',
 }
 
 /* Words that move the page around. Only where it can move, since left and right are ordinary words */
@@ -87,6 +119,10 @@ export const layouts = {
 
 /* Words the canvas answers, in its own words. These don't match a trailing s, since his isn't a greeting */
 export const replies: [string, string, string][] = [
+  ['<3', '#d26080', 'love|loves|loved|lover|lovers|loving|in love|falling in love|crush|crushes|hug|hugs|soulmate|soulmates|marriage|marriages|wedding|weddings|valentine|valentines|adore|adores|adored|affection|<3'],
+  [':3', '#e680a5', 'cute|cuter|cutest|cutie|cuties|adorable|:3'],
+  ['o', '#77a7c6', 'loop|loops|looping|looped|circle|circles|circular|circling|circled|ring|rings|hoop|hoops|oval|ovals|round|round and round|orbit|orbits'],
+  ['♪♫', '#a393d0', 'note|notes|musical note|musical notes|quarter note|quarter notes|eighth note|eighth notes|half note|half notes|whole note|whole notes|sixteenth note|sixteenth notes|quaver|quavers|crotchet|crotchets|treble clef|bass clef|music notation|musical notation|🎵|🎶|🎼'],
   ['hi', '#f2b26b', 'hello|hello there|hi|hii|hiii|hi there|hey|heyy|hey there|hiya|howdy|hola|merhaba|greetings'],
 ]
 

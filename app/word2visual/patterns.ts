@@ -22,6 +22,11 @@ const patterns: Record<string, Look> = {
   Sheen: { ...own, motion: 'sheen', color: '#F08AA8' },
   Rays: { ...own, motion: 'rays', color: '#F5B83D' },
   Stardust: { ...own, motion: 'stardust', color: '#B9A6F5' },
+  Sound: { ...own, motion: 'sound', color: '#7CB9CE' },
+  Music: { ...own, motion: 'music', color: '#A393D0' },
+  Voice: { ...own, motion: 'voice', color: '#D596AC' },
+  Waves: { ...own, motion: 'waves', color: '#70BABD' },
+  Breath: { ...own, motion: 'breath', color: '#DCB391' },
   Slices: { ...own, motion: 'breathe', breathe: true, shape: 'slices', color: '#F26A4B' },
   Cipher: LOOKS.night.fog,
   // the alphabet, shuffling
@@ -30,8 +35,9 @@ const patterns: Record<string, Look> = {
   Snow: LOOKS.night.snow,
   Threads: { ...own, rain: false, hover: 'mono', motion: 'strands', color: '#f26eae' },
   Brush: LOOKS.day.wind,
-  // the brush on tiles, with a stroke that goes through pinks and reds
-  Love: { render: 'tiles', motion: 'brush', color: '#b3707f', hues: '#eba6b4,#d4647f,#9e2b42,#cb3a50' },
+  Mirror: { ...own, motion: 'mirror', color: '#8CAFC6' },
+  Metal: { ...own, motion: 'metal', color: '#ACB6C0' },
+  Love: { ...own, motion: 'love', color: '#D26080' },
   // paper in the colors of the homepage, over quiet tiles
   Confetti: { render: 'tiles', motion: 'confetti', color: '#F2B26B', hues: '#F26A4B,#F5C04B,#7FA8F5,#F08AA8,#93B573,#B9A6F5', rest: 0.2 },
   // numbers that light up here and there. They never fall, that's the rain
@@ -40,8 +46,8 @@ const patterns: Record<string, Look> = {
   Night: LOOKS.night.clear,
   Cloud: { ...LOOKS.dawn.cloud, render: 'glyphs', chars: '·:°oO', color: '#e5a05a' },
 }
-// rain and snow stay one color
-const plain = ['Rain', 'Snow']
+// Keep silver neutral and let the other metals reflect their own color.
+const plain = ['Rain', 'Snow', 'Metal']
 // these are every color at once, whatever word opened them. Only a color named with or after them wins
 const shiny = ['Foil', 'Slices', 'Threads']
 export const fieldPatterns: Record<string, FieldProps> = Object.fromEntries(Object.entries(patterns).map(([name, look]) => [name, {

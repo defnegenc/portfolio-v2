@@ -105,7 +105,7 @@ function addUp(rows: Word[][], active: string[]): CanvasState {
 }
 
 /** Text that plays on a canvas. Finishing a word switches it on, and clicking it does it again. */
-export default function EditableBio({ start, controls, on: already = [], reading, upTo, onWrite }: {
+export default function EditableBio({ start, controls, on: already = [], reading, upTo, cue, onWrite }: {
   start: string; controls: CanvasWords
   /** the words that are on to begin with, when the text was written somewhere else */
   on?: string[]
@@ -113,6 +113,8 @@ export default function EditableBio({ start, controls, on: already = [], reading
   reading?: boolean
   /** how much of it has been typed so far, while it is played back */
   upTo?: number
+  /** The canvas the author was drawing on during a replay. */
+  cue?: string
   onWrite?: (text: string, on: string[]) => void
 }) {
   const root = useRef<HTMLDivElement>(null)
@@ -138,6 +140,7 @@ export default function EditableBio({ start, controls, on: already = [], reading
   /* Each word gets its turn as it is typed, even when another one was clicked
      later. What was sent, in the order it was left in, comes back at the end. */
   const turns = typed ? [...active.filter(deleted), ...typed.filter(key => active.includes(key))] : active
+  if (typed && cue && turns.includes(cue)) turns.push(cue)
   const known = [...rows, left], on = standing(known, turns), state = addUp(known, on)
   latest.current.state = state
   const summary = JSON.stringify({ ...state, take })
