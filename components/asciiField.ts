@@ -1399,8 +1399,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
               hot = Math.min(1, hot * 1.4)
             }
             if (twinkle) {
-              // Each laugh lights up as a pair, while the other marks twinkle separately.
-              const at = repeat === 'ha' ? Math.floor(c / 3) : c
+              // Each laugh and each wut dee lights up whole, while the other marks twinkle separately.
+              const at = repeat === 'ha' || repeat === 'wut dee' ? Math.floor((c + r * 3) / written.length) : c
               const h = Math.sin(at * 91.17 + r * 47.31) * 43758.5453, own = h - Math.floor(h)
               const lit = Math.max(0, Math.sin(time * (1.7 + own * 1.3) + own * 97) - 0.72) / 0.28
               const glow = lit * lit * (3 - 2 * lit)

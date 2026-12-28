@@ -282,6 +282,7 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['It rains, right?', 'rains', { pattern: 'Rain' }],
     ['Very funny', 'funny', { pattern: 'Code', repeat: 'ha' }],
     ['Humorous', 'Humorous', { repeat: 'ha' }],
+    ['Wut dee', 'Wut dee', { pattern: 'Code', repeat: 'wut dee', color: '#f26eae' }],
     ['Hahaha', 'Hahaha', { repeat: 'ha' }],
     ['Oh hello, you', 'hello', { pattern: 'Code', repeat: 'hi' }],
     ['A mirror', 'mirror', { pattern: 'Mirror' }],
@@ -300,7 +301,7 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ...['❤', '❤️', '<3'].map(word =>
       ['Send ' + word, word, { pattern: 'Code', repeat: '<3', color: '#ed3030' }]),
     ['A blue heart', 'heart', { pattern: 'Love', color: '#697cff' }],
-    ['So shiny', 'shiny', { pattern: 'Foil' }],
+    ['So shiny', 'shiny', { pattern: 'Sheen' }],
     ['They glisten', 'glisten', { pattern: 'Glisten', color: '#7FA8F5' }],
     ['Make it shimmer.', 'shimmer', { pattern: 'Glisten', color: '#F08AA8' }],
     ['It shimmers', 'shimmers', { pattern: 'Glisten', color: '#F08AA8' }],
@@ -1065,7 +1066,7 @@ test('rain, snow, metal and threads keep their color, other effects light up in 
   for (const { pattern, spectrum } of await write('Rainbow foil\nRainbow slice\nRainbow tulip\nRainbow october')) assert.equal(spectrum, true, pattern)
   for (const { pattern, spectrum, color } of await write('Purple foil\nFoil, then purple\nPurple tulip\nPurple slice\nPurple october')) assert.deepEqual([spectrum, color], [undefined, '#7a3fd0'], pattern)
   // these are one color, and the cursor's light on them is all of it
-  for (const { pattern, spectrum, color } of await write('Foil\nTin foil\nShiny\nHolographic\nPurple, then foil')) assert.deepEqual([pattern, spectrum, color], ['Foil', 'lit', '#F2B26B'])
+  for (const { pattern, spectrum, color } of await write('Foil\nTin foil\nGlossy\nHolographic\nPurple, then foil')) assert.deepEqual([pattern, spectrum, color], ['Foil', 'lit', '#F2B26B'])
   for (const [i, { pattern, spectrum, color }] of (await write('Puddle\nPurple, then fish\nRainbow water\nPurple splash')).entries())
     assert.deepEqual([pattern, spectrum, color], ['Puddle', ['lit', 'lit', true, undefined][i], i === 3 ? '#7a3fd0' : '#6FD7E8'])
   assert.deepEqual(errors, [])
@@ -1196,7 +1197,7 @@ test('deleting or reversing goes hard restores the sun and its previous speed', 
   assert.deepEqual(errors, [])
 })
 
-test('times of day switch the lights, deleting only takes the lights back, and fire is never blue', async t => {
+test('times of day switch the lights, deleting leaves them that way, and fire is never blue', async t => {
   const { page, errors } = await open(t, '/word2visual')
   const box = page.locator('.bio-page'), theme = () => page.locator('main').getAttribute('data-theme')
   const lit = () => box.locator('[aria-pressed=true]').evaluateAll(els => els.map(el => el.textContent))
@@ -1209,7 +1210,7 @@ test('times of day switch the lights, deleting only takes the lights back, and f
     assert.equal(await theme(), mode, name)
   }
   await wipe()
-  assert.equal(await theme(), 'light', 'back to the theme of the device')
+  assert.equal(await theme(), 'dark', 'the lights stay the way they were left')
   await page.keyboard.press('ControlOrMeta+z')
   assert.equal(await box.textContent(), 'evening morning asleep awake midnight ')
   assert.equal(await theme(), 'dark')
@@ -1284,7 +1285,7 @@ for (const [device, other, offer] of [['light', 'dark', 'Turn off the lights'], 
   for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace')
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.press('Backspace')
-  await says(device, 'deleted')
+  await says(other, 'deleted')
   assert.deepEqual(errors, [])
 })
 
@@ -1646,5 +1647,76 @@ test('a link made to do harm only ever shows its text', async t => {
     await view.getByText('Part of this link is missing').waitFor()
     await view.close()
   }
+  assert.deepEqual(errors, [])
+})
+
+test('blood is red every time, also after a rainbow', async t => {
+  const red = '#d0213a'
+  const { page, errors } = await open(t, '/word2visual')
+  const box = page.locator('.bio-page'), on = () => box.locator('[aria-pressed=true]').allTextContents()
+  await box.focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('rainbow blood ', { delay: 30 })
+  await settle(page)
+  assert.deepEqual(await on(), ['blood'])
+  await box.getByRole('button', { name: 'rainbow' }).click()
+  assert.deepEqual(await on(), ['rainbow', 'blood'])
+  await box.getByRole('button', { name: 'blood' }).click()
+  assert.deepEqual(await on(), ['blood'])
+  await page.keyboard.press('ControlOrMeta+End')
+  await page.keyboard.type('mixed color bleeding rainbow tulip ', { delay: 30 })
+  await settle(page)
+  assert.deepEqual(await on(), ['rainbow', 'tulip'])
+
+  await page.goto(new URL('/drop-caps', site).href)
+  await page.locator('article').focus()
+  const look = async () => { await settle(page); const { pattern, color, spectrum } = (await looks(page))[0]; return [pattern, color, spectrum] }
+  await page.keyboard.type('Rainbow blood ', { delay: 30 })
+  assert.deepEqual(await look(), ['Blood', red, undefined])
+  await word(page, 'Rainbow').click()
+  assert.deepEqual(await look(), ['Blood', red, true])
+  await word(page, 'blood').click()
+  assert.deepEqual(await look(), ['Blood', red, undefined])
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Blood rainbow ', { delay: 30 })
+  assert.deepEqual(await look(), ['Blood', red, true])
+  await word(page, 'Blood').click()
+  assert.deepEqual(await look(), ['Blood', red, undefined])
+  assert.deepEqual(errors, [])
+})
+
+test('go dark stays dark once it is deleted, also in a link', async t => {
+  const { page, errors } = await open(t, '/word2visual')
+  const box = page.locator('.bio-page'), theme = (view = page) => view.locator('main').getAttribute('data-theme')
+  await page.evaluate(() => { navigator.clipboard.writeText = async link => { window.sent = link } })
+  await box.focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('hello go dark', { delay: 30 })
+  await page.locator('main[data-theme=dark]').waitFor()
+  for (const _ of ' go dark') await page.keyboard.press('Backspace')
+  await settle(page)
+  assert.deepEqual([await box.textContent(), await theme()], ['hello', 'dark'])
+  await page.getByRole('button', { name: 'copy link' }).click()
+  await page.waitForFunction(() => window.sent)
+  const sent = await page.context().newPage()
+  await sent.emulateMedia({ reducedMotion: 'reduce' })
+  await sent.goto(await page.evaluate(() => window.sent))
+  await sent.locator('main[data-theme=dark] .bio-page').waitFor()
+  assert.equal(await sent.locator('.bio-page').textContent(), 'hello')
+  // links from before took the lights back
+  const older = await page.evaluate(async () => {
+    const bytes = new Uint8Array(await new Response(new Blob([JSON.stringify({ text: 'hello', on: ['go dark#0~1'] })]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())
+    return '#poem-light=' + btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
+  })
+  await sent.goto('about:blank')
+  await sent.goto(new URL('/word2visual' + older, site).href)
+  await sent.locator('main[data-shared] .bio-page').waitFor()
+  await settle(sent)
+  assert.equal(await theme(sent), 'light')
+  await page.bringToFront()
+  await box.focus()
+  await page.keyboard.type(' go light ', { delay: 30 })
+  await settle(page)
+  assert.equal(await theme(), 'light')
   assert.deepEqual(errors, [])
 })
