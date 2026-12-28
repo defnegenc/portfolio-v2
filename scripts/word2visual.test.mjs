@@ -4,10 +4,12 @@ import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 
 const site = process.env.PORTFOLIO_URL ?? 'http://localhost:3000'
-async function open(t, path = '/drop-caps', options = {}) {
+async function open(t, path = '/drop-caps', { demo, ...options } = {}) {
   const browser = await chromium.launch()
   t.after(() => browser.close())
-  const page = await (await browser.newContext(options)).newPage()
+  const context = await browser.newContext(options), page = await context.newPage()
+  // the demo plays by itself the first time
+  if (!demo) await context.addInitScript(() => { try { localStorage.setItem('word2visual-demo', 'seen') } catch {} })
   page.setDefaultTimeout(20_000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
@@ -1168,9 +1170,68 @@ test('the sample text says what to do, until there is something else on the page
   await page.keyboard.press('ControlOrMeta+End')
   await page.keyboard.type(' Hello')
   await settle(page)
+  // it is in the way of somebody who is writing, and the writing holds still when it goes
+  assert.ok(await hint.isHidden())
   assert.equal((await box.boundingBox()).y, at)
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('Make it rain')
   await hint.waitFor({ state: 'detached' })
+  assert.deepEqual(errors, [])
+})
+
+const demo = page => page.getByRole('button', { name: 'skip', exact: true })
+const lit = page => page.locator('.bio-page [aria-pressed=true]').allTextContents()
+
+for (const [device, options] of [['a computer', { viewport: { width: 1280, height: 800 } }], ['a phone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]])
+  test(`the first visit shows how it works, on ${device}`, async t => {
+    const { page, errors } = await open(t, '/word2visual', { demo: true, ...options })
+    const box = page.locator('.bio-page'), before = await text(page, '.bio-page')
+    await demo(page).waitFor()
+    await page.waitForFunction(() => document.querySelector('.bio-page [aria-pressed=true]')?.textContent === 'rain')
+    await page.waitForFunction(() => document.querySelector('.bio-page [aria-pressed=true]')?.textContent === 'flowers', undefined, { timeout: 60_000 })
+    assert.equal(await box.locator('p').last().textContent().then(line => 'Give it flowers.'.startsWith(line)), true)
+    await page.getByText('the canvas!').waitFor()
+    // and leaves nothing behind
+    await demo(page).waitFor({ state: 'detached' })
+    assert.equal(await text(page, '.bio-page'), before)
+    assert.deepEqual(await lit(page), [])
+    await page.reload()
+    await page.waitForTimeout(1800)
+    assert.equal(await demo(page).count(), 0)
+    assert.deepEqual(errors, [])
+  })
+
+test('doing something ends the demo, and still counts', async t => {
+  const { page, errors } = await open(t, '/word2visual', { demo: true })
+  const box = page.locator('.bio-page'), sample = await text(page, '.bio-page')
+  const again = async () => {
+    await page.getByRole('button', { name: 'About this page' }).click()
+    await page.getByRole('button', { name: 'Show me how' }).click()
+    await demo(page).waitFor()
+  }
+  await demo(page).waitFor()
+  await box.getByRole('button', { name: 'snow' }).click()
+  assert.equal(await demo(page).count(), 0)
+  assert.deepEqual(await lit(page), ['snow'])
+  // what was there comes back
+  await again()
+  await page.waitForFunction(() => document.querySelector('.bio-page [aria-pressed=true]')?.textContent === 'rain')
+  await demo(page).click()
+  assert.deepEqual(await lit(page), ['snow'])
+  await again()
+  await page.waitForFunction(() => document.querySelector('.bio-page').lastElementChild.textContent.startsWith('Give'))
+  await page.keyboard.press('ControlOrMeta+z')
+  assert.equal(await demo(page).count(), 0)
+  assert.equal(await text(page, '.bio-page'), sample)
+  await again()
+  await page.keyboard.press('Escape')
+  assert.equal(await text(page, '.bio-page'), sample)
+  await again()
+  await page.keyboard.type('Hello')
+  assert.equal(await demo(page).count(), 0)
+  assert.equal(await text(page, '.bio-page'), sample + 'Hello')
+  await again()
+  await demo(page).click()
+  assert.equal(await text(page, '.bio-page'), sample + 'Hello')
   assert.deepEqual(errors, [])
 })
