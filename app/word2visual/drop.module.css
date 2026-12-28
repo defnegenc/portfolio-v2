@@ -52,8 +52,7 @@
 .page[data-mode=paper] { --award: var(--accent) }
 .sheetOfPaper { --air: 64px; position: relative; flex: none; box-sizing: border-box; display: flex; flex-direction: column; width: min(660px, 89vw); min-height: calc(100dvh - 2 * var(--air)); margin: var(--air) auto; padding: 56px 56px 0; background: var(--bg); transition: translate 0.25s }
 /* apart from the writing, which can be changed */
-.hint { margin-bottom: 2em }
-.hint[data-space] { visibility: hidden }
+.hint { margin-top: 2em }
 /* the demo: one part of the page as it is, and everything around it dark. Nothing in it is in the way of a click */
 .demo { position: fixed; inset: 0; z-index: 10; overflow: hidden; pointer-events: none }
 .demo > * { position: absolute; left: 0; top: 0 }
@@ -81,7 +80,7 @@
 @media (max-width: 700px) {
   .caption { font-size: 14px }
   /* each half on a line of its own */
-  .hint { margin-bottom: 1.5em; font-size: 13px }
+  .hint { margin-top: 1.5em; font-size: 13px }
   .sheetOfPaper :global(.bio-page) { font-size: 13px }
   .sheetOfPaper p + p { margin-top: 1em }
   /* as tall as the writing, so the canvas has the rest of the screen */

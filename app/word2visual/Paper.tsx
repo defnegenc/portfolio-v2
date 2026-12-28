@@ -27,7 +27,6 @@ Make it 2x bigger, then 3x smaller. Make it loud, then calm.
 Turn it pink. Turn off the lights. Say congratulations.
 Move this page left, right, up or down.
 Okay, now reset. Or clear the page and write your own.`
-const sample = example.split('\n')
 const none: CanvasState = { lit: [], opened: [], pace: 1, zoom: 1, apart: 1, x: 0, y: 0 }
 const { inline, color: _, ...quiet } = fieldPatterns.Quiet
 // before a word has said anything: barely darker than the paper, or lighter than the night
@@ -42,8 +41,6 @@ export default function Paper({ embedded, shared }: Mode) {
   const [base, setBase] = useState<FieldProps>({ ...quiet, rest: 0.3 })
   // there is something to save once anything was written or clicked, and something to undo once it was all cleared
   const [used, setUsed] = useState(false), [text, setText] = useState(shared?.text ?? example)
-  // what to do here, until something is written. Its space stays for as long as any of the sample does, so the writing holds still
-  const [hint, setHint] = useState<'shown' | 'space' | 'none'>(shared ? 'none' : 'shown')
   const sheet = useRef<HTMLDivElement>(null), behind = useRef<HTMLDivElement>(null), now = useRef<{ text: string; on: string[] }>(null)
   const { upTo, page, again, sound } = useReplay(shared?.text ?? '', !!shared)
   // the demo gets a page of its own, and the one from before it comes back after
@@ -79,13 +76,14 @@ export default function Paper({ embedded, shared }: Mode) {
     </div>
     {/* two steps to the edge of the window, and never over the top of it */}
     <div ref={sheet} className={css.sheetOfPaper} style={{ translate: `calc(max(0px, 50vw - 50% - 16px) * ${state.x / 2}) max(0px - var(--air), ${state.y * 60}px)` }}>
-      {hint !== 'none' && <div className={css.hint} data-space={demo || hint === 'space' || undefined}>
-        <span className="canvas-hover-hint">Click</span><span className="canvas-touch-hint">Tap</span> a word to apply the effect.<br />Type words to change the canvas.
-      </div>}
       <EditableBio key={paper.n} start={paper.text} reading={!!shared} upTo={upTo} on={paper.on}
-        onWrite={(text, on) => { if (showing.current) return; if (now.current && (now.current.text !== text || now.current.on !== on)) setUsed(true); now.current = { text, on }; setText(text); setHint(hint => shared || !sample.some(line => text.includes(hint === 'none' ? line : line.slice(0, 12))) ? 'none' : text === example && hint !== 'space' ? 'shown' : 'space') }}
+        onWrite={(text, on) => { if (showing.current) return; if (now.current && (now.current.text !== text || now.current.on !== on)) setUsed(true); now.current = { text, on }; setText(text) }}
         controls={{ light, apply: setState, shuffle: () => setBase(plain[Math.floor(Math.random() * plain.length)]) }} />
       {!text && !demo && <button className={css.undo} onClick={() => undo(sheet.current!.querySelector('.bio-page')!)}>undo</button>}
+      {/* what to do here, until something is written. It is under the writing, which holds still when this goes */}
+      {!shared && !demo && text === example && <div className={css.hint}>
+        <span className="canvas-hover-hint">Click</span><span className="canvas-touch-hint">Tap</span> a word to apply the effect.<br />Type words to change the canvas.
+      </div>}
       <footer className={css.foot}>
         {!embedded && <Back sent={!!shared} />}
         <Controls again={shared && again} sound={sound} link={() => linkTo(now.current!)}
