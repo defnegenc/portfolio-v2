@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import DropCap from './DropCap'
 import Paper from './Paper'
-import { readLink, type Shared } from './share'
+import { poem, readLink, type Shared } from './share'
 import css from './drop.module.css'
 
 const views = { paper: Paper, 'drop-cap': DropCap }
@@ -22,9 +22,9 @@ export default function Canvas({ place, title }: { place: keyof typeof views; ti
   useFirst(() => {
     let gone = false
     const read = async () => {
-      const address = location.hash, data = address.match(/^#poem=(.*)$/)?.[1], embedded = window.parent !== window
+      const address = location.hash, [, theme, data] = address.match(poem) ?? [], embedded = window.parent !== window
       if (data === undefined) return setPage({ address: '', embedded })
-      const next = await readLink(data).then(shared => ({ address, embedded, shared }), () => ({ address, embedded, broken: true }))
+      const next = await readLink(data).then(shared => ({ address, embedded, shared: theme ? { ...shared, light: theme === 'light' } : shared }), () => ({ address, embedded, broken: true }))
       if (!gone && location.hash === address) setPage(next)
     }
     read()
@@ -34,7 +34,7 @@ export default function Canvas({ place, title }: { place: keyof typeof views; ti
   const View = views[place]
   return <>
     <h1 className={css.title}>{title}</h1>
-    {!page || page.broken ? <main className={css.page} data-theme="light">
+    {!page || page.broken ? <main className={css.page} data-theme={place === 'paper' ? 'system' : 'light'} suppressHydrationWarning>
       {page && <p className={css.broken}>Part of this link is missing. Ask for it again, or <a href="#write">write your own</a>.</p>}
     </main> : <View key={page.address} embedded={page.embedded} shared={page.shared} />}
   </>

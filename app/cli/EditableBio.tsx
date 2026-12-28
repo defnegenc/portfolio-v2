@@ -44,7 +44,7 @@ function rowsOf(text: string): Word[][] {
   })
 }
 /* A deleted word leaves the page the way it made it, until another word changes
-   that. It is kept under a key of its own, dark#0~1, so writing it again counts again. */
+   that. Only the lights go back. It is kept under a key of its own, dark#0~1, so writing it again counts again. */
 const deleted = (key: string) => /#\d+~\d+$/.test(key), before = (key: string) => key.replace(/~\d+$/, '')
 const deletedIn = (on: string[]) => [...new Set(on.filter(deleted))].flatMap(key => rowsOf(key.slice(0, key.lastIndexOf('#'))).flat().filter(word => word.scene).slice(0, 1).map(word => ({ ...word, key })))
 // "stop the rain" is about the rain, but a canvas asked for later on starts moving again
@@ -64,19 +64,20 @@ function standing(rows: Word[][], active: string[]) {
   return on
 }
 
-function addUp(rows: Word[][], active: string[]): CanvasState {
+function addUp(rows: Word[][], active: string[], old?: boolean): CanvasState {
   const words = rows.flat(), state: CanvasState = { lit: [], opened: [], pace: 1, zoom: 1, apart: 1, x: 0, y: 0 }
   // sizes and speeds add up, but there is one color and one canvas at a time
   const showing = new Map<string, string>()
   for (const key of active) {
     const word = words.find(w => w.key === key && works(w))
     if (!word) continue
-    const { scene, format, times } = word
+    const { scene, format, times } = word, light = old || !deleted(key) ? word.light : undefined
+    if (scene === 'lights' && light === undefined) continue
     if (format === 'reset') { showing.set(key, key); continue }
     showing.set(word.color || format === 'rainbow' ? 'color' : scene === 'lights' ? 'lights' : !format ? 'canvas' : key, key)
     if (word.color) { state.color = word.color; delete state.rainbow }
     else if (format === 'rainbow') { state.rainbow = true; delete state.color }
-    else if (scene === 'lights') state.light = word.light
+    else if (scene === 'lights') state.light = light
     else if (format && spread(1, format) !== 1) state.apart = spread(state.apart, format, times)
     else if (format) {
       if (times && format in tempo) state.pace = within(0.02, (state.pace || 1) * (format === 'fast' ? times : 1 / times), 60)
@@ -90,7 +91,7 @@ function addUp(rows: Word[][], active: string[]): CanvasState {
     } else if (scene === 'pixels') { state.opened = []; showing.delete('canvas') }
     else {
       // evening turns the lights off along with its canvas
-      if (word.light !== undefined) { state.light = word.light; showing.set('lights', key) }
+      if (light !== undefined) { state.light = light; showing.set('lights', key) }
       if (word.own && state.color) { delete state.color; showing.delete('color') }
       const { inline, ...look } = fieldPatterns[scene!]
       if (!state.pace && !stopped(words, words.indexOf(word))) {
@@ -105,10 +106,12 @@ function addUp(rows: Word[][], active: string[]): CanvasState {
 }
 
 /** Text that plays on a canvas. Finishing a word switches it on, and clicking it does it again. */
-export default function EditableBio({ start, controls, on: already = [], reading, upTo, cue, onWrite }: {
+export default function EditableBio({ start, controls, on: already = [], old, reading, upTo, cue, onWrite }: {
   start: string; controls: CanvasWords
   /** the words that are on to begin with, when the text was written somewhere else */
   on?: string[]
+  /** from a link made when a deleted word still kept the lights the way it left them */
+  old?: boolean
   /** only to be read and played with */
   reading?: boolean
   /** how much of it has been typed so far, while it is played back */
@@ -141,14 +144,14 @@ export default function EditableBio({ start, controls, on: already = [], reading
      later. What was sent, in the order it was left in, comes back at the end. */
   const turns = typed ? [...active.filter(deleted), ...typed.filter(key => active.includes(key))] : active
   if (typed && cue && turns.includes(cue)) turns.push(cue)
-  const known = [...rows, left], on = standing(known, turns), state = addUp(known, on)
+  const known = [...rows, left], on = standing(known, turns), state = addUp(known, on, old)
   latest.current.state = state
   const summary = JSON.stringify({ ...state, take })
   // while it is played back, each word that is reached gets to play
   const reached = playing ? state.opened.at(-1) : undefined
   useEffect(() => { if (once(reached?.scene)) setTake(n => n + 1) }, [reached?.key])   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const applied = useRef(JSON.stringify({ ...addUp(rows, []), take: 0 }))
+  const applied = useRef(JSON.stringify({ ...addUp(rows, [], old), take: 0 }))
   useEffect(() => {
     if (summary === applied.current) return
     applied.current = summary
