@@ -1041,7 +1041,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       ptr.path = []
     }
 
-    const { v, hue: hu, lit, shines, folds, oil = 0, mine, wheel: round, glare: most = 1 } = sim!
+    const { v, hue: hu, lit, shines, folds, oil = 0, mine, wheel: round, gathers, glare: most = 1 } = sim!
     const tall = cellH / cellW
     const vr = region?.current
     const c0 = vr ? Math.max(0, Math.floor(vr.x / cellW) - 1) : 0, c1 = vr ? Math.min(cols, Math.ceil((vr.x + vr.w) / cellW) + 1) : cols
@@ -1055,7 +1055,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         const i = r * cols + c
         const j = sr * cols + c
         const ours = spectrum === 'lit' ? mine ? mine[j] * glow : glow : 0   // the cursor's part of the light, which is a rainbow and brighter
-        const val = Math.min(1, v[j] * (1 + ours * 0.7)), light = lit[j] > 1 ? 1 : lit[j]
+        const close = gathers && !rainbow && !spectrum ? mine![j] : 0
+        const val = Math.min(1, v[j] * (1 + (ours + close) * 0.7)), light = Math.min(1, lit[j] + close * v[j] * 0.6)
         let ownR = chR, ownG = chG, ownB = chB, turn = hu[j], fold = 0
         if (spectrum) {
           if (folds && spectrum !== 'lit') fold = folds[j]
@@ -1088,8 +1089,9 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         let R = ownR, G = ownG, B = ownB
         if (hot > 0) {
           let eR = ownR, eG = ownG, eB = ownB
-          if (rainbow) { const h = (((turn % 1) + 1) * 256 | 0) & 255; eR = shades[h * 3]; eG = shades[h * 3 + 1]; eB = shades[h * 3 + 2] }
-          const s = rainbow ? light * 0.85 : 0.2 + light * 0.8
+          const wide = rainbow || !!spectrum && !!round
+          if (wide) { const h = (((turn % 1) + 1) * 256 | 0) & 255; eR = shades[h * 3]; eG = shades[h * 3 + 1]; eB = shades[h * 3 + 2] }
+          const s = wide ? light * 0.85 : 0.2 + light * 0.8
           const [wR, wG, wB] = spectrum ? WHITE : mono
           eR += (wR - eR) * s; eG += (wG - eG) * s; eB += (wB - eB) * s
           if (spectrum === 'lit' && ours < 1) {

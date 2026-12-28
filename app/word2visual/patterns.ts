@@ -33,7 +33,10 @@ const patterns: Record<string, Look> = {
   Letters: { ...LOOKS.late.fog, chars: 'abcdefghijklmnopqrstuvwxyz' },
   Storm: LOOKS.day.storm,
   Snow: LOOKS.night.snow,
-  Threads: { ...own, rain: false, hover: 'mono', motion: 'strands', color: '#f26eae' },
+  // one color, and stronger near the cursor
+  Threads: { ...own, rain: false, motion: 'strands', color: '#f26eae' },
+  // the same threads for pink flowers, with a rainbow at the cursor
+  Petals: { ...own, rain: false, motion: 'strands', color: '#e05a8a' },
   Brush: LOOKS.day.wind,
   Mirror: { ...own, motion: 'mirror', color: '#8CAFC6' },
   Metal: { ...own, motion: 'metal', color: '#ACB6C0' },
@@ -45,10 +48,10 @@ const patterns: Record<string, Look> = {
   Night: LOOKS.night.clear,
   Cloud: { ...LOOKS.dawn.cloud, render: 'glyphs', chars: '·:°oO', color: '#e5a05a' },
 }
-// Keep silver neutral and let the other metals reflect their own color.
-const plain = ['Rain', 'Snow', 'Metal']
+// These stay in shades of one color. Silver is neutral, and the other metals reflect their own.
+const plain = ['Rain', 'Snow', 'Metal', 'Threads']
 // these are one calm color until the cursor lights them up in every color. A color named with or after them wins
-const shiny = ['Puddle', 'Foil', 'Slices', 'Threads']
+const shiny = ['Puddle', 'Foil', 'Slices', 'Petals']
 export const fieldPatterns: Record<string, FieldProps> = Object.fromEntries(Object.entries(patterns).map(([name, look]) => [name, {
   rest: look.render === 'cipher' ? 0.34 : 0.48,
   rain: look.motion !== 'breathe' && look.motion !== 'confetti', breathe: look.motion === 'breathe',
