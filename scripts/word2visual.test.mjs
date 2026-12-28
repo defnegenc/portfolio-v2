@@ -261,13 +261,20 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['So cute', 'cute', { pattern: 'Code', repeat: ':3' }],
     ['Loops', 'Loops', { pattern: 'Code', repeat: 'o' }],
     ['A wedding ring', 'ring', { pattern: 'Code', repeat: 'o' }],
-    ['A kiss', null, {}],
+    ['A kiss', 'kiss', { pattern: 'Love', motion: 'love' }],
+    ['Send kisses', 'kisses', { pattern: 'Love', motion: 'love' }],
     ['Love', 'Love', { pattern: 'Code', repeat: '<3' }],
     ['Falling in love', 'Falling in love', { repeat: '<3' }],
     ['Send <3', '<3', { repeat: '<3' }],
     ['My heart', 'heart', { motion: 'love' }],
     ['So shiny', 'shiny', { pattern: 'Foil' }],
-    ['They glisten', 'glisten', { pattern: 'Glisten' }],
+    ['They glisten', 'glisten', { pattern: 'Glisten', color: '#7FA8F5' }],
+    ['Make it shimmer.', 'shimmer', { pattern: 'Glisten', color: '#F08AA8' }],
+    ['It shimmers', 'shimmers', { pattern: 'Glisten', color: '#F08AA8' }],
+    ['Gold', 'Gold', { pattern: 'Metal', color: '#f8b445' }],
+    ['Gold shimmer', 'shimmer', { pattern: 'Glisten', color: '#f8b445' }],
+    ['Shimmer in gold', 'gold', { pattern: 'Glisten', color: '#f8b445' }],
+    ['Silver shimmer', 'shimmer', { pattern: 'Glisten', color: '#c0c0c0' }],
     ['Every sparkle', 'sparkle', { pattern: 'Glisten' }],
     ['You shine', 'shine', { pattern: 'Sheen' }],
     ['Oh god', 'god', { pattern: 'Sheen' }],
@@ -1112,6 +1119,10 @@ test('times of day switch the lights, deleting leaves the canvas alone, and fire
   assert.deepEqual(await lit(), ['light', 'fire', 'rainbow'])
   await write('pink ')
   assert.deepEqual(await lit(), ['light', 'fire', 'pink'])
+  await write('gold shimmer ')
+  assert.deepEqual(await lit(), ['light', 'gold', 'shimmer'])
+  await write('shimmer in gold ')
+  assert.deepEqual(await lit(), ['light', 'shimmer', 'gold'])
   assert.deepEqual(errors, [])
 })
 
