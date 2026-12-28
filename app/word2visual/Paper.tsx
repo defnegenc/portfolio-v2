@@ -13,6 +13,7 @@ import Controls from './Controls'
 import { exportPaper } from './export'
 import { fieldPatterns } from './patterns'
 import { once } from './story'
+import { useGestures } from './gestures'
 import { useReplay } from './replay'
 import { linkTo } from './share'
 import { undo } from './typing'
@@ -43,7 +44,8 @@ export default function Paper({ embedded, shared }: Mode) {
   // what to do here, for as long as any of the sample is on the page
   const [hint, setHint] = useState(!shared)
   const sheet = useRef<HTMLDivElement>(null), behind = useRef<HTMLDivElement>(null), now = useRef<{ text: string; on: string[] }>(null)
-  const { upTo, page, again, sound } = useReplay(shared?.text ?? '', !!shared)
+  const { upTo, cue, page, again, sound } = useReplay(shared)
+  const gestures = useGestures(page, text, !shared, state.opened.at(-1)?.key)
   const light = state.light ?? true, last = state.opened.at(-1), look = last?.look ?? base
   const color = state.color ?? look.color, empty = color ? undefined : blank[light ? 'light' : 'dark']
 
@@ -58,13 +60,13 @@ export default function Paper({ embedded, shared }: Mode) {
       {hint && <div className={css.hint}>
         <span className="canvas-hover-hint">Click</span><span className="canvas-touch-hint">Tap</span> a word to apply the effect.<br />Type words to change the canvas.
       </div>}
-      <EditableBio start={shared?.text ?? example} reading={!!shared} upTo={upTo} on={shared?.on}
+      <EditableBio start={shared?.text ?? example} reading={!!shared} upTo={upTo} cue={cue} on={shared?.on}
         onWrite={(text, on) => { if (now.current && (now.current.text !== text || now.current.on !== on)) setUsed(true); now.current = { text, on }; setText(text); setHint(shown => !shared && sample.some(line => text.includes(shown ? line.slice(0, 12) : line))) }}
         controls={{ light, apply: setState, shuffle: () => setBase(plain[Math.floor(Math.random() * plain.length)]) }} />
       {!text && <button className={css.undo} onClick={() => undo(sheet.current!.querySelector('.bio-page')!)}>undo</button>}
       <footer className={css.foot}>
         {!embedded && <Back sent={!!shared} />}
-        <Controls again={shared && again} sound={sound} link={() => linkTo(now.current!)}
+        <Controls again={shared && again} sound={sound} link={() => linkTo({ ...now.current!, strokes: gestures(now.current!.on) })}
           saves={used && !shared && text.trim() ? { picture: () => exportPaper(sheet.current!, behind.current!.querySelector('canvas')!) } : undefined} />
         <About embedded={embedded} />
       </footer>

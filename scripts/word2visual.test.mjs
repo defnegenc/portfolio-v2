@@ -495,6 +495,56 @@ test('a link types itself out, and ends up just as it was sent', async t => {
   assert.deepEqual(errors, [])
 })
 
+test('a shared stroke fits a smaller margin and yields to the reader until they leave', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 1200, height: 700 } })
+  await page.evaluate(() => { navigator.clipboard.writeText = async link => { window.sent = link } })
+  await page.locator('.bio-page').focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Voice ')
+  await settle(page)
+  await page.mouse.move(45, 260)
+  for (let i = 1; i <= 12; i++) {
+    await page.mouse.move(45 + 14 * i, 260 + i * 18)
+    await page.waitForTimeout(60)
+  }
+  await page.mouse.move(600, 370)
+  await page.keyboard.type('then music ')
+  await settle(page)
+  await page.getByRole('button', { name: 'copy link' }).click()
+  await page.waitForFunction(() => window.sent)
+  const sent = await page.context().newPage()
+  sent.on('pageerror', e => errors.push(e.message))
+  await sent.setViewportSize({ width: 390, height: 740 })
+  await sent.emulateMedia({ reducedMotion: 'reduce' })
+  await sent.addInitScript(() => {
+    window.moves = []
+    document.addEventListener('field-pointer', e => {
+      if (e.detail) window.moves.push({ ...e.detail, word: document.querySelector('.bio-page [aria-pressed=true]')?.textContent })
+    }, true)
+  })
+  await sent.goto(await page.evaluate(() => window.sent))
+  const replay = sent.getByRole('button', { name: 'replay' })
+  await replay.waitFor()
+  assert.equal(await sent.evaluate(() => window.moves.length), 0)
+  await replay.click()
+  await sent.waitForFunction(() => window.moves.length > 0)
+  await sent.mouse.move(12, 320)
+  const held = await sent.evaluate(() => window.moves.length)
+  await sent.waitForTimeout(200)
+  assert.equal(await sent.evaluate(() => window.moves.length), held)
+  await sent.mouse.move(195, 350)
+  await replay.waitFor()
+  assert.equal(await sent.locator('.bio-page [aria-pressed=true]').last().innerText(), 'music')
+  await sent.evaluate(() => { window.moves = [] })
+  await replay.click()
+  await replay.waitFor()
+  const moves = await sent.evaluate(() => window.moves)
+  assert.ok(moves.length >= 8)
+  assert.ok(moves.every(m => m.x > 0 && m.x < 0.08 && m.word === 'Voice'), JSON.stringify(moves))
+  assert.ok(moves.at(-1).y > moves[0].y + 0.2)
+  assert.deepEqual(errors, [])
+})
+
 test('a poem that was sent can be played with the sound of its keys', async t => {
   const { page, errors } = await open(t, '/word2visual', { viewport: { width: 700, height: 500 }, permissions: ['clipboard-read', 'clipboard-write'] })
   // counts the keys that are heard, and how loud they get

@@ -1376,6 +1376,22 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   }
   const clearMouse = () => { mouse.x = -1000; mouse.y = -1000; mouseCell.c = -1; mouseCell.r = -1; knot = null; ptr.on = false }
 
+  // Recorded gestures arrive in canvas fractions and never move the real pointer.
+  const playback = (event: Event) => {
+    const point = (event as CustomEvent<{ x: number; y: number } | null>).detail
+    if (!point) {
+      if (brush) { finishStroke(); pen = null }
+      clearMouse()
+      return
+    }
+    if (!cellW || !cellH) return
+    const rect = canvas!.getBoundingClientRect()
+    const x = point.x * rect.width, y = point.y * rect.height
+    if (brush) brushPoint(x, y, event.timeStamp)
+    else setMouse(x + rect.left, y + rect.top, event.timeStamp)
+  }
+  canvas.addEventListener('field-pointer', playback)
+
   const onMouseMove = (e: MouseEvent) => setMouse(e.clientX, e.clientY, e.timeStamp)
   // the finer trail of points between frames, for the motions that draw
   const onPointerMove = (e: PointerEvent) => {
@@ -1441,6 +1457,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     cancelAnimationFrame(animId)
     delete canvas.dataset.over
     dropSheet()
+    canvas.removeEventListener('field-pointer', playback)
     canvas.removeEventListener('contextlost', onLost)
     canvas.removeEventListener('contextrestored', renew)
     window.removeEventListener('pageshow', onShow)

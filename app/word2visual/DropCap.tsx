@@ -6,6 +6,7 @@ import Back from './Back'
 import type { Mode } from './Canvas'
 import Controls from './Controls'
 import Sheet from './Sheet'
+import { useGestures } from './gestures'
 import { useReplay } from './replay'
 import { makeDoc, undo } from './typing'
 import { parseStory } from './words'
@@ -23,7 +24,8 @@ const lampsIn = (text: string) => parseStory([text])[0].filter(word => word.ligh
 export default function DropCap({ embedded, shared }: Mode) {
   const [doc, setDoc] = useState(() => makeDoc(shared?.text ?? opening))
   const paper = useRef<HTMLElement>(null)
-  const { upTo, page, again, sound } = useReplay(shared?.text ?? '', !!shared), playing = upTo !== undefined
+  const { upTo, page, again, sound } = useReplay(shared), playing = upTo !== undefined && upTo < doc.text.length
+  const gestures = useGestures(page, doc.text, !shared)
   const shown = playing ? { ...doc, text: doc.text.slice(0, upTo) } : doc
   // the last word about the lights wins, until another one is clicked. The word at the end may not be finished while it is played back
   const lights = lampsIn(playing ? shown.text.replace(/[\p{L}\p{N}'’-]+$/u, '') : doc.text)
@@ -48,7 +50,7 @@ export default function DropCap({ embedded, shared }: Mode) {
       <Sheet reading={!!shared} playing={playing} letters={playing ? undefined : shared?.letters} ref={paper} doc={shown} onChange={change} light={light} placeholder={opening} className={css.paper} />
       {!doc.text && <button className={css.undo} onClick={() => undo(paper.current!)}>undo</button>}
     </div>
-    <footer className={css.foot}><Controls again={shared && again} sound={sound} link={() => linkTo({ text: doc.text, letters: lettersOf(paper.current!), light })} saves={!shared && doc.text.trim() && doc.text !== opening ? {
+    <footer className={css.foot}><Controls again={shared && again} sound={sound} link={() => linkTo({ text: doc.text, strokes: gestures(), letters: lettersOf(paper.current!), light })} saves={!shared && doc.text.trim() && doc.text !== opening ? {
       picture: () => exportImage(paper.current!),
       'web page': () => exportDocument(paper.current!),
     } : undefined} /></footer>
