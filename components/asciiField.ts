@@ -985,7 +985,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   }
 
   function buildStamps(ratio: number) {
-    const gutter = (pearl && lightMode ? 1 : 2) * ratio
+    // the big pixels are solid: their tiles touch, and only their color says how lit they are
+    const solid = motion === 'mosaic', gutter = solid ? 0 : (pearl && lightMode ? 1 : 2) * ratio
     const shapes = document.createElement('canvas')
     // Cache four glow levels for the pulse so only the crest blooms.
     const count = motion === 'pulse' ? 4 * nVariants : nVariants
@@ -999,7 +1000,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         a.shadowColor = `rgba(0,0,0,${Math.floor(c / nVariants) / 3})`
       }
       if (tiles) {
-        const frac = 0.45 + 0.55 * (c / (TILE_VARIANTS - 1)), tw = tileSize(stampW, gutter, frac), th = tileSize(stampH, gutter, frac)
+        const frac = solid ? 1 : 0.45 + 0.55 * (c / (TILE_VARIANTS - 1)), tw = tileSize(stampW, gutter, frac), th = tileSize(stampH, gutter, frac)
         a.fillRect(c * stampW + (stampW - tw) / 2, (stampH - th) / 2, tw, th)
       } else a.fillText(chars[c % nVariants], (c + 0.5) * stampW, stampH / 2)
     }

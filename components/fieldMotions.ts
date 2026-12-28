@@ -11,7 +11,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'broken' | 'overload' | 'typing'
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'broken' | 'overload' | 'typing' | 'mosaic'
 
 export type Pointer = {
   /** on the field right now */
@@ -1851,4 +1851,49 @@ const overload: Maker = (w, h) => {
   } }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, trippy, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed, broken, overload, typing }
+// ── Pixels ──────────────────────────────────────────────────────────────
+/* A picture that hasn't loaded yet, in very big pixels. Under the cursor they
+   split, and split again, until they are as small as they get. Behind it they
+   clump back together. */
+const mosaic: Maker = (w, h) => {
+  const o = blank(w * h), put = plot(o, w, h), BIG = Math.min(w, h) < 40 ? 8 : 16, S = scaleOf(h), CELL = 4
+  // how sharp each patch is, 0..1. The cursor raises it, and it slowly blurs again
+  const gw = Math.ceil(w / CELL) + BIG, gh = Math.ceil(h / CELL) + BIG, sharp = new Float32Array(gw * gh)
+  return { ...o, step(dt, t, p) {
+    const fade = Math.exp(-dt / 1.1), R = 24 * S
+    for (let i = 0; i < sharp.length; i++) sharp[i] *= fade
+    const focus = (x: number, y: number) => {
+      for (let r = Math.max(0, Math.floor((y - R) / CELL)); r <= Math.min(gh - 1, (y + R) / CELL); r++) for (let c = Math.max(0, Math.floor((x - R) / CELL)); c <= Math.min(gw - 1, (x + R) / CELL); c++) {
+        const d = Math.hypot((c + 0.5) * CELL - x, (r + 0.5) * CELL - y) / R
+        if (d < 1) sharp[r * gw + c] = Math.max(sharp[r * gw + c], 1.12 * (1 - d))
+      }
+    }
+    for (let k = 0; k < p.path.length; k += 6) focus(p.path[k], p.path[k + 1])
+    if (p.on) focus(p.x, p.y)
+
+    o.v.fill(-1)
+    const block = (x: number, y: number, size: number) => {
+      if (x >= w || y >= h) return
+      let near = 0
+      for (let r = Math.floor(y / CELL); r * CELL < y + size; r++) for (let c = Math.floor(x / CELL); c * CELL < x + size; c++) near = Math.max(near, sharp[r * gw + c])
+      // left alone, a few of the big ones still split and join, each in its own time
+      const own = size >= 8 ? hash(x, y, size) : 0, idle = p.alone && size >= 8 && Math.sin(t * (0.25 + own * 0.3) + own * 40) > (size === 16 ? 0.1 : 0.72)
+      const smallest = near > 0.8 ? 1 : near > 0.58 ? 2 : near > 0.34 ? 4 : near > 0.1 ? 8 : BIG
+      if (size > 1 && (size > smallest || idle)) {
+        const half = size / 2
+        for (let q = 0; q < 4; q++) block(x + (q & 1) * half, y + (q >> 1) * half, half)
+        return
+      }
+      const cx = x + size / 2, cy = y + size / 2
+      const light = clamp((noise(cx * 0.026 + t * 0.09, cy * 0.026, t * 0.07) - 0.5) * 1.9 + 0.5 + (hash(x, y, 9) - 0.5) * 0.4)
+      const hue = (noise(cx * 0.017 - t * 0.05, cy * 0.02 + 30, t * 0.05) - 0.5) * 1.1 + (hash(x, y, 11) - 0.5) * 0.12
+      const v = clamp(0.24 + light * 0.72 + near * 0.3), lit = clamp(light - 0.7) * 0.9 + near * 0.1
+      // a line of paper between the big ones
+      const full = size > 1 ? size - 1 : size
+      for (let r = 0; r < full; r++) for (let c = 0; c < full; c++) put(x + c, y + r, v, lit, hue)
+    }
+    for (let y = 0; y < h; y += BIG) for (let x = 0; x < w; x += BIG) block(x, y, BIG)
+  } }
+}
+
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, trippy, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed, broken, overload, typing, mosaic }
