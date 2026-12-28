@@ -286,6 +286,7 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Breathe', 'Breathe', { pattern: 'Breath' }],
     ['One slice', 'slice', { pattern: 'Slices', shape: 'slices' }],
     ['Let it explode', 'explode', { pattern: 'Confetti' }],
+    ['Have fun', 'fun', { pattern: 'Confetti' }],
     ['Rain, sparser', 'sparser', { pattern: 'Rain', apart: 1.35 }],
     ['Snow, tighter then 2x sparser', '2x sparser', { pattern: 'Snow', apart: 2 / 1.35 }],
     ['Do not be mean, season article', null, {}],
