@@ -10,7 +10,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love'
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love'
 
 export type Pointer = {
   /** on the field right now */
@@ -22,6 +22,7 @@ export type Pointer = {
   speed?: number
   hard?: boolean
   basement?: boolean
+  reduced?: boolean
   /** it was asked for by name, so it should run without waiting for the cursor */
   alone: boolean
   /** the part of the field that is on screen, in cells */
@@ -836,6 +837,13 @@ const breath: Maker = (w, h) => {
   } }
 }
 
+// Signed distance in arrow heights, measured from the tip.
+function cursorEdge(r: number, v: number) {
+  const head = Math.max(-r, (r - v * 1.12) * 0.67, v - Math.max(0.8 - r * 0.91, 0.56))
+  const stem = Math.max(Math.abs(r - v * 0.44 - 0.02) - 0.093, v + r * 0.44 - 1.17, 0.3 - v)
+  return Math.min(head, stem)
+}
+
 // Curved silvered glass. A reversed, enlarged pointer swims below the
 // surface. The glass bends its edges and scatters the light above it.
 const mirror: Maker = (w, h) => {
@@ -878,9 +886,7 @@ const mirror: Maker = (w, h) => {
         // Keep the notch and the slanted heel legible through the glass.
         const v = (y - my) / scale + 0.5 + ice * 0.036
         const r = (mx - x) / scale + 0.31 + seam * 0.033 + ice * 0.048
-        const head = Math.max(-r, (r - v * 1.12) * 0.67, v - Math.max(0.8 - r * 0.91, 0.56))
-        const stem = Math.max(Math.abs(r - v * 0.44 - 0.02) - 0.093, v + r * 0.44 - 1.17, 0.3 - v)
-        const edge = Math.min(head, stem) * scale
+        const edge = cursorEdge(r, v) * scale
         const reflection = a.here * clamp(0.5 - edge * 0.88)
         const rim = a.here / (1 + (edge * 1.45) ** 2)
         const shine = silver ** 7 * (0.46 + ice * 0.2)
@@ -889,6 +895,178 @@ const mirror: Maker = (w, h) => {
         o.v[i] = clamp((0.08 + silver * 0.27 + shine + mist * 0.6) * (1 - shadow) + reflection * (0.52 + 0.24 * silver) + rim)
         o.lit[i] = clamp((shine + mist * (0.54 + frost[i] * 0.46)) * (1 - shadow) + rim * 1.15)
         o.hue[i] = 0.053 * facet * (1 - 0.55 * reflection) - 0.075 * rim
+      }
+    }
+  } }
+}
+
+// Fold the two margins together. A hand in either one can steer both.
+function foldedAxis(p: Pointer) {
+  const { x, y, w, h } = p.view
+  const mid = x + w / 2 - 0.5
+  const restingX = w * 0.36
+  const restingY = y + h * (w < h ? 0.7 : 0.5)
+  return {
+    mid, x: restingX,
+    y: restingY,
+    size: clamp(Math.min(w * 0.17, h * 0.28), 5, 36),
+  }
+}
+
+// A stroke changes how time flows through the color bands. Carry the
+// disturbance along the folds so even a still finger keeps splitting them.
+const trippy: Maker = (w, h) => {
+  const o = blank(w * h)
+  let ink = new Float32Array(w * h), next = new Float32Array(w * h)
+  return { ...o, oil: 1, step(dt, t, p) {
+    const scale = clamp(Math.min(p.view.w, p.view.h) * 0.13, 6, 17)
+    const radius = scale * 1.14
+    const press = (x: number, y: number) => {
+      for (let yy = Math.max(0, Math.ceil(y - radius)); yy <= Math.min(h - 1, y + radius); yy++) {
+        for (let xx = Math.max(0, Math.ceil(x - radius)); xx <= Math.min(w - 1, x + radius); xx++) {
+          const weight = clamp(1 - ((xx - x) ** 2 + (yy - y) ** 2) / (radius * radius))
+          const i = yy * w + xx
+          ink[i] = Math.max(ink[i], weight * weight)
+        }
+      }
+    }
+    for (let k = 0; k < p.path.length; k += 6) press(p.path[k], p.path[k + 1])
+    if (p.on) press(p.x, p.y)
+    const drift = p.reduced ? 0 : dt * scale * 1.85
+    const decay = Math.exp(-dt * 0.85)
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+      const u = x / scale, v = y / scale
+      const a = Math.sin(v * 1.5 - t * 0.63 + Math.cos(u + t * 0.38))
+      const b = Math.cos(u * 1.3 + t * 0.49 + Math.sin(v - t * 0.42))
+      // Sample upstream, interpolating between cells at slow speeds.
+      const sx = clamp(x - drift * b, 0, w - 1), sy = clamp(y + drift * a, 0, h - 1)
+      const ix = Math.floor(sx), iy = Math.floor(sy), j = iy * w + ix
+      const right = ix < w - 1 ? 1 : 0, down = iy < h - 1 ? w : 0
+      const top = ink[j] + (sx - ix) * (ink[j + right] - ink[j])
+      const bottom = ink[j + down] + (sx - ix) * (ink[j + down + right] - ink[j + down])
+      next[i] = (top + (sy - iy) * (bottom - top)) * decay
+      const wake = Math.sqrt(next[i])
+      const slip = wake * (1.55 + 0.84 * Math.sin(t * 2.7 + a - b))
+      const lobe = Math.sin(u + a + slip + t * 0.34) + Math.cos(v + b - slip - t * 0.52)
+      const fold = Math.sin(lobe * 2.2 - t * 0.7 + b) + Math.cos(a + lobe + slip + t * 0.41)
+      const phase = fold * 3.2 + lobe * 1.6 + t * 0.88 + wake * 4
+      const wave = 0.5 + 0.5 * Math.sin(phase)
+      const lip = 1 / (1 + 24 * (1 - wave))
+      o.v[i] = clamp(0.08 + wave * 0.82 + lip * 0.1 + wake * 0.08)
+      o.lit[i] = lip * (0.55 + 0.36 * wake) + wave * 0.08
+      o.hue[i] = 0.19 * fold + 0.12 * lobe + 0.08 * wave + wake * 0.41
+    }
+    ;[ink, next] = [next, ink]
+  } }
+}
+
+// A turning tube of colored glass. Fold each wedge back on itself, then
+// slide the glass behind the mirrors without moving the center of the flower.
+const kaleidoscope: Maker = (w, h) => {
+  const o = blank(w * h), hand = follow()
+  const sector = TAU / 6
+  return { ...o, oil: 1, step(dt, t, p) {
+    const a = hand(p, dt, 9)
+    const { mid, size, x: cx, y: cy } = foldedAxis(p)
+    const slide = (Math.abs(a.x - mid) - cx) * a.here / size
+    const lift = (a.y - cy) * a.here / size
+    const twist = t * 0.11 + slide * 0.6
+    const tilt = t * 0.17 + lift * 0.45
+    const c = Math.cos(tilt), s = Math.sin(tilt)
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+      const dx = Math.abs(x - mid) - cx, dy = y - cy
+      const angle = Math.atan2(dy, dx) + twist
+      const fold = Math.abs(angle - sector * Math.round(angle / sector))
+      const r = Math.sqrt(dx * dx + dy * dy) / size
+      const u = r * Math.cos(fold), v = r * Math.sin(fold)
+      // Three intersecting families of cuts form triangles and diamonds.
+      const h1 = (u * c - v * s + slide) * 1.95 + 0.23 * Math.sin(t * 0.5)
+      const h2 = (u * s + v * c + lift) * 1.95 + 0.31 * Math.cos(t * 0.37)
+      const a1 = Math.sin(Math.PI * h1)
+      const a2 = Math.sin(Math.PI * (h1 * 0.5 + h2 * 0.866))
+      const a3 = Math.sin(Math.PI * (h1 * 0.5 - h2 * 0.866))
+      const seam = Math.min(Math.abs(a1), Math.abs(a2), Math.abs(a3))
+      const facet = a1 * a2 * a3
+      const glint = clamp(1 - seam * 7)
+      o.v[i] = clamp(0.18 + 1.28 * Math.abs(facet) + 0.16 * a2 + glint * 0.73)
+      o.lit[i] = 0.72 * glint + 0.24 * Math.abs(facet)
+      o.hue[i] = 0.13 * a1 + 0.09 * a3 + (facet > 0 ? 0.32 : 0)
+    }
+  } }
+}
+
+// A barely visible spiral winds up on contact. The two sides have their
+// own centers and turn at different speeds. Circle a hand to add momentum.
+const dizzy: Maker = (w, h) => {
+  const o = blank(w * h), hand = follow()
+  let spin = 0, turn = 0, lastX = 0, lastY = 0, down = false, energy = 0
+  return { ...o, oil: 1, step(dt, t, p) {
+    const a = hand(p, dt, 6)
+    const { mid, x: cx, y: cy, size } = foldedAxis(p)
+    const active = p.on || p.path.length > 0
+    energy += ((active ? 1 : 0) - energy) * ease(active ? 9 : 1.75, dt)
+    if (!down && active) energy = Math.max(energy, 0.4)
+    if (p.on && down && !p.reduced) {
+      const torque = (lastX - a.x) * (p.y - lastY) - (lastY - a.y) * (p.x - lastX)
+      spin = clamp(spin + torque * 4 / (size * size), -3, 3)
+    }
+    lastX = p.x; lastY = p.y; down = p.on
+    spin *= p.reduced ? 0 : Math.exp(-dt * 1.35)
+    if (p.alone && !p.reduced) turn += dt * (0.16 + energy * 2.65 + spin)
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+      const side = x < mid ? -1 : 1
+      const dx = (x - mid - side * cx) / size, dy = (y - cy) / size + side * 0.22
+      const r = Math.sqrt(dx * dx + dy * dy)
+      const angle = Math.atan2(dy, dx)
+      const phase = turn * (side < 0 ? 1 : -0.83)
+      const px = (x - a.x) / size, py = (y - a.y) / size
+      const pull = a.here / (1 + 4 * (px * px + py * py))
+      const depth = 9.5 * Math.log1p(r) - 1.6 * pull
+      const twist = angle + depth - phase + energy * Math.sin(phase - r * 2) * 0.48
+      const ridge = 0.5 + 0.5 * Math.sin(2 * twist)
+      const glint = 1 / (1 + 32 * (1 - ridge))
+      const sheen = Math.cos(angle + depth * 0.6 + phase + t * 0.39)
+      const strength = energy * clamp(r * 6)
+      o.v[i] = clamp(0.04 + 0.25 * ridge + strength * (0.38 * ridge + 0.18 * glint + 0.09 * sheen))
+      o.lit[i] = strength * glint * (0.72 + 0.23 * sheen)
+      o.hue[i] = energy * (0.26 * Math.cos(twist) + 0.16 * sheen + 0.09 * glint + 0.18 * pull)
+    }
+  } }
+}
+
+// Double vision. One image follows the hand, the other overshoots it.
+// Both are refracted by the same rolling surface as they come back together.
+const drunk: Maker = (w, h) => {
+  const o = blank(w * h), hand = follow()
+  let bx = 0, by = 0, vx = 0, vy = 0, down = false
+  return { ...o, shines: true, step(dt, t, p) {
+    const a = hand(p, dt, 17)
+    const size = clamp(Math.min(p.view.w * 0.14, p.view.h * 0.28), 6, 23)
+    if (p.reduced || (p.on && !down)) { bx = a.x; by = a.y; vx = vy = 0 }
+    down = p.on
+    vx += ((a.x - bx) * 42 - vx * 4.2) * dt
+    vy += ((a.y - by) * 32 - vy * 3.6) * dt
+    bx += vx * dt; by += vy * dt
+    const sway = 0.23 * Math.sin(t * 2) + 0.12 * Math.sin(t * 3.4)
+    const lean = clamp(vx / size * 0.07, -0.5, 0.5)
+    for (let y = 0, i = 0; y < h; y++) {
+      const wobble = Math.sin(y / size * 4.5 - t * 2.1)
+      const shift = sway + wobble * 0.045
+      const row = (y - a.y) / size, lag = (y - by) / size
+      for (let x = 0; x < w; x++, i++) {
+        const u = (x - a.x) / size, v = (x - bx) / size
+        const near = a.here / (1 + u * u + row * row)
+        const wave = Math.sin(x / size * 1.9 + t + wobble * 0.32)
+        const line = y / size * 10 + wave * 1.6 + near * (lean * u * 12 + shift * 7)
+        const liquid = 0.5 + 0.5 * Math.cos(line)
+        const first = cursorEdge(0.31 + u - shift * 0.5, row + 0.5 + wave * 0.04) * size
+        const second = cursorEdge(0.31 + v + shift + lag * lean, lag + 0.5 - wave * 0.08) * size
+        const red = a.here * clamp(0.5 - first), blue = a.here * clamp(0.5 - second)
+        const rim = a.here / (1 + Math.min(first * first, second * second))
+        const bg = clamp(Math.min(first, second) * 0.45)
+        o.v[i] = clamp((0.04 + liquid * 0.68) * (1 - a.here * (1 - bg)) + red + blue + rim)
+        o.lit[i] = clamp(0.31 * liquid ** 6 + red * blue * 0.56 + rim * 0.6)
+        o.hue[i] = 0.08 * wave + 0.17 * (red - blue)
       }
     }
   } }
@@ -1180,4 +1358,4 @@ const human: Maker = (w, h) => {
   } }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, metal, dewy, juicy, human, pulse, love }
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, trippy, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love }
