@@ -4,7 +4,7 @@ import { useRef } from 'react'
 import css from './drop.module.css'
 
 /** What this page is, for anyone who asks. */
-export default function About({ embedded }: { embedded?: boolean }) {
+export default function About({ embedded, show }: { embedded?: boolean; /** shows how it works, on the page */ show?: () => void }) {
   const note = useRef<HTMLDialogElement>(null), close = () => note.current!.close()
   // the note itself gets the focus, so nothing in it looks picked
   const open = () => { note.current!.showModal(); note.current!.focus() }
@@ -17,6 +17,7 @@ export default function About({ embedded }: { embedded?: boolean }) {
         <button aria-label="Close" onClick={close}>×</button>
         <p>I borrowed the canvas from <a href="/" target={embedded ? '_top' : undefined}>my website</a> and fortified it with more visuals. The hope is for the words you type to paint a canvas. To play with our words using pixels, or ones and zeros.</p>
         <p>You can write something and share the link. Whoever opens it gets a time lapse of you writing it (more or less). Try it with the sound on!</p>
+        {show && <button className={css.show} onClick={() => { close(); show() }}>Show me how</button>}
       </div>
     </dialog>
   </div>
