@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState, type RefObject } from 'react'
+import WindowClose from '@/components/WindowClose'
 import { TipWindow } from '../cli/LabTips'
 import css from './drop.module.css'
 
@@ -21,8 +22,8 @@ function later(ms: number, go: () => void) {
   return () => clearTimeout(id)
 }
 
-/* Which tip is on the page, on the first visit. There is nothing to click: one goes
-   when somebody does what it says, or once there was time to read it. None is shown twice. */
+/* Which tip is on the page, on the first visit. One goes when somebody does what it
+   says, or once there was time to read it. Closing one skips the rest. None is shown twice. */
 export function useTips(on: boolean, used: boolean, text: string, canvas: RefObject<HTMLElement | null>) {
   const [left, setLeft] = useState<Tip[]>([]), [tip, setTip] = useState<Tip>()
   const next = left[0]
@@ -31,6 +32,14 @@ export function useTips(on: boolean, used: boolean, text: string, canvas: RefObj
     setLeft(left => left.filter(other => other !== tip))
     setTip(now => now === tip ? undefined : now)
   }, [])
+  const close = useCallback(() => { order.forEach(remember); setLeft([]); setTip(undefined) }, [])
+  useEffect(() => {
+    if (!tip) return
+    // while the note behind the question mark is open, Escape is for that
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape' && !document.querySelector('dialog[open]')) close() }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  }, [tip, close])
   useEffect(() => {
     // a browser without cookies would show them every time
     if (!on || !navigator.cookieEnabled) return
@@ -52,17 +61,21 @@ export function useTips(on: boolean, used: boolean, text: string, canvas: RefObj
     canvas.current!.addEventListener('touchmove', move, options)
     return () => events.abort()
   }, [tip, canvas, done])
-  return tip
+  return { tip, close }
 }
 
-/* A screen reader says them as they open. They are never in the way of a click, and since only paragraphs are, not in a saved picture either. */
-export function TypeTip({ open }: { open: boolean }) {
-  return <div role="status" className={css.typeTip}>{open && <TipWindow>
-    <strong>Type or <span className="canvas-hover-hint">click</span><span className="canvas-touch-hint">tap</span></strong> words to change the canvas.
+type Props = { open: boolean; close: () => void }
+// closing one leaves the caret where it is
+const still = (event: React.MouseEvent) => event.preventDefault()
+/* A screen reader says them as they open. Only the box that closes them takes a click,
+   and since only paragraphs are, they are not in a saved picture either. */
+export function TypeTip({ open, close }: Props) {
+  return <div role="status" className={css.typeTip} onMouseDown={still}>{open && <TipWindow close={<WindowClose label="Close tips" onClose={close} />}>
+    <strong>Type or <span className="canvas-hover-hint">click</span><span className="canvas-touch-hint">tap</span></strong> words<br /> to change the canvas.
   </TipWindow>}</div>
 }
-export function MoveTip({ open }: { open: boolean }) {
-  return <div role="status" className={css.moveTip}>{open && <TipWindow data-moved>
+export function MoveTip({ open, close }: Props) {
+  return <div role="status" className={css.moveTip} onMouseDown={still}>{open && <TipWindow data-moved close={<WindowClose label="Close tips" onClose={close} />}>
     <span className="canvas-hover-hint"><strong>Hover</strong> over the canvas, too!</span>
     <span className="canvas-touch-hint"><strong>Swipe</strong> across the canvas, too!</span>
   </TipWindow>}</div>

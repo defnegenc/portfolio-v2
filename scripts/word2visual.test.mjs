@@ -1357,8 +1357,8 @@ test('the first visit gets two tips, which go when somebody does what they say',
   const { page, errors } = await open(t, '/word2visual', { tips: true, viewport: { width: 1280, height: 800 } })
   const box = page.locator('.bio-page')
   await typeTip(page).waitFor()
-  // there is nothing to click
-  assert.equal(await tips(page).locator('button, a, [tabindex]').count(), 0)
+  // only its × can be clicked
+  assert.equal(await tips(page).locator('button, a, [tabindex]').count(), 1)
   const at = (await box.boundingBox()).y
   await box.focus()
   await page.keyboard.press('ControlOrMeta+End')
@@ -1391,6 +1391,22 @@ test('clicking a word is enough for the first tip, and a tip that was open is no
   assert.equal(await tips(page).count(), 0)
   assert.deepEqual(errors, [])
 })
+
+for (const [how, options] of [['a click', { viewport: { width: 1280, height: 800 } }], ['a tap', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }], ['Escape', { viewport: { width: 1280, height: 800 } }]])
+  test(`closing a tip with ${how} skips the rest, for good`, async t => {
+    const { page, errors } = await open(t, '/word2visual', { tips: true, ...options })
+    await typeTip(page).waitFor()
+    await page.waitForTimeout(600)
+    if (how === 'Escape') await page.keyboard.press('Escape')
+    else await page.getByRole('button', { name: 'Close tips' })[how === 'a tap' ? 'tap' : 'click']()
+    await typeTip(page).waitFor({ state: 'detached', timeout: 1000 })
+    await page.waitForTimeout(2500)
+    assert.equal(await tips(page).count(), 0)
+    await page.reload()
+    await page.waitForTimeout(2500)
+    assert.equal(await tips(page).count(), 0)
+    assert.deepEqual(errors, [])
+  })
 
 test('the tips go by themselves, stay on a small phone and never come back', async t => {
   const { page, errors } = await open(t, '/word2visual', { tips: true, viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true })
