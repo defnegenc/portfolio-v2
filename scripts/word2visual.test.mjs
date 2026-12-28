@@ -251,6 +251,7 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Oh hello, you', 'hello', { pattern: 'Code', repeat: 'hi' }],
     ['A mirror', 'mirror', { pattern: 'Mirror' }],
     ['A reflection', 'reflection', { motion: 'mirror' }],
+    ['My cursor', 'cursor', { pattern: 'Mirror', motion: 'mirror' }],
     ['Platinum', 'Platinum', { pattern: 'Metal', color: '#d8d8d4' }],
     ['Silver', 'Silver', { pattern: 'Metal', color: '#c0c0c0' }],
     ['Rose gold', 'Rose gold', { pattern: 'Metal', color: '#b76e79' }],
@@ -1110,6 +1111,46 @@ const stops = async (page, what) => {
   await page.waitForTimeout(600)
   for (let i = 0; i < 4; i++) assert.ok(await moving(page) <= 20, what + ' stops')
 }
+
+test('the reflected cursor moves across the opposite margin in both themes', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 1320, height: 760 } })
+  const box = page.locator('.bio-page')
+  const names = ['cursor', 'mirror', 'mirrored', 'mirroring', 'reflect', 'reflected', 'reflecting', 'reflective', 'reflection',
+    'looking glass', 'glass', 'glassy', 'frosted glass', 'mirror image', 'magnifying mirror', 'funhouse mirror', 'rearview mirror', '🪞']
+  await box.focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.insertText(names.join(', ') + '. Dark. Stop.')
+  const click = name => box.getByRole('button', { name, exact: true }).click()
+  for (const [name, theme] of [['mirror', 'light'], ['reflection', 'dark']]) {
+    if (theme === 'dark') await click('Dark')
+    await click(name)
+    await click('Stop')
+    await page.locator('main[data-theme=' + theme + '] canvas[data-pace="0"]').waitFor()
+    assert.deepEqual(await box.locator('[data-picture=Mirror]').allTextContents(), names)
+    // Freeze the glass so only the hand can make a reflection move.
+    await settle(page)
+    const margin = await page.locator('main canvas').evaluateHandle(canvas => {
+      const read = () => canvas.getContext('2d').getImageData(990, 0, 330, 760).data
+      const before = read()
+      return () => {
+        const now = read(), count = [0, 0]
+        for (let i = 0; i < now.length; i += 4) {
+          if (Math.abs(now[i] - before[i]) > 65) count[Number(i >= now.length / 2)]++
+        }
+        return count
+      }
+    })
+    await page.mouse.move(145, 190)
+    await page.waitForFunction(read => read()[0] > 500, margin)
+    await page.mouse.move(215, 570, { steps: 8 })
+    await page.waitForFunction(read => {
+      const [above, below] = read()
+      return below > 500 && below > above * 3
+    }, margin)
+    await margin.dispose()
+  }
+  assert.deepEqual(errors, [])
+})
 
 test('fun throws colored confetti over the gold tiles', async t => {
   const { page, errors } = await open(t, '/word2visual', { viewport: { width: 960, height: 600 } })

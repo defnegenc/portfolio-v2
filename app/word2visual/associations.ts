@@ -15,7 +15,7 @@ export const associations: [Canvas, string | null, string][] = [
   // hidden ones, the same words as in the terminal. They keep the color the canvas already has
   ['Puddle', null, secretWords.puddle + '|fish|fishes|goldfish|fishing|fishbowl|aquarium|trout|minnow'],
   ['Foil', null, secretWords.foil + '|shiny|shinier|shiniest|glossy|gleaming|polished|brilliant|brilliance|dazzle|dazzled|dazzling|lustre|luster|burnished|sleek|flint|stone|quartz|mica|marble|granite|mineral|ore|geode|shard|coin|sword|blade'],
-  ['Mirror', null, 'mirror|mirrored|mirroring|reflect|reflected|reflecting|reflective|reflection|looking glass|glass|glassy|frosted glass|mirror image|magnifying mirror|funhouse mirror|rearview mirror|🪞'],
+  ['Mirror', null, 'cursor|mirror|mirrored|mirroring|reflect|reflected|reflecting|reflective|reflection|looking glass|glass|glassy|frosted glass|mirror image|magnifying mirror|funhouse mirror|rearview mirror|🪞'],
   ['Metal', '#f8b445', 'gold|golden|gilded|gold leaf'],
   ['Metal', '#b76e79', 'rose gold'],
   ['Metal', '#c0c0c0', 'silver|silvery|sterling silver|silvered'],

@@ -674,17 +674,20 @@ const mirror: Maker = (w, h) => {
         const mist = a.here / (1 + (dx * dx + dy * dy) * 7)
         const facet = Math.sin(u * 5 + t * 0.19 + mist * 3)
         const silver = 0.5 + 0.5 * Math.cos(4 * u + facet * 1.45 - t * 0.27)
-        // A signed distance to the two sides of the arrowhead and its stem.
-        const v = (y - my) / scale + 0.5 + ice * 0.06
-        const r = (mx - x) / scale + 0.26 + seam * 0.05 + ice * 0.09
-        const edge = Math.min(Math.max(-r, r - v * 0.91, v - 0.83 + r * 0.51),
-          Math.max(Math.abs(r - v * 0.41) - 0.084, v - 1, 0.32 - v))
-        const reflection = a.here * clamp(0.55 - edge * scale * 0.45)
-        const rim = a.here / (1 + (edge * scale) ** 2)
+        // Keep the notch and the slanted heel legible through the glass.
+        const v = (y - my) / scale + 0.5 + ice * 0.036
+        const r = (mx - x) / scale + 0.31 + seam * 0.033 + ice * 0.048
+        const head = Math.max(-r, (r - v * 1.12) * 0.67, v - Math.max(0.8 - r * 0.91, 0.56))
+        const stem = Math.max(Math.abs(r - v * 0.44 - 0.02) - 0.093, v + r * 0.44 - 1.17, 0.3 - v)
+        const edge = Math.min(head, stem) * scale
+        const reflection = a.here * clamp(0.5 - edge * 0.88)
+        const rim = a.here / (1 + (edge * 1.45) ** 2)
         const shine = silver ** 7 * (0.46 + ice * 0.2)
-        o.v[i] = clamp((0.08 + silver * 0.27 + shine + mist * 0.6) * (1 - reflection * 0.94) + rim * 0.91)
-        o.lit[i] = clamp((shine + mist * (0.54 + frost[i] * 0.46)) * (1 - reflection) + rim * 1.2)
-        o.hue[i] = 0.053 * facet - 0.075 * rim
+        // A narrow shadow separates the silver edge from passing highlights.
+        const shadow = a.here * clamp(1 - Math.max(0, edge) / 3)
+        o.v[i] = clamp((0.08 + silver * 0.27 + shine + mist * 0.6) * (1 - shadow) + reflection * (0.52 + 0.24 * silver) + rim)
+        o.lit[i] = clamp((shine + mist * (0.54 + frost[i] * 0.46)) * (1 - shadow) + rim * 1.15)
+        o.hue[i] = 0.053 * facet * (1 - 0.55 * reflection) - 0.075 * rim
       }
     }
   } }
