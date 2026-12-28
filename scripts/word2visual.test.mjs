@@ -7,7 +7,8 @@ const site = process.env.PORTFOLIO_URL ?? 'http://localhost:3000'
 async function open(t, path = '/drop-caps', { tips, ...options } = {}) {
   const browser = await chromium.launch()
   t.after(() => browser.close())
-  const context = await browser.newContext(options), page = await context.newPage()
+  // the word canvas opens in the theme of the device
+  const context = await browser.newContext({ colorScheme: 'light', ...options }), page = await context.newPage()
   // the tips open by themselves the first time
   if (!tips) await context.addCookies(['type', 'move'].map(tip => ({ name: 'word2visual-tip-' + tip, value: 'seen', url: site })))
   page.setDefaultTimeout(20_000)
@@ -1092,7 +1093,7 @@ test('a canvas never draws without the cursor', async t => {
   assert.deepEqual(errors, [])
 })
 
-test('times of day switch the lights, deleting leaves the canvas alone, and fire is never blue', async t => {
+test('times of day switch the lights, deleting only takes the lights back, and fire is never blue', async t => {
   const { page, errors } = await open(t, '/word2visual')
   const box = page.locator('.bio-page'), theme = () => page.locator('main').getAttribute('data-theme')
   const lit = () => box.locator('[aria-pressed=true]').evaluateAll(els => els.map(el => el.textContent))
@@ -1105,9 +1106,10 @@ test('times of day switch the lights, deleting leaves the canvas alone, and fire
     assert.equal(await theme(), mode, name)
   }
   await wipe()
-  assert.equal(await theme(), 'dark')
+  assert.equal(await theme(), 'light', 'back to the theme of the device')
   await page.keyboard.press('ControlOrMeta+z')
   assert.equal(await box.textContent(), 'evening morning asleep awake midnight ')
+  assert.equal(await theme(), 'dark')
   await wipe()
   await write('light the sky is blue ')
   assert.deepEqual([await theme(), await lit()], ['light', ['light', 'sky', 'blue']])
@@ -1149,6 +1151,77 @@ const stops = async (page, what) => {
   await page.waitForTimeout(600)
   for (let i = 0; i < 4; i++) assert.ok(await moving(page) <= 20, what + ' stops')
 }
+
+for (const [device, other, offer] of [['light', 'dark', 'Turn off the lights'], ['dark', 'light', 'Turn on the lights']]) test(`on a ${device} device the page is ${device} from the start, until a word says otherwise`, async t => {
+  const { page, errors } = await open(t, '/word2visual', { colorScheme: device })
+  const box = page.locator('.bio-page'), theme = () => page.locator('main').getAttribute('data-theme')
+  const says = async (mode, why) => { await settle(page); assert.equal(await theme(), mode, why) }
+  await says(device)
+  // it follows the device, and the example always offers the other theme
+  await page.emulateMedia({ colorScheme: other })
+  await page.locator(`main[data-theme=${other}]`).waitFor()
+  assert.equal(await box.getByRole('button', { name: offer }).count(), 0)
+  assert.equal(await page.getByRole('button', { name: 'copy link' }).count(), 0)
+  await page.emulateMedia({ colorScheme: device })
+  await box.getByRole('button', { name: offer }).click()
+  await says(other, offer)
+  // a word wins over the device
+  await page.emulateMedia({ colorScheme: other })
+  await page.emulateMedia({ colorScheme: device })
+  await says(other)
+  await box.getByRole('button', { name: 'reset' }).click()
+  await says(device, 'reset')
+  await box.getByRole('button', { name: offer }).click()
+  await box.getByRole('button', { name: 'clear the page' }).click()
+  await says(device, 'clear the page')
+  await box.focus()
+  await page.keyboard.type(other + ' mode ', { delay: 20 })
+  await says(other, 'written')
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Backspace')
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.press('Backspace')
+  await says(device, 'deleted')
+  assert.deepEqual(errors, [])
+})
+
+test('the page is drawn in the right theme before it has loaded, also for a poem', async t => {
+  for (const [colorScheme, hash, paper] of [['dark', '', 'rgb(10, 10, 10)'], ['light', '', 'rgb(244, 242, 236)'], ['dark', '#poem=old', 'rgb(244, 242, 236)'], ['light', '#poem-dark=x', 'rgb(10, 10, 10)'], ['dark', '#poem-light=x', 'rgb(244, 242, 236)']]) {
+    const browser = await chromium.launch()
+    t.after(() => browser.close())
+    const page = await (await browser.newContext({ colorScheme })).newPage()
+    // without its scripts, it stays the way it is first drawn
+    await page.route('**/*.js*', route => route.abort())
+    await page.goto(new URL('/word2visual' + hash, site).href)
+    assert.equal(await page.locator('main').evaluate(el => getComputedStyle(el).backgroundColor), paper, colorScheme + hash)
+    await browser.close()
+  }
+})
+
+test('a poem opens in the theme it was made in, and an old link in light', async t => {
+  for (const [from, to] of [['dark', 'light'], ['light', 'dark']]) {
+    const { page, errors } = await open(t, '/word2visual', { colorScheme: from, permissions: ['clipboard-read', 'clipboard-write'] })
+    await page.locator('.bio-page').focus()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type('Rain on the sea ', { delay: 20 })
+    await page.getByRole('button', { name: 'copy link' }).click()
+    await page.getByRole('button', { name: 'copied' }).waitFor()
+    const link = await page.evaluate(() => navigator.clipboard.readText())
+    assert.match(link, new RegExp('#poem-' + from + '='))
+    await page.emulateMedia({ colorScheme: to })
+    for (const [address, theme] of [[link, from], [link.replace('#poem-' + from, '#poem'), 'light']]) {
+      const other = await page.context().newPage()
+      await other.emulateMedia({ colorScheme: to })
+      await other.goto(address)
+      await other.locator('.bio-page').waitFor()
+      assert.equal(await other.locator('main').getAttribute('data-theme'), theme)
+      await other.getByRole('link', { name: 'write yours' }).click()
+      await other.locator('.bio-page[contenteditable=true]').waitFor()
+      assert.equal(await other.locator('main').getAttribute('data-theme'), to, 'a page of their own is in their own theme')
+      await other.close()
+    }
+    assert.deepEqual(errors, [])
+  }
+})
 
 test('the sample offers both mirror words and draws red hearts under the pointer', async t => {
   const { page, errors } = await open(t, '/word2visual', { viewport: { width: 1280, height: 800 } })

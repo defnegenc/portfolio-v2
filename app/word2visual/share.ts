@@ -8,8 +8,10 @@ export type Shared = {
   text: string
   /** Paper: the words that are on, in order */
   on?: string[]
-  /** Drop cap: which words were picked for each letter, and the lights */
-  letters?: Record<string, string>[]; light?: boolean
+  /** Drop cap: which words were picked for each letter */
+  letters?: Record<string, string>[]
+  /** Drop cap: the lights. Paper: the lights before a word has set them, which its link says in the address */
+  light?: boolean
 }
 
 // what a letter remembers. Nothing else is taken from a link
@@ -22,11 +24,16 @@ export const lettersOf = (paper: HTMLElement) => Array.from(paper.children, row 
 const through = async (bytes: Uint8Array<ArrayBuffer>, change: CompressionStream | DecompressionStream) =>
   new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(change)).arrayBuffer())
 
-export async function linkTo(shared: Shared) {
+export async function linkTo(shared: Shared, theme?: 'light' | 'dark') {
   const bytes = await through(new TextEncoder().encode(JSON.stringify(shared)), new CompressionStream('deflate-raw'))
   const data = btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join('')).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
-  return `${location.origin}${location.pathname}#poem=${data}`
+  return `${location.origin}${location.pathname}#poem${theme ? '-' + theme : ''}=${data}`
 }
+
+/* A link says which theme it was made in, before the =. The oldest ones don't, and those were made in light. */
+export const poem = /^#poem(?:-(light|dark))?=(.*)$/
+/** Runs before the page is first drawn, so a poem never opens in the wrong theme for a moment. */
+export const sentTheme = `{const sent=location.hash.match(${poem});if(sent)document.querySelector('main').dataset.theme=sent[1]||'light'}`
 
 const strings = (value: unknown) => Array.isArray(value) && value.every(item => typeof item === 'string') ? value as string[] : undefined
 function readStrokes(input: unknown, length: number): Stroke[] | undefined {
