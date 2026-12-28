@@ -102,41 +102,62 @@ export const lights = { dark: 'dark|darkness|darker|darkest|darken|darkened|pitc
 /* Times of day. They keep their canvas from the list above, and turn the page's lights off or on with it */
 export const hours = { dark: 'sunset|dusk|twilight|evening|nightfall|night|nighttime|tonight|midnight|good night|goodnight|moon|moonlight', light: 'dawn|daybreak|sunrise|good morning|morning|noon|midday|afternoon|daytime|daylight' }
 
+/* Fruit, vegetables and other food with a rich color, one or many: cherry, cherries */
+const many = (word: string) => /[^aeiou]y$/.test(word) ? word.slice(0, -1) + 'ies' : /(?:ch|sh|s|x|to|go)$/.test(word) ? word + 'es' : word + 's'
+const foods: Record<string, string> = Object.fromEntries(Object.entries({
+  // berries
+  blackberry: '#43275f', blueberry: '#4a5fc4', strawberry: '#f2415a', raspberry: '#d81e63', cranberry: '#a8173f', boysenberry: '#873260', elderberry: '#4c2f4f', mulberry: '#c54b8c', gooseberry: '#a9c25a', lingonberry: '#c2202f',
+  acai: '#46244f', açaí: '#46244f', blackcurrant: '#3b2350', redcurrant: '#d11f2f', currant: '#7c1c2e', grape: '#6f2da8', raisin: '#5a3440', prune: '#4a2540',
+  // the rest of the fruit bowl
+  cherry: '#d2143a', apple: '#d62f36', 'red apple': '#d62f36', 'green apple': '#8cc63f', 'granny smith': '#8cc63f', pear: '#d1e231', quince: '#e3c23c', plum: '#8e4585', peach: '#ffcba4', nectarine: '#f7814f', apricot: '#fbb079', persimmon: '#ec5800', pomegranate: '#b0203c', fig: '#5b3a4e',
+  orange: '#ffa500', 'blood orange': '#ee4423', tangerine: '#f78a1d', clementine: '#f58220', mandarin: '#f37a22', satsuma: '#f5861f', kumquat: '#f79a1e', grapefruit: '#fb6f5f', lemon: '#ffeb40', lime: '#8fd12f', yuzu: '#f2d43a', pomelo: '#e6de7a', citrus: '#f9b52a',
+  watermelon: '#fb5a72', melon: '#ffad66', cantaloupe: '#ffa75e', honeydew: '#bfe08a', mango: '#fdb02f', papaya: '#ff8f52', pineapple: '#f7cf3a', banana: '#ffe14f', plantain: '#d9b93a', kiwi: '#8fbf3f', guava: '#f7697d', lychee: '#e8526f', rambutan: '#dc2f45', mangosteen: '#5a1f47',
+  'passion fruit': '#6a2a6e', passionfruit: '#6a2a6e', 'dragon fruit': '#d6337c', dragonfruit: '#d6337c', starfruit: '#e6d53a', jackfruit: '#eebc3a', coconut: '#efe6d6', avocado: '#789a3a', olive: '#808000',
+  // vegetables, in the color of their juice
+  onion: '#c23a72', 'red onion': '#b02a68', shallot: '#b5567a', beet: '#8e1748', beetroot: '#7a1f4b', radish: '#e0305f', radicchio: '#8a1f4c', rhubarb: '#dd4a62', 'red cabbage': '#6d2c82', tomato: '#ff6347', 'sweet potato': '#d9692f', yam: '#d9692f', pumpkin: '#ee7a1a', carrot: '#ee7f2a',
+  'bell pepper': '#dc2b27', chili: '#d3211f', chilli: '#d3211f', jalapeño: '#3f8f35', jalapeno: '#3f8f35', eggplant: '#4b2843', aubergine: '#4b2843', artichoke: '#8f9779', pea: '#78b83e', cucumber: '#5fa544', zucchini: '#4f8f3a', broccoli: '#3f8f3f', kale: '#2f6b3a', celery: '#a9cf6a', corn: '#fbd13b',
+  // jars and glasses
+  kimchi: '#dc3a1e', sriracha: '#e02d1b', salsa: '#d93a25', gochujang: '#b3201a', harissa: '#c23418', hibiscus: '#b81f4e', aperol: '#ff5a1f', campari: '#d8192b', rosé: '#f49aa5',
+}).flatMap(([word, color]) => [[word, color], [many(word), color]]))
+
 const taste = (words: string, color: string) => Object.fromEntries(words.split('|').map(word => [word, color]))
 
 /* Colors people say that CSS doesn't know. Every CSS name works as well, and so
    do light, dark, pale, deep, bright, neon, dusty and pastel in front of any. */
 export const colorNames: Record<string, string> = {
+  ...foods,
+  ...taste('lip|lips|red lip|red lips|pout', '#d3182f'),
   // tastes
   ...taste('sweet|sweeter|sweetest|sugar|sugary|syrupy|candy|dessert', '#ee9db0'), ...taste('sour|sourer|sourest|tart|tangy|zesty|citrusy|acidic|puckery', '#dcc433'),
   ...taste('bitter|bitterer|bitterest|burnt coffee|dark chocolate|medicinal', '#8f5f42'), ...taste('salty|saltier|saltiest|salt|salted|briny', '#9db8c9'),
   ...taste('spicy|spicier|spiciest|spice|peppery|hot sauce', '#d8401f'), ...taste('savory|savoury|umami|smoky|meaty', '#a85f38'), ...taste('bland|tasteless|flavorless', '#a5a198'),
-  pink: '#ff78ac', rose: '#ff78ac', blue: '#697cff', green: '#3fae49', gold: '#f8b445', plum: '#8e4585',
-  mint: '#98dfc0', lilac: '#c8a2c8', peach: '#ffcba4', ruby: '#c81345', lavender: '#b69ce0', emerald: '#2fa866',
-  amber: '#ffbf00', lemon: '#ffeb40', mauve: '#b784a7', sky: '#87ceeb', sage: '#9caf88', scarlet: '#ff2400',
+  // CSS has both of these on magenta, which looks pink
+  purple: '#7a3fd0', violet: '#9466ee',
+  pink: '#ff78ac', rose: '#ff78ac', blue: '#697cff', green: '#3fae49', gold: '#f8b445',
+  mint: '#98dfc0', lilac: '#c8a2c8', ruby: '#c81345', lavender: '#b69ce0', emerald: '#2fa866',
+  amber: '#ffbf00', mauve: '#b784a7', sky: '#87ceeb', sage: '#9caf88', scarlet: '#ff2400',
   blush: '#eeb4b9', periwinkle: '#b9b9f5', burgundy: '#800020', rust: '#b7410e', mustard: '#d9a514', cream: '#faefc8',
   'baby blue': '#9fd0ff', 'baby pink': '#ffc0d4', 'hot pink': '#ff3f9a', 'sky blue': '#87ceeb', 'ice blue': '#9bdfff',
   'navy blue': '#14205c', 'royal blue': '#4169e1', 'electric blue': '#2f6bff', 'midnight blue': '#191970', 'steel blue': '#4682b4',
   'powder blue': '#b0e0e6', 'cornflower blue': '#6495ed', 'cornflower': '#6495ed', 'slate blue': '#6a5acd', 'forest green': '#228b22', 'sea green': '#2e9b67',
   'mint green': '#98dfc0', 'lime green': '#6fd02c', 'olive green': '#6b7a2a', 'spring green': '#3fe07f', 'golden yellow': '#ffcf38',
-  'rose gold': '#b76e79', 'burnt orange': '#cc5500', 'blood orange': '#ee4423', 'brick red': '#a8322d', 'cherry red': '#d2143a', 'cobalt blue': '#0047ab',
-  cherry: '#d2143a', strawberry: '#f2415a', strawberries: '#f2415a', raspberry: '#d81e63', cranberry: '#a8173f', watermelon: '#fb5a72', apricot: '#fbb079', tangerine: '#f78a1d',
-  clementine: '#f58220', mandarin: '#f37a22', pumpkin: '#ee7a1a', carrot: '#ee7f2a', mango: '#fdb02f', papaya: '#ff8f52', pineapple: '#f7cf3a', banana: '#ffe14f', honey: '#eca61f',
+  'rose gold': '#b76e79', 'burnt orange': '#cc5500', 'brick red': '#a8322d', 'cherry red': '#d2143a', 'cobalt blue': '#0047ab',
+  honey: '#eca61f',
   butter: '#fbe48a', vanilla: '#f5e4b0', custard: '#f7dd7c', caramel: '#c67f3a', cinnamon: '#b1632d', ginger: '#c06a2c', saffron: '#f4b41f', turmeric: '#e0a010', paprika: '#c23a1c',
   coffee: '#7a4e32', espresso: '#533526', mocha: '#8a6248', cocoa: '#7b4a30', brownie: '#5f3a26', toffee: '#a8692f', chestnut: '#954535', mahogany: '#8a3324', walnut: '#74543a',
   sand: '#d9bf8a', taupe: '#8b7d70', clay: '#c0714c', terracotta: '#cf6a4c', brick: '#b23a30', copper: '#b87333', bronze: '#a97142', brass: '#c4a03c',
-  pistachio: '#a4c97a', avocado: '#789a3a', pickle: '#86963a', lettuce: '#8fce5a', kiwi: '#8fbf3f', pine: '#2a6b4a', jade: '#00a86b', seafoam: '#8fe3bd', chlorophyll: '#4aa83a', spinach: '#3c7a34', grinch: '#7ab82f',
-  cerulean: '#2a7fb8', cobalt: '#0047ab', sapphire: '#0f52ba', ultramarine: '#2b1fa3', denim: '#4a6fa8', blueberry: '#4a5fc4', blueberries: '#4a5fc4', smurf: '#4aa0e8',
-  amethyst: '#9966cc', grape: '#6f2da8', eggplant: '#4b2843', aubergine: '#4b2843', lilacs: '#c8a2c8', ube: '#8a63c8', orchid: '#da70d6', heliotrope: '#c873f0',
+  pistachio: '#a4c97a', pickle: '#86963a', lettuce: '#8fce5a', pine: '#2a6b4a', jade: '#00a86b', seafoam: '#8fe3bd', chlorophyll: '#4aa83a', spinach: '#3c7a34', grinch: '#7ab82f',
+  cerulean: '#2a7fb8', cobalt: '#0047ab', sapphire: '#0f52ba', ultramarine: '#2b1fa3', denim: '#4a6fa8', smurf: '#4aa0e8',
+  amethyst: '#9966cc', lilacs: '#c8a2c8', ube: '#8a63c8', orchid: '#da70d6', heliotrope: '#c873f0',
   bubblegum: '#ff83c0', flamingo: '#fc7f98', barbie: '#ea2f92', rouge: '#d63a5e', wine: '#722f37', merlot: '#6a1f33', lipstick: '#d0184a', garnet: '#7b1e2b', cardinal: '#c41e3a', vermilion: '#e34234', ketchup: '#c8261c',
   ochre: '#cc7722', marigold: '#f4a51c', sunflower: '#ffc822', canary: '#ffec4a', buttercup: '#f9d43c', nude: '#e0b79a', beige: '#d8c8a4',
   pearl: '#e8e2d4', platinum: '#d8d8d4', charcoal: '#4a4d52', graphite: '#5a5c60', onyx: '#26262a', obsidian: '#1f1b26', jet: '#1c1c1e',
   // the niche ones: purples, reds, pinks, yellows and browns, greens, blues, grays
-  byzantine: '#bd33a4', byzantium: '#702963', 'tyrian purple': '#66023c', 'royal purple': '#7851a9', 'imperial purple': '#602f6b', eminence: '#6c3082', ultraviolet: '#645394', 'ultra violet': '#645394', 'very peri': '#6667ab', wisteria: '#c9a0dc', iris: '#5a4fcf', mulberry: '#c54b8c', boysenberry: '#873260', amaranth: '#e52b50', puce: '#a95c68', phlox: '#df73d0', heather: '#b299b8', elderberry: '#4c2f4f', fig: '#5b3a4e', beetroot: '#7a1f4b', dragonfruit: '#d6337c', 'dragon fruit': '#d6337c',
-  cerise: '#de3163', carmine: '#960018', oxblood: '#5a0a12', claret: '#7f1734', bordeaux: '#6d071a', sangria: '#92000a', currant: '#7c1c2e', cochineal: '#a11f3a', rosewood: '#65000b', cordovan: '#893f45', auburn: '#922724', russet: '#80461b', persimmon: '#ec5800', 'burnt sienna': '#c8603c', umber: '#635147', 'burnt umber': '#8a3324', 'raw umber': '#826644', sepia: '#704214', henna: '#a0522d', pomegranate: '#b0203c', 'viva magenta': '#bb2649', 'living coral': '#ff6f61', cinnabar: '#d9381e',
+  byzantine: '#bd33a4', byzantium: '#702963', 'tyrian purple': '#66023c', 'royal purple': '#7851a9', 'imperial purple': '#602f6b', eminence: '#6c3082', ultraviolet: '#645394', 'ultra violet': '#645394', 'very peri': '#6667ab', wisteria: '#c9a0dc', iris: '#5a4fcf', amaranth: '#e52b50', puce: '#a95c68', phlox: '#df73d0', heather: '#b299b8',
+  cerise: '#de3163', carmine: '#960018', oxblood: '#5a0a12', claret: '#7f1734', bordeaux: '#6d071a', sangria: '#92000a', cochineal: '#a11f3a', rosewood: '#65000b', cordovan: '#893f45', auburn: '#922724', russet: '#80461b', 'burnt sienna': '#c8603c', umber: '#635147', 'burnt umber': '#8a3324', 'raw umber': '#826644', sepia: '#704214', henna: '#a0522d', 'viva magenta': '#bb2649', 'living coral': '#ff6f61', cinnabar: '#d9381e',
   'shocking pink': '#fc0fc0', 'salmon pink': '#ff91a4', 'millennial pink': '#f3cfc6', 'cotton candy': '#ffbcd9', carnation: '#ffa6c9', 'tea rose': '#f4c2c2', 'rose quartz': '#f7caca', 'dusty rose': '#c4868f', 'old rose': '#c08081', 'ballet pink': '#f3c9cf', 'bubblegum pink': '#ff83c0', 'fuchsia pink': '#ff55c8', 'magenta pink': '#cc338b',
   citrine: '#e4d00a', gamboge: '#e49b0f', maize: '#fbec5d', jasmine: '#f8de7e', flax: '#eedc82', straw: '#e4d96f', 'goldenrod yellow': '#daa520', dijon: '#c49a2c', camel: '#c19a6b', fawn: '#e5aa70', tawny: '#b5651d', cognac: '#9a463d', whiskey: '#b5702a', hazel: '#8e7618', ecru: '#c2b280', oatmeal: '#d8c9ae', greige: '#b8ad9e', mushroom: '#b9a99a', eggshell: '#f0ead6', alabaster: '#edeae0', bone: '#e3dac9', 'off white': '#f5f1e6', 'off-white': '#f5f1e6',
-  celadon: '#ace1af', viridian: '#40826d', verdigris: '#43b3ae', malachite: '#0bba51', myrtle: '#317873', 'hunter green': '#355e3b', 'british racing green': '#004225', 'bottle green': '#0b5345', 'kelly green': '#4cbb17', shamrock: '#009e60', 'emerald green': '#2fa866', 'sage green': '#9caf88', 'moss green': '#8a9a5b', 'army green': '#4b5320', 'pea green': '#8eab12', pear: '#d1e231', asparagus: '#87a96b', artichoke: '#8f9779', eucalyptus: '#7fa99b', absinthe: '#b9cf4a', 'chartreuse green': '#7fff00', 'neon green': '#39ff14',
+  celadon: '#ace1af', viridian: '#40826d', verdigris: '#43b3ae', malachite: '#0bba51', myrtle: '#317873', 'hunter green': '#355e3b', 'british racing green': '#004225', 'bottle green': '#0b5345', 'kelly green': '#4cbb17', shamrock: '#009e60', 'emerald green': '#2fa866', 'sage green': '#9caf88', 'moss green': '#8a9a5b', 'army green': '#4b5320', 'pea green': '#8eab12', asparagus: '#87a96b', eucalyptus: '#7fa99b', absinthe: '#b9cf4a', 'chartreuse green': '#7fff00', 'neon green': '#39ff14',
   petrol: '#005f6a', peacock: '#00677c', 'tiffany blue': '#0abab5', 'robin egg blue': '#7fdbd4', "robin's egg blue": '#7fdbd4', 'robin’s egg blue': '#7fdbd4', 'duck egg blue': '#c3ddd6', 'prussian blue': '#003153', prussian: '#003153', 'oxford blue': '#002147', 'cambridge blue': '#a3c1ad', 'klein blue': '#002fa7', 'yves klein blue': '#002fa7', 'egyptian blue': '#1034a6', 'persian blue': '#1c39bb', 'delft blue': '#1f305e', 'carolina blue': '#4b9cd3', 'cornflour blue': '#6495ed', 'periwinkle blue': '#a4a8f0', lapis: '#26619c', 'lapis lazuli': '#26619c', 'indigo blue': '#3f2a8c', 'azure blue': '#2f86e0', 'french blue': '#0072bb', glaucous: '#6082b6', 'cyan blue': '#00b4d8', 'aqua blue': '#35d0dc',
   slate: '#708090', gunmetal: '#2a3439', pewter: '#96a0a0', ebony: '#2b2724', 'battleship gray': '#848482', 'battleship grey': '#848482', "payne's gray": '#536878', 'payne’s gray': '#536878', 'paynes gray': '#536878', "payne's grey": '#536878', 'payne’s grey': '#536878',
 }

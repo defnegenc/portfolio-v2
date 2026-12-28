@@ -1,14 +1,15 @@
 import { associations, clears, colorNames, hours, layouts, lights, replies, resets, shapes, type Canvas } from './associations'
 import cssColors from './css-colors.json'
+import { fieldPatterns } from './patterns'
 
 /** What a word does: put a canvas behind the letter (in its own color or characters), color it, shape it, or turn the page dark. */
 export type Effect = { scene: Canvas | 'color' | 'format' | 'lights'; /** turns the page's lights on or off, on its own or along with a canvas */ light?: boolean; ink?: string; chars?: string; color?: string; format?: string
   /** 2.5 in 2.5x bigger */
   times?: number }
 
-/** Fire and blood have a color of their own, which wins over one named earlier. In blue fire it doesn't. */
-export const ownColor = (parts: { word: string; ink?: string; chars?: string; color?: string }[], i: number) =>
-  !!parts[i].ink && !parts[i].chars && !(parts[i - 2]?.color && /^\s+$/.test(parts[i - 1].word))
+/** Fire and blood have a color of their own, and foil has all of them, which wins over one named earlier. In blue fire it doesn't. */
+export const ownColor = (parts: { word: string; scene?: string; ink?: string; chars?: string; color?: string }[], i: number) =>
+  (!!parts[i].ink || !!fieldPatterns[parts[i].scene!]?.spectrum) && !parts[i].chars && !(parts[i - 2]?.color && /^\s+$/.test(parts[i - 1].word))
 
 const effects = new Map<string, Effect>()
 function add(words: string, effect: Effect) {
