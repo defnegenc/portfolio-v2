@@ -11,7 +11,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'broken' | 'overload'
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'broken' | 'overload' | 'typing'
 
 export type Pointer = {
   /** on the field right now */
@@ -1375,7 +1375,7 @@ const TYPE: Record<string, [number, string]> = {
   i: [0, '#/./#/#/#/#/#'], j: [0, '.#/../.#/.#/.#/.#/.#/.#/#.'], k: [0, '#.../#.../#..#/#.#./##../#.#./#..#'], l: [0, '#./#./#./#./#./#./.#'], m: [2, '####./#.#.#/#.#.#/#.#.#/#.#.#'],
   n: [2, '###./#..#/#..#/#..#/#..#'], o: [2, '.##./#..#/#..#/#..#/.##.'], p: [2, '###./#..#/#..#/#..#/###./#.../#...'], r: [2, '#.#/##./#../#../#..'], s: [2, '.###/#.../.##./...#/###.'],
   t: [0, '.#./.#./###/.#./.#./.#./.##'], u: [2, '#..#/#..#/#..#/#..#/.###'], v: [2, '#.#/#.#/#.#/#.#/.#.'], w: [2, '#.#.#/#.#.#/#.#.#/#.#.#/.#.#.'], x: [2, '#.#/#.#/.#./#.#/#.#'], y: [2, '#..#/#..#/#..#/#..#/.###/...#/.##.'], z: [2, '####/...#/.##./#.../####'],
-  2: [0, '.##./#..#/...#/..#./.#../#.../####'], 3: [0, '###./...#/...#/.##./...#/...#/###.'], '?': [0, '.##./#..#/...#/..#./.#../..../.#..'], '!': [0, '#/#/#/#/#/./#'], '<': [1, '...#/..#./.#../..#./...#'], ':': [2, '#/./././#'], ')': [0, '#./.#/.#/.#/.#/.#/#.'], ' ': [2, '..'],
+  2: [0, '.##./#..#/...#/..#./.#../#.../####'], 3: [0, '###./...#/...#/.##./...#/...#/###.'], '?': [0, '.##./#..#/...#/..#./.#../..../.#..'], '!': [0, '#/#/#/#/#/./#'], '<': [1, '...#/..#./.#../..#./...#'], ':': [2, '#/./././#'], ')': [0, '#./.#/.#/.#/.#/.#/#.'], '.': [6, '#'], ' ': [2, '..'],
 }
 // yours start with >
 const CHATS = ['wyd|>nm hbu|same lol', 'u up?|>ya|omg hi', 'omw|>k|>hurry!!', 'brb|>k|back|>yay', 'omg|>wut|omg|>tell me', 'ily|>ily2 <3', 'gtg ttyl|>cya :)', 'tysm|>np!!|ur the best', 'wut dee|>wut dee', 'r u ok?|>ya jus tired|gn <3', 'lmk|>k will do', 'lol|>lmao|im crying', 'idk|>idk either|rip',
@@ -1403,7 +1403,17 @@ function lanes({ view: a, cover: b }: Pointer, tall: number): Lane[] {
 }
 
 type Put = ReturnType<typeof plot>
+/** Writes in tiles, and says where the next letter would go. */
+const lettering = (put: Put) => (x: number, top: number, text: string, v: number, hue = 0) => {
+  for (const char of text) {
+    const [from, rows] = TYPE[char], lines = rows.split('/')
+    lines.forEach((line, r) => { for (let c = 0; c < line.length; c++) if (line[c] === '#') put(x + c, top + from + r, v, 0, hue) })
+    x += lines[0].length + 1
+  }
+  return x
+}
 const bubbles = (put: Put) => {
+  const write = lettering(put)
   /** The shape of a bubble, from its bottom corner on the side it was sent from. */
   function shell(x: number, bottom: number, bw: number, bh: number, me: boolean, there: number, hue: number) {
     const left = me ? x - bw : x, top = bottom - bh, fill = (me ? 0.95 : 0.34) * there
@@ -1433,12 +1443,7 @@ const bubbles = (put: Put) => {
       }
       return
     }
-    let at = left + 3
-    for (const char of text) {
-      const [from, rows] = TYPE[char], lines = rows.split('/')
-      lines.forEach((line, r) => { for (let c = 0; c < line.length; c++) if (line[c] === '#') put(at + c, top + 2 + from + r, mark, 0, hue) })
-      at += lines[0].length + 1
-    }
+    write(left + 3, top + 2, text, mark, hue)
   }
   return { shell, bubble }
 }
@@ -1518,6 +1523,58 @@ const texts: Maker = (w, h) => {
     for (let n = sent.length - 1; n >= 0; n--) if ((sent[n].age += dt) > 2.4) sent.splice(n, 1)
     for (const one of sent) bubble(one.x, Math.round(one.y - one.age * one.age * 3.2 - one.age * 3), true, one.text, -1, clamp(0.5 + one.age * 6), clamp((2.4 - one.age) / 0.7), one.hue)
     if (here && rested < 1.5) bubble(Math.round(beside('')), y, true, '', t, clamp(0.4 + here), 1, count * 0.19)
+  } }
+}
+
+// ── Typing ──────────────────────────────────────────────────────────────
+/* One caret, and nobody in a hurry. It types a word or two, waits, takes them
+   back, and starts again on the other side. The cursor types too: a letter
+   at a time along its path, and each one fades. */
+const LINES = ['hi', 'hmm...', 'so', 'wait', 'dear you', 'i think', 'maybe', 'one more', 'almost', 'ok so', 'to do', 'nvm', 'hello?', 'what if', 'and then', 'miss you']
+const PATH = 'keep going one word at a time '
+
+const typing: Maker = (w, h) => {
+  const o = blank(w * h), put = plot(o, w, h), write = lettering(put)
+  let deck: string[] = [], line = '', shown = 0, wait = 0.35, taking = false, turn = 0, high = 0.42, pressed = 0
+  const left: { char: string; x: number; y: number; age: number; hue: number }[] = []
+  let went = 0, count = 0
+  const caret = (x: number, top: number, v: number, hue = 0) => { for (let r = 0; r < 9; r++) for (let c = 0; c < 2; c++) put(x + c, top + r, v, 0, hue) }
+  // on while a key is pressed, and a slow soft blink while it waits
+  const blink = () => pressed < 0.45 ? 0.8 : 0.8 * clamp(0.5 + 1.1 * Math.cos((pressed - 0.45) * TAU / 1.3))
+  return { ...o, step(dt, t, p) {
+    o.v.fill(0); o.lit.fill(0); o.hue.fill(0)
+    pressed += dt
+    // behind a first letter, the letter is what was typed
+    if (w < 26 || h < 26) { caret(w - 4, h - 12, p.on ? 0.9 : blink(), p.on ? 0.12 : 0); if (pressed > 6) pressed = 0; return }
+    const where = lanes(p, 16), lane = where[turn % where.length], room = lane.w - 12
+    if (p.alone && (wait -= dt) < 0) {
+      if (!line) {
+        if (!deck.some(text => wide(text) < room)) deck = [...LINES].sort(() => Math.random() - 0.5)
+        line = deck.find(text => wide(text) < room) ?? 'hi'
+        deck = deck.filter(text => text !== line)
+      }
+      if (taking) shown--
+      else shown++
+      pressed = 0
+      wait = taking ? 0.075 : 0.13 + Math.random() * 0.13
+      if (shown >= line.length && !taking) { taking = true; wait = 2.6 }
+      if (shown <= 0 && taking) { taking = false; line = ''; shown = 0; turn++; high = 0.2 + Math.random() * 0.55; wait = 1.1 }
+    }
+    const x = Math.round(lane.x + 6), top = Math.round(lane.y + (lane.h - 12) * high)
+    const end = write(x, top, line.slice(0, shown), 0.85)
+    caret(end, top, blink())
+
+    went += p.path.length / 2
+    if (p.on && went > 13) {
+      went = 0
+      const char = PATH[count++ % PATH.length]
+      if (char !== ' ') left.push({ char, x: Math.round(p.x) - 2, y: Math.round(p.y) - 4, age: 0, hue: count * 0.045 })
+      if (left.length > 40) left.shift()
+      pressed = 0
+    }
+    for (let n = left.length - 1; n >= 0; n--) if ((left[n].age += dt) > 2.6) left.splice(n, 1)
+    for (const one of left) write(one.x, one.y, one.char, 0.9 * clamp((2.6 - one.age) / 1.4), one.hue)
+    if (p.on) caret(Math.round(p.x) + 5, Math.round(p.y) - 4, blink(), count * 0.045)
   } }
 }
 
@@ -1794,4 +1851,4 @@ const overload: Maker = (w, h) => {
   } }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, trippy, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed, broken, overload }
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, trippy, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed, broken, overload, typing }
