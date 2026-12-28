@@ -218,6 +218,15 @@ test('reset switches everything off, every time it is clicked', async t => {
   assert.deepEqual(errors, [])
 })
 
+test('meals and dandruff leave the canvas alone', async t => {
+  const { page, errors } = await open(t)
+  await page.keyboard.type('Bacon, lasagna, burrito, onions, kimchi, soup and dandruff')
+  await settle(page)
+  assert.equal(await page.locator('article').getByRole('button').count(), 0)
+  assert.equal((await looks(page))[0].pattern, 'Quiet')
+  assert.deepEqual(errors, [])
+})
+
 test('words, numbers, punctuation and colors all mean something', async t => {
   const { page, errors } = await open(t)
   const cases = [
@@ -247,7 +256,9 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Mixed colors blue', 'Mixed colors', { pattern: 'Tiles', color: '#697cff', spectrum: 'mixed' }],
     ['Blue software goes hard in mixed colours', 'Blue', { pattern: 'Pulse', color: '#697cff', spectrum: 'mixed' }],
     ['Software', 'Software', { pattern: 'Code' }],
-    ['My robot', 'robot', { pattern: 'Code', chars: '01' }],
+    ['Knock knock', 'Knock knock', { pattern: 'Code', repeat: 'who’s there' }],
+    ...Object.entries({ robot: 'beep boop', ghost: 'boo', cats: 'meow', puppy: 'woof', snore: 'zzz', clock: 'tick tock', hungry: 'nom', oops: 'uh oh', wow: 'wowowowow' }).map(([word, says]) =>
+      ['My ' + word, word, { pattern: 'Code', repeat: says }]),
     ['My computer', 'computer', { pattern: 'Code', color: '#6FD7E8', chars: '01' }],
     ['Is it ai or not', 'ai', { pattern: 'Code', chars: '01' }],
     ['All this anguish', 'anguish', { pattern: 'Storm' }],
@@ -269,9 +280,8 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['So bitter', 'bitter', { color: '#8f5f42' }],
     ['Two blackberries', 'blackberries', { color: '#43275f' }],
     ['Her lips', 'lips', { color: '#d3182f' }],
-    ['Red onion now', 'Red onion', { color: '#b02a68' }],
-    ['An onion', 'onion', { color: '#c23a72' }],
-    ['Ripe tomatoes', 'tomatoes', { color: '#ff6347' }],
+    ['Blood orange now', 'Blood orange', { color: '#ee4423' }],
+    ['Some honey', 'honey', { pattern: 'Juicy' }],
     ['Light purple', 'Light purple', { exact: true }],
     ['Some words here', 'words', { pattern: 'Letters', chars: 'abcdefghijklmnopqrstuvwxyz' }],
     ['Text me', 'Text', { pattern: 'Texts', color: '#4a8df8' }],
@@ -281,7 +291,7 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Then scroll', 'scroll', { pattern: 'Feed', color: '#9a7bf2' }],
     ['My feed', 'feed', { pattern: 'Feed' }],
     ['A voice message', 'voice message', { pattern: 'Voice' }],
-    ['She said: okay', ':', { repeat: ':' }],
+    ['She said: maybe', ':', { repeat: ':' }],
     ['One (two', '(', { repeat: '(' }],
     ['One — two', '—', { repeat: '—' }],
     ['Try #f80 here', '#f80', { color: '#ff8800' }],
@@ -319,9 +329,12 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Every sparkle', 'sparkle', { pattern: 'Glisten' }],
     ['You shine', 'shine', { pattern: 'Sheen' }],
     ['Oh god', 'god', { pattern: 'Sheen' }],
+    ['Okay, so', 'Okay', { pattern: 'Sheen' }],
+    ['It is all right', 'all right', { pattern: 'Sheen' }],
     ['So godly', 'godly', { pattern: 'Sheen' }],
     ['The sun', 'sun', { pattern: 'Rays', color: '#f5b83d' }],
     ['Its rays', 'rays', { pattern: 'Rays', color: '#f5b83d' }],
+    ['Your smile', 'smile', { pattern: 'Rays', color: '#f5b83d' }],
     ['How heavenly', 'heavenly', { pattern: 'Rays', color: '#9a9fff' }],
     ['An ethereal moment', 'ethereal', { pattern: 'Stardust' }],
     ['An ethereal air', 'air', { pattern: 'Air', motion: 'air' }],
@@ -832,7 +845,7 @@ test('writing after a mark leaves the mark alone, and a color only changes the c
   await page.locator('.bio-page').focus()
   await page.keyboard.press('ControlOrMeta+a')
   // pasted, so the mark was already there
-  await page.keyboard.insertText('What is it? ok')
+  await page.keyboard.insertText('What is it? hm')
   await settle(page)
   assert.deepEqual(await lit(), [])
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft')
