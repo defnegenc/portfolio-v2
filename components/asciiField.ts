@@ -1134,6 +1134,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     if (on && trail.length) trail.push(x, y)
     ptr.on = on
     ptr.hard = hard
+    ptr.gentle = gentle
     ptr.path = trail; trail = []
     // Only the physics needs substeps. Beams can go straight to the new time.
     const beams = motion === 'rays' || motion === 'pulse'

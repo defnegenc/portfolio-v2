@@ -24,6 +24,8 @@ export type Pointer = {
   hard?: boolean
   basement?: boolean
   reduced?: boolean
+  /** the visitor asked their device for less motion, for a canvas that slows down where others stop */
+  gentle?: boolean
   /** it was asked for by name, so it should run without waiting for the cursor */
   alone: boolean
   /** the part of the field that is on screen, in cells */
@@ -1748,7 +1750,7 @@ const overload: Maker = (w, h) => {
     count++
   }
   return { ...o, wheel, step(dt, t, p) {
-    const slow = p.reduced ? 0.4 : 1
+    const slow = p.gentle ? 0.4 : 1
     busy = Math.min(1, busy + dt / 7)
     since += dt * slow
     if (since > 2.2 && !next) next = turns[++at % turns.length](w, h)
@@ -1783,7 +1785,7 @@ const overload: Maker = (w, h) => {
       own = one.hue
       const grown = Math.min(clamp(0.35 + one.age * 6), clamp((one.life - one.age) * 7, 0.3))
       // they shake a little, each in its own time
-      const x = one.x + (p.reduced ? 0 : Math.round(Math.sin(one.age * 13 + one.hue * 9) * 0.8))
+      const x = one.x + (p.gentle ? 0 : Math.round(Math.sin(one.age * 13 + one.hue * 9) * 0.8))
       if (!one.window) { bubble(x + (one.me ? 9 : -9), one.y, one.me, one.text, -1, grown, 1); continue }
       const ww = Math.max(9, Math.round(one.w * grown)), wh = Math.max(7, Math.round(one.h * grown)), left = x - (ww >> 1)
       frame(left, one.y - wh, ww, wh, 1, 0)
