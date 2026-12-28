@@ -88,12 +88,24 @@ const keywords = new RegExp(
   "|(?:(?![.,…]|.\\uFE0F|[\\u{10000}-\\u{10FFFF}]|(?<=[\\p{L}\\p{N}])['’-])[\\p{P}\\p{S}]|" +
   '(?<![\\p{L}])\\d+(?:[.,:]\\d+)*(?![\\d.,:]* ?[x×](?![\\p{L}])))+)', 'giu')
 
+// Gold is a canvas on its own, but a color in "gold shimmer" or "shimmer in gold".
+function colorsPicture(parts: string[], i: number) {
+  const picture = (word?: string) => {
+    if (!word) return false
+    const scene = effects.get(word.toLowerCase())?.scene
+    return scene && scene !== 'Metal' && scene in fieldPatterns
+  }
+  return (/^\s+$/.test(parts[i + 1]) && picture(parts[i + 2])) ||
+    (/^\s+in\s+$/i.test(parts[i - 1]) && picture(parts[i - 2]))
+}
+
 export function parseStory(paragraphs: string[], arranging = false) {
   return paragraphs.map(text => {
     const counts = new Map<string, number>()
-    return text.split(keywords).map((word, i) => {
+    return text.split(keywords).map((word, i, parts) => {
       if (i % 2 === 0) return { word, occurrence: 0 }
-      const effect = effectOf(word)
+      let effect = effectOf(word)
+      if (effect.scene === 'Metal' && effect.ink && colorsPicture(parts, i)) effect = { scene: 'color', color: effect.ink }
       if (!arranging && effect.format! in layouts) return { word, occurrence: 0 }
       const id = effect.color ?? effect.format ?? effect.scene
       const occurrence = counts.get(id) ?? 0
