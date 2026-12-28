@@ -56,6 +56,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     stop: () => 0, go: () => 1, fast: pace => (pace || 1) * 1.8, slow: pace => (pace || 1) / 1.8,
   }
   const idOf = ({ dataset: d }: HTMLElement) => [d.color ?? d.format ?? d.picture, d.number].join(' ')
+  const isWord = (w: HTMLElement) => !w.dataset.chars || !passing(w.getAttribute('aria-label') ?? w.textContent!)
   /* The last word of each kind wins, unless another one was just typed or clicked. */
   function update(layer: HTMLElement) {
     const data = layer.dataset
@@ -79,7 +80,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     if (!chosen && !all.some(w => w.dataset.picture === data.scene && w.dataset.number === data.number)) { delete data.scene; delete data.index }
     if (!tinted && !all.some(w => w.dataset.color === data.tint && w.dataset.number === data.tintNumber)) delete data.tint
     // a question mark only takes over when it was just written, or there is nothing else
-    const selected = chosen ?? scenes.filter(w => !w.dataset.chars).pop() ?? scenes[scenes.length - 1], tintWord = tinted ?? tints.filter(w => !selected?.dataset.own || words.indexOf(w) > words.indexOf(selected)).pop()
+    const selected = chosen ?? scenes.findLast(isWord) ?? scenes.at(-1), tintWord = tinted ?? tints.filter(w => !selected?.dataset.own || words.indexOf(w) > words.indexOf(selected)).pop()
     // rainbow is every color, until one is named after it
     const prism = formats.findLast(w => w.dataset.format === 'rainbow'), spectrum = !!prism && !(tintWord && words.indexOf(tintWord) > words.indexOf(prism))
     const shapes = kinds.flatMap(kind => formats.filter(w => kind.includes(w.dataset.format!)).slice(-1))
@@ -219,7 +220,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
   function pick(button: HTMLElement, keep = false) {
     const next = button.dataset.picture!
     const layer = button.closest('p')?.querySelector<HTMLElement>('.initial-art')
-    const known = keep && passing(button.textContent!) && Array.from(button.closest('p')!.querySelectorAll<HTMLElement>('[data-picture]:not([data-chars], [data-format], [data-color], [data-picture=site], [data-picture=lights])')).some(word => word !== button)
+    const known = keep && passing(button.textContent!) && Array.from(button.closest('p')!.querySelectorAll<HTMLElement>('[data-picture]:not([data-format], [data-color], [data-picture=site], [data-picture=lights])')).some(word => word !== button && isWord(word))
     if (known) { held?.removeAttribute('data-held'); held = undefined; if (layer) update(layer); return }
     if (!layer || next === 'site' || next === 'lights' || button.dataset.format === 'clear') return
     const data = layer.dataset

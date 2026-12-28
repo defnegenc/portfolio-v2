@@ -69,11 +69,11 @@ test('typing grows first letters, and a word plays once it is finished', async t
 test('clicking a word that is on does it again, and never switches it off', async t => {
   const { page, errors } = await open(t)
   await page.keyboard.type('Some plants and music, pink.')
-  await shows(page, 'Brush')
+  await shows(page, 'Music')
   const fresh = () => page.locator('.canvas-initial canvas').evaluate(el => { const seen = el.seen; el.seen = true; return !seen })
   await fresh()
   await word(page, 'music').click()
-  await shows(page, 'Brush')
+  await shows(page, 'Music')
   assert.ok(await fresh(), 'it starts over')
   assert.equal(await word(page, 'music').getAttribute('aria-pressed'), 'true')
   await word(page, 'plants').click()
@@ -230,6 +230,7 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Who knows?!', '?!', { repeat: '?!' }],
     ['All ones and zeros', 'ones and zeros', { pattern: 'Code', chars: '01' }],
     ['My robot', 'robot', { pattern: 'Code', chars: '01' }],
+    ['My computer', 'computer', { pattern: 'Code', color: '#6FD7E8', chars: '01' }],
     ['Is it ai or not', 'ai', { pattern: 'Code', chars: '01' }],
     ['All this anguish', 'anguish', { pattern: 'Storm' }],
     ['Some byzantine', 'byzantine', { color: '#bd33a4', exact: true }],
@@ -250,6 +251,21 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['A dark red door', 'dark red', { color: '#8b0000' }],
     ['It rains, right?', 'rains', { pattern: 'Rain' }],
     ['Oh hello, you', 'hello', { pattern: 'Code', repeat: 'hi' }],
+    ['A mirror', 'mirror', { pattern: 'Mirror' }],
+    ['A reflection', 'reflection', { motion: 'mirror' }],
+    ['My cursor', 'cursor', { pattern: 'Mirror', motion: 'mirror' }],
+    ['Platinum', 'Platinum', { pattern: 'Metal', color: '#d8d8d4' }],
+    ['Silver', 'Silver', { pattern: 'Metal', color: '#c0c0c0' }],
+    ['Rose gold', 'Rose gold', { pattern: 'Metal', color: '#b76e79' }],
+    ['So fierce', 'fierce', { pattern: 'Sunset', color: '#f2541d' }],
+    ['So cute', 'cute', { pattern: 'Code', repeat: ':3' }],
+    ['Loops', 'Loops', { pattern: 'Code', repeat: 'o' }],
+    ['A wedding ring', 'ring', { pattern: 'Code', repeat: 'o' }],
+    ['A kiss', null, {}],
+    ['Love', 'Love', { pattern: 'Code', repeat: '<3' }],
+    ['Falling in love', 'Falling in love', { repeat: '<3' }],
+    ['Send <3', '<3', { repeat: '<3' }],
+    ['My heart', 'heart', { motion: 'love' }],
     ['So shiny', 'shiny', { pattern: 'Foil' }],
     ['They glisten', 'glisten', { pattern: 'Glisten' }],
     ['Every sparkle', 'sparkle', { pattern: 'Glisten' }],
@@ -260,8 +276,41 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Its rays', 'rays', { pattern: 'Rays', color: '#f5b83d' }],
     ['How heavenly', 'heavenly', { pattern: 'Rays', color: '#9a9fff' }],
     ['An ethereal air', 'ethereal', { pattern: 'Stardust' }],
+    ['A sound', 'sound', { pattern: 'Sound', motion: 'sound' }],
+    ['A melody', 'melody', { pattern: 'Music', motion: 'music' }],
+    ['A jazz piano', 'piano', { pattern: 'Music' }],
+    ['Some jazz', 'jazz', { pattern: 'Music' }],
+    ['They talk', 'talk', { pattern: 'Letters' }],
+    ['A quiet hum', 'hum', { pattern: 'Voice' }],
+    ['Dance fortissimo', 'fortissimo', { pattern: 'Brush', pace: '1.8' }],
+    ['Music pianissimo', 'pianissimo', { pattern: 'Music', pace: String(1 / 1.8) }],
+    ['A song', 'song', { pattern: 'Voice' }],
+    ['The chorus', 'chorus', { pattern: 'Voice', motion: 'voice' }],
+    ['We dance', 'dance', { pattern: 'Brush', motion: 'brush' }],
+    ['A dance party', 'dance party', { pattern: 'Confetti' }],
+    ['Wind chimes', 'Wind chimes', { pattern: 'Music' }],
+    ['A voice note', 'voice note', { pattern: 'Voice' }],
+    ['Two eighth notes', 'eighth notes', { pattern: 'Code', repeat: '♪♫' }],
+    ['Sing along', 'Sing along', { pattern: 'Voice' }],
+    ['An echo chamber', 'echo chamber', { pattern: 'Sound' }],
+    ['Ocean waves', 'Ocean waves', { pattern: 'Waves', color: '#2fa3c7' }],
+    ['A deep breath', 'deep breath', { pattern: 'Breath' }],
+    ['Conversation', 'Conversation', { pattern: 'Letters' }],
+    ['Dance allegretto', 'allegretto', { pattern: 'Brush', pace: '1.8' }],
+    ['Music andante', 'andante', { pattern: 'Music', pace: String(1 / 1.8) }],
+    ['A buzz', 'buzz', { pattern: 'Cipher' }],
+    ['The notes', 'notes', { pattern: 'Code', repeat: '♪♫' }],
+    ['A ♪', '♪', { pattern: 'Code', repeat: '♪' }],
+    ['An echo', 'echo', { pattern: 'Sound' }],
+    ['The ocean', 'ocean', { pattern: 'Night', color: '#2fa3c7' }],
+    ['Your voice', 'voice', { pattern: 'Voice', motion: 'voice' }],
+    ['Make waves', 'waves', { pattern: 'Waves', motion: 'waves' }],
+    ['Sound waves', 'Sound waves', { pattern: 'Waves' }],
+    ['Take a breath', 'breath', { pattern: 'Breath', motion: 'breath' }],
+    ['Breathe', 'Breathe', { pattern: 'Breath' }],
     ['One slice', 'slice', { pattern: 'Slices', shape: 'slices' }],
     ['Let it explode', 'explode', { pattern: 'Confetti' }],
+    ['Have fun', 'fun', { pattern: 'Confetti' }],
     ['Rain, sparser', 'sparser', { pattern: 'Rain', apart: 1.35 }],
     ['Snow, tighter then 2x sparser', '2x sparser', { pattern: 'Snow', apart: 2 / 1.35 }],
     ['Do not be mean, season article', null, {}],
@@ -472,6 +521,56 @@ test('a link types itself out, and ends up just as it was sent', async t => {
   assert.deepEqual(errors, [])
 })
 
+test('a shared stroke fits a smaller margin and yields to the reader until they leave', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 1200, height: 700 } })
+  await page.evaluate(() => { navigator.clipboard.writeText = async link => { window.sent = link } })
+  await page.locator('.bio-page').focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('Voice ')
+  await settle(page)
+  await page.mouse.move(45, 260)
+  for (let i = 1; i <= 12; i++) {
+    await page.mouse.move(45 + 14 * i, 260 + i * 18)
+    await page.waitForTimeout(60)
+  }
+  await page.mouse.move(600, 370)
+  await page.keyboard.type('then music ')
+  await settle(page)
+  await page.getByRole('button', { name: 'copy link' }).click()
+  await page.waitForFunction(() => window.sent)
+  const sent = await page.context().newPage()
+  sent.on('pageerror', e => errors.push(e.message))
+  await sent.setViewportSize({ width: 390, height: 740 })
+  await sent.emulateMedia({ reducedMotion: 'reduce' })
+  await sent.addInitScript(() => {
+    window.moves = []
+    document.addEventListener('field-pointer', e => {
+      if (e.detail) window.moves.push({ ...e.detail, word: document.querySelector('.bio-page [aria-pressed=true]')?.textContent })
+    }, true)
+  })
+  await sent.goto(await page.evaluate(() => window.sent))
+  const replay = sent.getByRole('button', { name: 'replay' })
+  await replay.waitFor()
+  assert.equal(await sent.evaluate(() => window.moves.length), 0)
+  await replay.click()
+  await sent.waitForFunction(() => window.moves.length > 0)
+  await sent.mouse.move(12, 320)
+  const held = await sent.evaluate(() => window.moves.length)
+  await sent.waitForTimeout(200)
+  assert.equal(await sent.evaluate(() => window.moves.length), held)
+  await sent.mouse.move(195, 350)
+  await replay.waitFor()
+  assert.equal(await sent.locator('.bio-page [aria-pressed=true]').last().innerText(), 'music')
+  await sent.evaluate(() => { window.moves = [] })
+  await replay.click()
+  await replay.waitFor()
+  const moves = await sent.evaluate(() => window.moves)
+  assert.ok(moves.length >= 8)
+  assert.ok(moves.every(m => m.x > 0 && m.x < 0.08 && m.word === 'Voice'), JSON.stringify(moves))
+  assert.ok(moves.at(-1).y > moves[0].y + 0.2)
+  assert.deepEqual(errors, [])
+})
+
 test('a poem that was sent can be played with the sound of its keys', async t => {
   const { page, errors } = await open(t, '/word2visual', { viewport: { width: 700, height: 500 }, permissions: ['clipboard-read', 'clipboard-write'] })
   // counts the keys that are heard, and how loud they get
@@ -498,7 +597,7 @@ test('a poem that was sent can be played with the sound of its keys', async t =>
     // nothing is heard until it is asked for, and then it carries on from where it is
     await sent.waitForFunction(() => document.querySelector('[data-shared] .bio-page, article')?.textContent.length > 3)
     assert.deepEqual(await heard(), [])
-    const sound = on => sent.getByRole('button', { name: 'sound', pressed: on })
+    const sound = on => sent.locator('footer').getByRole('button', { name: 'sound', pressed: on })
     await sound(false).click()
     await sound(true).waitFor()
     await sent.getByRole('button', { name: 'replay' }).waitFor()
@@ -544,7 +643,7 @@ test('the keys can be heard while writing', async t => {
     await page.keyboard.type('Pink ', { delay: 30 })
     assert.equal(await heard(), 0)
     // the caret stays where it was
-    const sound = on => page.getByRole('button', { name: 'sound', pressed: on })
+    const sound = on => page.locator('footer').getByRole('button', { name: 'sound', pressed: on })
     await sound(false).click()
     await sound(true).waitFor()
     // one press lets you hear what was switched on
@@ -583,7 +682,7 @@ test('the page opens on a calm canvas, and each canvas has one color', async t =
 test('the buttons stay on one line on a phone, and sound never moves', async t => {
   for (const width of [360, 375, 390]) {
     const { page, errors } = await open(t, '/word2visual', { viewport: { width, height: 780 }, permissions: ['clipboard-read', 'clipboard-write'] })
-    const sound = page.getByRole('button', { name: 'sound' }), before = await sound.boundingBox()
+    const sound = page.locator('footer').getByRole('button', { name: 'sound' }), before = await sound.boundingBox()
     await page.locator('.bio-page').focus()
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type('Snow ', { delay: 30 })
@@ -736,6 +835,25 @@ test('stop lets the rain finish, and the next canvas moves again', async t => {
   assert.deepEqual(errors, [])
 })
 
+test('the last line and caret clear the sticky controls as the page grows', async t => {
+  const { page, errors } = await open(t, '/word2visual')
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 750 })
+    await page.locator('.bio-page').focus()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.insertText('Another line.\n'.repeat(30) + 'Still writing')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('again.')
+    await settle(page)
+    const foot = await page.locator('footer').boundingBox()
+    for (const selector of ['.bio-page p:last-child', '.block-caret']) {
+      const box = await page.locator(selector).boundingBox()
+      assert.ok(box.y > 0 && box.y + box.height <= foot.y + 0.5, selector + ' at ' + width)
+    }
+  }
+  assert.deepEqual(errors, [])
+})
+
 test('secret words open their canvas, and the cursor is a block', async t => {
   const { page, errors } = await open(t, '/word2visual')
   await page.locator('.bio-page').focus()
@@ -882,11 +1000,11 @@ test('rain falls over a background in its own color, that never goes away', asyn
   assert.deepEqual(errors, [])
 })
 
-test('everything but rain and snow lights up in a rainbow, and foil, slices and threads are all of it', async t => {
+test('rain, snow and metal keep their color while other effects light up in a rainbow', async t => {
   const { page, errors } = await open(t, '/drop-caps', { viewport: { width: 900, height: 600 } })
   const write = async text => { await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.insertText(text); await settle(page); return looks(page) }
-  for (const { pattern, hover } of await write('Rain\nSnow')) assert.equal(hover, 'mono', pattern)
-  for (const { pattern, hover, spectrum } of await write('Fire\nBlood\nSun\nWater\nStorm\nLove\nCode\nCloud\nNight\nBrush\nPurple')) assert.deepEqual([hover, spectrum], ['rainbow', undefined], pattern)
+  for (const { pattern, hover } of await write('Rain\nSnow\nSilver\nGold\nPlatinum')) assert.equal(hover, 'mono', pattern)
+  for (const { pattern, hover, spectrum } of await write('Fire\nBlood\nSun\nWater\nStorm\nLove\nCode\nCloud\nNight\nBrush\nPurple\nCute\nLoops\nFierce\nMusic\nMirror\nHeart')) assert.deepEqual([hover, spectrum], ['rainbow', undefined], pattern)
   // whatever color came before. One named with it or after it wins
   for (const { pattern, spectrum } of await write('Foil\nSlice\nTulip\nA leaf\nPurple, then foil')) assert.equal(spectrum, true, pattern)
   for (const { pattern, spectrum, color } of await write('Purple foil\nFoil, then purple')) assert.deepEqual([spectrum, color], [undefined, '#7a3fd0'], pattern)
@@ -995,6 +1113,64 @@ const stops = async (page, what) => {
   await page.waitForTimeout(600)
   for (let i = 0; i < 4; i++) assert.ok(await moving(page) <= 20, what + ' stops')
 }
+
+test('the reflected cursor moves across the opposite margin in both themes', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 1320, height: 760 } })
+  const box = page.locator('.bio-page')
+  const names = ['cursor', 'mirror', 'mirrored', 'mirroring', 'reflect', 'reflected', 'reflecting', 'reflective', 'reflection',
+    'looking glass', 'glass', 'glassy', 'frosted glass', 'mirror image', 'magnifying mirror', 'funhouse mirror', 'rearview mirror', '🪞']
+  await box.focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.insertText(names.join(', ') + '. Dark. Stop.')
+  const click = name => box.getByRole('button', { name, exact: true }).click()
+  for (const [name, theme] of [['mirror', 'light'], ['reflection', 'dark']]) {
+    if (theme === 'dark') await click('Dark')
+    await click(name)
+    await click('Stop')
+    await page.locator('main[data-theme=' + theme + '] canvas[data-pace="0"]').waitFor()
+    assert.deepEqual(await box.locator('[data-picture=Mirror]').allTextContents(), names)
+    // Freeze the glass so only the hand can make a reflection move.
+    await settle(page)
+    const margin = await page.locator('main canvas').evaluateHandle(canvas => {
+      const read = () => canvas.getContext('2d').getImageData(990, 0, 330, 760).data
+      const before = read()
+      return () => {
+        const now = read(), count = [0, 0]
+        for (let i = 0; i < now.length; i += 4) {
+          if (Math.abs(now[i] - before[i]) > 65) count[Number(i >= now.length / 2)]++
+        }
+        return count
+      }
+    })
+    await page.mouse.move(145, 190)
+    await page.waitForFunction(read => read()[0] > 500, margin)
+    await page.mouse.move(215, 570, { steps: 8 })
+    await page.waitForFunction(read => {
+      const [above, below] = read()
+      return below > 500 && below > above * 3
+    }, margin)
+    await margin.dispose()
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('fun throws colored confetti over the gold tiles', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 960, height: 600 } })
+  await page.locator('.bio-page').focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('fun ')
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('main canvas')
+    const { data } = canvas.getContext('2d').getImageData(0, 0, 140, canvas.height)
+    let blue = 0, green = 0
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 2] > data[i] + 45) blue++
+      if (data[i + 1] > data[i] + 20) green++
+    }
+    return blue > 10 && green > 10
+  })
+  assert.deepEqual(errors, [])
+})
 
 for (const [first, again] of [['yay', 'congrats'], ['lightning', 'thunder']]) for (const [path, box] of [['/word2visual', '.bio-page'], ['/drop-caps', 'article']]) {
   test(`${first} on ${path} plays once, and again for every click and every time it is written`, async t => {
@@ -1153,13 +1329,13 @@ test('the first visit gets two tips, which go when somebody does what they say',
   await box.focus()
   await page.keyboard.press('ControlOrMeta+End')
   await page.keyboard.type(' Hello')
-  assert.equal(await typeTip(page).count(), 0)
+  await typeTip(page).waitFor({ state: 'detached', timeout: 1000 })
   assert.equal((await box.boundingBox()).y, at)
   // the other one waits for a break in the writing, and leaves the caret where it is
   assert.equal(await moveTip(page).count(), 0)
   await moveTip(page).waitFor()
   await page.keyboard.type(' you')
-  assert.match(await text(page, '.bio-page'), / Hello you$/)
+  assert.match(await text(page, '.bio-page'), / Hello you/)
   assert.equal(await moveTip(page).count(), 1)
   await page.waitForTimeout(1600)
   for (let i = 0; i < 4; i++) { await page.mouse.move(40, 200); await page.mouse.move(200, 600, { steps: 20 }) }

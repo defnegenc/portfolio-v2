@@ -13,6 +13,7 @@ import Controls from './Controls'
 import { exportPaper } from './export'
 import { fieldPatterns } from './patterns'
 import { once } from './story'
+import { useGestures } from './gestures'
 import { useReplay } from './replay'
 import { linkTo } from './share'
 import { MoveTip, TypeTip, useTips } from './Tips'
@@ -21,6 +22,8 @@ import css from './drop.module.css'
 const example = `Make it rain. Make it rain faster. Strike it with lightning.
 Make it snow instead, or fill it with words. Set it on fire.
 Make it shimmer. Slice it. Crumple it like foil. Add a fish.
+Take a breath. Give sound a voice. Make waves and music.
+From a note to a chorus. Dance pianissimo, then fortissimo.
 Make it 2x bigger, then 3x smaller. Make it loud, then calm.
 Turn it pink. Turn off the lights. Say congratulations.
 Move this page left, right, up or down.
@@ -38,7 +41,8 @@ export default function Paper({ embedded, shared }: Mode) {
   // there is something to save once anything was written or clicked
   const [used, setUsed] = useState(false), [text, setText] = useState(shared?.text ?? example)
   const sheet = useRef<HTMLDivElement>(null), behind = useRef<HTMLDivElement>(null), now = useRef<{ text: string; on: string[] }>(null)
-  const { upTo, page, again, sound } = useReplay(shared?.text ?? '', !!shared)
+  const { upTo, cue, page, again, sound } = useReplay(shared)
+  const gestures = useGestures(page, text, !shared, state.opened.at(-1)?.key)
   const tip = useTips(!shared, used, text, behind)
   const light = state.light ?? true, last = state.opened.at(-1), look = last?.look ?? base
   const color = state.color ?? look.color, empty = color ? undefined : blank[light ? 'light' : 'dark']
@@ -46,18 +50,18 @@ export default function Paper({ embedded, shared }: Mode) {
   return <main ref={page} className={css.page} data-mode="paper" data-shared={shared && ''} data-theme={light ? 'light' : 'dark'}>
     <div ref={behind} className={css.behind}>
       {/* a canvas that keeps going starts over when its word is clicked again. One that plays once does so by itself */}
-      <AsciiCanvas key={once(last?.scene) ? undefined : state.take} {...look} zoom={state.zoom} apart={state.apart} color={color ?? empty} exact={!!state.color || !!empty}
+      <AsciiCanvas cover={look.motion === 'mirror' ? sheet : undefined} key={once(last?.scene) ? undefined : state.take} {...look} zoom={state.zoom} apart={state.apart} color={color ?? empty} exact={!!state.color || !!empty}
         accent={look.hover === 'mono' ? strong(color!, light) : undefined} {...last?.scene === 'Rain' && rainIn(color!, light)} spectrum={state.rainbow || look.spectrum && !state.color} lightMode={light} pace={state.pace} take={state.take} />
     </div>
     {/* two steps to the edge of the window, and never over the top of it */}
     <div ref={sheet} className={css.sheetOfPaper} style={{ translate: `calc(max(0px, 50vw - 50% - 16px) * ${state.x / 2}) max(0px - var(--air), ${state.y * 60}px)` }}>
-      <EditableBio start={shared?.text ?? example} reading={!!shared} upTo={upTo} on={shared?.on}
+      <EditableBio start={shared?.text ?? example} reading={!!shared} upTo={upTo} cue={cue} on={shared?.on}
         onWrite={(text, on) => { if (now.current && (now.current.text !== text || now.current.on !== on)) setUsed(true); now.current = { text, on }; setText(text) }}
         controls={{ light, apply: setState, shuffle: () => setBase(plain[Math.floor(Math.random() * plain.length)]) }} />
       {!shared && <TypeTip open={tip === 'type'} />}
       <footer className={css.foot}>
         {!embedded && <Back sent={!!shared} />}
-        <Controls again={shared && again} sound={sound} link={() => linkTo(now.current!)}
+        <Controls again={shared && again} sound={sound} link={() => linkTo({ ...now.current!, strokes: gestures(now.current!.on) })}
           saves={used && !shared && text.trim() ? { picture: () => exportPaper(sheet.current!, behind.current!.querySelector('canvas')!) } : undefined} />
         <About embedded={embedded} />
       </footer>

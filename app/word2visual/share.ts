@@ -1,6 +1,10 @@
 /* A poem in a link. The writing is packed into the part of the address after
    the #, which browsers never send anywhere, so it only exists in the link. */
+export type Stroke = [at: number, row: number, pick: number, points: number[]]
+export const MAX_POINTS = 720, MAX_STROKES = 48
+
 export type Shared = {
+  strokes?: Stroke[]
   text: string
   /** Paper: the words that are on, in order */
   on?: string[]
@@ -25,13 +29,28 @@ export async function linkTo(shared: Shared) {
 }
 
 const strings = (value: unknown) => Array.isArray(value) && value.every(item => typeof item === 'string') ? value as string[] : undefined
+function readStrokes(input: unknown, length: number): Stroke[] | undefined {
+  if (!Array.isArray(input) || input.length > MAX_STROKES) return
+  let count = 0, last = 0
+  for (const stroke of input) {
+    if (!Array.isArray(stroke) || stroke.length !== 4) return
+    const [at, row, pick, points] = stroke
+    if (![at, row, pick].every(Number.isInteger) || at < last || at > length ||
+      row < -1 || row >= length || pick < -1 || pick > 50000) return
+    if (!Array.isArray(points) || !points.length || (count += points.length) > MAX_POINTS ||
+      points.some(n => !Number.isInteger(n) || n < 0 || n >= 101 * 2 ** 20)) return
+    last = at
+  }
+  return input
+}
+
 /** Anyone can write a link, so only the parts that make sense are kept. */
 export async function readLink(data: string): Promise<Shared> {
   const bytes = Uint8Array.from(atob(data.replaceAll('-', '+').replaceAll('_', '/')), char => char.charCodeAt(0))
-  const { text, on, letters, light } = JSON.parse(new TextDecoder().decode(await through(bytes, new DecompressionStream('deflate-raw'))))
+  const { text, on, letters, light, strokes } = JSON.parse(new TextDecoder().decode(await through(bytes, new DecompressionStream('deflate-raw'))))
   if (typeof text !== 'string' || !text.trim() || text.length > 50_000) throw new Error('Nothing in this link')
   return {
-    text, on: strings(on), light: typeof light === 'boolean' ? light : undefined,
+    text, strokes: readStrokes(strokes, text.length), on: strings(on), light: typeof light === 'boolean' ? light : undefined,
     letters: Array.isArray(letters) ? letters.map(letter => Object.fromEntries(remembered.flatMap(name => {
       const value = letter?.[name]
       if (typeof value !== 'string') return []
