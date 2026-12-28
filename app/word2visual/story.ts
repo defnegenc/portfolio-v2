@@ -60,7 +60,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
   function update(layer: HTMLElement) {
     const data = layer.dataset
     const all = Array.from(layer.closest('p')!.querySelectorAll<HTMLElement>('[data-picture]:not([data-picture=site], [data-picture=lights])')).filter(w => w !== held)
-    // a word that was clicked again is off
+    // in a link from before, a word that was clicked again is off
     const ids = new Set(all.map(idOf)), off = (JSON.parse(data.off ?? '[]') as string[]).filter(id => ids.has(id))
     data.off = JSON.stringify(off)
     // reset switches off what is written before it, apart from words clicked since
@@ -68,7 +68,10 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     const again: string[] = JSON.parse(data.again ?? '[]')
     const words = all.filter((w, i) => !off.includes(idOf(w)) && (i >= reset || again.includes(idOf(w))))
     for (const word of all) if (!words.includes(word)) word.setAttribute('aria-pressed', 'false')
-    const formats = words.filter(w => w.dataset.format), tints = words.filter(w => w.dataset.color)
+    // every click on bigger while it is on is one more
+    const more = (JSON.parse(data.more ?? '[]') as string[]).filter(id => ids.has(id))
+    data.more = JSON.stringify(more)
+    const formats = words.filter(w => w.dataset.format).flatMap(w => [w, ...more.filter(id => id === idOf(w)).map(() => w)]), tints = words.filter(w => w.dataset.color)
     const scenes = words.filter(w => !w.dataset.format && !w.dataset.color)
     const chosen = scenes.find(w => w.dataset.picture === data.scene && w.dataset.number === data.number)
     const tinted = tints.find(w => w.dataset.color === data.tint && w.dataset.number === data.tintNumber)
@@ -212,7 +215,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     }
     pick(button)
   }
-  // Clicking a word that is on brings back what was there before it. `keep` is for a word that was just typed.
+  // Clicking a word that is on does it again. `keep` is for a word that was just typed.
   function pick(button: HTMLElement, keep = false) {
     const next = button.dataset.picture!
     const layer = button.closest('p')?.querySelector<HTMLElement>('.initial-art')
@@ -223,15 +226,14 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     const { color, number } = button.dataset
     held?.removeAttribute('data-held')
     held = undefined
-    const id = idOf(button), were: string[] = JSON.parse(data.off ?? '[]'), off = were.filter(word => word !== id)
-    // the space after a word that was switched off leaves it off
-    if (keep && were.includes(id)) return
-    if (!keep && next !== 'pixels' && !once(next) && button.getAttribute('aria-pressed') === 'true') off.push(id)
-    data.off = JSON.stringify(off)
-    if (button.dataset.format === 'reset') delete data.again
+    const id = idOf(button), off: string[] = JSON.parse(data.off ?? '[]'), again = !keep && button.getAttribute('aria-pressed') === 'true'
+    // the space after a word that is off leaves it off
+    if (keep && off.includes(id)) return
+    data.off = JSON.stringify(off.filter(word => word !== id))
+    if (again && button.dataset.format) data.more = JSON.stringify([...JSON.parse(data.more ?? '[]'), id])
+    if (button.dataset.format === 'reset') { delete data.again; delete data.more }
     else if (!keep) data.again = JSON.stringify([...JSON.parse(data.again ?? '[]'), id])
-    if (off.includes(id)) { /* the one before it takes over */ }
-    else if (color) { data.tint = color; data.tintNumber = number }
+    if (color) { data.tint = color; data.tintNumber = number }
     else if (!button.dataset.format) {
       // fire is orange again, whatever color came before it
       if (button.dataset.own) { delete data.tint; delete data.tintNumber }
@@ -243,7 +245,8 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     // the space after a word doesn't play it a second time
     if (once(next) && !(keep && button === written)) data.take = String(Number(data.take ?? 0) + 1)
     if (keep) written = button
-    update(layer)
+    // the same canvas starts over
+    if (!update(layer) && again && !color && !button.dataset.format && !once(next)) hide(layer)
     show(layer)
     const bounds = layer.getBoundingClientRect()
     if (bounds.top < article.getBoundingClientRect().top || bounds.top < 0) {

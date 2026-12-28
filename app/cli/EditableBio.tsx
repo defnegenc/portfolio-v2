@@ -13,8 +13,8 @@ import { ownColor, parseStory } from '../word2visual/words'
 /** One canvas a word has opened. */
 export type Opened = { key: string; word: string; look: FieldProps; scene?: string }
 /** What the words that are switched on add up to. Nothing on means the canvas that was there before. */
-export type CanvasState = { lit: string[]; opened: Opened[]; /** how often a canvas that plays once was asked for */ take?: number; color?: string; /** every color at once, instead of one */ rainbow?: boolean; pace: number; light?: boolean; size: number; times: number; /** how far apart the pixels are */ apart: number
-  /** how many steps the page was moved */
+export type CanvasState = { lit: string[]; opened: Opened[]; /** how often a canvas that plays once was asked for */ take?: number; color?: string; /** every color at once, instead of one */ rainbow?: boolean; pace: number; light?: boolean; /** how big the pixels are */ zoom: number; /** how far apart the pixels are */ apart: number
+  /** how many steps the page was moved. Two to a side is as far as it goes, and one up */
   x: number; y: number }
 export type CanvasWords = {
   light: boolean
@@ -22,8 +22,11 @@ export type CanvasWords = {
   shuffle: () => void
 }
 type Word = ReturnType<typeof parseStory>[number][number] & { end: number; key: string; /** it has a color of its own, like fire */ own?: boolean }
-const tempo: Record<string, (pace: number) => number> = { stop: () => 0, go: () => 1, fast: p => Math.min(8, (p || 1) * 1.8), slow: p => (p || 1) / 1.8 }
+const tempo: Record<string, (pace: number) => number> = { stop: () => 0, go: () => 1, fast: p => Math.max(p, Math.min(8, (p || 1) * 1.8)), slow: p => Math.min(p || 1, Math.max(0.1, (p || 1) / 1.8)) }
 const sizes: Record<string, number> = { big: 2, small: -2, bigger: 1, smaller: -1 }
+const within = (least: number, value: number, most: number) => Math.max(least, Math.min(most, value))
+// these add up, so each click on one is one more
+const adds = (format = '') => format === 'fast' || format === 'slow' || format in sizes || format in layouts || spread(1, format) !== 1
 const works = ({ scene, format }: Partial<Word>) => scene && scene !== 'site' && (scene !== 'format' || format === 'reset' || format === 'rainbow' || format! in tempo || format! in sizes || format === 'clear' || format! in layouts || spread(1, format!) !== 1)
 
 // every word with its place in the text
@@ -43,7 +46,7 @@ function rowsOf(text: string): Word[][] {
 /* A deleted word leaves the page the way it made it, until another word changes
    that. It is kept under a key of its own, dark#0~1, so writing it again counts again. */
 const deleted = (key: string) => /#\d+~\d+$/.test(key), before = (key: string) => key.replace(/~\d+$/, '')
-const deletedIn = (on: string[]) => on.filter(deleted).flatMap(key => rowsOf(key.slice(0, key.lastIndexOf('#'))).flat().filter(word => word.scene).slice(0, 1).map(word => ({ ...word, key })))
+const deletedIn = (on: string[]) => [...new Set(on.filter(deleted))].flatMap(key => rowsOf(key.slice(0, key.lastIndexOf('#'))).flat().filter(word => word.scene).slice(0, 1).map(word => ({ ...word, key })))
 // "stop the rain" is about the rain, but a canvas asked for later on starts moving again
 const stopped = (words: Word[], at: number) => words[at - 2]?.format === 'stop' && (/^\s+(the|this|that|all|all the|all this)\s+$/i.test(words[at - 1].word) || /^\s+$/.test(words[at - 1].word) && /ing$|^rain$/i.test(words[at].word))
 // a canvas has the same color every time
@@ -55,13 +58,14 @@ function standing(rows: Word[][], active: string[]) {
   for (const key of active) {
     const words = rows.flat(), format = words.find(word => word.key === key)?.format
     if (format === 'reset') on = [key]
+    else if (adds(format)) on = [...on, key]
     else on = [...on.filter(k => k !== key), key]
   }
   return on
 }
 
 function addUp(rows: Word[][], active: string[]): CanvasState {
-  const words = rows.flat(), state: CanvasState = { lit: [], opened: [], pace: 1, size: 0, times: 1, apart: 1, x: 0, y: 0 }
+  const words = rows.flat(), state: CanvasState = { lit: [], opened: [], pace: 1, zoom: 1, apart: 1, x: 0, y: 0 }
   // sizes and speeds add up, but there is one color and one canvas at a time
   const showing = new Map<string, string>()
   for (const key of active) {
@@ -75,14 +79,14 @@ function addUp(rows: Word[][], active: string[]): CanvasState {
     else if (scene === 'lights') state.light = word.light
     else if (format && spread(1, format) !== 1) state.apart = spread(state.apart, format, times)
     else if (format) {
-      if (times && format in tempo) state.pace = Math.min(60, (state.pace || 1) * (format === 'fast' ? times : 1 / times))
-      else if (times) state.times *= format === 'bigger' ? times : 1 / times
+      if (times && format in tempo) state.pace = within(0.02, (state.pace || 1) * (format === 'fast' ? times : 1 / times), 60)
+      else if (times) state.zoom = within(0.7, state.zoom * (format === 'bigger' ? times : 1 / times), 1000)
       else if (format in tempo) state.pace = tempo[format](state.pace)
       else if (format in layouts) {
-        state.x += format === 'right' ? 1 : format === 'left' ? -1 : 0
-        state.y += format === 'down' ? 1 : format === 'up' ? -1 : 0
+        state.x = within(-2, state.x + (format === 'right' ? 1 : format === 'left' ? -1 : 0), 2)
+        state.y = within(-1, state.y + (format === 'down' ? 1 : format === 'up' ? -1 : 0), 8)
       }
-      else if (format in sizes) state.size += sizes[format]
+      else if (format in sizes) state.zoom = within(0.7, state.zoom * 1.6 ** sizes[format], 1000)
     } else if (scene === 'pixels') { state.opened = []; showing.delete('canvas') }
     else {
       // evening turns the lights off along with its canvas
@@ -100,7 +104,7 @@ function addUp(rows: Word[][], active: string[]): CanvasState {
   return state
 }
 
-/** Text that plays on a canvas. Finishing a word switches it on, clicking it switches it off and on again. */
+/** Text that plays on a canvas. Finishing a word switches it on, and clicking it does it again. */
 export default function EditableBio({ start, controls, on: already = [], reading, upTo, onWrite }: {
   start: string; controls: CanvasWords
   /** the words that are on to begin with, when the text was written somewhere else */
@@ -156,17 +160,15 @@ export default function EditableBio({ start, controls, on: already = [], reading
     if (word.format === 'clear') { if (!typed || word.word.includes(' ')) clear(root.current!); return }
     if (word.scene === 'pixels') { setActive(on => [...lamps(on), word.key]); latest.current.controls.shuffle(); return }
     if (typed && passing(word.word) && state.opened.length) return
-    const lit = state.lit.includes(word.key)
-    const again = once(word.scene) && !word.format && !word.color
-    if (again) setTake(n => n + 1)
-    setActive(on => {
-      const rest = on.filter(key => key !== word.key)
-      return !lit || typed || again ? [...rest, word.key] : rest
-    })
+    const lit = state.lit.includes(word.key), more = lit && adds(word.format)
+    // writing on after a word that was clicked a few times leaves it at that
+    if (typed && more) return
+    if (!word.format && !word.color && word.scene !== 'lights' && (once(word.scene) || lit && !typed)) setTake(n => n + 1)
+    setActive(on => more ? [...on, word.key] : [...on.filter(key => key !== word.key), word.key])
   }
   function playAt(end: number) {
     const word = read().flat().find(word => word.end === end && works(word))
-    // once is enough: the space after a word that was switched off leaves it off
+    // once is enough: the space after a word doesn't do it a second time
     if (word && finished.current !== word.key + word.end) play(word, true)
     finished.current = word ? word.key + word.end : ''
   }
@@ -188,7 +190,8 @@ export default function EditableBio({ start, controls, on: already = [], reading
     }
     if (!names.size) return
     setLeft([...left.filter(word => !names.has(word.key)), ...gone])
-    setActive(active.map(key => names.get(key) ?? key).filter((key, i, all) => all.lastIndexOf(key) === i))
+    const renamed = new Set(names.values())
+    setActive(active.filter(key => !renamed.has(key)).map(key => names.get(key) ?? key))
   }
   useLayoutEffect(() => editable(root.current!, () => latest.current.doc, (next, typing, back) => {
     keep(next.text, typing, back)
