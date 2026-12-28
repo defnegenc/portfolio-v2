@@ -54,7 +54,7 @@ export const associations: [Canvas, string | null, string][] = [
     'chorale|choirboy|chorister|duet|trio|quartet|quintet|ensemble|a cappella|acapella|sing along|sing-along|singalong|sing together|singing together|backing vocals|backing singer|harmonize|harmonise|harmonizing|harmonising|unison|chant|chanting'],
   ['Brush', null, 'dance|dancing|dancer|danced|boogie|groove|groovy|dance floor|dancefloor|choreography|choreograph|ballet|ballroom|waltz|tango|salsa|bop|jive|' +
     'grooving|grooved|boogieing|bopping|choreographer|choreographed|ballerina|pirouette|twirl|twirling|twirled|waltzing|foxtrot|jitterbug|flamenco|samba|rumba|bachata|cha cha|cha-cha|' +
-    'tap dance|tap dancing|tap dancer|breakdance|breakdancing|breakdancer|moonwalk|moonwalking|two-step|swing dance|swing dancing|line dance|line dancing|disco dancing|disco dance|dance off|dance-off|dance move|dance routine|nightclub|rave|mosh pit|bust a move|💃|🕺'],
+    'tap dance|tap dancing|tap dancer|breakdance|breakdancing|breakdancer|moonwalk|moonwalking|two-step|swing dance|swing dancing|line dance|line dancing|disco dancing|disco dance|dance off|dance-off|dance move|dance routine|mosh pit|bust a move|💃|🕺'],
   ['Air', null, 'air|fresh air|open air|cool air|airflow|air flow|oxygen'],
   ['Updraft', null, 'hot air|warm air|updraft|updraught|rising air|spark'],
   ['Breath', null, 'breath|breathe|breathing|breathed|inhale|inhaling|inhaled|inhalation|exhale|exhaling|exhaled|exhalation|sigh|sighing|sighed|breathless|' +
@@ -93,7 +93,7 @@ export const associations: [Canvas, string | null, string][] = [
   ['Letters', null, 'word|letters|alphabet|writing|typing|spelling|message|messaged|messaging|text message|texting|texted|email|mail|postcard|telegram|talk|talking|talked|' +
     'conversation|conversing|dialogue|dialog|chat|chatting|chatted|pen pal'],
 
-  ['Confetti', null, 'confetti|fun|dance party|dance parties|explode|exploded|exploding|explosion|kaboom|firework|yay|yayy|yayyy|yaay|yaaay|hooray|hurray|hurrah|hip hip hooray|woohoo|woo hoo|woo|yippee|congrats|congratulations|congratulate|congratulated|congratulating|celebrate|celebrated|celebrating|celebration|celebratory|party|parties|birthday|happy birthday|anniversary|cheers|bravo|tada|ta-da|graduate|graduated|graduating|graduation|winner|champion|victory|victorious|triumph|triumphant|we did it|you did it|i did it|new year|proud|glitter|sprinkles|piñata|festive|carnival'],
+  ['Confetti', null, 'confetti|fun|dance party|dance parties|explode|exploded|exploding|explosion|kaboom|firework|yay|yayy|yayyy|yaay|yaaay|hooray|hurray|hurrah|hip hip hooray|woohoo|woo hoo|woo|yippee|congrats|congratulations|congratulate|congratulated|congratulating|celebrate|celebrated|celebrating|celebration|celebratory|birthday|happy birthday|anniversary|cheers|bravo|tada|ta-da|graduate|graduated|graduating|graduation|winner|champion|victory|victorious|triumph|triumphant|we did it|you did it|i did it|new year|proud|glitter|sprinkles|piñata|festive|carnival'],
 
   ['pixels', null, 'shuffle|random|surprise|surprise me|anything|magic|magical|wild|kaleidoscope'],
   ['site', null, 'my website'],
@@ -105,7 +105,7 @@ export const shapes = {
   italic: 'italic|slanted|tilt|tilted|lean|leaning|slouch|dizzy|tipsy',
   big: 'big|huge|giant|enormous|massive|gigantic|elephant|mountain|dinosaur',
   mixed: 'mixed color|mixed colour',
-  hard: 'go hard|goes hard',
+  hard: 'go hard|goes hard|party|parties|rave|club|nightclub',
   calm: 'calm down|calms down',
   // the whole canvas in every color, until another color or a reset. Nothing on the site mentions it
   rainbow: 'rainbow|rainbow mode|gay|queer|homoerotic|lgbt|colorful|colourful|multicolor|multicolored|technicolor|psychedelic|iridescence|unicorn|every color|every colour|all the colors|all the colours',
@@ -115,7 +115,7 @@ export const shapes = {
   tighter: 'tight|tighter|tightest|tightly|dense|denser|densest|densely|compact|packed|packed in|closer together|squeeze|squeezed|crowded', sparser: 'sparse|sparser|sparsest|sparsely|loose|looser|loosest|loosely|airy|airier|roomy|spacious|spread out|spaced out|scatter|scattered|farther apart|further apart',
   georgia: 'georgia', arial: 'arial|helvetica|sans serif', courier: 'courier|typewriter', comic: 'comic sans',
   // sounds and moods are speeds: loud and eager are fast, quiet and tired are slow, silent and stubborn stop
-  stop: 'stubborn|stubbornly|obstinate|defiant|refuse|refused|refusing|won’t budge|won\'t budge|stuck|immovable|paralyzed|procrastinate|procrastinating|procrastination|silence|silent|silently|mute|muted|stop|stopped|stopping|pause|paused|halt|hold still|stand still', go: 'go|continue|continuing|resume|unpause|carry on|keep going|play|a tempo|tempo primo',
+  stop: 'stubborn|stubbornly|obstinate|defiant|refuse|refused|refusing|won’t budge|won\'t budge|stuck|immovable|paralyzed|procrastinate|procrastinating|procrastination|silence|silent|silently|mute|muted|stop|stopped|stopping|pause|paused|pausing|halt|hold still|stand still', go: 'go|action|start|continue|continuing|resume|unpause|carry on|keep going|play|a tempo|tempo primo',
   slow: 'reluctant|reluctantly|hesitant|hesitate|hesitating|hesitation|patient|patiently|patience|tired|weary|exhausted|lethargic|drowsy|bored|boredom|cautious|cautiously|groggy|quiet|quieter|quietest|quietly|quiet down|calm|calmer|calmest|calmly|calming|gentle|gentler|gently|peaceful|peacefully|hush|hushed|whisper|whispered|whispering|mellow|soothing|relax|relaxed|relaxing|murmur|slow|slower|slowest|slowly|slowed|slowing|slow down|slower down|slowed down|slowing down|slow it down|slow motion|sluggish|lazy|leisurely|crawl|crawling|linger|lingering|unhurried|turtle|tortoise|snail|sloth|molasses|adagio|' +
     'largo|lento|larghetto|pianissimo|pianississimo|mezzo piano|mezzo-piano|decrescendo|diminuendo|ritardando|rallentando|andante|adagietto|sotto voce|morendo|smorzando|pp|ppp|mp',
   fast: 'eager|eagerly|eagerness|excited|excitedly|excitement|enthusiastic|enthusiasm|impatient|impatiently|impatience|keen|hyper|giddy|frantic|frantically|urgent|urgently|energetic|ambitious|zoomies|loud|louder|loudest|loudly|noisy|noisier|blaring|booming|deafening|roar|roaring|rowdy|shout|shouted|shouting|yell|yelling|fast|faster|fastest|sped up|speeding|speeding up|speed it up|quick|quicker|quickly|rapid|rapidly|swift|swiftly|speed|speedy|speed up|hurry|rush|accelerate|sprint|race|racing|turbo|rabbit|cheetah|presto|allegro|' +

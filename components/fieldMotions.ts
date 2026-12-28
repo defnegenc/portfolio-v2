@@ -21,6 +21,7 @@ export type Pointer = {
   /** Smoothed pointer speed in CSS pixels per second, independent of playback pace. */
   speed?: number
   hard?: boolean
+  basement?: boolean
   /** it was asked for by name, so it should run without waiting for the cursor */
   alone: boolean
   /** the part of the field that is on screen, in cells */
@@ -329,17 +330,86 @@ const sheen: Maker = (w, h) => {
   } }
 }
 
+// BASEMENT. Each head makes one turn in four beats. Depth opens the
+// cone as it swings forward, with no floor or pool of light in view.
+const basementBeat = 2.4
+function basementLights(o: ReturnType<typeof blank>, w: number, h: number, sheet: Pointer['cover'], a: { x: number; here: number }, beat: number) {
+  function spots(left: number, right: number, top: number, offset: number) {
+    const span = right - left, height = h - top
+    if (span < 2 || height < 2) return
+    const center = left + span / 2
+    const pull = a.here * clamp(1 - Math.abs(a.x - center) / span) * (a.x - center) * 0.6
+    for (let lamp = 0; lamp < 3; lamp++) {
+      const angle = beat * TAU / 4 + offset + lamp * TAU / 3
+      const depth = 0.5 + 0.5 * Math.sin(angle)
+      const source = left + span * (0.12 + lamp * 0.38)
+      const aim = center + span * 0.55 * Math.cos(angle) + pull
+      const flare = (0.5 + 0.5 * Math.cos(beat * TAU - lamp * TAU / 3)) ** 3
+      const power = 0.66 + depth * 0.19 + flare * 0.32
+      for (let y = Math.max(0, Math.floor(top)); y < h; y++) {
+        const down = (y - top) / height
+        const axis = source + (aim - source) * down
+        const width = 0.8 + span * (0.025 + down * (0.085 + 0.12 * depth))
+        for (let x = Math.max(0, Math.floor(axis - 2 * width)); x < Math.min(w, axis + 2 * width); x++) {
+          const i = y * w + x, d = (x - axis) / width
+          const core = clamp(1 - d * d) ** 2
+          const haze = clamp(1 - d * d * 0.25) ** 2
+          o.v[i] = clamp(o.v[i] + power * (0.64 * core + 0.42 * haze))
+          o.lit[i] = clamp(o.lit[i] + power * (0.65 * core + 0.09 * haze))
+        }
+      }
+    }
+  }
+  // Mount the lights beside a tall sheet or just below a short one.
+  if (sheet && sheet.h > h * 0.55) {
+    spots(0, sheet.x, 0, 0)
+    spots(sheet.x + sheet.w, w, 0, Math.PI)
+  } else spots(0, w, sheet ? Math.max(0, sheet.y + sheet.h) : 0, 0)
+}
+
 // Light through a high window: long soft shafts that sway. They stay put, and the one you stand in brightens.
 const rays: Maker = (w, h) => {
   const o = blank(w * h), hand = follow()
+  // One fixed ceiling mount. Every lamp turns through the same angle, with
+  // a narrower colored beam between each pair of gold ones.
+  const count = Math.round(24 * Math.max(1, h / w))
+  const cx = (w - 1) / 2, cy = -0.5 - h * 0.04
+  const bearing = (x: number, y: number) => Math.atan2(x - cx, y - cy) * count / TAU
+  let mount: { angles: Float32Array; glow: Float32Array } | undefined
+  function rotate(elapsed: number, a: { x: number; y: number; here: number }) {
+    if (!mount) {
+      mount = { angles: new Float32Array(w * h), glow: new Float32Array(w * h) }
+      for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+        mount.angles[i] = bearing(x, y)
+        // Merge into warm light where individual beams are narrower than a tile.
+        const spacing = Math.hypot(x - cx, y - cy) * TAU / count
+        mount.glow[i] = clamp((4 - spacing) / 2.5)
+      }
+    }
+    const { angles, glow } = mount
+    const spin = elapsed * 0.24
+    const color = clamp((elapsed - 1.4) / 3.8)
+    const cursor = bearing(a.x, a.y)
+    for (let i = 0; i < angles.length; i++) {
+      const turn = angles[i] - spin
+      const d = Math.abs(turn - Math.round(turn))
+      const gold = glow[i] + (1 - glow[i]) * clamp(1 - (d / 0.34) ** 2) ** 2
+      const prism = (1 - glow[i]) * color * clamp(1 - ((0.5 - d) / 0.24) ** 2) ** 2
+      // The cursor brightens a shaft without displacing its origin.
+      const power = 1 + a.here * 0.45 * clamp(1 - (angles[i] - cursor) ** 2)
+      o.v[i] = clamp((gold + 0.86 * prism) * power)
+      o.lit[i] = clamp((0.89 * gold + 0.22 * prism) * power)
+      o.hue[i] = prism > gold ? (0.54 + Math.floor(turn) * 4 / count) % 1 : 0.11
+    }
+  }
   let from = w * 0.5, start: number | undefined
   return { ...o, shines: true, glare: 0.55, step(dt, t, p) {
     const a = hand(p, dt, 3.5)
-    const rest = w * (0.5 + 0.12 * Math.sin(t * 0.11)), top = -h * 0.42
-    from += (rest + (a.x - rest) * a.here * 0.12 - from) * ease(1.2, dt)
     start = p.hard ? start ?? t : undefined
     const elapsed = t - (start ?? t)
-    const color = clamp((elapsed - 1.4) / 3.8)
+    if (p.hard && !p.basement) return rotate(elapsed, a)
+    const rest = w * (0.5 + 0.12 * Math.sin(t * 0.11)), top = -h * 0.42
+    from += (rest + (a.x - rest) * a.here * 0.12 - from) * ease(1.2, dt)
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
       const dy = y - top, turn = (x - from) / dy
       const n1 = noise(turn * 4.2 + 30, t * 0.07), n2 = noise(turn * 11 + 60 - t * 0.05, t * 0.11)
@@ -356,50 +426,7 @@ const rays: Maker = (w, h) => {
         o.hue[i] = 0.11
       }
     }
-    if (!p.hard) return
-
-    // Each lamp hangs from a fixed point overhead. Its pool of light moves
-    // around a circle, so the beam reaches closer and farther as it turns.
-    function spots(left: number, right: number, top: number, offset: number) {
-      const span = right - left, height = h - top
-      if (span < 2 || height < 2) return
-      const orbit = Math.min(span * 0.32, height * 0.26)
-      const radius = Math.max(1.4, orbit * 0.46)
-      const cx = left + span / 2, cy = top + height * 0.59
-      const reach = a.here * clamp(1 - Math.abs(a.x - cx) / span)
-      for (let lamp = 0; lamp < 3; lamp++) {
-        const angle = elapsed * 0.34 + offset + lamp * TAU / 3
-        const source = left + span * (0.18 + lamp * 0.32)
-        const px = cx + orbit * Math.cos(angle) + reach * clamp(a.x - cx, -orbit, orbit) * 0.3
-        const py = cy + orbit * Math.sin(angle) + reach * clamp(a.y - cy, -orbit, orbit) * 0.3
-        const hue = lamp === 0 ? 0.115 : lamp === 1 ? 0.54 + 0.09 * Math.sin(angle) : 0.86 + 0.09 * Math.cos(angle)
-        const power = lamp === 0 ? 1 : color
-        for (let y = Math.max(0, Math.floor(top)); y < Math.min(h, py + radius * 2); y++) {
-          const along = (y - top) / (py - top)
-          const axis = source + (px - source) * along
-          const width = 0.7 + radius * along * 0.83
-          const foot = (y - py) / radius
-          const spill = Math.max(width * 2, radius * 2)
-          for (let x = Math.max(0, Math.floor(axis - spill)); x < Math.min(w, axis + spill); x++) {
-            const i = y * w + x
-            const across = (x - axis) / width
-            const cone = clamp(1 - across * across * 0.5) ** 2 * clamp(0.62 - foot * 1.6)
-            const d = ((x - px) / radius) ** 2 + foot * foot
-            const pool = 1 / (1 + d * d * 2.5)
-            const beam = power * (cone * (0.82 - 0.28 * along) + pool)
-            if (beam > o.v[i]) o.hue[i] = hue
-            const cross = beam * o.v[i]
-            o.v[i] = clamp(o.v[i] + beam)
-            o.lit[i] = clamp(o.lit[i] + power * (0.19 * cone + 0.73 * pool) + cross * 0.68)
-          }
-        }
-      }
-    }
-    const sheet = p.cover
-    if (sheet && sheet.h > h * 0.55) {
-      spots(0, sheet.x, 0, 0)
-      spots(sheet.x + sheet.w, w, 0, Math.PI)
-    } else spots(0, w, sheet ? Math.max(0, sheet.y + sheet.h) : 0, 0)
+    if (p.basement) basementLights(o, w, h, p.cover, a, elapsed / 8 * basementBeat)
   } }
 }
 
@@ -1089,7 +1116,7 @@ const pulse: Maker = (w, h) => {
   return { ...o, step(dt, t, p) {
     const a = hand(p, dt, 9), view = p.view
     const gap = clamp(view.w / 14, 5, 12)
-    const clock = t * (reduced ? 0.42 : 2.1)
+    const clock = t * (reduced ? 0.42 : p.basement ? basementBeat : 2.1)
     for (let x = 0; x < w; x++) {
       const across = (x - view.x + 0.5 - view.w / 2) / gap
       const lane = Math.round(across), off = Math.abs(lane % 2)
@@ -1113,6 +1140,7 @@ const pulse: Maker = (w, h) => {
         o.hue[i] = off * 0.5 - 0.065 + 0.045 * head
       }
     }
+    if (p.basement) basementLights(o, w, h, p.cover, a, clock)
   } }
 }
 
