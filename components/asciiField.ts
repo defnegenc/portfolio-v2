@@ -244,11 +244,13 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   const dark = 10
   const HUE_TONES = inline ? 12 : 56
   type RGB = [number, number, number]
+  const WHITE: RGB = [255, 255, 255]
   let bgR = 0, bgG = 0, bgB = 0, chR = 0, chG = 0, chB = 0, hue = 0, satBase = 0, litBase = 0, mono: RGB = [0, 0, 0], tones: RGB[] = []
-  // the whole color wheel. Green goes soft, where it would be neon
+  // the whole color wheel. Green goes soft, where it would be neon, and on paper yellow and cyan go deeper, where they would be too pale to see
   function wheel(at: number): RGB {
     const green = Math.max(0, Math.min(1, (0.17 - Math.abs(at - 0.35)) / 0.06))
-    return hslToRgb(at, 0.85 - 0.4 * green, lightMode ? 0.54 : 0.68)
+    const pale = Math.max(0, 1 - Math.abs(at - 0.14) / 0.09, 1 - Math.abs(at - 0.5) / 0.1)
+    return hslToRgb(at, 0.85 - 0.4 * green, lightMode ? 0.54 - 0.07 * pale : 0.68)
   }
   const wheelAt = (nx: number, ny: number) => nx * 0.9 + ny * 0.5 - time * 0.05
   function mixColors() {
@@ -473,7 +475,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   function glyph(charIdx: number, opacity: number, tone: number, px: number, py: number) {
     // what the cursor lights up is a quarter of the wheel ahead. Straight across, the two would mix to gray
     if (spectrum && !confetti) tone = rainbowTone(wheelAt(px / width, py / height) + (tone ? 0.25 : 0))
-    if (exact) opacity = 1 - (1 - opacity) ** 2   // thin paint would let the page through and change it
+    if (exact || spectrum && lightMode) opacity = 1 - (1 - opacity) ** 2   // thin paint would let the page through and change it
     const l = Math.min(LEVELS - 1, Math.max(0, Math.round(opacity * LEVELS) - 1))
     const sx = ((tone % perRow) * nVariants + charIdx) * spriteW
     const sy = (Math.floor(tone / perRow) * LEVELS + l) * spriteH
@@ -1002,7 +1004,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   }
 
   function stamp(variant: number, c: number, r: number, R: number, G: number, B: number, alpha: number) {
-    if (exact) alpha = 1 - (1 - alpha) ** 2   // thin paint would let the page through and change it
+    if (exact || spectrum && lightMode) alpha = 1 - (1 - alpha) ** 2   // thin paint would let the page through and change it
     const { at, cover } = stamps[variant], from = r * stampH * plate.width + c * stampW
     const rgb = (B << 16) | (G << 8) | R, a = Math.min(255, alpha * 255), full = (rgb | (a << 24)) >>> 0
     for (let k = 0; k < at.length; k++) ink32[from + at[k]] = cover[k] === 255 ? full : (rgb | ((a * cover[k] / 255) << 24)) >>> 0
@@ -1037,7 +1039,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       ptr.path = []
     }
 
-    const { v, hue: hu, lit, shines, glare: most = 1 } = sim!
+    const { v, hue: hu, lit, shines, folds, glare: most = 1 } = sim!
     const tall = cellH / cellW
     const vr = region?.current
     const c0 = vr ? Math.max(0, Math.floor(vr.x / cellW) - 1) : 0, c1 = vr ? Math.min(cols, Math.ceil((vr.x + vr.w) / cellW) + 1) : cols
@@ -1051,9 +1053,11 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         const i = r * cols + c
         const j = sr * cols + c
         const val = v[j], light = lit[j] > 1 ? 1 : lit[j]
-        let ownR = chR, ownG = chG, ownB = chB, turn = hu[j]
+        let ownR = chR, ownG = chG, ownB = chB, turn = hu[j], fold = 0
         if (spectrum) {
-          const at = wheelAt(c / cols, r / rows), k = Math.floor((at - Math.floor(at)) * 256) * 3
+          if (folds) fold = folds[j]
+          // neighboring folds catch different colors
+          const at = wheelAt(c / cols, r / rows) + (folds ? (fold - 0.5) * 0.3 : 0), k = Math.floor((at - Math.floor(at)) * 256) * 3
           ownR = shades[k]; ownG = shades[k + 1]; ownB = shades[k + 2]; turn = at + 0.25
         }
         if (shines) {
@@ -1073,7 +1077,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           stamp(tiles ? Math.min(TILE_VARIANTS - 1, Math.floor(Math.min(1, base + val * 0.45 + light * (lightMode ? 0.9 : 0.5)) * TILE_VARIANTS)) : cidx[i], c, r, mix(ownR, 0), mix(ownG, 1), mix(ownB, 2), alpha)
           continue
         }
-        const rest = restLevel * Math.max(0, 1 + grain[i] * 0.6)
+        const rest = restLevel * Math.max(0, 1 + grain[i] * 0.6) + fold * fold * 0.32
         const hot = Math.min(1, val * 2.4)
         const size = Math.max(rest * 1.2, val + (val > 0.03 ? grain[i] * 0.08 : 0))
         const alpha = Math.max(rest * 2.1, Math.min(1, val * 0.95 + light * 0.2))
@@ -1082,10 +1086,13 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           let eR = ownR, eG = ownG, eB = ownB
           if (rainbow) { const h = (((turn % 1) + 1) * 256 | 0) & 255; eR = shades[h * 3]; eG = shades[h * 3 + 1]; eB = shades[h * 3 + 2] }
           const s = rainbow ? light * 0.85 : 0.2 + light * 0.8
-          const [wR, wG, wB] = mono
+          const [wR, wG, wB] = spectrum ? WHITE : mono
           eR += (wR - eR) * s; eG += (wG - eG) * s; eB += (wB - eB) * s
           R += (eR - R) * hot; G += (eG - G) * hot; B += (eB - B) * hot
         }
+        // the folds that face the light are nearly white
+        const glint = Math.max(0, fold - 0.78) * 2.6
+        R += (255 - R) * glint; G += (255 - G) * glint; B += (255 - B) * glint
         if (alpha < 0.015) continue
         if (cipher && Math.random() < ((still ? 0 : 0.12) + val * 0.6) * dt) cidx[i] = Math.floor(Math.random() * chars.length)
         const variant = tiles ? Math.min(TILE_VARIANTS - 1, Math.floor(size * TILE_VARIANTS))

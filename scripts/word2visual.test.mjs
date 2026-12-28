@@ -228,12 +228,19 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Who knows?!', '?!', { repeat: '?!' }],
     ['All ones and zeros', 'ones and zeros', { pattern: 'Code', chars: '01' }],
     ['My robot', 'robot', { pattern: 'Code', chars: '01' }],
+    ['My computer', 'computer', { pattern: 'Code', color: '#6FD7E8', chars: '01' }],
     ['Is it ai or not', 'ai', { pattern: 'Code', chars: '01' }],
     ['All this anguish', 'anguish', { pattern: 'Storm' }],
     ['Some byzantine', 'byzantine', { color: '#bd33a4', exact: true }],
     ['Deep maroon now', 'Deep maroon', { exact: true }],
     ['Quite chartreuse', 'chartreuse', { color: '#7fff00' }],
     ['So bitter', 'bitter', { color: '#8f5f42' }],
+    ['Two blackberries', 'blackberries', { color: '#43275f' }],
+    ['Her lips', 'lips', { color: '#d3182f' }],
+    ['Red onion now', 'Red onion', { color: '#b02a68' }],
+    ['An onion', 'onion', { color: '#c23a72' }],
+    ['Ripe tomatoes', 'tomatoes', { color: '#ff6347' }],
+    ['Light purple', 'Light purple', { exact: true }],
     ['Some words here', 'words', { pattern: 'Letters', chars: 'abcdefghijklmnopqrstuvwxyz' }],
     ['She said: okay', ':', { repeat: ':' }],
     ['One (two', '(', { repeat: '(' }],
@@ -375,7 +382,7 @@ test('the picture and the offline page are saved', async t => {
 
 test('clear empties the page, and undo brings it all back', async t => {
   const { page, errors } = await open(t, '/word2visual', { viewport: { width: 700, height: 500 } })
-  const box = page.locator('.bio-page'), lit = () => box.locator('[aria-pressed=true]').allTextContents(), undo = page.getByRole('button', { name: 'undo' })
+  const box = page.locator('.bio-page'), lit = () => box.locator('[aria-pressed=true]').allTextContents()
   await box.focus()
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('Snow in pink on a clear night. ', { delay: 30 })
@@ -386,9 +393,11 @@ test('clear empties the page, and undo brings it all back', async t => {
   await box.getByRole('button', { name: 'clear' }).click()
   assert.equal(await text(page, '.bio-page'), '')
   assert.equal(await page.getByRole('button', { name: 'Copy link' }).count(), 0)
-  await undo.click()
+  assert.equal(await page.getByRole('button', { name: 'undo' }).count(), 0)
+  // the keyboard takes it back, also after a click on the canvas
+  await page.mouse.click(10, 250)
+  await page.keyboard.press('ControlOrMeta+z')
   assert.deepEqual([await text(page, '.bio-page'), await lit()], before)
-  assert.equal(await undo.count(), 0)
   // the whole phrase does it as soon as it is written
   await page.keyboard.type('Clear the page.', { delay: 30 })
   await page.waitForFunction(() => !document.querySelector('.bio-page').textContent)
@@ -401,7 +410,7 @@ test('clear empties the page, and undo brings it all back', async t => {
   await settle(page)
   await word(page, 'clear').click()
   assert.equal(await text(page), '')
-  await undo.click()
+  await page.keyboard.press('ControlOrMeta+z')
   assert.equal(await text(page), 'Rain, clear')
   await shows(page, 'Rain')
   assert.deepEqual(errors, [])
@@ -903,10 +912,11 @@ test('the page fits a phone and shows nothing to save before anything is written
   assert.deepEqual(errors, [])
 })
 
-test('the about text on the homepage only offers the weather, a city, a color and the lights', async t => {
+test('the about text on the homepage only offers the weather, a color and the lights', async t => {
   const { page, errors } = await open(t, '/', { viewport: { width: 1300, height: 900 } })
   const story = page.locator('.lab-story'), offered = kind => story.locator('.word-' + kind).first()
   await offered('weather').waitFor()
+  assert.match((await story.innerText()).replace(/\s+/g, ' '), /Try to make it \w+, turn the pixels \w+, or go (dark|light)\./)
   // each one is in the weather button's own list, and they come round again
   const made = []
   for (let i = 0; i < 8; i++) {
@@ -923,23 +933,17 @@ test('the about text on the homepage only offers the weather, a city, a color an
   assert.deepEqual(errors, [])
 })
 
-test('the city on offer in the about text takes you there, and go dark turns into go light', async t => {
+test('the about text names the visitor’s city, and go dark turns into go light', async t => {
   const { browser, page, errors } = await open(t, '/word2visual', { viewport: { width: 700, height: 500 } })
   await page.context().route('https://ipwho.is/**', route => route.fulfill({ json: { success: true, latitude: 40.7, longitude: -74, city: 'New York City', region: 'New York' } }))
   await page.context().route('https://api.open-meteo.com/**', route => route.fulfill({ json: { current: { weather_code: 63, wind_speed_10m: 2, is_day: 1 } } }))
   // the way back is the same page, not a window
   await page.getByRole('link', { name: '← back' }).click()
   await page.setViewportSize({ width: 1300, height: 900 })
-  const story = page.locator('.lab-story'), here = async at => (await at.innerText()).replace(/\s+/g, ' ').match(/weather in ([^.]+)\./)[1]
-  // where it is now is only text, and the city on offer is where a click goes
+  const story = page.locator('.lab-story')
+  // where the weather is from is only text
   await page.waitForFunction(() => document.querySelector('.lab-story').textContent.includes('weather in New York City.'))
   assert.equal(await story.getByRole('button', { name: 'New York City' }).count(), 0)
-  await story.getByRole('button', { name: 'London', exact: true }).click()
-  await story.getByRole('button', { name: 'Istanbul', exact: true }).waitFor()
-  assert.match(await here(story), /^London \(rainy (morning|afternoon|evening|night)\)$/)
-  // it stops saying what the weather is there once the canvas shows something else
-  await story.locator('.word-weather').click()
-  await page.waitForFunction(() => document.querySelector('.lab-story').textContent.includes('weather in London.'))
 
   const theme = () => page.locator('[data-theme]').first().getAttribute('data-theme'), was = await theme(), other = was === 'light' ? 'dark' : 'light'
   await story.getByRole('button', { name: other, exact: true }).click()
@@ -990,6 +994,40 @@ test('rain falls over a background in its own color, that never goes away', asyn
   await page.locator('canvas').first().waitFor()
   await page.waitForTimeout(1500)
   await check('homepage')
+  assert.deepEqual(errors, [])
+})
+
+test('rain, snow and metal keep their color while other effects light up in a rainbow', async t => {
+  const { page, errors } = await open(t, '/drop-caps', { viewport: { width: 900, height: 600 } })
+  const write = async text => { await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.insertText(text); await settle(page); return looks(page) }
+  for (const { pattern, hover } of await write('Rain\nSnow\nSilver\nGold\nPlatinum')) assert.equal(hover, 'mono', pattern)
+  for (const { pattern, hover, spectrum } of await write('Fire\nBlood\nSun\nWater\nStorm\nLove\nCode\nCloud\nNight\nBrush\nPurple\nCute\nLoops\nFierce\nMusic\nMirror\nHeart')) assert.deepEqual([hover, spectrum], ['rainbow', undefined], pattern)
+  // whatever color came before. One named with it or after it wins
+  for (const { pattern, spectrum } of await write('Foil\nSlice\nTulip\nA leaf\nPurple, then foil')) assert.equal(spectrum, true, pattern)
+  for (const { pattern, spectrum, color } of await write('Purple foil\nFoil, then purple')) assert.deepEqual([spectrum, color], [undefined, '#7a3fd0'], pattern)
+  assert.deepEqual(errors, [])
+
+  // the same on the page with the canvas around it
+  await page.goto(new URL('/word2visual', site).href)
+  await page.locator('.bio-page').focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  // how many of the twelve parts of the color wheel are on the canvas
+  const hues = () => page.locator('canvas').first().evaluate(el => {
+    const { data } = el.getContext('2d').getImageData(0, 0, el.width, el.height), seen = Array(12).fill(0)
+    for (let i = 0; i < data.length; i += 52) {
+      const r = data[i], g = data[i + 1], b = data[i + 2], d = Math.max(r, g, b) - Math.min(r, g, b)
+      if (d > 40) seen[Math.floor(((Math.atan2(Math.sqrt(3) * (g - b), 2 * r - g - b) / Math.PI / 2 + 1) % 1) * 12)]++
+    }
+    return seen.filter(n => n > 20).length
+  })
+  for (const w of ['foil', 'slice', 'tulip']) {
+    await page.keyboard.type('purple, then ' + w + ' ')
+    await page.waitForTimeout(1500)
+    assert.ok(await hues() > 7, w)
+  }
+  await page.keyboard.type('purple ')
+  await page.waitForTimeout(1500)
+  assert.ok(await hues() < 4, 'purple')
   assert.deepEqual(errors, [])
 })
 

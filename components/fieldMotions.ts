@@ -33,6 +33,8 @@ export type Sim = {
   shines?: boolean
   /** how far the light goes to white: 1 all the way, less for a lighter tint of the color */
   glare?: number
+  /** a surface that is there before the cursor comes: how much each cell faces the light, 0..1. Only drawn in the whole rainbow */
+  folds?: Float32Array
   step: (dt: number, t: number, p: Pointer) => void
 }
 
@@ -125,7 +127,7 @@ const puddle: Maker = (w, h) => {
    moves, each one slowly catches it and lets it go. */
 const foil: Maker = (w, h) => {
   const n = w * h, o = blank(n), S = scaleOf(h), gap = 9.5 * Math.max(0.7, S)
-  const nx = new Float32Array(n), ny = new Float32Array(n), id = new Float32Array(n), crease = new Float32Array(n)
+  const nx = new Float32Array(n), ny = new Float32Array(n), id = new Float32Array(n), crease = new Float32Array(n), folds = new Float32Array(n)
   const r = (a: number, b: number, c: number) => hash(a + 50, b + 50, c)
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
     const cx = Math.floor(x / gap), cy = Math.floor(y / gap)
@@ -139,6 +141,8 @@ const foil: Maker = (w, h) => {
     nx[i] = Math.cos(a) * m; ny[i] = Math.sin(a) * m
     id[i] = r(bx, by, 5)
     crease[i] = Math.exp(-(d2 - d1) * 0.9)
+    // lit from the top left, and each fold bends a little from one side to the other
+    folds[i] = clamp(0.5 - (nx[i] + ny[i]) * 0.36 + ((x - (bx + 0.5) * gap) * nx[i] + (y - (by + 0.5) * gap) * ny[i]) / gap * 0.22)
   }
   let lx = w / 2, ly = h / 2, pres = 0
   const face = new Float32Array(n), halo = new Float32Array(n), pass = new Float32Array(n), B = Math.max(2, Math.round(4 * S))
@@ -155,7 +159,7 @@ const foil: Maker = (w, h) => {
       }
     }
   }
-  return { ...o, step(dt, t, p) {
+  return { ...o, folds, step(dt, t, p) {
     if (p.on && pres < 0.02) { lx = p.x; ly = p.y }
     pres += ((p.on ? 1 : 0) - pres) * ease(p.on ? 2.5 : 1, dt)
     if (p.on) { const k = ease(4.5, dt); lx += (p.x - lx) * k; ly += (p.y - ly) * k }

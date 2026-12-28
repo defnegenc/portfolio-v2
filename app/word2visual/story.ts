@@ -129,7 +129,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
       ...(chars && { repeat: chars }),
       ...(times > 1 && { zoom: times }),
       ...(apart !== 1 && { apart }),
-      ...(color && { color }), ...(tintWord && { exact: true }), ...(spectrum && { spectrum }),
+      ...(color && { color }), ...(tintWord && { exact: true, spectrum: undefined }), ...(spectrum && { spectrum }),
     })
     if (data.field === before) return false
     // only a letter whose picture really changed starts over. A new color carries on with what is there

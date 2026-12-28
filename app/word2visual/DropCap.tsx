@@ -8,7 +8,7 @@ import Controls from './Controls'
 import Sheet from './Sheet'
 import { useGestures } from './gestures'
 import { useReplay } from './replay'
-import { makeDoc, undo } from './typing'
+import { makeDoc } from './typing'
 import { parseStory } from './words'
 import { lettersOf, linkTo } from './share'
 import css from './drop.module.css'
@@ -48,7 +48,6 @@ export default function DropCap({ embedded, shared }: Mode) {
     {!embedded && <Back sent={!!shared} />}
     <div className={css.sheet} onClick={flip}>
       <Sheet reading={!!shared} playing={playing} letters={playing ? undefined : shared?.letters} ref={paper} doc={shown} onChange={change} light={light} placeholder={opening} className={css.paper} />
-      {!doc.text && <button className={css.undo} onClick={() => undo(paper.current!)}>undo</button>}
     </div>
     <footer className={css.foot}><Controls again={shared && again} sound={sound} link={() => linkTo({ text: doc.text, strokes: gestures(), letters: lettersOf(paper.current!), light })} saves={!shared && doc.text.trim() && doc.text !== opening ? {
       picture: () => exportImage(paper.current!),

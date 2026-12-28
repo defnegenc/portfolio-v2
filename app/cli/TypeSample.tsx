@@ -28,11 +28,8 @@ export type WordControls = {
   /** what the canvas shows now, so the words never offer it again */
   sky?: Sky
   color?: string | null
-  /** the city on the canvas, or "your area" */
+  /** the visitor's city, or "your area" */
   area: string
-  /** the city on offer, and going there */
-  nextStop: string
-  travel: () => void
   play: () => void
   weatherOpen: boolean
   setSky: (sky: Sky) => void
@@ -49,7 +46,7 @@ export default function TypeSample({ treatment, controls }: { treatment: Treatme
   const [tint, nextTint] = useOffer(colors, item => !!controls.color && similarHue(item.hex, controls.color))
   const swatch = { '--word-color': light ? forLight(tint.hex) : tint.hex } as CSSProperties
   const examples = <>
-    go to <span><button className="word-action word-mode" onClick={controls.travel}>{controls.nextStop}</button>,</span> make it <span><button className="word-action word-weather" data-sky={forecast.sky} onClick={() => {
+    make it <span><button className="word-action word-weather" data-sky={forecast.sky} onClick={() => {
       setSky(forecast.sky)
       nextForecast()
     }}>{forecast.word}</button>,</span> turn the pixels <span><button className="word-action word-color" style={swatch} onClick={() => {
