@@ -1,6 +1,6 @@
 import { LOOKS } from '@/components/ambient'
 import type { FieldProps } from '@/components/asciiField'
-import { secretLook } from '@/components/secretWords'
+import { secretLook } from '@/components/secrets'
 
 type Look = Omit<FieldProps, 'color'> & { color?: string | null }
 

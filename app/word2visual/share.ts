@@ -21,11 +21,11 @@ export const lettersOf = (paper: HTMLElement) => Array.from(paper.children, row 
   return Object.fromEntries(remembered.flatMap(name => { const value = art?.getAttribute(name); return value && value !== '[]' ? [[name, value]] : [] }))
 })
 
-const through = async (bytes: Uint8Array<ArrayBuffer>, change: CompressionStream | DecompressionStream) =>
-  new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(change)).arrayBuffer())
+const packed = async (bytes: Uint8Array<ArrayBuffer>) =>
+  new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())
 
 export async function linkTo(shared: Shared, theme?: 'light' | 'dark') {
-  const bytes = await through(new TextEncoder().encode(JSON.stringify(shared)), new CompressionStream('deflate-raw'))
+  const bytes = await packed(new TextEncoder().encode(JSON.stringify(shared)))
   const data = btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join('')).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
   return `${location.origin}${location.pathname}#poem${theme ? '-' + theme : ''}=${data}`
 }
@@ -35,7 +35,22 @@ export const poem = /^#poem(?:-(light|dark))?=(.*)$/
 /** Runs before the page is first drawn, so a poem never opens in the wrong theme for a moment. */
 export const sentTheme = `{const sent=location.hash.match(${poem});if(sent)document.querySelector('main').dataset.theme=sent[1]||'light'}`
 
-const strings = (value: unknown) => Array.isArray(value) && value.every(item => typeof item === 'string') ? value as string[] : undefined
+// A few letters of a link can unpack into gigabytes, which would freeze the page of whoever opens it
+const MOST = 2_000_000
+async function unpacked(bytes: Uint8Array<ArrayBuffer>) {
+  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader()
+  const decoder = new TextDecoder()
+  let text = '', size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) return text + decoder.decode()
+    size += value.length
+    if (size > MOST) { reader.cancel().catch(() => {}); throw new Error('Too much in this link') }
+    text += decoder.decode(value, { stream: true })
+  }
+}
+
+const strings = (value: unknown, most = 10_000) => Array.isArray(value) && value.length <= most && value.every(item => typeof item === 'string') ? value as string[] : undefined
 function readStrokes(input: unknown, length: number): Stroke[] | undefined {
   if (!Array.isArray(input) || input.length > MAX_STROKES) return
   let count = 0, last = 0
@@ -54,14 +69,15 @@ function readStrokes(input: unknown, length: number): Stroke[] | undefined {
 /** Anyone can write a link, so only the parts that make sense are kept. */
 export async function readLink(data: string): Promise<Shared> {
   const bytes = Uint8Array.from(atob(data.replaceAll('-', '+').replaceAll('_', '/')), char => char.charCodeAt(0))
-  const { text, on, letters, light, strokes } = JSON.parse(new TextDecoder().decode(await through(bytes, new DecompressionStream('deflate-raw'))))
+  const { text, on, letters, light, strokes } = JSON.parse(await unpacked(bytes))
   if (typeof text !== 'string' || !text.trim() || text.length > 50_000) throw new Error('Nothing in this link')
   return {
     text, strokes: readStrokes(strokes, text.length), on: strings(on), light: typeof light === 'boolean' ? light : undefined,
     letters: Array.isArray(letters) ? letters.map(letter => Object.fromEntries(remembered.flatMap(name => {
       const value = letter?.[name]
       if (typeof value !== 'string') return []
-      if (['data-off', 'data-again', 'data-more'].includes(name)) { try { if (!strings(JSON.parse(value))) return [] } catch { return [] } }
+      if (['data-off', 'data-again', 'data-more'].includes(name)) { try { if (!strings(JSON.parse(value), 1000)) return [] } catch { return [] } }
+      else if (name === 'data-scene' || name === 'data-tint' ? value.length > 40 : !/^\d{1,5}$/.test(value)) return []
       return [[name, value]]
     }))) : undefined,
   }

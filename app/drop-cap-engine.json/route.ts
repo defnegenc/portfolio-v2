@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { minify } from 'terser'
 import ts from 'typescript'
 
 export const dynamic = 'force-static'
@@ -14,8 +15,10 @@ export async function GET() {
   ])
   // the motions keep their own scope, so their helpers can't clash with the engine's
   const scoped = `const { SIMS } = (() => {\n${motions.replace(/^export /gm, '')}\nreturn { SIMS }\n})()`
-  const { outputText: script } = ts.transpileModule([scoped, field, story].join('\n').replace(/^import .*$/gm, ''), {
+  const { outputText } = ts.transpileModule([scoped, field, story].join('\n').replace(/^import .*$/gm, ''), {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020, removeComments: true },
   })
+  // the saved page calls these two by name, and nothing else in it needs to be readable
+  const { code: script } = await minify(outputText, { module: true, mangle: { reserved: ['startField', 'mountStory'] }, compress: { unused: false } })
   return Response.json({ script, css })
 }

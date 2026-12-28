@@ -1,5 +1,6 @@
-import { associations, clears, colorNames, hours, layouts, lights, replies, resets, shapes, type Canvas } from './associations'
-import cssColors from './css-colors.json'
+import type { Canvas } from './associations'
+import { unpack } from '@/components/wordHash'
+import dictionary from './dictionary.packed'
 import { fieldPatterns } from './patterns'
 
 /** What a word does: put a canvas behind the letter (in its own color or characters), color it, shape it, or turn the page dark. */
@@ -11,36 +12,10 @@ export type Effect = { scene: Canvas | 'color' | 'format' | 'lights'; /** turns 
 export const ownColor = (parts: { word: string; scene?: string; ink?: string; chars?: string; color?: string }[], i: number) =>
   (!!parts[i].ink || !!fieldPatterns[parts[i].scene!]?.spectrum) && !parts[i].chars && !(parts[i - 2]?.color && /^\s+$/.test(parts[i - 1].word))
 
-const effects = new Map<string, Effect>()
-function add(words: string, effect: Effect) {
-  for (const word of words.split('|')) for (const form of [word, word + 's']) if (form === word || !effects.has(form)) effects.set(form, effect)
-}
-for (const [scene, ink, words] of associations) add(words, { scene, ...(ink && { ink }) })
-for (const [format, words] of Object.entries(shapes)) add(words, { scene: 'format', format })
-for (const [format, words] of Object.entries(layouts)) add(words, { scene: 'format', format })
-// a traffic light wears its own color, and the other words about speed are gray
-add('red light', { scene: 'format', format: 'stop', ink: '#e03a3a' })
-add('green light', { scene: 'format', format: 'go', ink: '#3fae49' })
-add(resets, { scene: 'format', format: 'reset' })
-add(clears, { scene: 'format', format: 'clear' })
-for (const [name, words] of Object.entries(lights)) add(words, { scene: 'lights', light: name === 'light' })
-for (const [name, words] of Object.entries(hours)) for (const word of words.split('|')) for (const form of [word, word + 's']) effects.set(form, { ...effects.get(form)!, light: name === 'light' })
-for (const [chars, ink, words] of replies) for (const word of words.split('|')) effects.set(word, { scene: 'Code', chars, ink })
-
-const palette: Record<string, string> = { ...cssColors, ...colorNames }
-// CSS runs these names together. In a sentence the whole name wins over either half.
-for (const name of [
-  'alice blue', 'antique white', 'blanched almond', 'blue violet', 'cadet blue', 'dim gray', 'dim grey',
-  'dodger blue', 'floral white', 'ghost white', 'green yellow', 'indian red', 'lavender blush', 'lawn green',
-  'lemon chiffon', 'mint cream', 'misty rose', 'navajo white', 'old lace', 'olive drab', 'orange red',
-  'papaya whip', 'peach puff', 'rebecca purple', 'rosy brown', 'saddle brown', 'sandy brown',
-  'slate gray', 'slate grey', 'white smoke', 'yellow green',
-]) {
-  const css = name.replaceAll(' ', '') as keyof typeof cssColors
-  palette[name] ??= cssColors[css]
-}
-// A word that already means a canvas, like snow, stays one
-for (const name of Object.keys(palette)) if (effects.has(name)) delete palette[name]
+// the words themselves stay out of the page
+const known = unpack(dictionary)
+/** The words that move the page around. */
+export const moves: Record<string, true> = { up: true, down: true, left: true, right: true }
 
 // light, dark and the rest work in front of every color
 const shifts: Record<string, [saturation: number, lightness: number]> = {
@@ -62,48 +37,82 @@ function shift(hex: string, [saturation, lightness]: [number, number]) {
 const marks: Record<string, string> = {
   '!': '#f26a4b', '?': '#b38cf5', '&': '#f26eae', '$': '#3fae49', '€': '#3fae49', '£': '#3fae49', '₺': '#3fae49', '@': '#697cff', '♥': '#ff4f8b', '♡': '#ff4f8b', '★': '#f8b445', '☆': '#f8b445', '☀': '#f8b445',
 }
+const number = '(\\d[\\d,]*(?:\\.\\d+)?|\\.\\d+)', many = number + ' ?(?:x|×|times)', end = '(?![\\p{L}\\p{N}_])'
+const sticky = (pattern: string) => new RegExp(pattern, 'iuy')
+const starts = sticky('(?<![\\p{L}\\p{N}_])'), ends = sticky(end)
 // 2.5x bigger, 5 times faster, enlarge 2x, enlarge by 2x. 2.5x with nothing after it is bigger too
-const scaled = [...effects].filter(([, { format }]) => ['bigger', 'smaller', 'fast', 'slow', 'tighter', 'sparser'].includes(format!)).map(([word]) => word).sort((a, b) => b.length - a.length).join('|')
-const many = '(\\d[\\d,]*(?:\\.\\d+)?|\\.\\d+) ?(?:x|×|times)'
-const amount = new RegExp(`^(?:(${many} (${scaled}))|(${scaled}) (?:it |by |it by )?${many}|(\\d[\\d,]*(?:\\.\\d+)?|\\.\\d+)[x×])$`)
-const amounts = `${many.replace('(', '(?:')} (?:${scaled})|(?:${scaled}) (?:it |by |it by )?${many.replace('(', '(?:')}|(?:\\d[\\d,]*(?:\\.\\d+)?|\\.\\d+)[x×]`
+const before = sticky(many + ' '), after = sticky(` (?:it |by |it by )?${many}${end}`), alone = sticky(`${number}[x×]${end}`)
 // congrats x2, yay 3x, hooray 5 times: the confetti pops that often
-const cheers = [...effects].filter(([, { scene }]) => scene === 'Confetti').map(([word]) => word).sort((a, b) => b.length - a.length).join('|')
-const goes = `(?:${cheers}) ?(?:[x×] ?\\d+|\\d+ ?(?:[x×]|times))`
-const cheering = new RegExp(`^(${cheers}) ?(?:[x×] ?)?(\\d+) ?(?:[x×]|times)?$`)
-function effectOf(word: string): Effect {
-  const name = word.toLowerCase()
-  const known = effects.get(name)
-  if (known) return known
-  const cheer = name.match(cheering)
-  if (cheer) return { ...effects.get(cheer[1])!, times: Math.min(10, Math.max(1, Number(cheer[2]))) }
-  const much = name.match(amount)
-  if (much) return { ...effects.get(much[3] ?? much[4] ?? 'bigger')!, times: Math.min(1000, Math.max(0.01, Number((much[2] ?? much[5] ?? much[6]).replaceAll(',', '')))) }
-  const [first, ...rest] = name.split(/[ -]/)
-  const base = palette[name] ?? palette[name.replaceAll(' ', '')]
-  if (base) return { scene: 'color', color: base }
-  if (rest.length && shifts[first]) return { scene: 'color', color: shift(palette[rest.join(' ')], shifts[first]) }
+const goes = sticky(` ?(?:[x×] ?(\\d+)|(\\d+) ?(?:[x×]|times))${end}`)
+const shifted = sticky(`(${Object.keys(shifts).join('|')})[ -]`)
+const hex = sticky('#(?:[\\da-f]{6}|[\\da-f]{3})(?![\\p{L}\\p{N}])')
+// every mark but dots and commas. An apostrophe or a hyphen after a letter is part of the word, and emoji stay themselves
+const mark = sticky("(?:(?![.,…]|.\\uFE0F|[\\u{10000}-\\u{10FFFF}]|(?<=[\\p{L}\\p{N}])['’-])[\\p{P}\\p{S}]|" +
+  '(?<![\\p{L}])\\d+(?:[.,:]\\d+)*(?![\\d.,:]* ?[x×](?![\\p{L}])))+')
+
+const scales = ({ format = '' }: Effect) => ['bigger', 'smaller', 'fast', 'slow', 'tighter', 'sparser'].includes(format)
+const by = (effect: Effect, times: string): Effect => ({ ...effect, times: Math.min(1000, Math.max(0.01, Number(times.replaceAll(',', '')))) })
+const bigger: Effect = { scene: 'format', format: 'bigger' }
+
+type Found = { end: number; effect: Effect }
+/** The word that starts at this place, if the canvas knows one. A whole phrase wins over the words inside it. */
+function wordAt(text: string, at: number): Found | undefined {
+  const next = (pattern: RegExp, from = at) => { pattern.lastIndex = from; return pattern.exec(text) }
+  const whole = (from: number, fits: (effect: Effect) => unknown = () => true) => known.startingAt(text, from).find(({ end, value }) => fits(value) && next(ends, end))
+  if (next(starts)) {
+    const here = known.startingAt(text, at)
+    for (const { end, value } of here) {
+      const much = value.scene === 'Confetti' && next(goes, end)
+      if (much) return { end: goes.lastIndex, effect: { ...value, times: Math.min(10, Math.max(1, Number(much[1] ?? much[2]))) } }
+    }
+    const first = next(before), scaled = first && whole(before.lastIndex, scales)
+    if (scaled) return { end: scaled.end, effect: by(scaled.value, first[1]) }
+    for (const { end, value } of here) {
+      const much = scales(value) && next(after, end)
+      if (much) return { end: after.lastIndex, effect: by(value, much[1]) }
+    }
+    const much = next(alone)
+    if (much) return { end: alone.lastIndex, effect: by(bigger, much[1]) }
+    const shade = next(shifted), color = shade && whole(shifted.lastIndex, effect => effect.color)
+    if (color) {
+      // light blue and dark chocolate are colors of their own, also when CSS runs the name together
+      const name = text.slice(at, color.end), css = known.get(name.replaceAll(' ', ''))
+      return { end: color.end, effect: known.get(name) ?? (css?.color ? css : { scene: 'color', color: shift(color.value.color!, shifts[shade[1].toLowerCase()]) }) }
+    }
+    const word = here.find(({ end }) => next(ends, end))
+    if (word) return { end: word.end, effect: word.value }
+  }
+  const sign = next(hex) ?? next(mark)
+  return sign ? { end: at + sign[0].length, effect: signOf(sign[0].toLowerCase()) } : undefined
+}
+function signOf(name: string): Effect {
+  const word = known.get(name), much = name.match(new RegExp(`^${number}[x×]$`))
+  if (word) return word
+  if (much) return by(bigger, much[1])
   if (/^#[\da-f]{3,6}$/.test(name)) return { scene: 'color', color: name.length === 4 ? '#' + [...name.slice(1)].map(c => c + c).join('') : name }
   const chars = name.slice(0, 12)
   return { scene: 'Code', chars, ink: marks[chars[0]] }
 }
 
-const escape = (word: string) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-// the longest first, so a whole phrase wins over the words inside it
-const any = (words: Iterable<string>) => [...words].sort((a, b) => b.length - a.length).map(escape).join('|')
-const colorWords = any(Object.keys(palette))
-const keywords = new RegExp(
-  `((?<![\\p{L}\\p{N}_])(?:${goes}|${amounts}|(?:${any(Object.keys(shifts))})[ -](?:${colorWords})|${any([...effects.keys(), ...Object.keys(palette)])})(?![\\p{L}\\p{N}_])` +
-  '|#(?:[\\da-f]{6}|[\\da-f]{3})(?![\\p{L}\\p{N}])' +
-  // every mark but dots and commas. An apostrophe or a hyphen after a letter is part of the word, and emoji stay themselves
-  "|(?:(?![.,…]|.\\uFE0F|[\\u{10000}-\\u{10FFFF}]|(?<=[\\p{L}\\p{N}])['’-])[\\p{P}\\p{S}]|" +
-  '(?<![\\p{L}])\\d+(?:[.,:]\\d+)*(?![\\d.,:]* ?[x×](?![\\p{L}])))+)', 'giu')
+/** The text in pieces: what is between the words, a word, what is between, and so on. */
+function split(text: string) {
+  const parts: string[] = [], effects: Effect[] = []
+  let from = 0, at = 0
+  while (at < text.length) {
+    const found = wordAt(text, at)
+    if (!found) { at += text.codePointAt(at)! > 0xffff ? 2 : 1; continue }
+    parts.push(text.slice(from, at), text.slice(at, found.end))
+    effects.push(found.effect)
+    from = at = found.end
+  }
+  return { parts: [...parts, text.slice(from)], effects }
+}
 
 // Gold and honey are canvases on their own, but colors in "gold shimmer" or "rain in honey".
 function colorsPicture(parts: string[], i: number) {
   const picture = (word?: string) => {
     if (!word) return false
-    const scene = effects.get(word.toLowerCase())?.scene
+    const scene = known.get(word)?.scene
     return scene && scene !== 'Metal' && scene in fieldPatterns
   }
   return (/^\s+$/.test(parts[i + 1]) && picture(parts[i + 2])) ||
@@ -113,12 +122,13 @@ function colorsPicture(parts: string[], i: number) {
 export function parseStory(paragraphs: string[], arranging = false) {
   return paragraphs.map(text => {
     const counts = new Map<string, number>()
-    return text.split(keywords).map((word, i, parts) => {
+    const { parts, effects } = split(text)
+    return parts.map((word, i) => {
       if (i % 2 === 0) return { word, occurrence: 0 }
-      let effect = effectOf(word)
+      let effect = effects[(i - 1) / 2]
       if (word.toLowerCase() === 'honey' && !colorsPicture(parts, i)) effect = { scene: 'Juicy' }
       if (effect.scene === 'Metal' && effect.ink && colorsPicture(parts, i)) effect = { scene: 'color', color: effect.ink }
-      if (!arranging && effect.format! in layouts) return { word, occurrence: 0 }
+      if (!arranging && effect.format! in moves) return { word, occurrence: 0 }
       const id = effect.color ?? effect.format ?? effect.scene
       const occurrence = counts.get(id) ?? 0
       counts.set(id, occurrence + 1)

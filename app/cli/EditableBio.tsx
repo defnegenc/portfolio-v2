@@ -7,8 +7,7 @@ import BlockCaret from './BlockCaret'
 import { fieldPatterns } from '../word2visual/patterns'
 import { once, passing, spread } from '../word2visual/story'
 import { clear, editable, lines, makeDoc } from '../word2visual/typing'
-import { layouts } from '../word2visual/associations'
-import { ownColor, parseStory } from '../word2visual/words'
+import { moves, ownColor, parseStory } from '../word2visual/words'
 
 /** One canvas a word has opened. */
 export type Opened = { key: string; word: string; look: FieldProps; scene?: string }
@@ -26,8 +25,8 @@ const tempo: Record<string, (pace: number) => number> = { stop: () => 0, go: () 
 const sizes: Record<string, number> = { big: 2, small: -2, bigger: 1, smaller: -1 }
 const within = (least: number, value: number, most: number) => Math.max(least, Math.min(most, value))
 // these add up, so each click on one is one more
-const adds = (format = '') => format === 'fast' || format === 'slow' || format in sizes || format in layouts || spread(1, format) !== 1
-const works = ({ scene, format }: Partial<Word>) => scene && scene !== 'site' && (scene !== 'format' || format === 'reset' || format === 'rainbow' || format === 'mixed' || format! in tempo || format! in sizes || format === 'clear' || format! in layouts || spread(1, format!) !== 1)
+const adds = (format = '') => format === 'fast' || format === 'slow' || format in sizes || format in moves || spread(1, format) !== 1
+const works = ({ scene, format }: Partial<Word>) => scene && scene !== 'site' && (scene !== 'format' || format === 'reset' || format === 'rainbow' || format === 'mixed' || format! in tempo || format! in sizes || format === 'clear' || format! in moves || spread(1, format!) !== 1)
 
 // every word with its place in the text
 function rowsOf(text: string): Word[][] {
@@ -97,7 +96,7 @@ function addUp(rows: Word[][], active: string[], old?: boolean): CanvasState {
       if (times && format in tempo) state.pace = within(0.02, (state.pace || 1) * (format === 'fast' ? times : 1 / times), 60)
       else if (times) state.zoom = within(0.7, state.zoom * (format === 'bigger' ? times : 1 / times), 1000)
       else if (format in tempo) state.pace = tempo[format](state.pace)
-      else if (format in layouts) {
+      else if (format in moves) {
         state.x = within(-2, state.x + (format === 'right' ? 1 : format === 'left' ? -1 : 0), 2)
         state.y = within(-1, state.y + (format === 'down' ? 1 : format === 'up' ? -1 : 0), 8)
       }
