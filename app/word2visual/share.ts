@@ -9,7 +9,7 @@ export type Shared = {
 }
 
 // what a letter remembers. Nothing else is taken from a link
-const remembered = ['data-scene', 'data-number', 'data-index', 'data-tint', 'data-tint-number', 'data-off', 'data-again']
+const remembered = ['data-scene', 'data-number', 'data-index', 'data-tint', 'data-tint-number', 'data-off', 'data-again', 'data-more']
 export const lettersOf = (paper: HTMLElement) => Array.from(paper.children, row => {
   const art = row.querySelector('.initial-art')
   return Object.fromEntries(remembered.flatMap(name => { const value = art?.getAttribute(name); return value && value !== '[]' ? [[name, value]] : [] }))
@@ -35,7 +35,7 @@ export async function readLink(data: string): Promise<Shared> {
     letters: Array.isArray(letters) ? letters.map(letter => Object.fromEntries(remembered.flatMap(name => {
       const value = letter?.[name]
       if (typeof value !== 'string') return []
-      if (name === 'data-off' || name === 'data-again') { try { if (!strings(JSON.parse(value))) return [] } catch { return [] } }
+      if (['data-off', 'data-again', 'data-more'].includes(name)) { try { if (!strings(JSON.parse(value))) return [] } catch { return [] } }
       return [[name, value]]
     }))) : undefined,
   }

@@ -49,6 +49,8 @@
 .behind { position: fixed; inset: 0 }
 .page[data-mode=paper] { --award: var(--accent) }
 .sheetOfPaper { --air: 64px; position: relative; flex: none; box-sizing: border-box; display: flex; flex-direction: column; width: min(660px, 89vw); min-height: calc(100dvh - 2 * var(--air)); margin: var(--air) auto; padding: 56px 56px 0; background: var(--bg); transition: translate 0.25s }
+/* apart from the writing, which can be changed */
+.hint { margin-bottom: 2em }
 /* the last line of the paper. It stays in sight when the writing is longer than the window */
 .sheetOfPaper .foot { display: flex; align-items: center; margin: auto -8px 0; padding: 48px 0 20px; font: 14px/1.5 var(--font-mono) }
 .sheetOfPaper .nav { padding: 0 }
@@ -57,9 +59,13 @@
 .sheetOfPaper p + p { margin-top: 1.5em }
 .sheetOfPaper p:only-child:has(> br:only-child)::before { content: 'Write something'; opacity: 0.6; float: left; width: 0; white-space: nowrap }
 @media (max-width: 700px) {
+  /* each half on a line of its own */
+  .hint { margin-bottom: 1.5em; font-size: 13px }
+  .sheetOfPaper :global(.bio-page) { font-size: 13px }
+  .sheetOfPaper p + p { margin-top: 1em }
   /* as tall as the writing, so the canvas has the rest of the screen */
-  .sheetOfPaper { --air: 28px; min-height: 42dvh; padding: 32px 24px 0 }
-  .sheetOfPaper .foot { --gap: clamp(2px, (100vw - 340px) / 10, 8px); padding: 32px 0 14px }
+  .sheetOfPaper { --air: 28px; width: max(84vw, 286px); min-height: 42dvh; padding: 24px 20px 0 }
+  .sheetOfPaper .foot { --gap: clamp(2px, (100vw - 340px) / 10, 8px); padding: 24px 0 10px; font-size: 13px }
   .sheetOfPaper .foot .controls { flex-wrap: nowrap; gap: var(--gap) }
   .about { margin-left: var(--gap) }
   .sheetOfPaper .foot :is(a, button) { padding: 9px 5px }
