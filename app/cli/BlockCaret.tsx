@@ -50,7 +50,10 @@ export default function BlockCaret({ root }: { root: RefObject<HTMLElement | nul
     document.addEventListener('focusout', () => requestAnimationFrame(place), options)
     const resized = new ResizeObserver(place)
     resized.observe(root.current!)
-    return () => { events.abort(); resized.disconnect() }
+    // Removing the hint above the text moves the writing without resizing it.
+    const siblings = new MutationObserver(place)
+    siblings.observe(root.current!.parentElement!, { childList: true })
+    return () => { events.abort(); resized.disconnect(); siblings.disconnect() }
   }, [root])
   return <span ref={block} className="block-caret" hidden aria-hidden />
 }

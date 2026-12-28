@@ -64,6 +64,8 @@ export interface FieldProps {
   /** A letter standing in the middle of the field, which leaves a thin edge around it. */
   letter?: { text: string; font: string }
   apiRef?: { current: CanvasApi | null }
+  /** An opaque sheet the reflected pointer should stay clear of. */
+  cover?: { current: HTMLElement | null }
   /** The part of the canvas that's actually on screen, in CSS px. Cells
    *  outside it aren't drawn, and the cursor's reach is sized to it. */
   // `hidden` is a part of the region that something opaque covers
@@ -179,7 +181,7 @@ export type Colors = Pick<FieldProps, 'color' | 'lightMode' | 'exact' | 'accent'
 export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   inline, rain, chars: charsStr, trailMode = false, breathe: breatheProp = false,
   lightMode = false, color, render = 'glyphs', motion = 'breathe', hover = 'mono',
-  accent, hues, spectrum, crisp, message, shape = 'sun', exact, repeat, rest: restLevel = 0.05, zoom = 1, apart = 1, letter, apiRef, region,
+  accent, hues, spectrum, crisp, message, shape = 'sun', exact, repeat, rest: restLevel = 0.05, zoom = 1, apart = 1, letter, apiRef, cover, region,
 }: FieldProps) {
   const container = canvas.parentElement
   if (!container) return
@@ -226,6 +228,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   const soft = breathe || water
 
   const written = cipher && repeat ? repeat + (repeat.length > 1 ? ' ' : '') : ''
+  const noteBrush = /[♪♫]/.test(written)
   const chars = written ? written.split('') : cipher
     ? (charsStr && (inline || !/[▓▒░]/.test(charsStr)) ? charsStr : '0123456789/&*.#$%+=<>').split('')
     : letters
@@ -284,9 +287,12 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       : tint
       ? hslToRgb(hue, Math.min(1, satBase * 1.15), lightMode ? litBase * 0.5 : litBase + (1 - litBase) * 0.55)
       : lightMode ? [0, 0, 0] : [255, 255, 255]
-    tones = [[chR, chG, chB], mono]
+    // Hand-drawn notes stand out from the symbols twinkling on their own.
+    const stroke = noteBrush && !accent ? hslToRgb((hue + 0.29) % 1, 0.86, lightMode ? 0.4 : 0.78) : mono
+    tones = [[chR, chG, chB], stroke]
     if (spectrum && !confetti) for (let i = 0; i < HUE_TONES; i++) tones.push(wheel(i / HUE_TONES))
-    else if (rainbow) {
+    // The pieces use their own palette even with a single-color hover.
+    else if (rainbow || confetti) {
       // Keep muted dark palettes soft even at the brightest part of a stroke.
       const muted = satBase < 0.5 && (!lightMode && !inline || satBase > 0.2)
       const sat = muted ? satBase : Math.max(0.65, satBase)
@@ -917,8 +923,12 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let idle = 0, glow = 0   // seconds since the cursor last moved, and how much of its rainbow is left
   const ptr: Pointer = { on: false, x: 0, y: 0, path: [], alone: !!rain, view: { x: 0, y: 0, w: 0, h: 0 } }
   let trail: number[] = []
-  let knot: { x: number; y: number; mx: number; my: number } | null = null
+  let knot: { x: number; y: number; mx: number; my: number; time: number } | null = null
 
+  // Narrower seams keep the brightest tiles from disappearing into cream paper.
+  const pearl = motion === 'music' || motion === 'waves'
+  const imprint = motion === 'love'
+  let stampRatio = 1
   function startSim(ratio: number) {
     sim = null
     if (!width || !height) return
@@ -932,6 +942,13 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     plateCtx = plate.getContext('2d', { willReadFrequently: true })!
     image = plateCtx.createImageData(plate.width, plate.height)
     ink32 = new Uint32Array(image.data.buffer)
+    stampRatio = ratio
+    buildStamps(ratio)
+    mixShades()
+  }
+
+  function buildStamps(ratio: number) {
+    const gutter = (pearl && lightMode ? 1 : 2) * ratio
     const shapes = document.createElement('canvas')
     shapes.width = stampW * nVariants; shapes.height = stampH
     const a = shapes.getContext('2d', { willReadFrequently: true })!
@@ -939,7 +956,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     a.textAlign = 'center'; a.textBaseline = 'middle'
     for (let c = 0; c < nVariants; c++) {
       if (tiles) {
-        const frac = 0.45 + 0.55 * (c / (TILE_VARIANTS - 1)), tw = tileSize(stampW, 2 * ratio, frac), th = tileSize(stampH, 2 * ratio, frac)
+        const frac = 0.45 + 0.55 * (c / (TILE_VARIANTS - 1)), tw = tileSize(stampW, gutter, frac), th = tileSize(stampH, gutter, frac)
         a.fillRect(c * stampW + (stampW - tw) / 2, (stampH - th) / 2, tw, th)
       } else a.fillText(chars[c], (c + 0.5) * stampW, stampH / 2)
     }
@@ -951,7 +968,6 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       }
       return { at: Int32Array.from(at), cover: Uint8Array.from(cover) }
     })
-    mixShades()
   }
 
   function mixShades() {
@@ -967,12 +983,17 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
   /* Points come in a handful at a time. The path bends through the middle of
      each pair, as the brush does, and is cut into steps under a cell long. */
-  function trace(px: number, py: number) {
+  function trace(px: number, py: number, time: number) {
     const x = px / cellW - 0.5, y = py / cellW - 0.5
-    if (!knot) { knot = { x, y, mx: x, my: y }; trail.push(x, y); return }
+    if (!knot) { knot = { x, y, mx: x, my: y, time }; ptr.speed = 0; trail.push(x, y); return }
     const mx = (knot.x + x) / 2, my = (knot.y + y) / 2
     const len = Math.hypot(knot.x - knot.mx, knot.y - knot.my) + Math.hypot(mx - knot.x, my - knot.y)
     if (len < 0.05) return
+    if (motion === 'voice') {
+      const ms = Math.max(1, time - knot.time)
+      const speed = Math.min(4000, Math.hypot(x - knot.x, y - knot.y) * cellW * 1000 / ms)
+      ptr.speed = speed + ((ptr.speed ?? 0) - speed) * Math.exp(-ms / 50)
+    }
     // nothing has drawn for a while, so where it went in the meantime no longer matters
     if (trail.length > 2000) trail = []
     const n = Math.ceil(len / 0.8)
@@ -980,7 +1001,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       const t = k / n, u = 1 - t
       trail.push(u * u * knot.mx + 2 * u * t * knot.x + t * t * mx, u * u * knot.my + 2 * u * t * knot.y + t * t * my)
     }
-    knot = { x, y, mx, my }
+    knot = { x, y, mx, my, time }
   }
 
   function stamp(variant: number, c: number, r: number, R: number, G: number, B: number, alpha: number) {
@@ -1004,6 +1025,10 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     idle = trail.length ? 0 : idle + dt / 60
     const on = mouse.x > -999 && (spectrum !== 'lit' || idle < 0.6)
     glow += ((on ? 1 : 0) - glow) * (1 - Math.exp(-dt / 60 * (on ? 8 : 2)))
+    if (on && cover?.current) {
+      const sheet = cover.current.getBoundingClientRect(), frame = canvas.getBoundingClientRect()
+      ptr.cover = { x: (sheet.x - frame.x) / cellW, y: (sheet.y - frame.y) / cellW, w: sheet.width / cellW, h: sheet.height / cellW }
+    }
     const x = mouse.x / cellW - 0.5, y = mouse.y / cellW - 0.5
     if (on) { ptr.x = x; ptr.y = y } else knot = null
     // the curve stops halfway to the newest point, so finish it: nothing trails behind the cursor
@@ -1046,14 +1071,19 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           const g = grain[i], base = Math.max(0, Math.min(1, (breatheNoise(c / cols, r / rows) + 2) / 4 + g * 0.22))
           const h = (((turn % 1) + 1) * 256 | 0) & 255, near = rainbow ? Math.min(1, val * 1.3) : 0
           // on paper, white alone would vanish, so a light first deepens the color around it
-          const glare = lightMode ? Math.max(0, Math.min(1, (light - 0.14) / 0.42)) : light, white = lightMode ? glare * glare * (3 - 2 * glare) : glare
-          const mix = (from: number, k: number) => { const m = from + (shades[h * 3 + k] - from) * near; return m + (255 - m) * white * most }
-          const quiet = Math.max(lightMode ? 0.26 : 0.04, base * (lightMode ? 0.8 : 0.5) + g * 0.1)
-          const alpha = Math.min(1, quiet + val * (lightMode ? 0.35 : 0.4) + light * (lightMode ? 0.9 : 0.6))
+          const glare = lightMode ? Math.max(0, Math.min(1, pearl ? (light - 0.24) / 0.58 : (light - 0.14) / 0.42)) : light
+          const white = lightMode ? glare * glare * (3 - 2 * glare) : glare
+          const depth = lightMode ? 1 - (imprint ? 0.35 : pearl ? 0.2 : 0) * near : 1
+          const mix = (from: number, k: number) => {
+            const m = (from + (shades[h * 3 + k] - from) * near) * depth
+            return m + (255 - m) * white * most
+          }
+          const quiet = imprint ? 0.09 + base * 0.14 : Math.max(lightMode ? 0.26 : 0.04, base * (lightMode ? 0.8 : 0.5) + g * 0.1)
+          const alpha = Math.min(1, quiet + val * (imprint ? 0.76 : lightMode ? 0.35 : 0.4) + light * (lightMode ? 0.9 : 0.6))
           stamp(tiles ? Math.min(TILE_VARIANTS - 1, Math.floor(Math.min(1, base + val * 0.45 + light * (lightMode ? 0.9 : 0.5)) * TILE_VARIANTS)) : cidx[i], c, r, mix(ownR, 0), mix(ownG, 1), mix(ownB, 2), alpha)
           continue
         }
-        const rest = Math.max(0, restLevel + grain[i] * restLevel * 0.6) + fold * fold * 0.32
+        const rest = restLevel * Math.max(0, 1 + grain[i] * 0.6) + fold * fold * 0.32
         const hot = Math.min(1, val * 2.4)
         const size = Math.max(rest * 1.2, val + (val > 0.03 ? grain[i] * 0.08 : 0))
         const alpha = Math.max(rest * 2.1, Math.min(1, val * 0.95 + light * 0.2))
@@ -1233,6 +1263,10 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           if (water) {
             val = Math.max(restLevel + grain[i] * restLevel * 0.6, field[i] + flash)
             hot = hotf[i]
+            if (noteBrush && field[i] > 0) {
+              val = Math.max(val, Math.min(1, field[i] * 1.6))
+              hot = Math.min(1, hot * 1.4)
+            }
             if (twinkle) {
               // each one lights up on its own, in its own time, and nothing travels
               const h = Math.sin(c * 91.17 + r * 47.31) * 43758.5453, own = h - Math.floor(h)
@@ -1250,7 +1284,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           if (!written && Math.random() < rate * dt) cidx[i] = Math.floor(Math.random() * chars.length)
           const opacity = Math.max(lightMode ? 0.12 : 0.05, Math.min(0.95, (lightMode ? 0.2 : 0.12) + val * (lightMode ? 0.95 : 0.8)))
           glyph(cidx[i], opacity, 0, px, py)
-          if (hot > 0.05) glyph(cidx[i], Math.min(1, opacity * hot), rainbow ? rainbowTone(swirl(nx, ny)) : 1, px, py)
+          if (noteBrush && field[i] > 0.02) glyph(cidx[i], Math.min(1, field[i] * 2.1), 1, px, py)
+          else if (hot > 0.05) glyph(cidx[i], Math.min(1, opacity * hot), rainbow ? rainbowTone(swirl(nx, ny)) : 1, px, py)
           continue
         }
 
@@ -1358,29 +1393,45 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     pen = null
   }
 
-  const setMouse = (clientX: number, clientY: number) => {
+  const setMouse = (clientX: number, clientY: number, time: number) => {
     const rect = canvas!.getBoundingClientRect()
     mouse.x = clientX - rect.left
     mouse.y = clientY - rect.top
-    if (sim) trace(mouse.x, mouse.y)
+    if (sim) trace(mouse.x, mouse.y, time)
     mouseCell.c = Math.floor(mouse.x / cellW)
     mouseCell.r = Math.floor(mouse.y / cellH)
   }
   const clearMouse = () => { mouse.x = -1000; mouse.y = -1000; mouseCell.c = -1; mouseCell.r = -1; knot = null; ptr.on = false }
 
-  const onMouseMove = (e: MouseEvent) => setMouse(e.clientX, e.clientY)
+  // Recorded gestures arrive in canvas fractions and never move the real pointer.
+  const playback = (event: Event) => {
+    const point = (event as CustomEvent<{ x: number; y: number } | null>).detail
+    if (!point) {
+      if (brush) { finishStroke(); pen = null }
+      clearMouse()
+      return
+    }
+    if (!cellW || !cellH) return
+    const rect = canvas!.getBoundingClientRect()
+    const x = point.x * rect.width, y = point.y * rect.height
+    if (brush) brushPoint(x, y, event.timeStamp)
+    else setMouse(x + rect.left, y + rect.top, event.timeStamp)
+  }
+  canvas.addEventListener('field-pointer', playback)
+
+  const onMouseMove = (e: MouseEvent) => setMouse(e.clientX, e.clientY, e.timeStamp)
   // the finer trail of points between frames, for the motions that draw
   const onPointerMove = (e: PointerEvent) => {
     if (e.pointerType === 'touch') return
     const all = e.getCoalescedEvents?.()
-    for (const q of all?.length ? all : [e]) setMouse(q.clientX, q.clientY)
+    for (const q of all?.length ? all : [e]) setMouse(q.clientX, q.clientY, q.timeStamp)
   }
   const onMouseLeave = clearMouse
   /* Never preventDefault here. On mobile the field is something you scroll
      past, not a drawing surface, and swallowing touchmove left the page
      unscrollable anywhere the canvas was under your thumb. */
-  const onTouchMove = (e: TouchEvent) => setMouse(e.touches[0].clientX, e.touches[0].clientY)
-  const onTouchStart = (e: TouchEvent) => setMouse(e.touches[0].clientX, e.touches[0].clientY)
+  const onTouchMove = (e: TouchEvent) => setMouse(e.touches[0].clientX, e.touches[0].clientY, e.timeStamp)
+  const onTouchStart = (e: TouchEvent) => setMouse(e.touches[0].clientX, e.touches[0].clientY, e.timeStamp)
   const onTouchEnd = clearMouse
 
   /* The canvas bitmap is sized from the container, but the CSS box is 100%.
@@ -1433,6 +1484,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     cancelAnimationFrame(animId)
     delete canvas.dataset.over
     dropSheet()
+    canvas.removeEventListener('field-pointer', playback)
     canvas.removeEventListener('contextlost', onLost)
     canvas.removeEventListener('contextrestored', renew)
     window.removeEventListener('pageshow', onShow)
@@ -1459,7 +1511,9 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   /** Other colors, without starting over: the rain that is falling keeps falling. */
   const recolor = (next: Colors) => {
     if (next.color === color && next.lightMode === lightMode && next.exact === exact && next.accent === accent && next.hues === hues && next.spectrum === spectrum) return
+    const rebuild = sim && pearl && lightMode !== !!next.lightMode
     ;({ color, lightMode = false, exact, accent, hues, spectrum } = next)
+    if (rebuild) buildStamps(stampRatio)
     mixColors()
     if (width && height) buildAtlas()
     if (sim) mixShades()

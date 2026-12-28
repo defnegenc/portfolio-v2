@@ -65,7 +65,14 @@ function follow(root: HTMLElement) {
   if (!spot.height) spot = (node instanceof Element ? node : node.parentElement!).getBoundingClientRect()
   let page: Element | null = root
   while (page && !(page.scrollHeight > page.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(page).overflowY))) page = page.parentElement
-  const bottom = (window.visualViewport?.height ?? innerHeight) - 96
+  // Reserve a line above the sticky controls. Once the footer moves up
+  // with the paper, typing on the same line should no longer scroll it.
+  const viewport = window.visualViewport
+  const edge = viewport ? viewport.offsetTop + viewport.height : innerHeight
+  const foot = root.closest('main')?.querySelector('footer')
+  const bottom = foot
+    ? Math.min(edge, innerHeight - foot.getBoundingClientRect().height) - parseFloat(getComputedStyle(root).lineHeight)
+    : edge - 96
   const over = spot.bottom > bottom ? spot.bottom - bottom : spot.top < 0 ? spot.top - 96 : 0
   if (over) (page ?? window).scrollBy({ top: over })
 }
