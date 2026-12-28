@@ -1530,8 +1530,8 @@ const texts: Maker = (w, h) => {
 /* One blinking cursor, writing fast, deleting it, and writing it another way.
    It works in one margin and then in the other, or wherever the mouse is. */
 // each step is what the line says next. The cursor deletes back to what they share and types the rest
-const DRAFTS = ['hey|hey so|hey so i was|hey so...|hi', 'i miss|i miss you|i miss u|i miss the|ok nvm', 'once upon a time|once upon|once i|one day i|one day...', 'im fine|im ok|i am|i am so|i am so tired|i am so...',
-  'what if|what if we|what if we just|what if...|wait|wait no', 'to do: sleep|to do: sl|to do: everything', 'dear you|dear me|dear...|hi', 'omg|omg wait|omg wait no|omg...|ok so', 'i think|i thnik|i think i|i think its|its...|its ok']
+const DRAFTS = ['once upon a time|once upon|once i|one day i|one day...', 'what if|what if we|what if we just|what if...|wait|wait no', 'hey|hey so|hey so i was|hey so...|hi',
+  'i think|i thnik|i think i|i think its|its...|its ok', 'i miss|i miss you|i miss u|i miss the|ok nvm', 'dear you|dear me|dear...|hi', 'maybe|maybe we|maybe i|maybe...', 'i was going to|i was gonna|i was gonna say|i was...|nvm']
 
 const typing: Maker = (w, h) => {
   const o = blank(w * h), put = plot(o, w, h), write = lettering(put)
