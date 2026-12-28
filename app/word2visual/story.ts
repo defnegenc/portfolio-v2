@@ -3,7 +3,7 @@ import type { FieldProps, startField } from '@/components/asciiField'
 /** How far apart the pixels are after another tighter or sparser. Any closer and they would be one flat color. */
 export const spread = (apart: number, format: string, times = 1.35) => Math.max(0.5, Math.min(8, format === 'tighter' ? apart / times : format === 'sparser' ? apart * times : apart))
 /** These play once and stop, so clicking or writing their word again plays them again. */
-export const once = (scene?: string) => scene === 'Confetti' || scene === 'Storm'
+export const once = (scene?: string) => scene === 'Confetti' || scene === 'Storm' || scene === 'Human'
 /** The marks that belong to a sentence. Yay! is about the yay, so they don't replace a picture by themselves, only when clicked. */
 export const passing = (word: string) => /^[!?"“”‘’'«»():;\-–—]+$/.test(word)
 
@@ -20,7 +20,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     running.delete(layer)
     layer.replaceChildren()
   }
-  const bare = ({ color, exact, lightMode, accent, hues, spectrum, ...rest }: FieldProps) => JSON.stringify(rest)
+  const bare = ({ color, exact, lightMode, accent, hues, spectrum, hard, ...rest }: FieldProps) => JSON.stringify(rest)
   function show(layer: HTMLElement) {
     if (running.has(layer) || !layer.dataset.field) return
     const canvas = document.createElement('canvas')
@@ -53,7 +53,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
   const kinds = [['big', 'small'], Object.keys(faces), ['bold'], ['italic']]
   // these add up, so faster faster is faster still
   const steps: Record<string, number> = { bigger: 1, smaller: -1 }, tempo: Record<string, (pace: number) => number> = {
-    stop: () => 0, go: () => 1, fast: pace => (pace || 1) * 1.8, slow: pace => (pace || 1) / 1.8,
+    stop: () => 0, go: () => 1, hard: pace => Math.max(8, pace), calm: pace => pace, fast: pace => (pace || 1) * 1.8, slow: pace => (pace || 1) / 1.8,
   }
   const idOf = ({ dataset: d }: HTMLElement) => [d.color ?? d.format ?? d.picture, d.number].join(' ')
   const isWord = (w: HTMLElement) => !w.dataset.chars || !passing(w.getAttribute('aria-label') ?? w.textContent!)
@@ -72,7 +72,8 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     // every click on bigger while it is on is one more
     const more = (JSON.parse(data.more ?? '[]') as string[]).filter(id => ids.has(id))
     data.more = JSON.stringify(more)
-    const formats = words.filter(w => w.dataset.format).flatMap(w => [w, ...more.filter(id => id === idOf(w)).map(() => w)]), tints = words.filter(w => w.dataset.color)
+    const boost = words.findLast(w => ['hard', 'calm', 'go'].includes(w.dataset.format!))
+    const formats = words.filter(w => w.dataset.format && (w === boost || !['hard', 'calm'].includes(w.dataset.format))).flatMap(w => [w, ...more.filter(id => id === idOf(w)).map(() => w)]), tints = words.filter(w => w.dataset.color)
     const scenes = words.filter(w => !w.dataset.format && !w.dataset.color)
     const chosen = scenes.find(w => w.dataset.picture === data.scene && w.dataset.number === data.number)
     const tinted = tints.find(w => w.dataset.color === data.tint && w.dataset.number === data.tintNumber)
@@ -81,15 +82,17 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     if (!tinted && !all.some(w => w.dataset.color === data.tint && w.dataset.number === data.tintNumber)) delete data.tint
     // a question mark only takes over when it was just written, or there is nothing else
     const selected = chosen ?? scenes.findLast(isWord) ?? scenes.at(-1), tintWord = tinted ?? tints.filter(w => !selected?.dataset.own || words.indexOf(w) > words.indexOf(selected)).pop()
-    // rainbow is every color, until one is named after it
-    const prism = formats.findLast(w => w.dataset.format === 'rainbow'), spectrum = !!prism && !(tintWord && words.indexOf(tintWord) > words.indexOf(prism))
+    // A named color replaces a rainbow, but stays in a two-color mix.
+    const prism = formats.findLast(w => w.dataset.format === 'rainbow' || w.dataset.format === 'mixed')
+    const spectrum = prism?.dataset.format === 'mixed' ? 'mixed' : !!prism && !(tintWord && words.indexOf(tintWord) > words.indexOf(prism))
     const shapes = kinds.flatMap(kind => formats.filter(w => kind.includes(w.dataset.format!)).slice(-1))
-    for (const word of words) word.setAttribute('aria-pressed', String(word === selected || word === (spectrum ? prism : tintWord) || shapes.includes(word) || word.dataset.format === 'reset' || word.dataset.format! in steps || word.dataset.format! in tempo || spread(1, word.dataset.format!) !== 1))
+    for (const word of words) word.setAttribute('aria-pressed', String(word === selected || (spectrum && word === prism) || (spectrum !== true && word === tintWord) || shapes.includes(word) || word.dataset.format === 'reset' || word.dataset.format! in steps || word.dataset.format! in tempo && formats.includes(word) || spread(1, word.dataset.format!) !== 1))
     const format = shapes.map(w => w.dataset.format!)
     layer.parentElement!.dataset.format = format.join(' ')
     // 2.5x bigger, 5 times faster
     const much = (w: HTMLElement) => Number(w.dataset.times)
     data.pace = String(formats.reduce((pace, w) => w.dataset.format! in tempo && much(w) ? Math.min(60, (pace || 1) * (w.dataset.format === 'fast' ? much(w) : 1 / much(w))) : Math.min(60, tempo[w.dataset.format!]?.(pace) ?? pace), 1))
+    const hard = boost?.dataset.format === 'hard'
     const playing = layer.querySelector('canvas')
     // played back, the next word like it is only reached, never picked
     const nth = selected && once(selected.dataset.picture) ? Number(selected.dataset.number) : -1
@@ -119,13 +122,14 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     // each click on pixels is another canvas
     const index = scene === 'pixels' ? Number(data.index ?? 0) + Number(selected!.dataset.number) : 0, ink = own
     // a color on its own shows on the plain tiles
-    const pattern = scene === 'pixels' ? cycle[index % cycle.length] : scene || (tintWord || spectrum ? 'Tiles' : 'Quiet')
+    const binary = hard && (!scene || scene === 'Code' && !chars)
+    const pattern = binary ? 'Pulse' : scene === 'pixels' ? cycle[index % cycle.length] : scene || (tintWord || spectrum ? 'Tiles' : 'Quiet')
     const lightMode = article.dataset.theme === 'light'
-    const color = tintWord?.dataset.color || ink
+    const color = tintWord?.dataset.color || (spectrum === 'mixed' ? '#697cff' : binary ? undefined : ink)
     data.pattern = pattern
     const before = data.field
     data.field = JSON.stringify({
-      ...patterns[pattern], lightMode, letter,
+      ...patterns[pattern], lightMode, letter, ...(hard && { hard }),
       ...(chars && { repeat: chars }),
       ...(times > 1 && { zoom: times }),
       ...(apart !== 1 && { apart }),
@@ -244,7 +248,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
       data.number = number
     }
     // the space after a word doesn't play it a second time
-    if (once(next) && !(keep && button === written)) data.take = String(Number(data.take ?? 0) + 1)
+    if ((once(next) || button.dataset.format === 'hard' && once(data.pattern)) && !(keep && button === written)) data.take = String(Number(data.take ?? 0) + 1)
     if (keep) written = button
     // the same canvas starts over
     if (!update(layer) && again && !color && !button.dataset.format && !once(next)) hide(layer)

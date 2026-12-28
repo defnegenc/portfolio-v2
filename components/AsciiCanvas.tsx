@@ -5,7 +5,7 @@ import { startField, type Colors, type FieldProps } from './asciiField'
 export type { CanvasApi, Render, Motion, Hover, Shape } from './asciiField'
 
 export default function AsciiCanvas({ pace, take, inText, ...props }: FieldProps & { pace?: number; /** a new number plays what only plays once again */ take?: number; /** inside a paragraph, where only a span may go */ inText?: boolean }) {
-  const { inline, rain, chars, trailMode, breathe, lightMode, color, render, motion, hover, shape, exact, accent, hues, spectrum, crisp, message, repeat, letter, rest, zoom = 1, apart = 1, apiRef, cover, region } = props
+  const { inline, rain, chars, trailMode, breathe, lightMode, color, render, motion, hover, shape, exact, accent, hues, spectrum, hard, crisp, message, repeat, letter, rest, zoom = 1, apart = 1, apiRef, cover, region } = props
   const canvasRef = useRef<HTMLCanvasElement>(null)
   /* A browser can drop a canvas's drawing context (memory pressure, a tab
      left in the background, a phone locking), which leaves the field blank
@@ -14,7 +14,7 @@ export default function AsciiCanvas({ pace, take, inText, ...props }: FieldProps
   const [gen, setGen] = useState(0)
 
   const field = useRef<ReturnType<typeof startField>>(undefined), colors = useRef<Colors>({})
-  colors.current = { color, lightMode, exact, accent, hues, spectrum }
+  colors.current = { color, lightMode, exact, accent, hues, spectrum, hard }
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
@@ -23,7 +23,7 @@ export default function AsciiCanvas({ pace, take, inText, ...props }: FieldProps
     })
   }, [inline, rain, chars, trailMode, breathe, render, motion, hover, shape, crisp, message, repeat, letter, rest, zoom, apart, apiRef, cover, region, gen])
   // a new color is only a new color, so what is on the canvas carries on
-  useEffect(() => { field.current?.recolor({ color, lightMode, exact, accent, hues, spectrum }) }, [color, lightMode, exact, accent, hues, spectrum])
+  useEffect(() => { field.current?.recolor({ color, lightMode, exact, accent, hues, spectrum, hard }) }, [color, lightMode, exact, accent, hues, spectrum, hard])
 
   const Container = inline || inText ? 'span' : 'div'
   return (
