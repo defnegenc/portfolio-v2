@@ -27,6 +27,7 @@ export function useTips(on: boolean, used: boolean, text: string, canvas: RefObj
   const [left, setLeft] = useState<Tip[]>([]), [tip, setTip] = useState<Tip>()
   const next = left[0]
   const done = useCallback((tip: Tip) => {
+    remember(tip)
     setLeft(left => left.filter(other => other !== tip))
     setTip(now => now === tip ? undefined : now)
   }, [])
@@ -37,7 +38,7 @@ export function useTips(on: boolean, used: boolean, text: string, canvas: RefObj
     order.filter(seen).forEach(remember)
     setLeft(order.filter(tip => !seen(tip)))
   }, [on])
-  useEffect(() => { if (used) done('type') }, [used, done])
+  useEffect(() => { if (on && used) done('type') }, [on, used, done])
   // the next one waits for a break in the writing
   useEffect(() => { if (next && !tip) return later(1500, () => { remember(next); setTip(next) }) }, [next, tip, text])
   useEffect(() => { if (tip) return later(READ, () => done(tip)) }, [tip, done])
