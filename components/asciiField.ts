@@ -474,8 +474,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
   function glyph(charIdx: number, opacity: number, tone: number, px: number, py: number) {
     // what the cursor lights up is a quarter of the wheel ahead. Straight across, the two would mix to gray
-    if (spectrum && !confetti) tone = rainbowTone(wheelAt(px / width, py / height) + (tone ? 0.25 : 0))
-    if (exact || spectrum && lightMode) opacity = 1 - (1 - opacity) ** 2   // thin paint would let the page through and change it
+    if (spectrum === true && !confetti) tone = rainbowTone(wheelAt(px / width, py / height) + (tone ? 0.25 : 0))
+    if (exact || spectrum === true && lightMode) opacity = 1 - (1 - opacity) ** 2   // thin paint would let the page through and change it
     const l = Math.min(LEVELS - 1, Math.max(0, Math.round(opacity * LEVELS) - 1))
     const sx = ((tone % perRow) * nVariants + charIdx) * spriteW
     const sy = (Math.floor(tone / perRow) * LEVELS + l) * spriteH
@@ -669,7 +669,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     }))
   }
 
-  const lead = () => mouse.x > -999 ? mouse : null
+  // light in every color goes out once the cursor stops
+  const lead = () => mouse.x > -999 && (spectrum !== 'lit' || idle < 0.6) ? mouse : null
 
   // ── Web ──────────────────────────────────────────────────────────────
   function stepWeb() {
@@ -1021,9 +1022,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   function drawSim(dt: number) {
     const vis = region?.current
     ptr.view = { x: (vis?.x ?? 0) / cellW, y: (vis?.y ?? 0) / cellW, w: (vis?.w ?? width) / cellW, h: (vis?.h ?? height) / cellW }
-    // light in every color goes out once the cursor stops
-    idle = trail.length ? 0 : idle + dt / 60
-    const on = mouse.x > -999 && (spectrum !== 'lit' || idle < 0.6)
+    const on = !!lead()
     glow += ((on ? 1 : 0) - glow) * (1 - Math.exp(-dt / 60 * (on ? 8 : 2)))
     if (on && cover?.current) {
       const sheet = cover.current.getBoundingClientRect(), frame = canvas.getBoundingClientRect()
@@ -1043,7 +1042,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       ptr.path = []
     }
 
-    const { v, hue: hu, lit, shines, folds, oil = 0, mine, glare: most = 1 } = sim!
+    const { v, hue: hu, lit, shines, folds, oil = 0, mine, wheel: round, glare: most = 1 } = sim!
     const tall = cellH / cellW
     const vr = region?.current
     const c0 = vr ? Math.max(0, Math.floor(vr.x / cellW) - 1) : 0, c1 = vr ? Math.min(cols, Math.ceil((vr.x + vr.w) / cellW) + 1) : cols
@@ -1064,7 +1063,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           // neighboring folds catch different colors
           const at = wheelAt(c / cols, r / rows) + (folds && spectrum !== 'lit' ? (fold - 0.5) * 0.3 : 0), k = Math.floor((at - Math.floor(at)) * 256) * 3
           if (spectrum !== 'lit') { ownR = shades[k]; ownG = shades[k + 1]; ownB = shades[k + 2] }
-          turn = at + 0.25 + hu[j] * oil
+          turn = at + 0.25 + (round ? round[j] : hu[j] * oil)
         }
         if (shines) {
           // the sun's own field, tinted where the light is near and white where it lands
@@ -1124,7 +1123,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   type Strip = { mid: number; x: number; lit: number; half: number; off: number; toHalf: number; toOff: number; tall: number; next: number }
   let strips: Strip[] = []
   let stripOf = new Uint16Array(0)
-  const slicesReach = () => 190 * reach * 1.3 / cellW   // in cells
+  const slicesReach = () => 190 * reach * (spectrum === 'lit' ? 1.8 : 1.3) / cellW   // in cells
 
   function cutStrips() {
     strips = []
@@ -1154,7 +1153,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         b.x += (goal - b.x) * toward(11 - far * 8)
       }
       // quick to light, slow to let go
-      b.lit += (want - b.lit) * toward(want > b.lit ? 7 : 2.2)
+      b.lit += (want - b.lit) * toward(want > b.lit ? 7 : spectrum === 'lit' ? 3 : 2.2)
       if (b.lit < 0.01) b.lit = 0
     }
   }
@@ -1164,6 +1163,12 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     if (!b.lit) return 0
     const inside = 1 - Math.abs(c + 0.5 - b.x) / (slicesReach() * b.half)
     return inside > 0 ? b.lit * inside : 0
+  }
+
+  // every strip runs through the whole rainbow, and starts at another color than the one above it
+  function sliceTone(c: number, r: number) {
+    const b = strips[stripOf[r]]
+    return rainbowTone((c - b.x) / slicesReach() * 0.4 + stripOf[r] * 0.19 + time * 0.05)
   }
 
   let take = canvas.dataset.take
@@ -1200,6 +1205,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     last = now
     if (!still || water && !sim && !twinkle) time += (breathe ? 0.009 : water ? 0.009 : (trailMode ? 0.02 : 0.01)) * dt
 
+    idle += dt / 60
     if (sim) { drawSim(dt); animId = requestAnimationFrame(draw); return }
 
     if (slices) stepSlices(dt / 60)
@@ -1334,7 +1340,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
             /* sin(ang), not ang: atan2 jumps from +π to −π on the left of the
                cursor, which cut a hard seam through the glow that the colours
                then swept past like a clock hand. */
-            const tone = rainbow ? rainbowTone(Math.sin(ang) * 0.22 + time * 0.05 + influence * 0.2 + g * 0.06) : 1
+            const tone = slices && spectrum ? sliceTone(c, r) : rainbow ? rainbowTone(Math.sin(ang) * 0.22 + time * 0.05 + influence * 0.2 + g * 0.06) : 1
             // slices come and go by fading into the field rather than switching over
             if (slices && influence < 0.2) {
               glyph(charIdx, opacity, 0, px, py)
@@ -1397,6 +1403,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     const rect = canvas!.getBoundingClientRect()
     mouse.x = clientX - rect.left
     mouse.y = clientY - rect.top
+    idle = 0
     if (sim) trace(mouse.x, mouse.y, time)
     mouseCell.c = Math.floor(mouse.x / cellW)
     mouseCell.r = Math.floor(mouse.y / cellH)
