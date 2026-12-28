@@ -311,6 +311,20 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['A mirror', 'mirror', { pattern: 'Mirror' }],
     ['A reflection', 'reflection', { motion: 'mirror' }],
     ['My cursor', 'cursor', { pattern: 'Mirror', motion: 'mirror' }],
+    ['A woman', 'woman', { pattern: 'Sheen', color: '#df396f' }],
+    ['Women', 'Women', { pattern: 'Sheen', color: '#df396f' }],
+    ['Girly', 'Girly', { pattern: 'Code', repeat: '<3', color: '#ed3030' }],
+    ['Man and men', null, {}],
+    ['So trippy', 'trippy', { pattern: 'Trippy', motion: 'trippy', spectrum: true }],
+    ['Hallucinations', 'Hallucinations', { pattern: 'Trippy' }],
+    ['I feel dizzy', 'dizzy', { pattern: 'Dizzy', motion: 'dizzy', spectrum: 'lit' }],
+    ['Vertigo', 'Vertigo', { pattern: 'Dizzy' }],
+    ['A kaleidoscope', 'kaleidoscope', { pattern: 'Kaleidoscope', motion: 'kaleidoscope' }],
+    ['So high', 'high', { pattern: 'Drunk', motion: 'drunk' }],
+    ['High tide', 'High tide', { pattern: 'Waves' }],
+    ['A little tipsy', 'tipsy', { pattern: 'Drunk' }],
+    ['Seeing double', 'Seeing double', { pattern: 'Drunk' }],
+    ['Drunk', 'Drunk', { pattern: 'Drunk', motion: 'drunk' }],
     ['Platinum', 'Platinum', { pattern: 'Metal', color: '#d8d8d4' }],
     ['Silver', 'Silver', { pattern: 'Metal', color: '#c0c0c0' }],
     ['Rose gold', 'Rose gold', { pattern: 'Metal', color: '#b76e79' }],
@@ -1352,6 +1366,19 @@ test('a poem opens in the theme it was made in, and an old link in light', async
     }
     assert.deepEqual(errors, [])
   }
+})
+
+test('typing each illusion switches the paper as soon as the word ends', async t => {
+  const { page, errors } = await open(t, '/word2visual')
+  const box = page.locator('.bio-page')
+  await box.focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  for (const name of ['trippy', 'dizzy', 'drunk', 'kaleidoscope', 'high']) {
+    await page.keyboard.type(name + '. ')
+    await box.locator('[aria-pressed=true]').filter({ hasText: name }).waitFor()
+    assert.deepEqual(await box.locator('[aria-pressed=true]').allTextContents(), [name])
+  }
+  assert.deepEqual(errors, [])
 })
 
 test('both mirror words work and love gives moving light', async t => {

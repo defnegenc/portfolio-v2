@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { startField, type Colors, type FieldProps } from './asciiField'
 export type { CanvasApi, Render, Motion, Hover, Shape } from './asciiField'
 
-export default function AsciiCanvas({ pace, take, inText, ...props }: FieldProps & { pace?: number; /** a new number plays what only plays once again */ take?: number; /** inside a paragraph, where only a span may go */ inText?: boolean }) {
+export default function AsciiCanvas({ pace, take, inText, hand, ...props }: FieldProps & { hand?: { current: { x: number; y: number } | null }; pace?: number; /** a new number plays what only plays once again */ take?: number; /** inside a paragraph, where only a span may go */ inText?: boolean }) {
   const { inline, rain, chars, trailMode, breathe, lightMode, color, render, motion, hover, shape, exact, accent, hues, spectrum, hard, crisp, message, repeat, letter, rest, zoom = 1, apart = 1, apiRef, cover, region } = props
   const canvasRef = useRef<HTMLCanvasElement>(null)
   /* A browser can drop a canvas's drawing context (memory pressure, a tab
@@ -18,10 +18,12 @@ export default function AsciiCanvas({ pace, take, inText, ...props }: FieldProps
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    return field.current = startField(canvas, () => setGen(g => g + 1), {
+    const next = field.current = startField(canvas, () => setGen(g => g + 1), {
       ...colors.current, inline, rain, chars, trailMode, breathe, render, motion, hover, shape, crisp, message, repeat, letter, rest, zoom, apart, apiRef, cover, region,
     })
-  }, [inline, rain, chars, trailMode, breathe, render, motion, hover, shape, crisp, message, repeat, letter, rest, zoom, apart, apiRef, cover, region, gen])
+    if (hand?.current) next?.setMouse(hand.current.x, hand.current.y, performance.now())
+    return next
+  }, [hand, inline, rain, chars, trailMode, breathe, render, motion, hover, shape, crisp, message, repeat, letter, rest, zoom, apart, apiRef, cover, region, gen])
   // a new color is only a new color, so what is on the canvas carries on
   useEffect(() => { field.current?.recolor({ color, lightMode, exact, accent, hues, spectrum, hard }) }, [color, lightMode, exact, accent, hues, spectrum, hard])
 

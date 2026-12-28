@@ -705,7 +705,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   }
 
   // light in every color goes out once the cursor stops
-  const lead = () => mouse.x > -999 && (spectrum !== 'lit' || idle < 0.6) ? mouse : null
+  const lead = () => mouse.x > -999 && (spectrum !== 'lit' || motion === 'dizzy' || idle < 0.6) ? mouse : null
 
   // ── Web ──────────────────────────────────────────────────────────────
   function stepWeb() {
@@ -957,6 +957,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let stamps: { at: Int32Array; cover: Uint8Array }[] = []
   let simRows = 0, simClock = 0, stampW = 0, stampH = 0
   let idle = 0, glow = 0   // seconds since the cursor last moved, and how much of its rainbow is left
+  const reduced = (motion === 'trippy' || motion === 'kaleidoscope' || motion === 'dizzy' || motion === 'drunk') && window.matchMedia('(prefers-reduced-motion: reduce)')
   const ptr: Pointer = { on: false, x: 0, y: 0, path: [], alone: !!rain, view: { x: 0, y: 0, w: 0, h: 0 } }
   let trail: number[] = []
   let knot: { x: number; y: number; mx: number; my: number; time: number } | null = null
@@ -1120,6 +1121,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     ptr.view = { x: (vis?.x ?? 0) / cellW, y: (vis?.y ?? 0) / cellW, w: (vis?.w ?? width) / cellW, h: (vis?.h ?? height) / cellW }
     const on = !!lead()
     ptr.basement = hard && spectrum === 'red'
+    // A tap can start and end between frames. Let it catch the same colors.
+    if (motion === 'dizzy' && trail.length) glow = Math.max(glow, 0.55)
     glow += ((on ? 1 : 0) - glow) * (1 - Math.exp(-dt / 60 * (on ? 8 : 2)))
     if ((on || motion === 'love' || motion === 'texts' || motion === 'feed' || motion === 'broken' || motion === 'overload' || ptr.basement) && cover?.current) {
       const sheet = cover.current.getBoundingClientRect(), frame = canvas.getBoundingClientRect()
@@ -1131,7 +1134,6 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     if (on && trail.length) trail.push(x, y)
     ptr.on = on
     ptr.hard = hard
-    ptr.gentle = gentle
     ptr.path = trail; trail = []
     // Only the physics needs substeps. Beams can go straight to the new time.
     const beams = motion === 'rays' || motion === 'pulse'
@@ -1310,7 +1312,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // the page can stop a field, or change its pace, without starting it over
     const pace = Number(canvas.dataset.pace ?? 1)
     // stopped: what is falling lands, nothing new comes, and the cursor still works
-    still = !pace; alone = !!rain && !still; ptr.alone = alone && !human
+    ptr.reduced = reduced && reduced.matches
+    still = !pace || ptr.reduced; alone = !!rain && !still; ptr.alone = alone && !human
     // The binary beat has its own clock. Keep the lights travelling between beats.
     const rate = !hard ? pace : gentle ? Math.min(1, pace) : motion === 'pulse' ? pace / 8 : pace
     drawField(rate || 1)
@@ -1658,5 +1661,5 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     if (width && height) buildAtlas()
     if (sim) mixShades()
   }
-  return Object.assign(stop, { recolor })
+  return Object.assign(stop, { recolor, setMouse })
 }

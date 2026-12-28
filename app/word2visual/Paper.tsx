@@ -39,10 +39,17 @@ export default function Paper({ embedded, shared }: Mode) {
   const light = state.light ?? bare, last = state.opened.at(-1), look = last?.look ?? base
   const color = state.color ?? (state.spectrum === 'mixed' ? '#697cff' : look.color), empty = color ? undefined : blank[light ? 'light' : 'dark']
 
+  // The field restarts on a new word, but a resting hand sends no new move.
+  // Keep live input outside the canvas so replay samples never replace it.
+  const hand = useRef<{ x: number; y: number } | null>(null)
+  const keepHover = ['trippy', 'dizzy', 'drunk', 'kaleidoscope'].includes(look.motion ?? '')
+
   return <main ref={page} className={css.page} data-mode="paper" data-shared={shared && ''} data-theme={light ? 'light' : 'dark'}>
-    <div ref={behind} className={css.behind}>
+    <div ref={behind} className={css.behind}
+      onPointerMove={e => { if (e.isPrimary && e.pointerType !== 'touch') hand.current = { x: e.clientX, y: e.clientY } }}
+      onPointerLeave={() => { hand.current = null }}>
       {/* a canvas that keeps going starts over when its word is clicked again. One that plays once does so by itself */}
-      <AsciiCanvas cover={look.motion === 'mirror' || look.motion === 'love' || look.motion === 'texts' || look.motion === 'feed' || look.motion === 'broken' || look.motion === 'overload' || look.motion === 'rays' || look.motion === 'pulse' ? sheet : undefined} key={once(last?.scene) ? undefined : state.take} {...look} hard={state.hard} zoom={state.zoom} apart={state.apart} color={color ?? empty} exact={!!state.color || !!empty}
+      <AsciiCanvas hand={keepHover ? hand : undefined} cover={look.motion === 'mirror' || look.motion === 'love' || look.motion === 'texts' || look.motion === 'feed' || look.motion === 'broken' || look.motion === 'overload' || look.motion === 'rays' || look.motion === 'pulse' ? sheet : undefined} key={once(last?.scene) ? undefined : state.take} {...look} hard={state.hard} zoom={state.zoom} apart={state.apart} color={color ?? empty} exact={!!state.color || !!empty}
         accent={look.hover === 'mono' ? strong(color!, light) : undefined} {...last?.scene === 'Rain' && rainIn(color!, light)} spectrum={state.spectrum || (state.color ? undefined : look.spectrum)} lightMode={light} pace={state.pace} take={state.take} />
     </div>
     {/* two steps to the edge of the window, and never over the top of it */}

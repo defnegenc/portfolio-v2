@@ -53,6 +53,10 @@ const patterns: Record<string, Look> = {
   Mirror: { ...own, motion: 'mirror', color: '#8CAFC6' },
   // quiet glass that cracks where the cursor is held
   Broken: { ...own, motion: 'broken', color: '#8CAFC6' },
+  Trippy: { ...own, motion: 'trippy', color: '#AA67E8', spectrum: true },
+  Kaleidoscope: { ...own, motion: 'kaleidoscope', color: '#409AA0', spectrum: true },
+  Dizzy: { ...own, motion: 'dizzy', color: '#9283D8' },
+  Drunk: { ...own, motion: 'drunk', color: '#E46183' },
   Metal: { ...own, motion: 'metal', color: '#ACB6C0' },
   // paper in the colors of the homepage, over quiet tiles
   Confetti: { render: 'tiles', motion: 'confetti', color: '#F2B26B', hues: '#F26A4B,#F5C04B,#7FA8F5,#F08AA8,#93B573,#B9A6F5', rest: 0.2 },
@@ -66,7 +70,7 @@ const patterns: Record<string, Look> = {
 // These stay in shades of one color. Silver is neutral, and the other metals reflect their own.
 const plain = ['Rain', 'Snow', 'Metal', 'Threads']
 // these are one calm color until the cursor lights them up in every color. A color named with or after them wins
-const shiny = ['Puddle', 'Foil', 'Slices', 'Petals']
+const shiny = ['Puddle', 'Foil', 'Slices', 'Petals', 'Dizzy']
 export const fieldPatterns: Record<string, FieldProps> = Object.fromEntries(Object.entries(patterns).map(([name, look]) => [name, {
   rest: look.render === 'cipher' ? 0.34 : 0.48,
   rain: look.motion !== 'breathe' && look.motion !== 'confetti', breathe: look.motion === 'breathe',
