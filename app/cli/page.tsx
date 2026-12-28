@@ -13,7 +13,7 @@ import type { SecretMotion } from '@/components/fieldMotions'
 import ThemeToggle from '@/components/ThemeToggle'
 import NavMenu from '@/components/NavMenu'
 import { useTheme } from '@/components/useTheme'
-import { useAmbient, CITIES, LOOKS, periodOf, weatherIn, type Period, type Sky } from '@/components/ambient'
+import { useAmbient, LOOKS, periodOf, type Period, type Sky } from '@/components/ambient'
 import WeatherLine, { type WeatherReading } from '@/components/WeatherLine'
 import WeatherControl, { type Override } from '@/components/WeatherControl'
 import { ALL_PERIODS, SKIES } from '@/components/WeatherVariants'
@@ -1923,23 +1923,6 @@ export default function Home() {
   // and the hand picker is the fallback when ambient mode is off.
   const [wx, setWx] = useState<(NonNullable<Override> & { shower?: boolean }) | null>(null)
   const [wordColor, setWordColor] = useState<string>()
-  // one of Defne's cities, clicked in the about text, until the canvas goes back to the visitor's weather
-  const [visit, setVisit] = useState<{ place: string; text: string; wx: typeof wx } | null>(null)
-  // the text offers them in turn, with the visitor's own city at the end once it is known
-  const stops = [...CITIES.map(city => city.place).filter(place => place !== area), ...(area === 'your area' ? [] : [area])]
-  const nextStop = stops[(stops.indexOf(visit?.place ?? area) + 1) % stops.length]
-  const trip = useRef(0)
-  async function travel() {
-    const id = ++trip.current
-    const next = CITIES.find(city => city.place === nextStop && city.place !== area)
-    const there = next && await weatherIn(next)
-    if (id !== trip.current) return
-    setWordColor(undefined)
-    const wx = there ? { p: there.period, s: there.sky } : null
-    setVisit(there ? { place: next!.place, text: there.text, wx } : null)
-    setWx(wx)
-  }
-  useEffect(() => { if (!wx) setVisit(null) }, [wx])
   // a canvas opened by a secret word, until the weather is changed
   const [secret, setSecret] = useState<SecretMotion | null>(null)
   useEffect(() => { setSecret(null) }, [wx])
@@ -2234,7 +2217,6 @@ export default function Home() {
     if (!framable(href)) window.open(href, '_blank', 'noopener'); else openUrl(href, title)
   }
   // it only says what the weather is there while the canvas shows it
-  const written = !visit ? area : visit.wx === wx && !secret ? `${visit.place} (${visit.text})` : visit.place
   const shellApi: ShellApi = {
     view, goTo: to => goTo(to, true),
     setTheme: t => { setTheme(t); sendToDesk('terminal-theme', t) },
@@ -3005,7 +2987,7 @@ export default function Home() {
           <LayoutLab key={lab} layout={lab} change={changeLayout} projects={PROJECTS} tidbits={TIDBITS}
             openItem={item => openLink(browserPath(item.href), item.name)}
             openTerminal={restoreTerminal} minimized={minimized} region={labRegion} slugFor={slugFor} toFill={toFill} fillRef={fillRef} typeRef={typeRef}
-            controls={{ light: isLight, sky: (wx ?? live)?.s, color: award, area: written, nextStop, travel, setSky: setWordSky, setColor: setWordColor,
+            controls={{ light: isLight, sky: (wx ?? live)?.s, color: award, area, setSky: setWordSky, setColor: setWordColor,
               toggleTheme: () => setTheme(isLight ? 'dark' : 'light') }}
             field={<AsciiCanvas rain={wx?.shower} region={labRegion} breathe={motion === 'breathe'} motion={motion} render={render} hover={hover}
               lightMode={isLight} chars="▓▒░" color={color ?? undefined} message={`Defne Genç. ${BIO}`} rest={0.18} {...rain} {...(secret && secretLook(secret))} />}

@@ -13,7 +13,7 @@ const patterns: Record<string, Look> = {
   Tiles: LOOKS.dawn.clear,
   // the characters the homepage rains in
   Rain: { ...LOOKS.dusk.rain, chars: '▓▒░', rest: 0.18 },
-  // the rain in red, and the only one that goes through the colors next to its own
+  // the rain in red
   Blood: { ...LOOKS.dusk.rain, chars: '▓▒░', rest: 0.18, color: '#d0213a' },
   Puddle: { ...secretLook('puddle'), color: '#6FD7E8' },
   Foil: { ...secretLook('foil'), color: '#F2B26B' },
@@ -40,9 +40,13 @@ const patterns: Record<string, Look> = {
   Night: LOOKS.night.clear,
   Cloud: { ...LOOKS.dawn.cloud, render: 'glyphs', chars: '·:°oO', color: '#e5a05a' },
 }
+// rain and snow stay one color
+const plain = ['Rain', 'Snow']
+// these are every color at once, whatever word opened them. Only a color named with or after them wins
+const shiny = ['Foil', 'Slices', 'Threads']
 export const fieldPatterns: Record<string, FieldProps> = Object.fromEntries(Object.entries(patterns).map(([name, look]) => [name, {
   rest: look.render === 'cipher' ? 0.34 : 0.48,
   rain: look.motion !== 'breathe' && look.motion !== 'confetti', breathe: look.motion === 'breathe',
-  // what the cursor lights up is a stronger shade of the same color
-  ...look, hover: name === 'Blood' ? 'rainbow' : 'mono', color: look.color ?? undefined, inline: true,
+  // what the cursor lights up goes through a rainbow
+  ...look, hover: plain.includes(name) ? 'mono' : 'rainbow', ...(shiny.includes(name) && { spectrum: true }), color: look.color ?? undefined, inline: true,
 }]))
