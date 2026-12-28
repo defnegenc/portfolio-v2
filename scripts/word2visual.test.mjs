@@ -232,6 +232,16 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['All ones and zeros', 'ones and zeros', { pattern: 'Code', chars: '01' }],
     ['I do, my software goes hard', 'goes hard', { pattern: 'Pulse', chars: '01', hard: true }],
     ['Go hard', 'Go hard', { pattern: 'Pulse', motion: 'pulse' }],
+    ['Party', 'Party', { pattern: 'Pulse', hard: true, pace: '8' }],
+    ['Sun rave', 'rave', { pattern: 'Rays', hard: true, pace: '8' }],
+    ['Waves at the club', 'club', { pattern: 'Waves', hard: true, pace: '8' }],
+    ['Basement', 'Basement', { pattern: 'Pulse', spectrum: 'red', hard: true, pace: '8' }],
+    ['Sun at BASEMENT NYC', 'BASEMENT NYC', { pattern: 'Rays', spectrum: 'red', color: '#ff141c', hard: true }],
+    ['Blue waves basement calm down', 'calm down', { pattern: 'Waves', color: '#697cff', hard: undefined, spectrum: undefined, pace: '1' }],
+    ['Sun party pause', 'pause', { pattern: 'Rays', pace: '0', hard: undefined }],
+    ['Sun basement action', 'action', { pattern: 'Rays', pace: '1', hard: undefined, spectrum: undefined }],
+    ['Sun stop start', 'start', { pattern: 'Rays', pace: '1', hard: undefined }],
+    ['Turbo waves', 'Turbo', { pattern: 'Waves', pace: '1.8', hard: undefined }],
     ['The sun goes hard', 'sun', { pattern: 'Rays', motion: 'rays', hard: true, pace: '8' }],
     ['The sun goes hard then calms down', 'calms down', { pattern: 'Rays', hard: undefined, pace: '1' }],
     ['Slow waves go hard then calm down', 'calm down', { pattern: 'Waves', hard: undefined, pace: String(1 / 1.8) }],
@@ -1131,6 +1141,35 @@ test('a canvas never draws without the cursor', async t => {
   await page.mouse.move(180, 500, { steps: 12 })
   await page.waitForTimeout(200)
   assert.equal(drawn(before, await picture()), true)
+  assert.deepEqual(errors, [])
+})
+
+test('the fast sun fills the frame, then Basement turns its beams red until normal playback', async t => {
+  const { page, errors } = await open(t, '/word2visual', { colorScheme: 'dark' })
+  const box = page.locator('.bio-page')
+  await box.focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  const write = async (line, pace, words) => {
+    await page.keyboard.type(line + ' ')
+    await settle(page)
+    assert.equal(await page.locator('main canvas').first().getAttribute('data-pace'), String(pace))
+    assert.deepEqual(await box.locator('[aria-pressed=true]').allTextContents(), words)
+  }
+  const beamsReachBottom = redOnly => page.locator('main canvas').first().evaluate((el, redOnly) => {
+    const { data } = el.getContext('2d').getImageData(0, 0, el.width, el.height)
+    let bright = 0
+    for (let i = 0; i < data.length; i += 4) {
+      if (redOnly && (data[i + 1] > 80 || data[i + 2] > 80)) return false
+      if (i >= data.length * 0.95 && data[i] > 140 && (redOnly || data[i + 1] > 100)) bright++
+    }
+    return bright > 100
+  }, redOnly)
+  await write('sun goes hard', 8, ['sun', 'goes hard'])
+  assert.ok(await beamsReachBottom(false))
+  await write('basement', 8, ['sun', 'basement'])
+  assert.ok(await beamsReachBottom(true))
+  await write('pause', 0, ['sun', 'pause'])
+  await write('action', 1, ['sun', 'action'])
   assert.deepEqual(errors, [])
 })
 

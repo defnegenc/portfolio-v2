@@ -56,7 +56,7 @@ export default function Paper({ embedded, shared }: Mode) {
   return <main ref={page} className={css.page} data-mode="paper" data-shared={shared && ''} data-theme={light ? 'light' : 'dark'}>
     <div ref={behind} className={css.behind}>
       {/* a canvas that keeps going starts over when its word is clicked again. One that plays once does so by itself */}
-      <AsciiCanvas cover={look.motion === 'mirror' || look.motion === 'love' || look.motion === 'rays' ? sheet : undefined} key={once(last?.scene) ? undefined : state.take} {...look} hard={state.hard} zoom={state.zoom} apart={state.apart} color={color ?? empty} exact={!!state.color || !!empty}
+      <AsciiCanvas cover={look.motion === 'mirror' || look.motion === 'love' || look.motion === 'rays' || look.motion === 'pulse' ? sheet : undefined} key={once(last?.scene) ? undefined : state.take} {...look} hard={state.hard} zoom={state.zoom} apart={state.apart} color={color ?? empty} exact={!!state.color || !!empty}
         accent={look.hover === 'mono' ? strong(color!, light) : undefined} {...last?.scene === 'Rain' && rainIn(color!, light)} spectrum={state.spectrum || (state.color ? undefined : look.spectrum)} lightMode={light} pace={state.pace} take={state.take} />
     </div>
     {/* two steps to the edge of the window, and never over the top of it */}

@@ -12,7 +12,7 @@ import { moves, ownColor, parseStory } from '../word2visual/words'
 /** One canvas a word has opened. */
 export type Opened = { key: string; word: string; look: FieldProps; scene?: string }
 /** What the words that are switched on add up to. Nothing on means the canvas that was there before. */
-export type CanvasState = { lit: string[]; opened: Opened[]; /** how often a canvas that plays once was asked for */ take?: number; color?: string; spectrum?: true | 'mixed'; hard?: boolean; pace: number; light?: boolean; /** how big the pixels are */ zoom: number; /** how far apart the pixels are */ apart: number
+export type CanvasState = { lit: string[]; opened: Opened[]; /** how often a canvas that plays once was asked for */ take?: number; color?: string; spectrum?: true | 'mixed' | 'red'; hard?: boolean; pace: number; light?: boolean; /** how big the pixels are */ zoom: number; /** how far apart the pixels are */ apart: number
   /** how many steps the page was moved. Two to a side is as far as it goes, and one up */
   x: number; y: number }
 export type CanvasWords = {
@@ -59,8 +59,8 @@ function standing(rows: Word[][], active: string[]) {
     const format = formats.get(key)
     // Remove the boost before adding up the speeds, so "calm down" restores
     // the original pace, including any slower or faster words around it.
-    if (format === 'hard' || format === 'calm' || format === 'go') {
-      if (deleted(key) && format !== 'go') continue
+    if (format === 'hard' || format === 'calm' || format === 'go' || format === 'stop') {
+      if (deleted(key) && (format === 'hard' || format === 'calm')) continue
       on = on.filter(k => formats.get(k) !== 'hard' && formats.get(k) !== 'calm')
     }
     if (format === 'reset') on = [key]
@@ -74,6 +74,7 @@ function addUp(rows: Word[][], active: string[], old?: boolean): CanvasState {
   const words = rows.flat(), state: CanvasState = { lit: [], opened: [], pace: 1, zoom: 1, apart: 1, x: 0, y: 0 }
   // sizes and speeds add up, but there is one color and one canvas at a time
   const showing = new Map<string, string>()
+  let boostInk: string | undefined
   for (const key of active) {
     const word = words.find(w => w.key === key && works(w))
     if (!word) continue
@@ -81,7 +82,8 @@ function addUp(rows: Word[][], active: string[], old?: boolean): CanvasState {
     if (scene === 'lights' && light === undefined) continue
     if (format === 'reset') { showing.set(key, key); continue }
     const slot = word.color ? 'color' : format === 'rainbow' || format === 'mixed' ? 'spectrum'
-      : scene === 'lights' ? 'lights' : !format ? 'canvas' : format === 'hard' ? 'hard' : key
+      : scene === 'lights' ? 'lights' : !format ? 'canvas' : format === 'hard' ? 'hard'
+      : format === 'go' || format === 'stop' ? 'playback' : key
     showing.set(slot, key)
     if (word.color) {
       state.color = word.color
@@ -92,7 +94,7 @@ function addUp(rows: Word[][], active: string[], old?: boolean): CanvasState {
     else if (scene === 'lights') state.light = light
     else if (format && spread(1, format) !== 1) state.apart = spread(state.apart, format, times)
     else if (format) {
-      if (format === 'hard') state.hard = true
+      if (format === 'hard') { state.hard = true; boostInk = word.ink }
       if (times && format in tempo) state.pace = within(0.02, (state.pace || 1) * (format === 'fast' ? times : 1 / times), 60)
       else if (times) state.zoom = within(0.7, state.zoom * (format === 'bigger' ? times : 1 / times), 1000)
       else if (format in tempo) state.pace = tempo[format](state.pace)
@@ -109,10 +111,16 @@ function addUp(rows: Word[][], active: string[], old?: boolean): CanvasState {
       const { inline, ...look } = fieldPatterns[scene!]
       if (!state.pace && !stopped(words, words.indexOf(word))) {
         state.pace = 1
-        for (const on of showing.keys()) if (words.find(w => w.key === on)?.format === 'stop') showing.delete(on)
+        showing.delete('playback')
       }
       state.opened.push({ key, word: word.word, scene, look: { ...look, color: inkOf(word), rest: Math.min(0.18, look.rest ?? 0.18), repeat: word.chars, goes: times } })
     }
+  }
+  if (boostInk) {
+    state.color = boostInk
+    state.spectrum = 'red'
+    showing.delete('color')
+    showing.delete('spectrum')
   }
   // A beat on its own, or through the ones and zeros already on the page.
   const last = state.opened.at(-1)

@@ -50,7 +50,7 @@ export interface FieldProps {
   /** Paints every frame from scratch, with the drops over a background that stays. Otherwise frames fade into each other, and pale colors go gray. */
   crisp?: boolean
   /** Every tile takes its color from the whole rainbow, which drifts across the field. 'lit' is only the light the cursor makes, over tiles in `color`, and it goes out when the cursor stops. */
-  spectrum?: boolean | 'lit' | 'mixed'
+  spectrum?: boolean | 'lit' | 'mixed' | 'red'
   /** Faster motion with extra light between the sun's rays. */
   hard?: boolean
   /** A number or a mark written over and over across the cipher render, instead of scrambling. */
@@ -251,6 +251,10 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let bgR = 0, bgG = 0, bgB = 0, chR = 0, chG = 0, chB = 0, hue = 0, satBase = 0, litBase = 0, mono: RGB = [0, 0, 0], tones: RGB[] = []
   // the whole color wheel. Green goes soft, where it would be neon, and on paper yellow and cyan go deeper, where they would be too pale to see
   function wheel(at: number): RGB {
+    if (spectrum === 'red') {
+      const level = 0.5 + 0.5 * Math.cos(at * Math.PI * 2)
+      return [Math.round((lightMode ? 126 : 168) + 87 * level), 4, 16]
+    }
     if (spectrum === 'mixed') {
       // Hold each color for a little while, with a narrow blend in between.
       const other = hue > 0.26 && hue < 0.79 ? [255, 53, 68] : [72, 105, 255]
@@ -291,15 +295,15 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // Tone palette: 0 = base, 1 = mono highlight (same family, brighter and a
     // touch more saturated), 2.. = HUE_TONES hue-rotated tones for rainbow hover.
     // fine steps, so neighbouring cells differ by a shade instead of a band
-    mono = accent
+    mono = spectrum === 'red' ? (lightMode ? [118, 0, 7] : [255, 36, 35]) : accent
       ? hexToRgb(accent)
       : tint
       ? hslToRgb(hue, Math.min(1, satBase * 1.15), lightMode ? litBase * 0.5 : litBase + (1 - litBase) * 0.55)
       : lightMode ? [0, 0, 0] : [255, 255, 255]
     // Hand-drawn notes stand out from the symbols twinkling on their own.
-    const stroke = noteBrush && !accent ? hslToRgb((hue + 0.29) % 1, 0.86, lightMode ? 0.4 : 0.78) : mono
+    const stroke = noteBrush && !accent && spectrum !== 'red' ? hslToRgb((hue + 0.29) % 1, 0.86, lightMode ? 0.4 : 0.78) : mono
     tones = [[chR, chG, chB], stroke]
-    if (spectrum && (!confetti || spectrum === 'mixed')) for (let i = 0; i < HUE_TONES; i++) tones.push(wheel(i / HUE_TONES))
+    if (spectrum && (!confetti || spectrum === 'mixed' || spectrum === 'red')) for (let i = 0; i < HUE_TONES; i++) tones.push(wheel(i / HUE_TONES))
     // The pieces use their own palette even with a single-color hover.
     else if (rainbow || confetti) {
       // Keep muted dark palettes soft even at the brightest part of a stroke.
@@ -1057,7 +1061,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   }
 
   function stamp(variant: number, c: number, r: number, R: number, G: number, B: number, alpha: number) {
-    if (exact || spectrum === true && lightMode) alpha = 1 - (1 - alpha) ** 2   // thin paint would let the page through and change it
+    if (exact && spectrum !== 'red' || spectrum === true && lightMode) alpha = 1 - (1 - alpha) ** 2   // thin paint would let the page through and change it
     const { at, cover } = stamps[variant], from = r * stampH * plate.width + c * stampW
     const rgb = (B << 16) | (G << 8) | R, a = Math.min(255, alpha * 255), full = (rgb | (a << 24)) >>> 0
     for (let k = 0; k < at.length; k++) ink32[from + at[k]] = cover[k] === 255 ? full : (rgb | ((a * cover[k] / 255) << 24)) >>> 0
@@ -1113,8 +1117,9 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     const vis = region?.current
     ptr.view = { x: (vis?.x ?? 0) / cellW, y: (vis?.y ?? 0) / cellW, w: (vis?.w ?? width) / cellW, h: (vis?.h ?? height) / cellW }
     const on = !!lead()
+    ptr.basement = hard && spectrum === 'red'
     glow += ((on ? 1 : 0) - glow) * (1 - Math.exp(-dt / 60 * (on ? 8 : 2)))
-    if ((on || motion === 'love' || hard && motion === 'rays') && cover?.current) {
+    if ((on || motion === 'love' || ptr.basement) && cover?.current) {
       const sheet = cover.current.getBoundingClientRect(), frame = canvas.getBoundingClientRect()
       ptr.cover = { x: (sheet.x - frame.x) / cellW, y: (sheet.y - frame.y) / cellW, w: sheet.width / cellW, h: sheet.height / cellW }
     }
@@ -1138,6 +1143,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     }
 
     const { v, hue: hu, lit, shines, folds, oil = 0, mine, wheel: round, gathers, glare: most = 1 } = sim!
+    const highlight = spectrum === 'red' ? mono : WHITE
     if (human && simClock < 7.7) {
       const fade = Math.max(0, Math.min(1, (7.7 - simClock) / 1.2))
       for (let j = 0; j < field.length; j++) {
@@ -1184,7 +1190,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           const depth = lightMode && pearl ? 1 - 0.2 * near : 1
           const mix = (from: number, k: number) => {
             const m = (from + (shades[h * 3 + k] - from) * near) * depth
-            return m + (255 - m) * white * most
+            return m + (highlight[k] - m) * white * most
           }
           const quiet = Math.max(lightMode ? 0.26 : 0.04, base * (lightMode ? 0.8 : 0.5) + g * 0.1) * (hard && motion === 'rays' ? 0.46 : 1)
           const alpha = Math.min(1, quiet + val * (lightMode ? 0.35 : 0.4) + light * (lightMode ? 0.9 : 0.6))
@@ -1201,7 +1207,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           const wide = rainbow || !!spectrum && !!round
           if (wide) { const h = (((turn % 1) + 1) * 256 | 0) & 255; eR = shades[h * 3]; eG = shades[h * 3 + 1]; eB = shades[h * 3 + 2] }
           const s = wide ? light * (spectrum === 'mixed' ? 0.42 : 0.85) : 0.2 + light * 0.8
-          const [wR, wG, wB] = spectrum || human || motion === 'love' ? WHITE : mono
+          const [wR, wG, wB] = spectrum || human || motion === 'love' ? highlight : mono
           eR += (wR - eR) * s; eG += (wG - eG) * s; eB += (wB - eB) * s
           if (spectrum === 'lit' && ours < 1) {
             const m = ours, k = 0.2 + light * 0.8
@@ -1213,7 +1219,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         }
         // the folds that face the light are nearly white
         const glint = Math.max(0, fold - 0.78) * 2.6
-        R += (255 - R) * glint; G += (255 - G) * glint; B += (255 - B) * glint
+        R += (highlight[0] - R) * glint; G += (highlight[1] - G) * glint; B += (highlight[2] - B) * glint
         if (alpha < 0.015) continue
         if (cipher && !still && Math.random() < (0.003 + val * val * 0.21) * dt) cidx[i] = Math.floor(Math.random() * chars.length)
         const variant = tiles ? Math.min(TILE_VARIANTS - 1, Math.floor(size * TILE_VARIANTS))

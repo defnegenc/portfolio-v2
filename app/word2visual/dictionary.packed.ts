@@ -11,7 +11,9 @@ function add(words: string, effect: Effect) {
 for (const [scene, ink, words] of associations) add(words, { scene, ...(ink && { ink }) })
 for (const [format, words] of Object.entries(shapes)) add(words, { scene: 'format', format })
 for (const [format, words] of Object.entries(layouts)) add(words, { scene: 'format', format })
-// a traffic light wears its own color, and the other words about speed are gray
+// The red lights at BASEMENT NYC last for the duration of the boost.
+add('basement|basement nyc', { scene: 'format', format: 'hard', ink: '#ff141c' })
+// A traffic light wears its own color.
 add('red light', { scene: 'format', format: 'stop', ink: '#e03a3a' })
 add('green light', { scene: 'format', format: 'go', ink: '#3fae49' })
 add(resets, { scene: 'format', format: 'reset' })

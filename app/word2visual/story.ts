@@ -72,7 +72,10 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     // every click on bigger while it is on is one more
     const more = (JSON.parse(data.more ?? '[]') as string[]).filter(id => ids.has(id))
     data.more = JSON.stringify(more)
-    const boost = words.findLast(w => ['hard', 'calm', 'go'].includes(w.dataset.format!))
+    const boost = words.findLast(w => ['hard', 'calm', 'go', 'stop'].includes(w.dataset.format!))
+    const playback = words.findLast(w => w.dataset.format === 'go' || w.dataset.format === 'stop')
+    const hard = boost?.dataset.format === 'hard'
+    const boostInk = hard ? boost.dataset.ink : undefined
     const formats = words.filter(w => w.dataset.format && (w === boost || !['hard', 'calm'].includes(w.dataset.format))).flatMap(w => [w, ...more.filter(id => id === idOf(w)).map(() => w)]), tints = words.filter(w => w.dataset.color)
     const scenes = words.filter(w => !w.dataset.format && !w.dataset.color)
     const chosen = scenes.find(w => w.dataset.picture === data.scene && w.dataset.number === data.number)
@@ -84,15 +87,19 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     const selected = chosen ?? scenes.findLast(isWord) ?? scenes.at(-1), tintWord = tinted ?? tints.filter(w => !selected?.dataset.own || words.indexOf(w) > words.indexOf(selected)).pop()
     // A named color replaces a rainbow, but stays in a two-color mix.
     const prism = formats.findLast(w => w.dataset.format === 'rainbow' || w.dataset.format === 'mixed')
-    const spectrum = prism?.dataset.format === 'mixed' ? 'mixed' : !!prism && !(tintWord && words.indexOf(tintWord) > words.indexOf(prism))
+    const spectrum = boostInk ? 'red' : prism?.dataset.format === 'mixed' ? 'mixed' : !!prism && !(tintWord && words.indexOf(tintWord) > words.indexOf(prism))
     const shapes = kinds.flatMap(kind => formats.filter(w => kind.includes(w.dataset.format!)).slice(-1))
-    for (const word of words) word.setAttribute('aria-pressed', String(word === selected || (spectrum && word === prism) || (spectrum !== true && word === tintWord) || shapes.includes(word) || word.dataset.format === 'reset' || word.dataset.format! in steps || word.dataset.format! in tempo && formats.includes(word) || spread(1, word.dataset.format!) !== 1))
+    for (const word of words) {
+      const colored = !boostInk && ((spectrum && word === prism) || (spectrum !== true && word === tintWord))
+      const timed = word.dataset.format === 'go' || word.dataset.format === 'stop'
+        ? word === playback : word.dataset.format! in tempo && formats.includes(word)
+      word.setAttribute('aria-pressed', String(word === selected || colored || shapes.includes(word) || word.dataset.format === 'reset' || word.dataset.format! in steps || timed || spread(1, word.dataset.format!) !== 1))
+    }
     const format = shapes.map(w => w.dataset.format!)
     layer.parentElement!.dataset.format = format.join(' ')
     // 2.5x bigger, 5 times faster
     const much = (w: HTMLElement) => Number(w.dataset.times)
     data.pace = String(formats.reduce((pace, w) => w.dataset.format! in tempo && much(w) ? Math.min(60, (pace || 1) * (w.dataset.format === 'fast' ? much(w) : 1 / much(w))) : Math.min(60, tempo[w.dataset.format!]?.(pace) ?? pace), 1))
-    const hard = boost?.dataset.format === 'hard'
     const playing = layer.querySelector('canvas')
     // played back, the next word like it is only reached, never picked
     const nth = selected && once(selected.dataset.picture) ? Number(selected.dataset.number) : -1
@@ -125,7 +132,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     const binary = hard && (!scene || scene === 'Code' && !chars)
     const pattern = binary ? 'Pulse' : scene === 'pixels' ? cycle[index % cycle.length] : scene || (tintWord || spectrum ? 'Tiles' : 'Quiet')
     const lightMode = article.dataset.theme === 'light'
-    const color = tintWord?.dataset.color || (spectrum === 'mixed' ? '#697cff' : binary ? undefined : ink)
+    const color = boostInk || tintWord?.dataset.color || (spectrum === 'mixed' ? '#697cff' : binary ? undefined : ink)
     data.pattern = pattern
     const before = data.field
     data.field = JSON.stringify({
@@ -133,7 +140,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
       ...(chars && { repeat: chars }),
       ...(times > 1 && { zoom: times }),
       ...(apart !== 1 && { apart }),
-      ...(color && { color }), ...(tintWord && { exact: true, spectrum: undefined }), ...(spectrum && { spectrum }),
+      ...(color && { color }), ...((tintWord || boostInk) && { exact: true, spectrum: undefined }), ...(spectrum && { spectrum }),
     })
     if (data.field === before) return false
     // only a letter whose picture really changed starts over. A new color carries on with what is there
