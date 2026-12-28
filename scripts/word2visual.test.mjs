@@ -922,7 +922,8 @@ test('everything but rain and snow lights up in a rainbow, slices and threads ar
     assert.ok(await hues() < 4, w + ' at rest')
     for (let i = 0, seen = 0; seen <= 7; i++) {
       assert.ok(i < 200, `${w} at the cursor: ${seen} hues`)
-      await page.mouse.move(100 + i % 40 * 12, 350 - 120 * Math.sin(i / 6))
+      // over the canvas, above the sheet of paper
+      await page.mouse.move(100 + i % 60 * 12, 60 - 30 * Math.sin(i / 6))
       if (i % 10 === 9) seen = await hues()
     }
     for (let i = 0; await hues() > 3; i++) {
