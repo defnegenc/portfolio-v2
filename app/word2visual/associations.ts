@@ -23,7 +23,7 @@ export const associations: [Canvas, string | null, string][] = [
   ['Mirror', null, 'cursor|mirror|mirrored|mirroring|reflect|reflected|reflecting|reflective|reflection|looking glass|glass|glassy|frosted glass|mirror image|magnifying mirror|funhouse mirror|rearview mirror|🪞'],
   // everything at once
   ['Overload', null, 'overstimulating|overstimulated|overstimulate|overstimulation|overstimulates|sensory overload|information overload|overload|overloaded|overloading|brainrot|brain rot'],
-  // glass that cracks. The long ones win over screen, glass and mirror by themselves
+  // a wall that falls to pieces. The long ones win over screen, glass and mirror by themselves
   ['Broken', null, 'broken|crack|cracked|cracking|shatter|shattered|shattering|smash|smashed|smashing|fracture|fractured|' +
     ['broken', 'cracked', 'shattered', 'smashed'].flatMap(how => ['screen', 'glass', 'mirror', 'window', 'phone', 'phone screen'].map(what => how + ' ' + what)).join('|')],
   ['Trippy', null, 'trippy|trippier|trippiest|hallucinate|hallucinating|hallucination|mind bending|mind-bending'],

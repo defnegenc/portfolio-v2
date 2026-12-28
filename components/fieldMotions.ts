@@ -1692,96 +1692,132 @@ const feed: Maker = (w, h) => {
 }
 
 // ── Broken ──────────────────────────────────────────────────────────────
-/* Quiet glass, until you hold the cursor somewhere. Fine cracks grow from
-   under it, and your reflection shows in them, bent a little differently in
-   every shard. Left alone, the glass closes again. */
+/* A wall of pieces. The cursor knocks them out as it goes, harder the faster
+   it moves, and they tumble down and pile up at the bottom. Held still, the
+   pieces around it shake and then burst. Left alone, they fly back and the
+   wall is whole again. */
 const broken: Maker = (w, h) => {
-  const n = w * h, o = blank(n), tiny = w < 26 || h < 26, S = tiny ? 0.4 : clamp(Math.min(w, h) / 80, 0.7, 1.15), hand = follow()
-  const R = Math.round(30 * S), wide = R * 2 + 1, spokes = tiny ? 5 : 7
-  type Crack = { x: number; y: number; /** how far it has grown, 0..1 */ grown: number; most: number; rest: number; own: boolean
-    gap: Float32Array; edge: Float32Array; tilt: Float32Array; side: Float32Array }
-  let cracks: Crack[] = [], begun = 0, still = 0, from = { x: 0, y: 0 }
-
-  function crack(x: number, y: number, most: number, own: boolean): Crack {
-    const luck = Math.floor(Math.random() * 900), r = (a: number, b: number, c: number) => hash(a + luck, b, c)
-    const size = wide * wide, one = { x: Math.round(x), y: Math.round(y), grown: 0, most, rest: 0, own, gap: new Float32Array(size), edge: new Float32Array(size), tilt: new Float32Array(size), side: new Float32Array(size) }
-    const line = Array.from({ length: spokes }, (_, j) => (j + 0.1 + r(j, 1, 61) * 0.8) / spokes * TAU), long = line.map((_, j) => R * (0.45 + 0.55 * r(j, 2, 62)))
-    // every other one splits off further out, so the middle stays fine
-    const start = line.map((_, j) => j % 2 ? R * (0.16 + 0.14 * r(j, 3, 67)) : 0)
-    const ring = (j: number, m: number) => S * (7 + 9 * m) * (0.72 + 0.56 * r(j, m, 63))
-    for (let yy = -R, i = 0; yy <= R; yy++) for (let xx = -R; xx <= R; xx++, i++) {
-      const d = Math.hypot(xx, yy), angle = (Math.atan2(yy, xx) + (noise(d * 0.22 / S, luck) - 0.5) * 0.2 + TAU * 2) % TAU
-      let j = line.findIndex(edge => edge > angle)
-      if (j < 0) j = spokes
-      const a0 = j ? line[j - 1] : line[spokes - 1] - TAU, a1 = j < spokes ? line[j] : line[0] + TAU, before = (j + spokes - 1) % spokes, after = j % spokes
-      const near = angle - a0 < a1 - angle ? before : after
-      let gap = d < long[near] && d >= start[near] ? Math.min(angle - a0, a1 - angle) * d : 9, m = 0
-      for (; m < 5; m++) {
-        const f = (angle - a0) / (a1 - a0), at = ring(before, m) * (1 - f) + ring(after, m) * f
-        // only some are joined across, or it would be a web
-        if (at > Math.min(long[before], long[after]) || r(before, m, 64) < 0.6) continue
-        gap = Math.min(gap, Math.abs(d - at))
-        if (d < at) break
-      }
-      one.gap[i] = gap
-      // how much of the crack has to grow before it gets here
-      one.edge[i] = d / (long[before] * (1 - (angle - a0) / (a1 - a0)) + long[after] * (angle - a0) / (a1 - a0))
-      one.tilt[i] = r(before, m, 65) - 0.5; one.side[i] = r(before, m, 66) - 0.5
-    }
-    return one
+  const o = blank(w * h), put = plot(o, w, h), tiny = w < 26 || h < 26, SIZE = tiny ? 5 : 7
+  // Each cell belongs to the nearest of these points, which makes jagged pieces
+  type Piece = { hx: number; hy: number; x: number; y: number; vx: number; vy: number; turn: number; spin: number; tone: number; r: number
+    /** 0 in the wall, 1 loose, 2 on its way back */ state: number; /** seconds it has been lying still */ rest: number; back: number; shake: number; snap: number }
+  const gw = Math.ceil(w / SIZE) + 2, gh = Math.ceil(h / SIZE) + 2, all: Piece[] = []
+  for (let r = 0; r < gh; r++) for (let c = 0; c < gw; c++) {
+    const x = (c - 0.5 + 0.12 + 0.76 * hash(c, r, 71)) * SIZE, y = (r - 0.5 + 0.12 + 0.76 * hash(c, r, 72)) * SIZE
+    all.push({ hx: x, hy: y, x, y, vx: 0, vy: 0, turn: 0, spin: 0, tone: hash(c, r, 73), r: 0, state: 0, rest: 0, back: 0, shake: 0, snap: 0 })
   }
-  // The mirror's arrow, turned around: below 0 inside it
-  const arrow = (r: number, v: number) => Math.min(Math.max(-r, (r - v * 1.12) * 0.67, v - Math.max(0.8 - r * 0.91, 0.56)), Math.max(Math.abs(r - v * 0.44 - 0.02) - 0.093, v + r * 0.44 - 1.17, 0.3 - v))
+  const owner = new Int32Array(w * h), seam = new Uint8Array(w * h)
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+    const c0 = Math.floor(x / SIZE + 0.5), r0 = Math.floor(y / SIZE + 0.5)
+    let best = 1e9
+    for (let r = Math.max(0, r0 - 2); r <= Math.min(gh - 1, r0 + 2); r++) for (let c = Math.max(0, c0 - 2); c <= Math.min(gw - 1, c0 + 2); c++) {
+      const one = all[r * gw + c], d = (one.hx - x) ** 2 + (one.hy - y) ** 2
+      if (d < best) { best = d; owner[i] = r * gw + c }
+    }
+    const one = all[owner[i]]
+    one.r = Math.max(one.r, Math.sqrt(best))
+  }
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) seam[i] = +(x > 0 && owner[i - 1] !== owner[i] || y > 0 && owner[i - w] !== owner[i])
 
-  return { ...o, shines: true, glare: 0.92, cracks: true, step(dt, t, p) {
-    const a = hand(p, dt, 9), size = clamp(Math.min(p.view.w, p.view.h) * 0.43, 7, 38)
-    if (!begun) {
-      // the word itself is answered with one small crack
-      cracks = tiny ? [crack(w * 0.8, h * 0.16, 0.9, true)] : lanes(p, 20).slice(-1).map(lane => crack(lane.x + lane.w * 0.55, lane.y + lane.h * 0.3, 0.5, true))
+  let still = 0, held = { x: 0, y: 0 }, wait = 0.15, begun = 0, last = { x: 0, y: 0, on: false }, vx = 0, vy = 0
+  const pile = new Float32Array(w)
+  function knock(one: Piece, dx: number, dy: number) {
+    one.state = 1; one.rest = 0; one.shake = 0; one.vx = dx; one.vy = dy
+    one.spin = (Math.random() - 0.5) * 9 + dx * 0.05
+    one.back = 1.3 + Math.random() * 1.5
+  }
+  function burst(x: number, y: number, R: number, force: number) {
+    for (const one of all) {
+      const dx = one.x - x, dy = one.y - y, d = Math.hypot(dx, dy)
+      if (d > R * (0.8 + 0.4 * one.tone) || one.state === 2) continue
+      const push = force * (1.2 - d / R * 0.7)
+      knock(one, dx / (d + 1) * push + (Math.random() - 0.5) * 12, dy / (d + 1) * push - force * 0.45)
     }
+  }
+  return { ...o, step(dt, t, p) {
     begun += dt
-    // held is slower than a stroll, so a hand that trembles still counts
-    if (!p.on || Math.hypot(p.x - from.x, p.y - from.y) > 5) { from = { x: p.x, y: p.y }; still = 0 } else still += dt
-    let under = cracks.find(one => Math.hypot(one.x - p.x, one.y - p.y) < R * 0.45)
-    if (p.on && still > 0.22 && !under) {
-      cracks.push(under = crack(p.x, p.y, 1, false))
-      if (cracks.length > 7) cracks.splice(cracks.findIndex(one => !one.own), 1)
+    const { view } = p, floor = Math.min(h, view.y + view.h) - 1
+    // how fast the hand is going, in cells a second
+    if (p.on && last.on && p.path.length) { const k = ease(22, dt); vx += ((p.x - last.x) / dt - vx) * k; vy += ((p.y - last.y) / dt - vy) * k } else { const k = ease(9, dt); vx -= vx * k; vy -= vy * k }
+    const speed = Math.hypot(vx, vy), hit = clamp(3.4 + speed * 0.03, 3.4, 9), cap = Math.min(1, 95 / (speed + 1))
+    if (p.on) {
+      const points = p.path.length ? p.path : [p.x, p.y]
+      for (const one of all) {
+        let near = 1e9
+        for (let k = 0; k < points.length; k += 2) near = Math.min(near, Math.hypot(one.x - points[k], one.y - points[k + 1]))
+        if (one.state !== 1) {
+          if (near < hit && (speed > 5 || one.state === 2)) knock(one, vx * cap * 0.55 + (Math.random() - 0.5) * 16, vy * cap * 0.5 - 10 - Math.random() * 14)
+          // the ones beside the hole come loose a little
+          else if (near < hit + 7) one.shake = Math.max(one.shake, clamp(speed / 60) * 0.8)
+        } else if (near < 5.5 && speed > 9) {
+          // what already fell can be swept around and thrown
+          one.vx += (vx * cap * 0.8 - one.vx) * 0.5; one.vy += (vy * cap * 0.8 - 8 - one.vy) * 0.5
+          one.spin += (Math.random() - 0.5) * 6; one.rest = 0
+        }
+      }
+      if (!last.on || Math.hypot(p.x - held.x, p.y - held.y) > 3) { held = { x: p.x, y: p.y }; still = 0 } else still += dt
+      const R = tiny ? 8 : 19
+      if (still > 0.25) for (const one of all) if (!one.state && Math.hypot(one.x - p.x, one.y - p.y) < R) one.shake = Math.max(one.shake, (still - 0.25) * 1.2)
+      if (still > 1.05) { burst(p.x, p.y, R, 62); still = -1.6 }
+    } else still = 0
+    last = { x: p.x, y: p.y, on: p.on }
+
+    // by itself, the word is answered with one small break, and now and then a piece lets go
+    if (p.alone && (wait -= dt) < 0) {
+      const where = lanes(p, 20), lane = where[Math.floor(Math.random() * where.length)]
+      if (begun < 1) { const side = where.at(-1)!; burst(side.x + side.w * 0.5, side.y + side.h * 0.3, tiny ? 5 : 12, p.gentle ? 20 : 34) }
+      else if (!p.on) burst(lane.x + Math.random() * lane.w, lane.y + lane.h * Math.random() * 0.7, tiny ? 3 : 5, 10)
+      wait = p.on ? 1 : 1.5 + Math.random() * 1.8
     }
-    for (const one of cracks) {
-      const touched = p.on && one === under
-      one.rest = touched ? 0 : one.rest + dt
-      if (touched) one.most = Math.max(one.most, 1)
-      // quick at first, and then it creeps for as long as you stay
-      if (touched || one.own && one.grown < 0.5) one.grown += (one.most - one.grown) * ease(one.grown < 0.4 ? 2.6 : 0.9, dt)
-      else if (one.rest > 1.6 && (!one.own || one.grown > 0.5)) one.grown -= dt * 0.45
+
+    // the longest lying ones are at the bottom of the pile
+    pile.fill(0)
+    const loose = all.filter(one => one.state).sort((a, b) => b.rest - a.rest)
+    for (const one of loose) {
+      if (one.state === 2) {
+        // home again, quick at the end
+        const dx = one.hx - one.x, dy = one.hy - one.y, d = Math.hypot(dx, dy), go = Math.min(d, (26 + d * 5.5) * dt)
+        if (d < 0.6) { Object.assign(one, { x: one.hx, y: one.hy, state: 0, turn: 0, snap: 1 }); continue }
+        one.x += dx / d * go; one.y += dy / d * go; one.turn -= one.turn * ease(6, dt)
+        continue
+      }
+      one.vy += 150 * dt; one.vx *= Math.exp(-dt * 0.5)
+      one.x += one.vx * dt; one.y += one.vy * dt; one.turn += one.spin * dt
+      if (one.x < 2 && one.vx < 0 || one.x > w - 3 && one.vx > 0) one.vx *= -0.5
+      const c = clamp(Math.round(one.x), 0, w - 1), ground = floor - 2 - pile[c]
+      if (one.y > ground) {
+        one.y = ground
+        one.vy = one.vy > 26 ? -one.vy * 0.32 : 0
+        one.vx *= Math.exp(-dt * 9); one.spin *= Math.exp(-dt * 12)
+        if (!one.vy) one.rest += dt
+      }
+      if (one.rest > 0) for (let x = Math.max(0, c - 3); x <= Math.min(w - 1, c + 3); x++) pile[x] = Math.max(pile[x], Math.min(pile[c] + 2.6, 30))
+      // a hole stays open for as long as the hand is in it
+      if (one.rest > one.back && !(p.on && Math.hypot(one.hx - p.x, one.hy - p.y) < 15)) { one.state = 2; one.turn = Math.atan2(Math.sin(one.turn), Math.cos(one.turn)) }
     }
-    cracks = cracks.filter(one => one.own || one.grown > 0.02 || one.rest < 1)
 
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
-      const u = (x + 0.44 * y) / size + Math.sin(y * 0.1 + t * 0.4) * 0.05
-      const facet = Math.sin(u * 5 + t * 0.19), silver = 0.5 + 0.5 * Math.cos(4 * u + facet * 1.45 - t * 0.27)
-      const near = a.here * Math.exp(-((x - a.x) ** 2 + (y - a.y) ** 2) / (150 * S * S))
-      o.v[i] = 0.05 + silver * 0.13 + near * 0.34
-      o.lit[i] = silver ** 7 * 0.12 + near * 0.1
-      o.hue[i] = 0.05 * facet + near * 0.12
+      const one = all[owner[i]]
+      if (one.state || one.shake > 0.12 && seam[i]) { o.v[i] = -1; continue }
+      const sheen = 0.5 + 0.5 * Math.sin((x + y * 0.6) * 0.05 - t * 0.5)
+      o.v[i] = clamp(0.3 + one.tone * 0.2 + sheen * 0.12 + one.shake * 0.25 + one.snap * 0.4)
+      o.lit[i] = one.snap * 0.5; o.hue[i] = 0
     }
-    const scale = 36 * S
-    for (const one of cracks) if (one.grown > 0.01) for (let yy = Math.max(0, one.y - R); yy <= Math.min(h - 1, one.y + R); yy++) for (let xx = Math.max(0, one.x - R); xx <= Math.min(w - 1, one.x + R); xx++) {
-      const k = (yy - one.y + R) * wide + xx - one.x + R, i = yy * w + xx, left = one.grown - one.edge[k]
-      if (left <= 0 || o.v[i] < 0) continue
-      const there = clamp(left * 4)
-      if (one.gap[k] < 0.56) { o.v[i] = -clamp(0.2 + left * 1.3, 0, 0.8); continue }
-      // each shard has slipped and turned a little, so what it shows doesn't meet its neighbor
-      const tilt = one.tilt[k], side = one.side[k], turn = side * 0.36
-      const dx = xx - one.x + (a.here ? (a.x - one.x) * 0.5 : 0) + tilt * 9 * S, dy = yy - one.y + (a.here ? (a.y - one.y) * 0.5 : 0) + side * 9 * S
-      const rx = dx * Math.cos(turn) - dy * Math.sin(turn), ry = dx * Math.sin(turn) + dy * Math.cos(turn)
-      const edge = arrow(0.3 - rx / scale, ry / scale + 0.5) * scale, inside = clamp(0.5 - edge * 0.9), rim = 1 / (1 + (edge * 1.3) ** 2)
-      const u = (xx + 0.44 * yy) / size + tilt * 2.4, silver = 0.5 + 0.5 * Math.cos(4 * u - t * 0.4)
-      // the side of a shard that faces the light
-      const lip = one.gap[k] < 1.5 && side > 0.1 ? 0.2 : 0
-      o.v[i] += (silver * 0.1 + side * 0.1 + inside * 0.4 + rim * 0.3) * there
-      o.lit[i] = clamp(o.lit[i] + (rim * 0.6 + lip) * there)
-      o.hue[i] += (side * 0.26 + inside * 0.1) * there
+    // shaking pieces and loose ones are drawn over the wall, turned
+    for (let id = 0; id < all.length; id++) {
+      const one = all[id], shaking = !one.state && one.shake > 0.12
+      one.snap = Math.max(0, one.snap - dt * 3); if (!one.state) one.shake = Math.max(0, one.shake - dt * 0.9)
+      if (!one.state) { if (!shaking || p.gentle) continue }
+      const wob = shaking ? Math.sin(t * 34 + one.tone * 40) * Math.min(one.shake, 1) : 0
+      const turn = shaking ? wob * 0.16 : one.turn, cx = one.x + wob * 0.8, cy = one.y, cos = Math.cos(turn), sin = Math.sin(turn), r = Math.ceil(one.r) + 1
+      const face = one.state ? 0.5 + 0.5 * Math.cos(turn * 2 + one.tone * 6) : 0.3
+      for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) {
+        const dx = x - cx, dy = y - cy, hx = Math.round(one.hx + dx * cos + dy * sin), hy = Math.round(one.hy - dx * sin + dy * cos)
+        if (hx < 0 || hy < 0 || hx >= w || hy >= h || owner[hy * w + hx] !== id) continue
+        // they keep a dark edge, so a pile still reads as pieces
+        if (seam[hy * w + hx]) put(x, y, -1)
+        else put(x, y, 0.66 + face * 0.34, face * 0.45, (one.tone - 0.5) * 0.18)
+      }
     }
   } }
 }
