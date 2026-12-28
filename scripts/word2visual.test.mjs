@@ -284,6 +284,13 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Some honey', 'honey', { pattern: 'Juicy' }],
     ['Light purple', 'Light purple', { exact: true }],
     ['Some words here', 'words', { pattern: 'Letters', chars: 'abcdefghijklmnopqrstuvwxyz' }],
+    ['Text me', 'Text', { pattern: 'Texts', color: '#4a8df8' }],
+    ['Two messages', 'messages', { pattern: 'Texts' }],
+    ['The group chat', 'group chat', { pattern: 'Texts' }],
+    ['Then brb', 'brb', { pattern: 'Texts' }],
+    ['Then scroll', 'scroll', { pattern: 'Feed', color: '#9a7bf2' }],
+    ['My feed', 'feed', { pattern: 'Feed' }],
+    ['A voice message', 'voice message', { pattern: 'Voice' }],
     ['She said: maybe', ':', { repeat: ':' }],
     ['One (two', '(', { repeat: '(' }],
     ['One — two', '—', { repeat: '—' }],
@@ -322,7 +329,7 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ...['heart', 'hearts', 'heartbeat', 'heartbeats', 'kiss', 'kisses', 'love', 'falling in love'].map(word =>
       ['Send ' + word, word, { pattern: 'Love', motion: 'love' }]),
     ['Erotic', 'Erotic', { pattern: 'Sheen', color: '#981534' }],
-    ...['❤', '❤️', '<3'].map(word =>
+    ...['❤', '❤️', '<3', 'babe', 'babes'].map(word =>
       ['Send ' + word, word, { pattern: 'Code', repeat: '<3', color: '#ed3030' }]),
     ['A blue heart', 'heart', { pattern: 'Love', color: '#697cff' }],
     ['So shiny', 'shiny', { pattern: 'Sheen' }],
