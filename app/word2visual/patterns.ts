@@ -39,8 +39,14 @@ const patterns: Record<string, Look> = {
   Letters: { ...LOOKS.late.fog, chars: 'abcdefghijklmnopqrstuvwxyz' },
   // two people texting
   Texts: { ...own, motion: 'texts', color: '#4a8df8', rest: 0.1 },
+  // big pixels that split under the cursor
+  Mosaic: { ...own, motion: 'mosaic', color: '#697cff', rest: 0.1 },
+  // one caret, taking its time
+  Typing: { ...own, motion: 'typing', color: '#6fae9c', rest: 0.1 },
   // browser windows going by
   Feed: { ...own, motion: 'feed', color: '#9a7bf2', rest: 0.1 },
+  // all of it at once, in every color
+  Overload: { ...own, motion: 'overload', color: '#f26eae', spectrum: true, rest: 0.1 },
   Storm: LOOKS.day.storm,
   Snow: LOOKS.night.snow,
   // one color, and stronger near the cursor
@@ -49,6 +55,8 @@ const patterns: Record<string, Look> = {
   Petals: { ...own, rain: false, motion: 'strands', color: '#e05a8a' },
   Brush: LOOKS.day.wind,
   Mirror: { ...own, motion: 'mirror', color: '#8CAFC6' },
+  // quiet glass that cracks where the cursor is held
+  Broken: { ...own, motion: 'broken', color: '#8CAFC6' },
   Trippy: { ...own, motion: 'trippy', color: '#AA67E8', spectrum: true },
   Kaleidoscope: { ...own, motion: 'kaleidoscope', color: '#409AA0', spectrum: true },
   Dizzy: { ...own, motion: 'dizzy', color: '#9283D8' },

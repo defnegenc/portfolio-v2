@@ -985,7 +985,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   }
 
   function buildStamps(ratio: number) {
-    const gutter = (pearl && lightMode ? 1 : 2) * ratio
+    // the big pixels are solid: their tiles touch, and only their color says how lit they are
+    const solid = motion === 'mosaic', gutter = solid ? 0 : (pearl && lightMode ? 1 : 2) * ratio
     const shapes = document.createElement('canvas')
     // Cache four glow levels for the pulse so only the crest blooms.
     const count = motion === 'pulse' ? 4 * nVariants : nVariants
@@ -999,7 +1000,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         a.shadowColor = `rgba(0,0,0,${Math.floor(c / nVariants) / 3})`
       }
       if (tiles) {
-        const frac = 0.45 + 0.55 * (c / (TILE_VARIANTS - 1)), tw = tileSize(stampW, gutter, frac), th = tileSize(stampH, gutter, frac)
+        const frac = solid ? 1 : 0.45 + 0.55 * (c / (TILE_VARIANTS - 1)), tw = tileSize(stampW, gutter, frac), th = tileSize(stampH, gutter, frac)
         a.fillRect(c * stampW + (stampW - tw) / 2, (stampH - th) / 2, tw, th)
       } else a.fillText(chars[c % nVariants], (c + 0.5) * stampW, stampH / 2)
     }
@@ -1124,7 +1125,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // A tap can start and end between frames. Let it catch the same colors.
     if (motion === 'dizzy' && trail.length) glow = Math.max(glow, 0.55)
     glow += ((on ? 1 : 0) - glow) * (1 - Math.exp(-dt / 60 * (on ? 8 : 2)))
-    if ((on || motion === 'love' || motion === 'texts' || motion === 'feed' || ptr.basement) && cover?.current) {
+    if ((on || motion === 'love' || motion === 'texts' || motion === 'feed' || motion === 'broken' || motion === 'overload' || motion === 'typing' || ptr.basement) && cover?.current) {
       const sheet = cover.current.getBoundingClientRect(), frame = canvas.getBoundingClientRect()
       ptr.cover = { x: (sheet.x - frame.x) / cellW, y: (sheet.y - frame.y) / cellW, w: sheet.width / cellW, h: sheet.height / cellW }
     }
@@ -1134,6 +1135,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     if (on && trail.length) trail.push(x, y)
     ptr.on = on
     ptr.hard = hard
+    ptr.gentle = gentle
     ptr.path = trail; trail = []
     // Only the physics needs substeps. Beams can go straight to the new time.
     const beams = motion === 'rays' || motion === 'pulse'
@@ -1147,7 +1149,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       ptr.path = []
     }
 
-    const { v, hue: hu, lit, shines, folds, oil = 0, mine, wheel: round, gathers, glare: most = 1 } = sim!
+    const { v, hue: hu, lit, shines, folds, oil = 0, mine, wheel: round, gathers, cracks, glare: most = 1 } = sim!
     const highlight = spectrum === 'red' ? mono : WHITE
     if (human && simClock < 7.7) {
       const fade = Math.max(0, Math.min(1, (7.7 - simClock) / 1.2))
@@ -1171,7 +1173,10 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         if (c >= from && c < to) { c = to - 1; continue }
         const i = r * cols + c
         const j = sr * cols + c
-        if (v[j] < 0) continue
+        if (v[j] < 0) {
+          if (cracks) stamp(nVariants - 1, c, r, mono[0], mono[1], mono[2], -v[j])
+          continue
+        }
         const ours = spectrum === 'lit' ? mine ? mine[j] * glow : glow : 0   // the cursor's part of the light, which is a rainbow and brighter
         const close = gathers && !rainbow && !spectrum ? mine![j] : 0
         const val = Math.min(1, v[j] * (1 + (ours + close) * 0.7)), light = Math.min(1, lit[j] + close * v[j] * 0.6)
