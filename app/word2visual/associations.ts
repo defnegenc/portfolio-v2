@@ -3,11 +3,11 @@ import { secretWords } from '@/components/secretWords'
 /* What each word brings to mind. This is the list to edit: add a word between
    the bars and it works everywhere. A trailing s is matched too. A color after
    the canvas tints it, so fire is the sunset, in orange. */
-export type Canvas = 'Rain' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Metal' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Code' | 'Cipher' | 'Letters' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'Stardust' | 'Sound' | 'Music' | 'Voice' | 'Waves' | 'Breath' | 'Slices' | 'pixels' | 'site'
+export type Canvas = 'Rain' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Metal' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Cipher' | 'Letters' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'Stardust' | 'Sound' | 'Music' | 'Voice' | 'Waves' | 'Breath' | 'Slices' | 'pixels' | 'site'
 
 export const associations: [Canvas, string | null, string][] = [
   ['Threads', '#4f9e3a', 'leaf|leaves|foliage|tea|matcha|salad|basil|plant|vine|ivy|garden|gardener|flower|root|jungle|forest|tree|branch|branches|seed|sprout|grow|grows|growing|grew|bloom|blooming|blossom|weed|moss|fern|meadow|orchard|wilderness|nature|botanical|greenhouse|spring|springtime|picnic'],
-  ['Threads', '#e05a8a', 'bouquet|tulip|peony|peonies|cherry blossom|valentine'],
+  ['Petals', '#e05a8a', 'bouquet|tulip|peony|peonies|cherry blossom|valentine'],
   ['Threads', '#d9702b', 'autumn|october|november|maple|harvest'],
   ['Brush', '#f26a4b', 'bird|seagull|gull|flock|fly|flies|flying|flew|flight|wing|feather|nest|migrate|migration|sparrow|swallows|geese|goose|pigeon|crow|robin|airplane|plane|freedom|escape|kite|poem|poetry|poet'],
 

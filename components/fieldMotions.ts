@@ -41,6 +41,8 @@ export type Sim = {
   mine?: Float32Array
   /** where that light sits in the whole rainbow, in turns, when it isn't `hue` split by `oil` */
   wheel?: Float32Array
+  /** it is stronger near the cursor in one color too, where otherwise only a rainbow is */
+  gathers?: boolean
   step: (dt: number, t: number, p: Pointer) => void
 }
 
@@ -382,7 +384,7 @@ const strands: Maker = (w, h) => {
   const o = blank(w * h), mine = new Float32Array(w * h), wheel = new Float32Array(w * h)
   const hand = follow(), many = clamp(Math.round(h / 10), 3, 10), gap = h / many, soft = clamp(gap * 0.16, 0.9, 1.7)
   let t = 0
-  return { ...o, mine, wheel, step(dt, _, p) {
+  return { ...o, mine, wheel, gathers: true, step(dt, _, p) {
     const a = hand(p, dt, 3), R = 26 * scaleOf(h)
     t += dt * a.here
     o.v.fill(0); o.lit.fill(0)

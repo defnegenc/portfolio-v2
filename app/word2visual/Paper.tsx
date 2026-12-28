@@ -32,7 +32,7 @@ const none: CanvasState = { lit: [], opened: [], pace: 1, zoom: 1, apart: 1, x: 
 const { inline, color: _, ...quiet } = fieldPatterns.Quiet
 // before a word has said anything: barely darker than the paper, or lighter than the night
 const blank = { light: '#d3cec2', dark: '#3b3934' }
-const plain = Object.entries(fieldPatterns).filter(([name]) => name !== 'Quiet').map(([, { inline, ...look }]) => ({ ...look, rest: 0.18 }))
+const plain = Object.entries(fieldPatterns).filter(([name]) => name !== 'Quiet' && name !== 'Petals').map(([, { inline, ...look }]) => ({ ...look, rest: 0.18 }))
 
 /* A sheet of paper with the canvas all around it. What is written on the sheet changes the canvas. */
 export default function Paper({ embedded, shared }: Mode) {
