@@ -49,7 +49,7 @@ export interface FieldProps {
   message?: string
   /** Paints every frame from scratch, with the drops over a background that stays. Otherwise frames fade into each other, and pale colors go gray. */
   crisp?: boolean
-  /** Every tile takes its color from the whole rainbow, which drifts across the field. 'lit' is only what moves or the cursor touches, over tiles in `color`. */
+  /** Every tile takes its color from the whole rainbow, which drifts across the field. 'lit' is only the light the cursor makes, over tiles in `color`, and it goes out when the cursor stops. */
   spectrum?: boolean | 'lit'
   /** A number or a mark written over and over across the cipher render, instead of scrambling. */
   repeat?: string
@@ -914,6 +914,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   // for each variant, the pixels it covers (as offsets into the image) and how much
   let stamps: { at: Int32Array; cover: Uint8Array }[] = []
   let simRows = 0, simClock = 0, stampW = 0, stampH = 0
+  let idle = 0   // seconds since the cursor last moved
   const ptr: Pointer = { on: false, x: 0, y: 0, path: [], alone: !!rain, view: { x: 0, y: 0, w: 0, h: 0 } }
   let trail: number[] = []
   let knot: { x: number; y: number; mx: number; my: number } | null = null
@@ -983,7 +984,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   }
 
   function stamp(variant: number, c: number, r: number, R: number, G: number, B: number, alpha: number) {
-    if (exact || spectrum && lightMode) alpha = 1 - (1 - alpha) ** 2   // thin paint would let the page through and change it
+    if (exact || spectrum === true && lightMode) alpha = 1 - (1 - alpha) ** 2   // thin paint would let the page through and change it
     const { at, cover } = stamps[variant], from = r * stampH * plate.width + c * stampW
     const rgb = (B << 16) | (G << 8) | R, a = Math.min(255, alpha * 255), full = (rgb | (a << 24)) >>> 0
     for (let k = 0; k < at.length; k++) ink32[from + at[k]] = cover[k] === 255 ? full : (rgb | ((a * cover[k] / 255) << 24)) >>> 0
@@ -999,7 +1000,9 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   function drawSim(dt: number) {
     const vis = region?.current
     ptr.view = { x: (vis?.x ?? 0) / cellW, y: (vis?.y ?? 0) / cellW, w: (vis?.w ?? width) / cellW, h: (vis?.h ?? height) / cellW }
-    const on = mouse.x > -999
+    // light in every color goes out once the cursor stops
+    idle = trail.length ? 0 : idle + dt / 60
+    const on = mouse.x > -999 && (spectrum !== 'lit' || idle < 0.6)
     const x = mouse.x / cellW - 0.5, y = mouse.y / cellW - 0.5
     if (on) { ptr.x = x; ptr.y = y } else knot = null
     // the curve stops halfway to the newest point, so finish it: nothing trails behind the cursor
@@ -1014,7 +1017,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       ptr.path = []
     }
 
-    const { v, hue: hu, lit, shines, folds, oil = 0, glare: most = 1 } = sim!
+    const { v, hue: hu, lit, shines, folds, oil = 0, mine, glare: most = 1 } = sim!
     const tall = cellH / cellW
     const vr = region?.current
     const c0 = vr ? Math.max(0, Math.floor(vr.x / cellW) - 1) : 0, c1 = vr ? Math.min(cols, Math.ceil((vr.x + vr.w) / cellW) + 1) : cols
@@ -1027,12 +1030,13 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         if (c >= from && c < to) { c = to - 1; continue }
         const i = r * cols + c
         const j = sr * cols + c
-        const val = v[j], light = lit[j] > 1 ? 1 : lit[j]
+        const ours = spectrum === 'lit' ? mine ? mine[j] : 1 : 0   // the cursor's part of the light, which is a rainbow and brighter
+        const val = Math.min(1, v[j] * (1 + ours * 0.7)), light = lit[j] > 1 ? 1 : lit[j]
         let ownR = chR, ownG = chG, ownB = chB, turn = hu[j], fold = 0
         if (spectrum) {
-          if (folds) fold = folds[j]
+          if (folds && spectrum !== 'lit') fold = folds[j]
           // neighboring folds catch different colors
-          const at = wheelAt(c / cols, r / rows) + (folds ? (fold - 0.5) * 0.3 : 0), k = Math.floor((at - Math.floor(at)) * 256) * 3
+          const at = wheelAt(c / cols, r / rows) + (folds && spectrum !== 'lit' ? (fold - 0.5) * 0.3 : 0), k = Math.floor((at - Math.floor(at)) * 256) * 3
           if (spectrum !== 'lit') { ownR = shades[k]; ownG = shades[k + 1]; ownB = shades[k + 2] }
           turn = at + 0.25 + hu[j] * oil
         }
@@ -1059,6 +1063,12 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           const s = rainbow ? light * 0.85 : 0.2 + light * 0.8
           const [wR, wG, wB] = spectrum ? WHITE : mono
           eR += (wR - eR) * s; eG += (wG - eG) * s; eB += (wB - eB) * s
+          if (spectrum === 'lit' && ours < 1) {
+            const m = ours, k = 0.2 + light * 0.8
+            eR = eR * m + (ownR + (mono[0] - ownR) * k) * (1 - m)
+            eG = eG * m + (ownG + (mono[1] - ownG) * k) * (1 - m)
+            eB = eB * m + (ownB + (mono[2] - ownB) * k) * (1 - m)
+          }
           R += (eR - R) * hot; G += (eG - G) * hot; B += (eB - B) * hot
         }
         // the folds that face the light are nearly white
