@@ -47,12 +47,12 @@ export default function Paper({ embedded, shared }: Mode) {
     </div>
     {/* two steps to the edge of the window, and never over the top of it */}
     <div ref={sheet} className={css.sheetOfPaper} style={{ translate: `calc(max(0px, 50vw - 50% - 16px) * ${state.x / 2}) max(0px - var(--air), ${state.y * 60}px)` }}>
-      <EditableBio start={shared?.text ?? ''} autoFocus={!embedded && !shared} reading={!!shared} old={shared && shared.light === undefined} upTo={upTo} cue={cue} on={shared?.on}
+      <EditableBio start={shared?.text ?? ''} autoFocus={!embedded && !shared} reading={!!shared} taken={shared && shared.light !== undefined && !shared.stays} upTo={upTo} cue={cue} on={shared?.on}
         onWrite={(text, on) => { now.current = { text, on }; setText(text); if (!text) setBase(initial) }}
         controls={{ light, apply: setState, shuffle: () => setBase(plain[Math.floor(Math.random() * plain.length)]) }} />
       <footer className={css.foot}>
         {!embedded && <Back sent={!!shared} />}
-        <Controls again={shared && again} sound={sound} link={() => linkTo({ ...now.current!, strokes: gestures(now.current!.on) }, bare ? 'light' : 'dark')}
+        <Controls again={shared && again} sound={sound} link={() => linkTo({ ...now.current!, stays: true, strokes: gestures(now.current!.on) }, bare ? 'light' : 'dark')}
           saves={!shared && text.trim() ? { picture: () => exportPaper(sheet.current!, behind.current!.querySelector('canvas')!) } : undefined} />
         <About embedded={embedded} />
       </footer>

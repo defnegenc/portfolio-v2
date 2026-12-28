@@ -12,10 +12,12 @@ export type Shared = {
   letters?: Record<string, string>[]
   /** Drop cap: the lights. Paper: the lights before a word has set them, which its link says in the address */
   light?: boolean
+  /** Paper: deleted words leave the lights the way they are. In links from before this, those with a theme in the address took them back */
+  stays?: boolean
 }
 
 // what a letter remembers. Nothing else is taken from a link
-const remembered = ['data-scene', 'data-number', 'data-index', 'data-tint', 'data-tint-number', 'data-off', 'data-again', 'data-more']
+const remembered = ['data-scene', 'data-number', 'data-index', 'data-tint', 'data-tint-number', 'data-off', 'data-again', 'data-more', 'data-latest']
 export const lettersOf = (paper: HTMLElement) => Array.from(paper.children, row => {
   const art = row.querySelector('.initial-art')
   return Object.fromEntries(remembered.flatMap(name => { const value = art?.getAttribute(name); return value && value !== '[]' ? [[name, value]] : [] }))
@@ -69,15 +71,15 @@ function readStrokes(input: unknown, length: number): Stroke[] | undefined {
 /** Anyone can write a link, so only the parts that make sense are kept. */
 export async function readLink(data: string): Promise<Shared> {
   const bytes = Uint8Array.from(atob(data.replaceAll('-', '+').replaceAll('_', '/')), char => char.charCodeAt(0))
-  const { text, on, letters, light, strokes } = JSON.parse(await unpacked(bytes))
+  const { text, on, letters, light, strokes, stays } = JSON.parse(await unpacked(bytes))
   if (typeof text !== 'string' || !text.trim() || text.length > 50_000) throw new Error('Nothing in this link')
   return {
-    text, strokes: readStrokes(strokes, text.length), on: strings(on), light: typeof light === 'boolean' ? light : undefined,
+    text, strokes: readStrokes(strokes, text.length), on: strings(on), light: typeof light === 'boolean' ? light : undefined, stays: stays === true,
     letters: Array.isArray(letters) ? letters.map(letter => Object.fromEntries(remembered.flatMap(name => {
       const value = letter?.[name]
       if (typeof value !== 'string') return []
       if (['data-off', 'data-again', 'data-more'].includes(name)) { try { if (!strings(JSON.parse(value), 1000)) return [] } catch { return [] } }
-      else if (name === 'data-scene' || name === 'data-tint' ? value.length > 40 : !/^\d{1,5}$/.test(value)) return []
+      else if (['data-scene', 'data-tint', 'data-latest'].includes(name) ? value.length > 40 : !/^\d{1,5}$/.test(value)) return []
       return [[name, value]]
     }))) : undefined,
   }

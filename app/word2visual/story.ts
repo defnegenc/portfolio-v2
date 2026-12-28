@@ -56,6 +56,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     stop: () => 0, go: () => 1, hard: pace => Math.max(8, pace), calm: pace => pace, fast: pace => (pace || 1) * 1.8, slow: pace => (pace || 1) / 1.8,
   }
   const idOf = ({ dataset: d }: HTMLElement) => [d.color ?? d.format ?? d.picture, d.number].join(' ')
+  const isPrism = (w: HTMLElement) => w.dataset.format === 'rainbow' || w.dataset.format === 'mixed'
   const isWord = (w: HTMLElement) => !w.dataset.chars || !passing(w.getAttribute('aria-label') ?? w.textContent!)
   /* The last word of each kind wins, unless another one was just typed or clicked. */
   function update(layer: HTMLElement) {
@@ -86,7 +87,10 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     // a question mark only takes over when it was just written, or there is nothing else
     const selected = chosen ?? scenes.findLast(isWord) ?? scenes.at(-1), tintWord = tinted ?? tints.filter(w => !selected?.dataset.own || words.indexOf(w) > words.indexOf(selected)).pop()
     // A named color replaces a rainbow, but stays in a two-color mix.
-    const prism = formats.findLast(w => w.dataset.format === 'rainbow' || w.dataset.format === 'mixed')
+    const lastPrism = formats.findLast(isPrism)
+    // Blood is always red, until a rainbow is asked for after it. Where nothing was written or clicked yet, the order in the text decides
+    const red = selected?.dataset.picture === 'Blood' && lastPrism && (data.latest ? data.latest === 'blood' : words.indexOf(selected) > words.indexOf(lastPrism))
+    const prism = red ? undefined : lastPrism
     const spectrum = boostInk ? 'red' : prism?.dataset.format === 'mixed' ? 'mixed' : !!prism && !(tintWord && words.indexOf(tintWord) > words.indexOf(prism))
     const shapes = kinds.flatMap(kind => formats.filter(w => kind.includes(w.dataset.format!)).slice(-1))
     for (const word of words) {
@@ -245,6 +249,8 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     if (again && button.dataset.format) data.more = JSON.stringify([...JSON.parse(data.more ?? '[]'), id])
     if (button.dataset.format === 'reset') { delete data.again; delete data.more }
     else if (!keep) data.again = JSON.stringify([...JSON.parse(data.again ?? '[]'), id])
+    if (next === 'Blood') data.latest = 'blood'
+    else if (isPrism(button)) data.latest = 'rainbow'
     if (color) { data.tint = color; data.tintNumber = number }
     else if (!button.dataset.format) {
       // fire is orange again, whatever color came before it
