@@ -820,6 +820,25 @@ test('stop lets the rain finish, and the next canvas moves again', async t => {
   assert.deepEqual(errors, [])
 })
 
+test('the last line and caret clear the sticky controls as the page grows', async t => {
+  const { page, errors } = await open(t, '/word2visual')
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 750 })
+    await page.locator('.bio-page').focus()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.insertText('Another line.\n'.repeat(30) + 'Still writing')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('again.')
+    await settle(page)
+    const foot = await page.locator('footer').boundingBox()
+    for (const selector of ['.bio-page p:last-child', '.block-caret']) {
+      const box = await page.locator(selector).boundingBox()
+      assert.ok(box.y > 0 && box.y + box.height <= foot.y + 0.5, selector + ' at ' + width)
+    }
+  }
+  assert.deepEqual(errors, [])
+})
+
 test('secret words open their canvas, and the cursor is a block', async t => {
   const { page, errors } = await open(t, '/word2visual')
   await page.locator('.bio-page').focus()
