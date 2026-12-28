@@ -37,6 +37,10 @@ const patterns: Record<string, Look> = {
   Cipher: LOOKS.night.fog,
   // the alphabet, shuffling
   Letters: { ...LOOKS.late.fog, chars: 'abcdefghijklmnopqrstuvwxyz' },
+  // two people texting
+  Texts: { ...own, motion: 'texts', color: '#4a8df8', rest: 0.1 },
+  // browser windows going by
+  Feed: { ...own, motion: 'feed', color: '#9a7bf2', rest: 0.1 },
   Storm: LOOKS.day.storm,
   Snow: LOOKS.night.snow,
   // one color, and stronger near the cursor
