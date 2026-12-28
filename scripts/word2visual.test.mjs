@@ -1602,3 +1602,39 @@ test('the tips go by themselves, stay on a small phone and never come back', asy
   assert.equal(await tips(page).count(), 0)
   assert.deepEqual(errors, [])
 })
+
+test('a link made to do harm only ever shows its text', async t => {
+  const { page, errors } = await open(t, '/word2visual')
+  const send = shared => page.evaluate(async shared => {
+    const file = new Blob([typeof shared === 'number' ? ' '.repeat(shared) + '{"text":"rain"}' : JSON.stringify(shared)])
+    const bytes = new Uint8Array(await new Response(file.stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())
+    let data = ''
+    for (const byte of bytes) data += String.fromCharCode(byte)
+    return '#poem-light=' + btoa(data).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
+  }, shared)
+  const harm = `a <img src=x onerror="window.harmed=1"> <script>window.harmed=1</script> javascript:window.harmed=1 https://example.com '"><svg onload=window.harmed=1> rain`
+  const more = JSON.stringify(Array(5000).fill('fast 0'))
+  const letters = [{ 'data-scene': 'pixels', 'data-index': '-1', 'data-number': 'x', 'data-more': more, 'data-off': '{"a":1}', 'data-field': '{"chars":"harm"}', onclick: 'window.harmed=1', style: 'position:fixed', dangerouslySetInnerHTML: '{}', ref: 'x' }, null, 7]
+  for (const path of ['/word2visual', '/drop-caps']) {
+    const link = await send({ text: harm, on: ['__proto__#0', 'rain#0', '<b>#0~1'], letters, strokes: [[0, 0, 9e9, [1]]] })
+    const view = await page.context().newPage()
+    view.on('pageerror', error => errors.push(error.message))
+    await view.emulateMedia({ reducedMotion: 'reduce' })
+    await view.goto(new URL(path + link, site).href)
+    await view.locator('canvas').first().waitFor()
+    await settle(view)
+    const writing = view.locator('[data-story]')
+    assert.equal(await writing.evaluate(el => el.textContent), harm)
+    assert.equal(await writing.locator('img, script, svg, iframe, a').count(), 0)
+    assert.equal(await writing.locator('[onclick], [onerror], [onload]').count(), 0)
+    assert.equal(await view.evaluate(() => window.harmed), undefined)
+    // a short link that unpacks into a lot is turned away
+    const bomb = await send(30_000_000)
+    assert.ok(bomb.length < 60_000)
+    await view.goto('about:blank')
+    await view.goto(new URL(path + bomb, site).href)
+    await view.getByText('Part of this link is missing').waitFor()
+    await view.close()
+  }
+  assert.deepEqual(errors, [])
+})

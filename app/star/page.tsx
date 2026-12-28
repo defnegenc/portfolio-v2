@@ -12,7 +12,7 @@ import TerminalViewport from '@/components/TerminalViewport'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import AsciiCanvas from '@/components/AsciiCanvas'
 import { rainIn } from '@/components/color'
-import { secretLook, secretWords } from '@/components/secretWords'
+import { isSecret, secretLook } from '@/components/secrets'
 import type { SecretMotion } from '@/components/fieldMotions'
 import { useAmbient, LOOKS, periodOf, type Period, type Sky } from '@/components/ambient'
 import { CARDS } from '@/components/cards'
@@ -566,7 +566,7 @@ export default function Star() {
         case 'terminal-weather':
           if (value === null || (HOURS.some(([p]) => p === value?.p) && SKIES.some(([s]) => s === value?.s))) { setPick(value); setSecret(null) }
           break
-        case 'terminal-secret': if (typeof value === 'string' && Object.hasOwn(secretWords, value)) setSecret(value as SecretMotion); break
+        case 'terminal-secret': if (typeof value === 'string' && isSecret(value)) setSecret(value); break
         case 'desktop-folder': {
           if (!Array.isArray(value)) break
           const folder = folderWindow(value)
