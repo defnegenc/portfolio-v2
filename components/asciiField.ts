@@ -232,6 +232,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
   const written = cipher && repeat ? repeat + (repeat.length > 1 ? ' ' : '') : ''
   const noteBrush = /[♪♫]/.test(written)
+  // what the canvas says back in words, like wut dee or who’s there
+  const phrase = repeat === 'ha' || /^[a-z’ ]{3,}$/.test(repeat ?? '')
   const chars = written ? written.split('') : cipher
     ? (charsStr && (inline || !/[▓▒░]/.test(charsStr)) ? charsStr : '0123456789/&*.#$%+=<>').split('')
     : letters
@@ -1399,8 +1401,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
               hot = Math.min(1, hot * 1.4)
             }
             if (twinkle) {
-              // Each laugh and each wut dee lights up whole, while the other marks twinkle separately.
-              const at = repeat === 'ha' || repeat === 'wut dee' ? Math.floor((c + r * 3) / written.length) : c
+              // Each laugh and each phrase lights up whole, while the other marks twinkle separately.
+              const at = phrase ? Math.floor((c + r * 3) / written.length) : c
               const h = Math.sin(at * 91.17 + r * 47.31) * 43758.5453, own = h - Math.floor(h)
               const lit = Math.max(0, Math.sin(time * (1.7 + own * 1.3) + own * 97) - 0.72) / 0.28
               const glow = lit * lit * (3 - 2 * lit)
