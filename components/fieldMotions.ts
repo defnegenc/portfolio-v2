@@ -49,8 +49,8 @@ export type Sim = {
   wheel?: Float32Array
   /** it is stronger near the cursor in one color too, where otherwise only a rainbow is */
   gathers?: boolean
-  /** cells below 0 are not empty but hairlines, brighter than the color at night and darker on paper. -1 is the strongest */
-  cracks?: boolean
+  /** Hairlines cut through the tiles, thinner than a cell: x, y pairs in cells, and how strong each is, 0..1 */
+  cracks?: { points: number[]; strength: number }[]
   /** Seconds before a one-shot simulation settles and waits for input. */
   duration?: number
   splash?: (x: number, y: number, r: number, amp: number) => void
@@ -851,7 +851,7 @@ function cursorEdge(r: number, v: number) {
 
 // Curved silvered glass. A reversed, enlarged pointer swims below the
 // surface. The glass bends its edges and scatters the light above it.
-const mirror: Maker = (w, h) => {
+const silvered = (w: number, h: number, /** kept at the middle of the reflection */ seen = { x: 0, y: 0 }): Sim => {
   const o = blank(w * h), hand = follow()
   const frost = Float32Array.from(o.v, (_, i) => hash(i % w, Math.floor(i / w), 51) - 0.5)
   const ripple = Float32Array.from(o.v, (_, i) => noise(i % w * 0.08, Math.floor(i / w) * 0.18) - 0.5)
@@ -879,6 +879,7 @@ const mirror: Maker = (w, h) => {
     const pad = scale * 0.43
     const mx = right - pad - clamp(across) * (right - left - 2 * pad) - 0.5
     const my = clamp(a.y, top + scale * 0.56, bottom - scale * 0.56)
+    seen.x = mx; seen.y = my
     for (let y = 0, i = 0; y < h; y++) {
       const seam = Math.sin(y * 0.12 + t * 0.4) + Math.sin(y * 0.24 - t * 0.22) * 0.35
       for (let x = 0; x < w; x++, i++) {
@@ -904,6 +905,8 @@ const mirror: Maker = (w, h) => {
     }
   } }
 }
+
+const mirror: Maker = (w, h) => silvered(w, h)
 
 // Fold the two margins together. A hand in either one can steer both.
 function foldedAxis(p: Pointer) {
@@ -1692,133 +1695,133 @@ const feed: Maker = (w, h) => {
 }
 
 // ── Broken ──────────────────────────────────────────────────────────────
-/* A wall of pieces. The cursor knocks them out as it goes, harder the faster
-   it moves, and they tumble down and pile up at the bottom. Held still, the
-   pieces around it shake and then burst. Left alone, they fly back and the
-   wall is whole again. */
+/* The mirror, with hairline cracks. One runs after the cursor, and another
+   after its reflection. Where the hand rests they spread out in a star, and
+   what the glass shows slips a little along each one. Then the glass heals. */
 const broken: Maker = (w, h) => {
-  const o = blank(w * h), put = plot(o, w, h), tiny = w < 26 || h < 26, SIZE = tiny ? 5 : 7
-  // Each cell belongs to the nearest of these points, which makes jagged pieces
-  type Piece = { hx: number; hy: number; x: number; y: number; vx: number; vy: number; turn: number; spin: number; tone: number; r: number
-    /** 0 in the wall, 1 loose, 2 on its way back */ state: number; /** seconds it has been lying still */ rest: number; back: number; shake: number; snap: number }
-  const gw = Math.ceil(w / SIZE) + 2, gh = Math.ceil(h / SIZE) + 2, all: Piece[] = []
-  for (let r = 0; r < gh; r++) for (let c = 0; c < gw; c++) {
-    const x = (c - 0.5 + 0.12 + 0.76 * hash(c, r, 71)) * SIZE, y = (r - 0.5 + 0.12 + 0.76 * hash(c, r, 72)) * SIZE
-    all.push({ hx: x, hy: y, x, y, vx: 0, vy: 0, turn: 0, spin: 0, tone: hash(c, r, 73), r: 0, state: 0, rest: 0, back: 0, shake: 0, snap: 0 })
-  }
-  const owner = new Int32Array(w * h), seam = new Uint8Array(w * h)
-  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
-    const c0 = Math.floor(x / SIZE + 0.5), r0 = Math.floor(y / SIZE + 0.5)
-    let best = 1e9
-    for (let r = Math.max(0, r0 - 2); r <= Math.min(gh - 1, r0 + 2); r++) for (let c = Math.max(0, c0 - 2); c <= Math.min(gw - 1, c0 + 2); c++) {
-      const one = all[r * gw + c], d = (one.hx - x) ** 2 + (one.hy - y) ** 2
-      if (d < best) { best = d; owner[i] = r * gw + c }
-    }
-    const one = all[owner[i]]
-    one.r = Math.max(one.r, Math.sqrt(best))
-  }
-  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) seam[i] = +(x > 0 && owner[i - 1] !== owner[i] || y > 0 && owner[i - w] !== owner[i])
+  const seen = { x: 0, y: 0 }, glass = silvered(w, h, seen), tiny = w < 26 || h < 26, S = tiny ? 0.35 : clamp(Math.min(w, h) / 80, 0.7, 1.1)
+  const { v, hue, lit } = glass, was = { v: new Float32Array(v), hue: new Float32Array(v), lit: new Float32Array(v) }
+  const R = Math.round(25 * S), wide = R * 2 + 1, STEP = 4 * S
+  type Star = { x: number; y: number; grown: number; most: number; rest: number; own: boolean; lines: { points: number[]; from: number; bold: number }[]; slip: Int8Array; edge: Float32Array; moves: number[]; tones: number[] }
+  let stars: Star[] = []
+  // the cracks that follow a moving point: each is a few points, and it is gone after a while
+  let trail: { points: number[]; age: number; bold: number }[] = []
+  const lines: NonNullable<Sim['cracks']> = []
 
-  let still = 0, held = { x: 0, y: 0 }, wait = 0.15, begun = 0, last = { x: 0, y: 0, on: false }, vx = 0, vy = 0
-  const pile = new Float32Array(w)
-  function knock(one: Piece, dx: number, dy: number) {
-    one.state = 1; one.rest = 0; one.shake = 0; one.vx = dx; one.vy = dy
-    one.spin = (Math.random() - 0.5) * 9 + dx * 0.05
-    one.back = 1.3 + Math.random() * 1.5
+  function star(x: number, y: number, most: number, own: boolean, flip = 1, luck = Math.random): Star {
+    const spokes = tiny ? 4 : 6, all: Star['lines'] = [], moves: number[] = [], tones: number[] = []
+    // each main crack wanders as it goes out: its angle at every step from the middle
+    const reach = Array.from({ length: spokes }, () => R * (0.5 + 0.5 * luck())), turn = luck() * TAU
+    const angles = reach.map((_, j) => {
+      let a = turn + (j + luck() * 0.7) / spokes * TAU
+      return Array.from({ length: Math.ceil(R / STEP) + 2 }, () => a += (luck() - 0.5) * 0.11)
+    })
+    const at = (j: number, d: number) => { const k = Math.min(angles[j].length - 2, Math.floor(d / STEP)), f = d / STEP - k; return angles[j][k] * (1 - Math.min(1, f)) + angles[j][k + 1] * Math.min(1, f) }
+    const spot = (j: number, d: number) => [Math.cos(at(j, d)) * d * flip, Math.sin(at(j, d)) * d]
+    reach.forEach((long, j) => {
+      const points = [0, 0]
+      for (let d = STEP; d < long; d += STEP) points.push(...spot(j, d))
+      all.push({ points, from: 0, bold: 1 })
+      // a finer one splits off on the way
+      if (luck() < 0.75) {
+        const d = long * (0.3 + 0.35 * luck()), side = luck() < 0.5 ? -1 : 1, branch = spot(j, d)
+        let a = at(j, d) + side * (0.45 + 0.4 * luck()), [bx, by] = [branch[0] * flip, branch[1]]
+        for (let k = 0; k < 2 + luck() * 3; k++) { bx += Math.cos(a) * STEP * 1.3; by += Math.sin(a) * STEP * 1.3; a += (luck() - 0.5) * 0.22; branch.push(bx * flip, by) }
+        all.push({ points: branch, from: d / R, bold: 0.6 })
+      }
+    })
+    // and a few join two of them
+    const rings = reach.map((long, j) => { const next = (j + 1) % spokes, most = Math.min(long, reach[next]); return luck() < 0.6 && most > 6 * S ? most * (0.35 + 0.5 * luck()) : 0 })
+    rings.forEach((d, j) => { if (d) all.push({ points: [...spot(j, d), ...spot((j + 1) % spokes, d * 0.88)], from: d / R, bold: 0.7 }) })
+    // which piece of glass each cell is in, and how far each piece has slipped
+    for (let k = 0; k < spokes * 2; k++) { const a = luck() * TAU, far = (0.9 + 1.2 * luck()) * S; moves.push(Math.round(Math.cos(a) * far), Math.round(Math.sin(a) * far)); tones.push(luck() * 2 - 1) }
+    const slip = new Int8Array(wide * wide), edge = new Float32Array(wide * wide)
+    for (let yy = -R, i = 0; yy <= R; yy++) for (let xx = -R; xx <= R; xx++, i++) {
+      const d = Math.hypot(xx, yy), a = Math.atan2(yy, xx * flip)
+      let best = 0, least = TAU * 2
+      for (let j = 0; j < spokes; j++) { const past = ((a - at(j, Math.min(d, R))) % TAU + TAU) % TAU; if (past < least) { least = past; best = j } }
+      slip[i] = best * 2 + +(rings[best] > 0 && d > rings[best] * 0.94)
+      edge[i] = d / Math.min(reach[best], reach[(best + 1) % spokes])
+    }
+    return { x: Math.round(x), y: Math.round(y), grown: 0, most, rest: 0, own, lines: all, slip, edge, moves, tones }
   }
-  function burst(x: number, y: number, R: number, force: number) {
-    for (const one of all) {
-      const dx = one.x - x, dy = one.y - y, d = Math.hypot(dx, dy)
-      if (d > R * (0.8 + 0.4 * one.tone) || one.state === 2) continue
-      const push = force * (1.2 - d / R * 0.7)
-      knock(one, dx / (d + 1) * push + (Math.random() - 0.5) * 12, dy / (d + 1) * push - force * 0.45)
+
+  // The hand and its reflection each drag a crack along
+  const tips = [{ x: 0, y: 0, on: false }, { x: 0, y: 0, on: false }]
+  function drag(tip: typeof tips[0], x: number, y: number) {
+    const dx = x - tip.x, dy = y - tip.y, d = Math.hypot(dx, dy), far = 7 * S
+    if (!tip.on || d > 45 * S) { Object.assign(tip, { x, y, on: true }); return }
+    if (d < far) return
+    for (let k = 0, n = Math.floor(d / far); k < n; k++) {
+      const a = Math.atan2(dy, dx), off = (Math.random() - 0.5) * 3 * S
+      const nx = tip.x + Math.cos(a) * far - Math.sin(a) * off, ny = tip.y + Math.sin(a) * far + Math.cos(a) * off
+      trail.push({ points: [tip.x, tip.y, nx, ny], age: 0, bold: 1 })
+      if (Math.random() < 0.5) {
+        const b = a + (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.8), long = (2.5 + Math.random() * 5) * S, c = b + (Math.random() - 0.5) * 0.35
+        const mx = nx + Math.cos(b) * long, my = ny + Math.sin(b) * long
+        trail.push({ points: [nx, ny, mx, my, mx + Math.cos(c) * long * 0.8, my + Math.sin(c) * long * 0.8], age: 0, bold: 0.6 })
+      }
+      tip.x = nx; tip.y = ny
     }
   }
-  return { ...o, step(dt, t, p) {
-    begun += dt
-    const { view } = p, floor = Math.min(h, view.y + view.h) - 1
-    // how fast the hand is going, in cells a second
-    if (p.on && last.on && p.path.length) { const k = ease(22, dt); vx += ((p.x - last.x) / dt - vx) * k; vy += ((p.y - last.y) / dt - vy) * k } else { const k = ease(9, dt); vx -= vx * k; vy -= vy * k }
-    const speed = Math.hypot(vx, vy), hit = clamp(3.4 + speed * 0.03, 3.4, 9), cap = Math.min(1, 95 / (speed + 1))
+
+  /** The first part of a line, up to `share` of its points. */
+  const part = (points: number[], share: number) => {
+    const end = share * (points.length / 2 - 1), k = Math.floor(end), f = end - k, out = points.slice(0, k * 2 + 2)
+    if (f > 0.01 && k * 2 + 3 < points.length) out.push(points[k * 2] + (points[k * 2 + 2] - points[k * 2]) * f, points[k * 2 + 1] + (points[k * 2 + 3] - points[k * 2 + 1]) * f)
+    return out
+  }
+
+  let begun = false, still = 0, held = { x: 0, y: 0 }, resting: Star[] = []
+  return { ...glass, cracks: lines, step(dt, t, p) {
+    glass.step(dt, t, p)
+    if (!begun) {
+      begun = true
+      // the word itself is answered with one crack
+      if (tiny) stars = [star(w * 0.55, h * 0.4, 1, true)]
+      else { const lane = lanes(p, 20).at(-1)!; stars = [star(lane.x + lane.w * 0.55, lane.y + lane.h * 0.3, 0.75, true)] }
+    }
     if (p.on) {
-      const points = p.path.length ? p.path : [p.x, p.y]
-      for (const one of all) {
-        let near = 1e9
-        for (let k = 0; k < points.length; k += 2) near = Math.min(near, Math.hypot(one.x - points[k], one.y - points[k + 1]))
-        if (one.state !== 1) {
-          if (near < hit && (speed > 5 || one.state === 2)) knock(one, vx * cap * 0.55 + (Math.random() - 0.5) * 16, vy * cap * 0.5 - 10 - Math.random() * 14)
-          // the ones beside the hole come loose a little
-          else if (near < hit + 7) one.shake = Math.max(one.shake, clamp(speed / 60) * 0.8)
-        } else if (near < 5.5 && speed > 9) {
-          // what already fell can be swept around and thrown
-          one.vx += (vx * cap * 0.8 - one.vx) * 0.5; one.vy += (vy * cap * 0.8 - 8 - one.vy) * 0.5
-          one.spin += (Math.random() - 0.5) * 6; one.rest = 0
-        }
+      drag(tips[0], p.x, p.y); drag(tips[1], seen.x, seen.y)
+      if (Math.hypot(p.x - held.x, p.y - held.y) > 3) { held = { x: p.x, y: p.y }; still = 0; resting = [] } else still += dt
+      if (still > 0.2 && !resting.length) {
+        // one star at a time in one place, or they turn into a scribble
+        for (const one of stars) if (Math.hypot(one.x - p.x, one.y - p.y) < R * 1.5 || Math.hypot(one.x - seen.x, one.y - seen.y) < R * 1.5) { one.own = false; one.rest = 9 }
+        // the same star twice, the other way around in the reflection
+        const seed = Math.floor(Math.random() * 4000)
+        const dice = () => { let k = seed; return () => HASH[k++ & 4095] }
+        resting = [star(p.x, p.y, 1, false, 1, dice()), star(seen.x, seen.y, 1, false, -1, dice())]
+        stars.push(...resting)
+        while (stars.length > 9) stars.splice(stars.findIndex(one => !resting.includes(one)), 1)
       }
-      if (!last.on || Math.hypot(p.x - held.x, p.y - held.y) > 3) { held = { x: p.x, y: p.y }; still = 0 } else still += dt
-      const R = tiny ? 8 : 19
-      if (still > 0.25) for (const one of all) if (!one.state && Math.hypot(one.x - p.x, one.y - p.y) < R) one.shake = Math.max(one.shake, (still - 0.25) * 1.2)
-      if (still > 1.05) { burst(p.x, p.y, R, 62); still = -1.6 }
-    } else still = 0
-    last = { x: p.x, y: p.y, on: p.on }
-
-    // by itself, the word is answered with one small break, and now and then a piece lets go
-    if (p.alone && (wait -= dt) < 0) {
-      const where = lanes(p, 20), lane = where[Math.floor(Math.random() * where.length)]
-      if (begun < 1) { const side = where.at(-1)!; burst(side.x + side.w * 0.5, side.y + side.h * 0.3, tiny ? 5 : 12, p.gentle ? 20 : 34) }
-      else if (!p.on) burst(lane.x + Math.random() * lane.w, lane.y + lane.h * Math.random() * 0.7, tiny ? 3 : 5, 10)
-      wait = p.on ? 1 : 1.5 + Math.random() * 1.8
+    } else { tips[0].on = tips[1].on = false; still = 0; resting = []; held = { x: -99, y: -99 } }
+    for (const one of stars) {
+      const touched = resting.includes(one)
+      one.rest = touched ? 0 : one.rest + dt
+      // it snaps, and then creeps for as long as you stay
+      if (touched || one.own) one.grown += (one.most - one.grown) * ease(one.grown < 0.55 ? 9 : 0.8, dt)
+      else if (one.rest > 1.1) one.grown -= dt * (one.rest > 8 ? 2.4 : 0.55)
     }
+    stars = stars.filter(one => one.own || one.grown > 0.02 || one.rest < 0.5)
+    trail = trail.filter(one => (one.age += dt) < 2.4)
 
-    // the longest lying ones are at the bottom of the pile
-    pile.fill(0)
-    const loose = all.filter(one => one.state).sort((a, b) => b.rest - a.rest)
-    for (const one of loose) {
-      if (one.state === 2) {
-        // home again, quick at the end
-        const dx = one.hx - one.x, dy = one.hy - one.y, d = Math.hypot(dx, dy), go = Math.min(d, (26 + d * 5.5) * dt)
-        if (d < 0.6) { Object.assign(one, { x: one.hx, y: one.hy, state: 0, turn: 0, snap: 1 }); continue }
-        one.x += dx / d * go; one.y += dy / d * go; one.turn -= one.turn * ease(6, dt)
-        continue
-      }
-      one.vy += 150 * dt; one.vx *= Math.exp(-dt * 0.5)
-      one.x += one.vx * dt; one.y += one.vy * dt; one.turn += one.spin * dt
-      if (one.x < 2 && one.vx < 0 || one.x > w - 3 && one.vx > 0) one.vx *= -0.5
-      const c = clamp(Math.round(one.x), 0, w - 1), ground = floor - 2 - pile[c]
-      if (one.y > ground) {
-        one.y = ground
-        one.vy = one.vy > 26 ? -one.vy * 0.32 : 0
-        one.vx *= Math.exp(-dt * 9); one.spin *= Math.exp(-dt * 12)
-        if (!one.vy) one.rest += dt
-      }
-      if (one.rest > 0) for (let x = Math.max(0, c - 3); x <= Math.min(w - 1, c + 3); x++) pile[x] = Math.max(pile[x], Math.min(pile[c] + 2.6, 30))
-      // a hole stays open for as long as the hand is in it
-      if (one.rest > one.back && !(p.on && Math.hypot(one.hx - p.x, one.hy - p.y) < 15)) { one.state = 2; one.turn = Math.atan2(Math.sin(one.turn), Math.cos(one.turn)) }
+    // What the glass shows, slipped along the cracks
+    was.v.set(v); was.hue.set(hue); was.lit.set(lit)
+    for (const one of stars) for (let yy = Math.max(0, one.y - R); yy <= Math.min(h - 1, one.y + R); yy++) for (let xx = Math.max(0, one.x - R); xx <= Math.min(w - 1, one.x + R); xx++) {
+      const k = (yy - one.y + R) * wide + xx - one.x + R
+      if (one.edge[k] > one.grown) continue
+      const m = one.slip[k] * 2, x = clamp(xx + one.moves[m], 0, w - 1), y = clamp(yy + one.moves[m + 1], 0, h - 1), i = yy * w + xx, j = y * w + x
+      // and each piece leans another way, so one is brighter than the next
+      const tone = one.tones[one.slip[k]] * clamp((one.grown - one.edge[k]) * 5)
+      v[i] = clamp(was.v[j] + tone * 0.13); hue[i] = was.hue[j] + tone * 0.05; lit[i] = clamp(was.lit[j] + tone * 0.13)
     }
 
-    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
-      const one = all[owner[i]]
-      if (one.state || one.shake > 0.12 && seam[i]) { o.v[i] = -1; continue }
-      const sheen = 0.5 + 0.5 * Math.sin((x + y * 0.6) * 0.05 - t * 0.5)
-      o.v[i] = clamp(0.3 + one.tone * 0.2 + sheen * 0.12 + one.shake * 0.25 + one.snap * 0.4)
-      o.lit[i] = one.snap * 0.5; o.hue[i] = 0
+    lines.length = 0
+    for (const one of stars) for (const line of one.lines) {
+      const share = clamp((one.grown - line.from) / Math.max(0.12, 1 - line.from) * 1.15)
+      if (share > 0.01) lines.push({ points: part(line.points, share).map((q, k) => q + (k % 2 ? one.y : one.x)), strength: line.bold })
     }
-    // shaking pieces and loose ones are drawn over the wall, turned
-    for (let id = 0; id < all.length; id++) {
-      const one = all[id], shaking = !one.state && one.shake > 0.12
-      one.snap = Math.max(0, one.snap - dt * 3); if (!one.state) one.shake = Math.max(0, one.shake - dt * 0.9)
-      if (!one.state) { if (!shaking || p.gentle) continue }
-      const wob = shaking ? Math.sin(t * 34 + one.tone * 40) * Math.min(one.shake, 1) : 0
-      const turn = shaking ? wob * 0.16 : one.turn, cx = one.x + wob * 0.8, cy = one.y, cos = Math.cos(turn), sin = Math.sin(turn), r = Math.ceil(one.r) + 1
-      const face = one.state ? 0.5 + 0.5 * Math.cos(turn * 2 + one.tone * 6) : 0.3
-      for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) {
-        const dx = x - cx, dy = y - cy, hx = Math.round(one.hx + dx * cos + dy * sin), hy = Math.round(one.hy - dx * sin + dy * cos)
-        if (hx < 0 || hy < 0 || hx >= w || hy >= h || owner[hy * w + hx] !== id) continue
-        // they keep a dark edge, so a pile still reads as pieces
-        if (seam[hy * w + hx]) put(x, y, -1)
-        else put(x, y, 0.66 + face * 0.34, face * 0.45, (one.tone - 0.5) * 0.18)
-      }
-    }
+    for (const one of trail) lines.push({ points: part(one.points, clamp(one.age * 9, 0.05)), strength: one.bold * clamp((2.4 - one.age) / 0.9) })
   } }
 }
 

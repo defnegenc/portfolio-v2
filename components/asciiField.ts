@@ -1173,10 +1173,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         if (c >= from && c < to) { c = to - 1; continue }
         const i = r * cols + c
         const j = sr * cols + c
-        if (v[j] < 0) {
-          if (cracks) stamp(nVariants - 1, c, r, mono[0], mono[1], mono[2], -v[j])
-          continue
-        }
+        if (v[j] < 0) continue
         const ours = spectrum === 'lit' ? mine ? mine[j] * glow : glow : 0   // the cursor's part of the light, which is a rainbow and brighter
         const close = gathers && !rainbow && !spectrum ? mine![j] : 0
         const val = Math.min(1, v[j] * (1 + (ours + close) * 0.7)), light = Math.min(1, lit[j] + close * v[j] * 0.6)
@@ -1241,6 +1238,20 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     }
     plateCtx.putImageData(image, 0, 0, c0 * stampW, r0 * stampH, (c1 - c0) * stampW, (r1 - r0) * stampH)
     ctx!.drawImage(plate, 0, 0, cols * cellW, rows * cellH)
+    if (cracks) {
+      // cut through the tiles, so the paper shows. A line drawn on top would sit on the glass
+      ctx!.save()
+      ctx!.globalCompositeOperation = 'destination-out'
+      ctx!.lineJoin = 'bevel'
+      for (const { points, strength } of cracks) {
+        ctx!.lineWidth = 0.5 + 1.4 * strength
+        ctx!.globalAlpha = Math.min(1, strength * 2.5)
+        ctx!.beginPath()
+        for (let k = 0; k < points.length; k += 2) ctx!.lineTo((points[k] + 0.5) * cellW, (points[k + 1] + 0.5) * cellW)
+        ctx!.stroke()
+      }
+      ctx!.restore()
+    }
   }
 
   // ── Slices ───────────────────────────────────────────────────────────

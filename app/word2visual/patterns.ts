@@ -55,7 +55,7 @@ const patterns: Record<string, Look> = {
   Petals: { ...own, rain: false, motion: 'strands', color: '#e05a8a' },
   Brush: LOOKS.day.wind,
   Mirror: { ...own, motion: 'mirror', color: '#8CAFC6' },
-  // quiet glass that cracks where the cursor is held
+  // the same mirror, with thin cracks under the cursor
   Broken: { ...own, motion: 'broken', color: '#8CAFC6' },
   Trippy: { ...own, motion: 'trippy', color: '#AA67E8', spectrum: true },
   Kaleidoscope: { ...own, motion: 'kaleidoscope', color: '#409AA0', spectrum: true },

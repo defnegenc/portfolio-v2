@@ -23,13 +23,13 @@ export const associations: [Canvas, string | null, string][] = [
   ['Mirror', null, 'cursor|mirror|mirrored|mirroring|reflect|reflected|reflecting|reflective|reflection|looking glass|glass|glassy|frosted glass|mirror image|magnifying mirror|funhouse mirror|rearview mirror|🪞'],
   // everything at once
   ['Overload', null, 'overstimulating|overstimulated|overstimulate|overstimulation|overstimulates|sensory overload|information overload|overload|overloaded|overloading|brainrot|brain rot'],
-  // a wall that falls to pieces. The long ones win over screen, glass and mirror by themselves
+  // the mirror, cracked. The long ones win over screen, glass and mirror by themselves
   ['Broken', null, 'broken|crack|cracked|cracking|shatter|shattered|shattering|smash|smashed|smashing|fracture|fractured|' +
     ['broken', 'cracked', 'shattered', 'smashed'].flatMap(how => ['screen', 'glass', 'mirror', 'window', 'phone', 'phone screen'].map(what => how + ' ' + what)).join('|')],
-  ['Trippy', null, 'trippy|trippier|trippiest|hallucinate|hallucinating|hallucination|mind bending|mind-bending'],
+  ['Trippy', null, 'trippy|trippier|trippiest|trippin|trippin\'|trippin’|tripping|tripped|hallucinate|hallucinating|hallucination|mind bending|mind-bending'],
   ['Kaleidoscope', null, 'kaleidoscope|kaleidoscopic'],
   ['Dizzy', null, 'dizzy|dizziness|dizzying|vertigo|head spinning|room spinning|😵‍💫'],
-  ['Drunk', null, 'drunk|high|drunken|tipsy|woozy|double vision|seeing double|🥴'],
+  ['Drunk', null, 'drunk|high|drunken|intoxicated|intoxication|intoxicating|intoxicate|tipsy|woozy|double vision|seeing double|🥴'],
   ['Metal', '#f8b445', 'gold|golden|gilded|gold leaf'],
   ['Metal', '#b76e79', 'rose gold'],
   ['Metal', '#c0c0c0', 'silver|silvery|sterling silver|silvered'],
@@ -124,7 +124,7 @@ export const shapes = {
   italic: 'italic|slanted|tilt|tilted|lean|leaning|slouch',
   big: 'big|huge|giant|enormous|massive|gigantic|elephant|mountain|dinosaur',
   mixed: 'mixed color|mixed colour',
-  hard: 'go hard|goes hard|party|parties|rave|club|nightclub',
+  hard: 'go hard|goes hard|party|parties|rave|club|nightclub|lit',
   calm: 'calm down|calms down',
   // the whole canvas in every color, until another color or a reset. Nothing on the site mentions it
   rainbow: 'rainbow|rainbow mode|gay|queer|homoerotic|lgbt|colorful|colourful|multicolor|multicolored|technicolor|psychedelic|iridescence|unicorn|every color|every colour|all the colors|all the colours',
