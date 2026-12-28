@@ -7,6 +7,9 @@ type Look = Omit<FieldProps, 'color'> & { color?: string | null }
 // weather and light move by themselves, and the rest wait for the cursor
 const own = { render: 'tiles', breathe: false, rain: true, rest: 0.18 } as const
 
+// The audio fields use nearby shades to distinguish overlapping strands and pulses.
+const audioFields = new Set(['Sound', 'Music', 'Voice', 'Chorus', 'Dance', 'Waves', 'Breath'])
+
 const patterns: Record<string, Look> = {
   // before a word has said anything
   Quiet: { color: '#8f8c84', render: 'tiles', motion: 'breathe' },
@@ -22,6 +25,13 @@ const patterns: Record<string, Look> = {
   Sheen: { ...own, motion: 'sheen', color: '#F08AA8' },
   Rays: { ...own, motion: 'rays', color: '#F5B83D' },
   Stardust: { ...own, motion: 'stardust', color: '#B9A6F5' },
+  Sound: { ...own, motion: 'sound', color: '#7CB9CE' },
+  Music: { ...own, motion: 'music', color: '#A393D0' },
+  Voice: { ...own, motion: 'voice', color: '#D596AC' },
+  Chorus: { ...own, motion: 'chorus', color: '#D596AC' },
+  Dance: { ...own, motion: 'dance', color: '#ED84B5' },
+  Waves: { ...own, motion: 'waves', color: '#70BABD' },
+  Breath: { ...own, motion: 'breath', color: '#DCB391' },
   Slices: { ...own, motion: 'breathe', breathe: true, shape: 'slices', color: '#F26A4B' },
   Cipher: LOOKS.night.fog,
   // the alphabet, shuffling
@@ -44,5 +54,5 @@ export const fieldPatterns: Record<string, FieldProps> = Object.fromEntries(Obje
   rest: look.render === 'cipher' ? 0.34 : 0.48,
   rain: look.motion !== 'breathe' && look.motion !== 'confetti', breathe: look.motion === 'breathe',
   // what the cursor lights up is a stronger shade of the same color
-  ...look, hover: name === 'Blood' ? 'rainbow' : 'mono', color: look.color ?? undefined, inline: true,
+  ...look, hover: name === 'Blood' || audioFields.has(name) ? 'rainbow' : 'mono', color: look.color ?? undefined, inline: true,
 }]))

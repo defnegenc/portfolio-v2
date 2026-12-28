@@ -21,6 +21,8 @@ import css from './drop.module.css'
 const example = `Make it rain. Make it rain faster. Strike it with lightning.
 Make it snow instead, or fill it with words. Set it on fire.
 Make it shimmer. Slice it. Crumple it like foil. Add a fish.
+Take a breath. Give sound a voice. Make waves and music.
+From a note to a chorus. Dance pianissimo, then fortissimo.
 Make it 2x bigger, then 3x smaller. Make it loud, then calm.
 Turn it pink. Turn off the lights. Say congratulations.
 Move this page left, right, up or down.

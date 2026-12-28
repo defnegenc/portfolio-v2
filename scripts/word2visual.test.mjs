@@ -67,11 +67,11 @@ test('typing grows first letters, and a word plays once it is finished', async t
 test('clicking a word that is on does it again, and never switches it off', async t => {
   const { page, errors } = await open(t)
   await page.keyboard.type('Some plants and music, pink.')
-  await shows(page, 'Brush')
+  await shows(page, 'Music')
   const fresh = () => page.locator('.canvas-initial canvas').evaluate(el => { const seen = el.seen; el.seen = true; return !seen })
   await fresh()
   await word(page, 'music').click()
-  await shows(page, 'Brush')
+  await shows(page, 'Music')
   assert.ok(await fresh(), 'it starts over')
   assert.equal(await word(page, 'music').getAttribute('aria-pressed'), 'true')
   await word(page, 'plants').click()
@@ -252,6 +252,38 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Its rays', 'rays', { pattern: 'Rays', color: '#f5b83d' }],
     ['How heavenly', 'heavenly', { pattern: 'Rays', color: '#9a9fff' }],
     ['An ethereal air', 'ethereal', { pattern: 'Stardust' }],
+    ['A sound', 'sound', { pattern: 'Sound', motion: 'sound' }],
+    ['A melody', 'melody', { pattern: 'Music', motion: 'music' }],
+    ['A jazz piano', 'piano', { pattern: 'Music' }],
+    ['Some jazz', 'jazz', { pattern: 'Music' }],
+    ['They talk', 'talk', { pattern: 'Letters' }],
+    ['A quiet hum', 'hum', { pattern: 'Voice' }],
+    ['Dance fortissimo', 'fortissimo', { pattern: 'Dance', pace: '1.8' }],
+    ['Music pianissimo', 'pianissimo', { pattern: 'Music', pace: String(1 / 1.8) }],
+    ['A song', 'song', { pattern: 'Voice' }],
+    ['The chorus', 'chorus', { pattern: 'Chorus', motion: 'chorus' }],
+    ['We dance', 'dance', { pattern: 'Dance', motion: 'dance' }],
+    ['A dance party', 'dance party', { pattern: 'Dance' }],
+    ['Wind chimes', 'Wind chimes', { pattern: 'Music' }],
+    ['A voice note', 'voice note', { pattern: 'Voice' }],
+    ['Two eighth notes', 'eighth notes', { pattern: 'Code', repeat: '♪♫' }],
+    ['Sing along', 'Sing along', { pattern: 'Chorus' }],
+    ['An echo chamber', 'echo chamber', { pattern: 'Sound' }],
+    ['Ocean waves', 'Ocean waves', { pattern: 'Waves', color: '#2fa3c7' }],
+    ['A deep breath', 'deep breath', { pattern: 'Breath' }],
+    ['Conversation', 'Conversation', { pattern: 'Letters' }],
+    ['Dance allegretto', 'allegretto', { pattern: 'Dance', pace: '1.8' }],
+    ['Music andante', 'andante', { pattern: 'Music', pace: String(1 / 1.8) }],
+    ['A buzz', 'buzz', { pattern: 'Cipher' }],
+    ['The notes', 'notes', { pattern: 'Code', repeat: '♪♫' }],
+    ['A ♪', '♪', { pattern: 'Code', repeat: '♪' }],
+    ['An echo', 'echo', { pattern: 'Sound' }],
+    ['The ocean', 'ocean', { pattern: 'Night', color: '#2fa3c7' }],
+    ['Your voice', 'voice', { pattern: 'Voice', motion: 'voice' }],
+    ['Make waves', 'waves', { pattern: 'Waves', motion: 'waves' }],
+    ['Sound waves', 'Sound waves', { pattern: 'Waves' }],
+    ['Take a breath', 'breath', { pattern: 'Breath', motion: 'breath' }],
+    ['Breathe', 'Breathe', { pattern: 'Breath' }],
     ['One slice', 'slice', { pattern: 'Slices', shape: 'slices' }],
     ['Let it explode', 'explode', { pattern: 'Confetti' }],
     ['Rain, sparser', 'sparser', { pattern: 'Rain', apart: 1.35 }],
@@ -488,7 +520,7 @@ test('a poem that was sent can be played with the sound of its keys', async t =>
     // nothing is heard until it is asked for, and then it carries on from where it is
     await sent.waitForFunction(() => document.querySelector('[data-shared] .bio-page, article')?.textContent.length > 3)
     assert.deepEqual(await heard(), [])
-    const sound = on => sent.getByRole('button', { name: 'sound', pressed: on })
+    const sound = on => sent.locator('footer').getByRole('button', { name: 'sound', pressed: on })
     await sound(false).click()
     await sound(true).waitFor()
     await sent.getByRole('button', { name: 'replay' }).waitFor()
@@ -534,7 +566,7 @@ test('the keys can be heard while writing', async t => {
     await page.keyboard.type('Pink ', { delay: 30 })
     assert.equal(await heard(), 0)
     // the caret stays where it was
-    const sound = on => page.getByRole('button', { name: 'sound', pressed: on })
+    const sound = on => page.locator('footer').getByRole('button', { name: 'sound', pressed: on })
     await sound(false).click()
     await sound(true).waitFor()
     // one press lets you hear what was switched on
@@ -573,7 +605,7 @@ test('the page opens on a calm canvas, and each canvas has one color', async t =
 test('the buttons stay on one line on a phone, and sound never moves', async t => {
   for (const width of [360, 375, 390]) {
     const { page, errors } = await open(t, '/word2visual', { viewport: { width, height: 780 }, permissions: ['clipboard-read', 'clipboard-write'] })
-    const sound = page.getByRole('button', { name: 'sound' }), before = await sound.boundingBox()
+    const sound = page.locator('footer').getByRole('button', { name: 'sound' }), before = await sound.boundingBox()
     await page.locator('.bio-page').focus()
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.type('Snow ', { delay: 30 })

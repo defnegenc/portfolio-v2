@@ -9,8 +9,8 @@
      lit   how close it is to white, 0..1 */
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
-/** Ways to glisten, on /suns to choose from. No word opens them yet. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands'
+/** Patterns that cast light on the breathing tiles. */
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'breath' | 'dance' | 'chorus'
 
 export type Pointer = {
   /** on the field right now */
@@ -18,6 +18,8 @@ export type Pointer = {
   x: number; y: number
   /** where it went since the last frame: x, y pairs, at most a cell apart */
   path: number[]
+  /** Smoothed pointer speed in CSS pixels per second, independent of playback pace. */
+  speed?: number
   /** it was asked for by name, so it should run without waiting for the cursor */
   alone: boolean
   /** the part of the field that is on screen, in cells */
@@ -373,4 +375,313 @@ const strands: Maker = (w, h) => {
   } }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands }
+// Echoes. A bright pressure front followed by a softer one. A second
+// source under the cursor sends ripples across the first.
+const sound: Maker = (w, h) => {
+  const o = blank(w * h), hand = follow()
+  return { ...o, shines: true, glare: 0.7, step(dt, t, p) {
+    const a = hand(p, dt, 4), { view } = p
+    const gap = clamp(Math.min(view.w, view.h) * 0.25, 11, 26)
+    const cx = view.x + view.w * (0.5 + 0.07 * Math.cos(t * 0.34))
+    const cy = view.y + view.h * (0.5 + 0.09 * Math.sin(t * 0.43))
+    // The homepage exposes only a strip of the field. Include one extra
+    // cell on each side for the renderer to align to the grid.
+    const left = Math.max(0, Math.floor(view.x) - 1), right = Math.min(w, Math.ceil(view.x + view.w) + 1)
+    const top = Math.max(0, Math.floor(view.y) - 1), bottom = Math.min(h, Math.ceil(view.y + view.h) + 1)
+    for (let y = top; y < bottom; y++) for (let x = left; x < right; x++) {
+      const i = y * w + x
+      const r = Math.sqrt((x - cx) ** 2 + (y - cy) ** 2) / gap
+      const air = noise(x / gap, y / gap, t * 0.26)
+      const phase = TAU * (r - t * 0.34 + 0.16 * air)
+      const crest = 0.5 + 0.5 * Math.cos(phase), echo = 0.5 + 0.5 * Math.cos(phase + 1.65)
+      const crest4 = (crest * crest) ** 2, echo4 = (echo * echo) ** 2
+      const crest8 = crest4 * crest4, echo8 = echo4 * echo4
+      let pulse = 0
+      if (a.here > 0.01) {
+        const d = Math.sqrt((x - a.x) ** 2 + (y - a.y) ** 2) / gap
+        const wave = 0.5 + 0.5 * Math.cos(TAU * (d - t * 0.52))
+        pulse = a.here * wave * (wave * wave) ** 2 / (1 + d * d * 0.4)
+      }
+      const shine = 0.45 + 0.55 * air
+      o.v[i] = clamp((0.48 * crest ** 2 + 0.55 * crest8 * crest4 + 0.42 * echo8 * echo * echo) * shine + pulse)
+      o.lit[i] = clamp((0.92 * crest8 * crest8 + 0.28 * echo8 * echo4 * echo * echo) * shine + pulse * 0.85)
+      o.hue[i] = 0.13 * Math.sin(phase * 0.5 + air * 3) + 0.06 * Math.sin(phase) + pulse * 0.2
+    }
+  } }
+}
+
+// A hand parts the chimes. Each touch sends a pair of reflections along
+// that strand, so a sweep lingers at the pitches and heights it crossed.
+const music: Maker = (w, h) => {
+  const o = blank(w * h), hand = follow()
+  const gap = clamp(w / 20, 3, 6)
+  const strings = Array.from({ length: Math.ceil(w / gap) }, (_, k) => ({
+    x: (k + 0.2 + hash(k, 3, 1) * 0.6) * gap,
+    phase: hash(k, 1, 5) * TAU, tint: (hash(k, 6, 7) - 0.5) * 0.24,
+    speed: 0.46 + 0.32 * hash(k, 7, 3),
+    up: new Float32Array(h), down: new Float32Array(h),
+    bend: new Float32Array(h), velocity: new Float32Array(h), glow: new Float32Array(h),
+  }))
+  return { ...o, shines: true, glare: 0.84, step(dt, t, p) {
+    const a = hand(p, dt, 12), { view } = p
+    const span = clamp(view.h * 0.54, 16, 50)
+    const fade = Math.exp(-dt * 1.28), attack = ease(14, dt)
+    o.v.fill(0); o.lit.fill(0); o.hue.fill(0)
+    for (const s of strings) {
+      const x0 = s.x + 0.9 * Math.sin(s.phase + t * 0.47)
+      const center = view.y + view.h / 2 + span * 0.32 * Math.sin(s.phase + t * 0.28)
+      const rhythm = t * 1.1 + s.x * 0.16 + s.phase
+      const hue = s.tint + 0.055 * Math.sin(rhythm * 0.45)
+      const sway = (y: number) => x0 + gap * 0.32 * Math.sin((y - center) / span * 2 + t * 0.52 + s.phase)
+
+      // Shift each reflection towards its end, interpolating between rows.
+      const travel = Math.min(1, dt * span * s.speed)
+      for (let y = 0; y < h; y++) {
+        const r = h - y - 1
+        s.up[y] = fade * (s.up[y] * (1 - travel) + (s.up[y + 1] ?? 0) * travel)
+        s.down[r] = fade * (s.down[r] * (1 - travel) + (s.down[r - 1] ?? 0) * travel)
+      }
+      // Use the whole gesture, including strings crossed between frames.
+      const radius = span * 0.14
+      for (let j = 0; j < p.path.length; j += 2) {
+        const py = p.path[j + 1], dx = (p.path[j] - sway(py)) / gap
+        if (Math.abs(dx) >= 1) continue
+        for (let y = Math.max(0, Math.ceil(py - radius)); y <= Math.min(h - 1, py + radius); y++) {
+          const weight = (1 - dx * dx) * (1 - ((y - py) / radius) ** 2)
+          const strike = weight * weight
+          s.up[y] = Math.max(s.up[y], strike)
+          s.down[y] = Math.max(s.down[y], strike)
+        }
+      }
+
+      const spring = 10 + s.speed * 10, damping = Math.exp(-spring * 0.84 * dt)
+      for (let y = 0; y < h; y++) {
+        const z = (y - center) / span, rest = sway(y)
+        const reach = (rest - a.x) / gap, dy = (y - a.y) / span
+        const near = a.here * Math.exp(-reach * reach * 0.32 - dy * dy * 11)
+        // The middle bows out first. A little overshoot as the hand lets go.
+        const target = gap * 0.84 * reach * near
+        s.velocity[y] = damping * s.velocity[y] + (target - s.bend[y]) * spring * spring * dt
+        s.bend[y] += s.velocity[y] * dt
+        const cx = rest + s.bend[y]
+        const reflection = Math.max(s.up[y], s.down[y])
+        s.glow[y] += (Math.max(reflection, near * 0.74) - s.glow[y]) * attack
+        const glow = s.glow[y]
+        const bead = 0.5 + 0.5 * Math.cos(z * TAU)
+        const pulse = (0.5 + 0.5 * Math.cos(rhythm + z * 2.4)) ** 3
+        const light = (0.32 + 0.8 * pulse) * (0.19 + 0.81 * bead ** 4)
+        // A small colour split between the two directions of travel.
+        const tint = hue + 0.075 * (s.down[y] - s.up[y]) + glow * 0.035 * Math.sin(s.phase + z * 5)
+        for (let x = Math.max(0, Math.ceil(cx - gap)); x <= Math.min(w - 1, cx + gap); x++) {
+          const i = y * w + x, dx = (x - cx) ** 2
+          const thread = 1 / (1 + dx * 1.8), halo = 1 / (1 + dx * 0.24)
+          const v = (light * (thread * 0.64 + halo * 0.5) + glow * (thread * 0.72 + halo * 0.46)) * clamp(gap - Math.abs(x - cx))
+          o.hue[i] += (tint - o.hue[i]) * v / (v + o.v[i] + 0.0001)
+          o.v[i] = clamp(o.v[i] + v)
+          o.lit[i] = clamp(o.lit[i] + thread * (light * (0.16 + 0.34 * bead ** 12) + glow * (0.44 + 0.5 * glow * bead)))
+        }
+      }
+    }
+  } }
+}
+
+// Soft chalk stays where it was drawn. Neighbouring grains have slightly
+// different lifetimes, so a long stroke dissolves all along its length.
+const voice: Maker = (w, h) => {
+  const o = blank(w * h), hand = follow()
+  const dust = Float32Array.from({ length: w * h }, () => Math.random())
+  const ink = new Float32Array(w * h), born = new Float32Array(w * h)
+  const life = Float32Array.from(dust, (_, i) => 1.4 + 2.5 * Math.random() + noise(i % w * 0.24, Math.floor(i / w) * 0.24))
+  const remaining = (i: number, age: number) => age >= 1 ? 0 : ink[i] * (1 - age * age * (3 - 2 * age))
+  let width = 5
+  return { ...o, shines: true, glare: 0.76, step(dt, t, p) {
+    const a = hand(p, dt, 12), size = scaleOf(p.view.h)
+    const target = 3 + 2.1 / (1 + (p.speed ?? 0) / 650)
+    for (let k = 0; k < p.path.length; k += 2) {
+      const cx = p.path[k], cy = p.path[k + 1]
+      const r = size * (width + (target - width) * (k + 2) / p.path.length)
+      for (let y = Math.max(0, Math.ceil(cy - r)); y <= Math.min(h - 1, cy + r); y++) for (let x = Math.max(0, Math.ceil(cx - r)); x <= Math.min(w - 1, cx + r); x++) {
+        const i = y * w + x, d = ((x - cx) ** 2 + (y - cy) ** 2) / (r * r)
+        const strength = (1 - d) * (0.64 + dust[i] * 0.66)
+        if (strength > remaining(i, (t - born[i]) / life[i])) { ink[i] = strength; born[i] = t }
+      }
+    }
+    if (p.path.length) width = target
+    const span = 16 * size
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+      const u = x / span, v = y / span
+      const drift = noise(u - t * 0.18, v * 1.6, t * 0.22)
+      const mottled = noise(u * 2.3, v * 2 + drift * 2, t * 0.3)
+      const haze = clamp((drift - 0.47) * 1.55 + (mottled - 0.5) * 0.7)
+      const warm = a.here / (1 + ((x - a.x) ** 2 + (y - a.y) ** 2) / (span * span * 0.14))
+      o.v[i] = (haze * 0.86 + warm * 0.56) * (0.36 + dust[i] * 0.55)
+      o.lit[i] = haze * dust[i] ** 5 * 0.92 + warm * 0.2
+      o.hue[i] = (mottled - 0.5) * 0.35 + 0.12 * (drift - 0.5)
+      if (!ink[i]) continue
+      const age = (t - born[i]) / life[i]
+      if (age >= 1) { ink[i] = 0; continue }
+      const strength = remaining(i, age)
+      o.v[i] = Math.max(o.v[i], clamp(strength))
+      o.lit[i] = Math.max(o.lit[i], strength * (0.26 + 0.45 * dust[i]))
+      o.hue[i] += (0.1 * Math.sin(born[i] * 2) - 0.19 * age - o.hue[i]) * clamp(strength * 1.6)
+    }
+  } }
+}
+
+// The swell opens like a fan around the cursor. Give each crest time
+// to rise and settle so fast passes leave a soft hollow behind them.
+const waves: Maker = (w, h) => {
+  const o = blank(w * h), hand = follow()
+  const maxRows = 32, lift = new Float32Array(w * (maxRows + 1))
+  return { ...o, shines: true, glare: 0.78, step(dt, t, p) {
+    const a = hand(p, dt, 4), { view } = p
+    const rows = clamp(Math.round(view.h / 3), 9, maxRows)
+    const span = clamp(view.w, 32, 112)
+    const reach = Math.max(1, Math.min(span * 0.38, view.h * 0.6))
+    const swell = ease(4.5, dt), settle = ease(2.3, dt)
+    o.v.fill(0); o.lit.fill(0); o.hue.fill(0)
+    for (let x = 0; x < w; x++) {
+      const u = x / span * TAU
+      const near = a.here * Math.exp(-(((x - a.x) / reach) ** 2))
+      let last = -h
+      for (let k = 0; k <= rows; k++) {
+        const z = k / rows, j = k * w + x
+        const phase = u + z * 6 - t * 0.29
+        const tide = 0.12 * Math.sin(phase) + 0.045 * Math.sin(2 * u - z * 5 + t * 0.22)
+        const y0 = view.y + view.h * (0.14 + z * z * 0.95 + tide * (0.6 + z))
+        const dy = (y0 - a.y) / view.h
+        const open = near * Math.exp(-dy * dy * 12)
+        const target = view.h * open * (dy * 0.82 - 0.055)
+        lift[j] += (target - lift[j]) * (Math.abs(target) > Math.abs(lift[j]) ? swell : settle)
+        const crest = y0 + lift[j]
+        const fold = 1 / (1 + (crest - last) ** 2)
+        last = crest
+        const gleam = (0.5 + 0.5 * Math.sin(phase * 3 + t * 1.24 + z * 16)) ** 6
+        const strength = (0.44 + fold * 0.38 + gleam * 0.36 + open * 0.36) * Math.min(1, z * 6)
+        const hue = 0.12 * Math.sin(phase + z * 4) + z * 0.09 - open * 0.08
+        for (let y = Math.max(0, Math.ceil(crest - 4)); y <= Math.min(h - 1, crest + 4); y++) {
+          const i = y * w + x, d = (y - crest) ** 2
+          const light = strength / (1 + 1.2 * d)
+          o.hue[i] += (hue - o.hue[i]) * light / (light + o.v[i] + 0.0001)
+          o.v[i] = Math.max(o.v[i], clamp(light))
+          o.lit[i] = Math.max(o.lit[i], clamp(light * (0.34 + 0.37 * gleam + 0.3 * fold)))
+        }
+      }
+    }
+  } }
+}
+
+// Thin veils rising at different speeds. Each part billows in its own
+// time. Passing through parts the mist, which closes softly behind you.
+const breath: Maker = (w, h) => {
+  const o = blank(w * h), hand = follow(), trail = new Float32Array(w * h)
+  return { ...o, shines: true, glare: 0.8, step(dt, t, p) {
+    const a = hand(p, dt, 12), span = clamp(p.view.h * 0.45, 12, 36)
+    const fade = Math.exp(-dt * 2.1), radius = span * 0.38
+    for (let k = 0; k < p.path.length; k += 4) {
+      const px = p.path[k], py = p.path[k + 1]
+      for (let y = Math.max(0, Math.ceil(py - radius)); y <= Math.min(h - 1, py + radius); y++) for (let x = Math.max(0, Math.ceil(px - radius)); x <= Math.min(w - 1, px + radius); x++) {
+        const i = y * w + x
+        trail[i] = Math.max(trail[i], 1 - ((x - px) ** 2 + (y - py) ** 2) / (radius * radius))
+      }
+    }
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+      const u = x / span, v = y / span + t * 0.17
+      const air = noise(u + 13, v, t * 0.23)
+      const fold = noise(u * 1.7 + air, v * 1.4, t * 0.33)
+      const near = a.here * Math.exp(-((x - a.x) ** 2 + (y - a.y) ** 2) / (radius * radius))
+      const lift = trail[i] = Math.max(near, trail[i] * fade)
+      const cycle = Math.sin(t * 1.52 + air * 4 + u * 0.6)
+      const phase = v * 4.8 + air * 6 + fold * 3 + cycle * 0.7 - lift * 2.8
+      const d = Math.cos(phase)
+      const rim = 1 / (1 + (1 - d) * 24)
+      const silk = 1 / (1 + (1 - Math.cos(phase + 0.85 + 0.4 * cycle)) * 3)
+      const light = 0.54 + 0.23 * cycle + 0.36 * fold
+      o.v[i] = clamp(light * (0.76 * rim + 0.68 * silk) + lift * 0.56)
+      o.lit[i] = clamp(light * (0.74 * rim + 0.23 * silk) + 0.56 * lift)
+      o.hue[i] = 0.24 * (fold - 0.5) + 0.09 * cycle - 0.13 * lift
+    }
+  } }
+}
+
+// A little chorus line. The dancers pass a kick down the row, then
+// break formation and jump where the pointer has swept past.
+const dance: Maker = (w, h) => {
+  const o = blank(w * h)
+  const cols = Math.max(1, Math.round(w / 16)), rows = Math.max(1, Math.round(h / 16))
+  const crowd = Array.from({ length: cols * rows }, (_, i) => ({
+    x: Math.floor((i % cols + 0.5) * w / cols),
+    y: Math.floor((Math.floor(i / cols) + 0.62) * h / rows),
+    tint: hash(i, 7, 2) * 0.46 - 0.23, style: i % 3, jump: 0,
+  }))
+  return { ...o, step(dt, t, p) {
+    o.v.fill(0); o.lit.fill(0)
+    for (const d of crowd) {
+      const near = p.on && Math.abs(p.x - d.x) < 8 && Math.abs(p.y - d.y) < 8
+      d.jump = near ? 1 : Math.max(0, d.jump - dt * 1.3)
+      for (let k = 0; k < p.path.length && d.jump < 1; k += 2) {
+        if (Math.abs(p.path[k] - d.x) < 8 && Math.abs(p.path[k + 1] - d.y) < 8) d.jump = 1
+      }
+      const beat = t * 1.75 - d.x / 55 + d.y / 76
+      const side = Math.floor(beat) % 2 ? -1 : 1
+      const high = Math.sin((beat - Math.floor(beat)) * Math.PI)
+      const kick = high > 0.62
+      const x = d.x + (kick ? side : 0)
+      const y = d.y - Math.round(high * (1 + d.jump * 3))
+      const tint = d.tint + d.jump * 0.1
+      const dot = (dx: number, dy: number, light = 0) => {
+        const c = x + dx, r = y + dy
+        if (c < 0 || r < 0 || c >= w || r >= h) return
+        const i = r * w + c
+        o.v[i] = 0.87 + d.jump * 0.13; o.lit[i] = light + d.jump * 0.16; o.hue[i] = tint
+      }
+      // Two eyes cut out of a rounded five-pixel face.
+      for (let dy = -3; dy <= 1; dy++) for (let dx = -2; dx <= 2; dx++) {
+        if ((dy === -3 || dy === 1) && Math.abs(dx) === 2) continue
+        if (dy === -1 && Math.abs(dx) === 1) continue
+        dot(dx, dy, dy === -3 ? 0.34 : 0.05)
+      }
+      for (const s of [-1, 1]) {
+        if (d.style === 1) dot(s * 2, -4)
+        if (d.style === 2) dot(s, -4)
+        const up = d.jump > 0.25 || (s === side && kick)
+        dot(s * 3, -1); dot(s * 4, up ? -2 : 0, 0.26)
+        if (up) dot(s * 4, -3, 0.5)
+        const foot = kick && (s === side || d.jump > 0.55)
+        dot(s, 2); dot(s * (foot ? 2 : 1), foot ? 2 : 3)
+        dot(s * (foot ? 3 : 2), foot ? 1 : 3, 0.32)
+      }
+      if (d.jump > 0.05) glint(o, w, h, x - side * 5, y - 5, d.jump * high, 1.5, tint)
+    }
+  } }
+}
+
+// The first voice waveform, now for a chorus. Neighbouring columns
+// share the same phrasing, with a different pitch in each one.
+const chorus: Maker = (w, h) => {
+  const o = blank(w * h), hand = follow(), span = clamp(w * 0.32, 16, 52)
+  return { ...o, shines: true, glare: 0.64, step(dt, t, p) {
+    const a = hand(p, dt), { view } = p
+    const center = view.y + view.h * 0.5
+    for (let x = 0; x < w; x++) {
+      const u = x / span + t * 0.29
+      const near = a.here * Math.exp(-(((x - a.x) / (span * 0.52)) ** 2))
+      const syllable = (0.5 + 0.5 * Math.cos(TAU * u + Math.sin(u * 3.5))) ** 2
+      const breath = 0.12 + syllable * (0.38 + 0.62 * noise(u, t * 0.33))
+      const pitch = 0.5 + 0.5 * Math.sin(x * 2.84 + 1.8 * Math.sin(u * 8) + t * 2)
+      const mid = center + view.h * 0.034 * Math.sin(u * 3.5 - t) + near * (a.y - center) * 0.8
+      const amp = 1 + view.h * 0.44 * (breath + near * 0.46)
+      for (let y = 0; y < h; y++) {
+        const i = y * w + x, d = Math.abs(y - mid), r = d / amp
+        const bar = clamp((0.36 + 0.64 * pitch - r) * 8 + 0.5)
+        const edge = Math.exp(-(((d - amp) / 1.5) ** 2))
+        const glow = 1 / (1 + r * r * 2)
+        o.v[i] = clamp(glow * 0.48 + bar * (0.22 + 0.56 * pitch) + 0.38 * edge)
+        o.lit[i] = clamp(0.62 / (1 + d * d * 0.28) + bar * pitch * 0.49 + edge * 0.23)
+        o.hue[i] = 0.12 * Math.sin(u * 3 + t * 0.35) + 0.17 * Math.min(1, r) - 0.07
+      }
+    }
+  } }
+}
+
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands, sound, music, voice, waves, breath, dance, chorus }
