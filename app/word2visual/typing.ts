@@ -117,6 +117,8 @@ export function editable(root: HTMLElement, read: () => Doc, write: (doc: Doc, t
     show(entry.doc, entry.caret, false, from === undo)
   }
 
+  // Clear is its own undo step, even right after a run of backspaces.
+  root.addEventListener('clear-page', () => change(0, read().text.length, '', 'clear'), options)
   root.addEventListener('beforeinput', event => {
     const { inputType } = event
     // composed characters (accents, Japanese, phone keyboards) can't be caught, so they are redrawn at the end
@@ -194,6 +196,5 @@ export function editable(root: HTMLElement, read: () => Doc, write: (doc: Doc, t
 /* As if everything was selected and deleted, so it can be undone like anything else */
 export function clear(root: HTMLElement) {
   root.focus({ preventScroll: true })
-  getSelection()!.selectAllChildren(root)
-  root.dispatchEvent(new InputEvent('beforeinput', { inputType: 'deleteContentBackward', cancelable: true }))
+  root.dispatchEvent(new Event('clear-page'))
 }

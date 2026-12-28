@@ -3,10 +3,11 @@
 import { startTransition, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { FieldProps } from '@/components/asciiField'
 import { forDark, forLight } from '@/components/color'
+import { prompt, useExamples } from '../word2visual/examples'
 import BlockCaret from './BlockCaret'
 import { fieldPatterns } from '../word2visual/patterns'
 import { once, passing, spread } from '../word2visual/story'
-import { clear, editable, lines, makeDoc } from '../word2visual/typing'
+import { clear, editable, lines, makeDoc, type Doc } from '../word2visual/typing'
 import { moves, ownColor, parseStory } from '../word2visual/words'
 
 /** One canvas a word has opened. */
@@ -133,8 +134,8 @@ function addUp(rows: Word[][], active: string[], old?: boolean): CanvasState {
 }
 
 /** Text that plays on a canvas. Finishing a word switches it on, and clicking it does it again. */
-export default function EditableBio({ start, controls, on: already = [], old, reading, upTo, cue, onWrite }: {
-  start: string; controls: CanvasWords
+export default function EditableBio({ start, autoFocus, controls, on: already = [], old, reading, upTo, cue, onWrite }: {
+  start: string; autoFocus: boolean; controls: CanvasWords
   /** the words that are on to begin with, when the text was written somewhere else */
   on?: string[]
   /** from a link made when a deleted word still kept the lights the way it left them */
@@ -149,6 +150,10 @@ export default function EditableBio({ start, controls, on: already = [], old, re
 }) {
   const root = useRef<HTMLDivElement>(null)
   const [doc, setDoc] = useState(() => makeDoc(start))
+  const [started, setStarted] = useState(false)
+  const begin = () => setStarted(true)
+  const example = useExamples(!reading && !started && !doc.text)
+  useEffect(() => { if (autoFocus) root.current!.focus({ preventScroll: true }) }, [autoFocus])
   // the words that are on, in the order they were switched on
   const [active, setActive] = useState(already)
   // the ones among them that were deleted
@@ -171,7 +176,10 @@ export default function EditableBio({ start, controls, on: already = [], old, re
      later. What was sent, in the order it was left in, comes back at the end. */
   const turns = typed ? [...active.filter(deleted), ...typed.filter(key => active.includes(key))] : active
   if (typed && cue && turns.includes(cue)) turns.push(cue)
-  const known = [...rows, left], on = standing(known, turns), state = addUp(known, on, old)
+  // A finished example plays through the same parser as a word you wrote.
+  const known = example ? rowsOf(example) : [...rows, left]
+  const on = example ? known.flat().map(word => word.key) : standing(known, turns)
+  const state = addUp(known, on, old)
   latest.current.state = state
   const summary = JSON.stringify({ ...state, take })
   // while it is played back, each word that is reached gets to play
@@ -187,10 +195,21 @@ export default function EditableBio({ start, controls, on: already = [], old, re
   // never urgent, or fifty letters in a row without a rest are too many updates for React, and it drops one
   useEffect(() => { startTransition(() => latest.current.onWrite?.(doc.text, active)) }, [doc, active])
 
+  // Ordinary deletions leave their effects playing. Clear starts a fresh canvas,
+  // with the previous effects kept only as long as this edit is in the history.
+  const cleared = useRef(new WeakMap<Doc, { active: string[]; left: Word[] }>())
+  function clearPage() {
+    const { active, left } = latest.current
+    clear(root.current!)
+    cleared.current.set(latest.current.doc, { active, left })
+    setActive([])
+    setLeft([])
+  }
+
   function play(word: Word, typed = false) {
     const state = latest.current.state!
     const lamps = (on: string[]) => on.filter(key => everything().flat().some(word => word.key === key && word.light !== undefined))
-    if (word.format === 'clear') { if (!typed || word.word.includes(' ')) clear(root.current!); return }
+    if (word.format === 'clear') { if (!typed || word.word.includes(' ')) clearPage(); return }
     if (word.scene === 'pixels') { setActive(on => [...lamps(on), word.key]); latest.current.controls.shuffle(); return }
     if (typed && passing(word.word) && state.opened.length) return
     const lit = state.lit.includes(word.key), more = lit && adds(word.format)
@@ -227,7 +246,11 @@ export default function EditableBio({ start, controls, on: already = [], old, re
     setActive(active.filter(key => !renamed.has(key)).map(key => names.get(key) ?? key))
   }
   useLayoutEffect(() => editable(root.current!, () => latest.current.doc, (next, typing, back) => {
-    keep(next.text, typing, back)
+    begin()
+    const restore = back && cleared.current.get(latest.current.doc)
+    if (restore) { setActive(restore.active); setLeft(restore.left) }
+    else if (cleared.current.has(next)) { setActive([]); setLeft([]) }
+    else keep(next.text, typing, back)
     latest.current.doc = next
     // a word that was deleted can be written again
     if (finished.current && !read().flat().some(word => word.key + word.end === finished.current)) finished.current = ''
@@ -242,6 +265,8 @@ export default function EditableBio({ start, controls, on: already = [], old, re
   }, () => setDrawn(n => n + 1), ''), [drawn])   // eslint-disable-line react-hooks/exhaustive-deps
 
   return <><div key={drawn} ref={root} className="lab-story bio-page" data-story contentEditable={!reading} suppressContentEditableWarning
+    onPointerDown={begin} onKeyDown={begin} onCompositionStart={begin}
+    aria-placeholder={reading ? undefined : prompt} data-example={example || undefined}
     role={reading ? undefined : 'textbox'} aria-multiline={reading ? undefined : true} aria-label={reading ? undefined : 'Editable text'} spellCheck={false}>
     {rows.map((row, i) => <p key={doc.ids[i]}>
       {row.length > 1 || row[0].word ? row.flatMap((word, k): ReactNode[] => {
@@ -257,5 +282,6 @@ export default function EditableBio({ start, controls, on: already = [], old, re
     </p>)}
   </div>
     {!reading && <BlockCaret key={'caret ' + drawn} root={root} />}
+    {!reading && doc.text && <button className="clear-page" onMouseDown={event => event.preventDefault()} onClick={clearPage}>clear</button>}
   </>
 }

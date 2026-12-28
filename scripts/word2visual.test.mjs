@@ -4,13 +4,11 @@ import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 
 const site = process.env.PORTFOLIO_URL ?? 'http://localhost:3000'
-async function open(t, path = '/drop-caps', { tips, ...options } = {}) {
+async function open(t, path = '/drop-caps', options = {}) {
   const browser = await chromium.launch()
   t.after(() => browser.close())
   // the word canvas opens in the theme of the device
   const context = await browser.newContext({ colorScheme: 'light', ...options }), page = await context.newPage()
-  // the tips open by themselves the first time
-  if (!tips) await context.addCookies(['type', 'move'].map(tip => ({ name: 'word2visual-tip-' + tip, value: 'seen', url: site })))
   page.setDefaultTimeout(20_000)
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
@@ -1262,12 +1260,13 @@ for (const [device, other, offer] of [['light', 'dark', 'Turn off the lights'], 
   const box = page.locator('.bio-page'), theme = () => page.locator('main').getAttribute('data-theme')
   const says = async (mode, why) => { await settle(page); assert.equal(await theme(), mode, why) }
   await says(device)
-  // it follows the device, and the example always offers the other theme
+  // The empty editor follows the device.
   await page.emulateMedia({ colorScheme: other })
   await page.locator(`main[data-theme=${other}]`).waitFor()
-  assert.equal(await box.getByRole('button', { name: offer }).count(), 0)
+  assert.equal(await box.textContent(), '')
   assert.equal(await page.getByRole('button', { name: 'copy link' }).count(), 0)
   await page.emulateMedia({ colorScheme: device })
+  await page.keyboard.insertText(offer + '. Reset. Clear the page.')
   await box.getByRole('button', { name: offer }).click()
   await says(other, offer)
   // a word wins over the device
@@ -1328,10 +1327,11 @@ test('a poem opens in the theme it was made in, and an old link in light', async
   }
 })
 
-test('the sample offers both mirror words and moving light for love', async t => {
+test('both mirror words work and love gives moving light', async t => {
   const { page, errors } = await open(t, '/word2visual', { viewport: { width: 1280, height: 800 } })
   const box = page.locator('.bio-page')
   const word = name => box.getByRole('button', { name, exact: true })
+  await page.keyboard.insertText('Find your cursor in the mirror. Fall in love. Turn off the lights.')
   for (const name of ['mirror', 'cursor']) assert.equal(await word(name).getAttribute('data-picture'), 'Mirror')
   await word('Fall in love').click()
   assert.equal(await word('Fall in love').getAttribute('data-picture'), 'Love')
@@ -1564,81 +1564,52 @@ test('on the word canvas a click on a word that is on does it again', async t =>
   assert.deepEqual(errors, [])
 })
 
-const tips = page => page.locator('.gui-tip')
-const typeTip = page => tips(page).filter({ hasText: 'words to change the canvas.' })
-const moveTip = page => tips(page).filter({ hasText: 'the canvas, too!' })
-
-test('the first visit gets two tips, which go when somebody does what they say', async t => {
-  const { page, errors } = await open(t, '/word2visual', { tips: true, viewport: { width: 1280, height: 800 } })
-  const box = page.locator('.bio-page')
-  await typeTip(page).waitFor()
-  // only its × can be clicked
-  assert.equal(await tips(page).locator('button, a, [tabindex]').count(), 1)
-  const at = (await box.boundingBox()).y
-  await box.focus()
-  await page.keyboard.press('ControlOrMeta+End')
-  await page.keyboard.type(' Hello')
-  await typeTip(page).waitFor({ state: 'detached', timeout: 1000 })
-  assert.equal((await box.boundingBox()).y, at)
-  // the other one waits for a break in the writing, and leaves the caret where it is
-  assert.equal(await moveTip(page).count(), 0)
-  await moveTip(page).waitFor()
-  await page.keyboard.type(' you')
-  assert.match(await text(page, '.bio-page'), / Hello you/)
-  assert.equal(await moveTip(page).count(), 1)
-  await page.waitForTimeout(1600)
-  for (let i = 0; i < 4; i++) { await page.mouse.move(40, 200); await page.mouse.move(200, 600, { steps: 20 }) }
-  await moveTip(page).waitFor({ state: 'detached', timeout: 4000 })
-  await page.reload()
-  await page.waitForTimeout(2500)
-  assert.equal(await tips(page).count(), 0)
+test('the empty editor types examples without changing the document or its history', async t => {
+  const { page, errors } = await open(t, '/word2visual')
+  const box = page.getByRole('textbox')
+  assert.equal(await box.evaluate(el => el === document.activeElement), true)
+  assert.equal(await box.getAttribute('aria-placeholder'), 'Try typing rain, blood or shine.')
+  const tiles = await page.locator('canvas').first().getAttribute('data-row')
+  await page.locator('[data-example=rain]').waitFor()
+  await page.waitForFunction(tiles => document.querySelector('canvas').dataset.row !== tiles, tiles)
+  assert.equal(await box.textContent(), '')
+  assert.equal(await page.locator('.gui-tip, .clear-page').count(), 0)
+  assert.equal(await page.getByRole('button', { name: 'copy link' }).count(), 0)
+  await page.keyboard.type('snow')
+  await box.locator('[data-picture=Snow][aria-pressed=true]').waitFor()
+  assert.equal(await box.textContent(), 'snow')
+  await page.keyboard.press('ControlOrMeta+z')
+  assert.equal(await box.textContent(), '')
+  assert.equal(await box.getAttribute('data-example'), null)
   assert.deepEqual(errors, [])
 })
 
-test('clicking a word is enough for the first tip, and a tip that was open is not shown twice', async t => {
-  const { page, errors } = await open(t, '/word2visual', { tips: true, viewport: { width: 1280, height: 800 } })
-  await typeTip(page).waitFor()
-  await page.locator('.bio-page').getByRole('button', { name: 'snow' }).click()
-  await typeTip(page).waitFor({ state: 'detached', timeout: 4000 })
-  await moveTip(page).waitFor()
-  await page.reload()
-  await page.waitForTimeout(2500)
-  assert.equal(await tips(page).count(), 0)
-  assert.deepEqual(errors, [])
-})
-
-for (const [how, options] of [['a click', { viewport: { width: 1280, height: 800 } }], ['a tap', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }], ['Escape', { viewport: { width: 1280, height: 800 } }]])
-  test(`closing a tip with ${how} skips the rest, for good`, async t => {
-    const { page, errors } = await open(t, '/word2visual', { tips: true, ...options })
-    await typeTip(page).waitFor()
-    await page.waitForTimeout(600)
-    if (how === 'Escape') await page.keyboard.press('Escape')
-    else await page.getByRole('button', { name: 'Close tips' })[how === 'a tap' ? 'tap' : 'click']()
-    await typeTip(page).waitFor({ state: 'detached', timeout: 1000 })
-    await page.waitForTimeout(2500)
-    assert.equal(await tips(page).count(), 0)
-    await page.reload()
-    await page.waitForTimeout(2500)
-    assert.equal(await tips(page).count(), 0)
-    assert.deepEqual(errors, [])
-  })
-
-test('the tips go by themselves, stay on a small phone and never come back', async t => {
-  const { page, errors } = await open(t, '/word2visual', { tips: true, viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true })
-  for (const tip of [typeTip(page), moveTip(page)]) {
-    await tip.waitFor()
-    await page.waitForTimeout(600)
-    const { x, y, width, height } = await tip.boundingBox()
-    assert.ok(x >= 0 && y >= 0 && x + width <= 320 && y + height <= 568, JSON.stringify({ x, y, width, height }))
-    const writing = await page.locator('.bio-page').boundingBox()
-    assert.ok(y >= writing.y + writing.height, 'the tip sits below the sample')
-    await tip.waitFor({ state: 'detached' })
+test('a tap takes over the demo and clear keeps the phone ready to type', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true })
+  const box = page.getByRole('textbox'), wipe = page.getByRole('button', { name: 'clear', exact: true })
+  await page.locator('[data-example=rain]').waitFor()
+  await box.tap()
+  assert.equal(await box.getAttribute('data-example'), null)
+  assert.ok(await box.evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 16))
+  for (const [word, scene] of [['blood', 'Blood'], ['shine', 'Sheen']]) {
+    await page.keyboard.type(word)
+    await box.locator('[data-picture=' + scene + '][aria-pressed=true]').waitFor()
+    assert.equal(await box.textContent(), word)
+    await wipe.tap()
+    assert.equal(await box.textContent(), '')
+    assert.ok(await box.evaluate(el => document.activeElement === el))
   }
-  await page.waitForTimeout(2500)
-  assert.equal(await tips(page).count(), 0)
-  await page.reload()
-  await page.waitForTimeout(2500)
-  assert.equal(await tips(page).count(), 0)
+  await page.keyboard.press('ControlOrMeta+z')
+  assert.equal(await box.textContent(), 'shine')
+  await box.locator('[data-picture=Sheen][aria-pressed=true]').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('reduced motion leaves the examples still', async t => {
+  const { page, errors } = await open(t, '/word2visual', { reducedMotion: 'reduce' })
+  await page.waitForTimeout(5500)
+  assert.equal(await page.locator('[data-example], .gui-tip').count(), 0)
+  assert.equal(await page.getByRole('textbox').textContent(), '')
   assert.deepEqual(errors, [])
 })
 
