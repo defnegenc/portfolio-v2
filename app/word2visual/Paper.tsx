@@ -43,7 +43,7 @@ export default function Paper({ embedded, shared }: Mode) {
   const sheet = useRef<HTMLDivElement>(null), behind = useRef<HTMLDivElement>(null), now = useRef<{ text: string; on: string[] }>(null)
   const { upTo, cue, page, again, sound } = useReplay(shared)
   const gestures = useGestures(page, text, !shared, state.opened.at(-1)?.key)
-  const tip = useTips(!shared, used, text, behind)
+  const { tip, close } = useTips(!shared, used, text, behind)
   const light = state.light ?? true, last = state.opened.at(-1), look = last?.look ?? base
   const color = state.color ?? look.color, empty = color ? undefined : blank[light ? 'light' : 'dark']
 
@@ -58,7 +58,7 @@ export default function Paper({ embedded, shared }: Mode) {
       <EditableBio start={shared?.text ?? example} reading={!!shared} upTo={upTo} cue={cue} on={shared?.on}
         onWrite={(text, on) => { if (now.current && (now.current.text !== text || now.current.on !== on)) setUsed(true); now.current = { text, on }; setText(text) }}
         controls={{ light, apply: setState, shuffle: () => setBase(plain[Math.floor(Math.random() * plain.length)]) }} />
-      {!shared && <TypeTip open={tip === 'type'} />}
+      {!shared && <TypeTip open={tip === 'type'} close={close} />}
       <footer className={css.foot}>
         {!embedded && <Back sent={!!shared} />}
         <Controls again={shared && again} sound={sound} link={() => linkTo({ ...now.current!, strokes: gestures(now.current!.on) })}
@@ -66,6 +66,6 @@ export default function Paper({ embedded, shared }: Mode) {
         <About embedded={embedded} />
       </footer>
     </div>
-    {!shared && <MoveTip open={tip === 'move'} />}
+    {!shared && <MoveTip open={tip === 'move'} close={close} />}
   </main>
 }
