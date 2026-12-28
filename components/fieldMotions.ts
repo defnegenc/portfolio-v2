@@ -35,6 +35,10 @@ export type Sim = {
   glare?: number
   /** a surface that is there before the cursor comes: how much each cell faces the light, 0..1. Only drawn in the whole rainbow */
   folds?: Float32Array
+  /** how far apart the colors split in the whole rainbow, like oil on water */
+  oil?: number
+  /** how much of the light is the cursor's own, 0..1. Only that part goes through the rainbow, where the rest is one color. All of it when left out */
+  mine?: Float32Array
   step: (dt: number, t: number, p: Pointer) => void
 }
 
@@ -75,18 +79,32 @@ const scaleOf = (h: number) => clamp(h / 50, 0.5, 1.3)
 const puddle: Maker = (w, h) => {
   const n = w * h, o = blank(n), S = scaleOf(h)
   let a = new Float32Array(n), b = new Float32Array(n), owed = 0, wait = 0
-  const press = (x: number, y: number, r: number, amp: number) => {
+  // the same water with only the cursor's ripples on it, to tell them from the drops
+  let own = new Float32Array(n), before = new Float32Array(n), awake = 0
+  const mine = new Float32Array(n)
+  const press = (x: number, y: number, r: number, amp: number, cursor = false) => {
     for (let yy = Math.max(1, Math.floor(y - r * 2)); yy <= Math.min(h - 2, y + r * 2); yy++) for (let xx = Math.max(1, Math.floor(x - r * 2)); xx <= Math.min(w - 2, x + r * 2); xx++) {
       const g = amp * Math.exp(-((xx - x) ** 2 + (yy - y) ** 2) / (r * r)), i = yy * w + xx
       // both frames, so the water is let go rather than struck
       a[i] -= g; b[i] -= g
+      if (cursor) { own[i] -= g; before[i] -= g }
+    }
+  }
+  const ripple = (a: Float32Array, b: Float32Array) => {
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = y * w + x, v = a[i]
+      const l = x ? -1 : 0, r = x < w - 1 ? 1 : 0, u = y ? -w : 0, d = y < h - 1 ? w : 0
+      // the corners count too, or the rings come out square
+      const near = a[i + l] + a[i + r] + a[i + u] + a[i + d], far = a[i + l + u] + a[i + r + u] + a[i + l + d] + a[i + r + d]
+      b[i] = v + (v - b[i]) * 0.984 + (near * 4 + far - 20 * v) * 0.0235 - v * 0.0006
     }
   }
   let first = true
-  return { ...o, step(dt, t, p) {
+  return { ...o, oil: 3, mine, step(dt, t, p) {
+    awake = p.path.length ? 12 : Math.max(0, awake - dt)
     // a long sweep is shared out along its length, so it never floods the field
     const wake = 0.05 / (1 + p.path.length / 14)
-    for (let k = 0; k < p.path.length; k += 2) press(p.path[k], p.path[k + 1], Math.max(1.5, 1.9 * S), wake)
+    for (let k = 0; k < p.path.length; k += 2) press(p.path[k], p.path[k + 1], Math.max(1.5, 1.9 * S), wake, true)
     if ((p.on || p.alone) && (wait -= dt) < 0) {
       const { view } = p
       // a small canvas gets fewer drops, or the rings would fill it
@@ -103,21 +121,20 @@ const puddle: Maker = (w, h) => {
       press(x, clamp(y, 3, h - 4), Math.max(1.7, 2 * S), 1.3 + Math.random() * 0.8)
     }
     for (owed = Math.min(5, owed + dt * 90); owed >= 1; owed--) {
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const i = y * w + x, v = a[i]
-        const l = x ? -1 : 0, r = x < w - 1 ? 1 : 0, u = y ? -w : 0, d = y < h - 1 ? w : 0
-        // the corners count too, or the rings come out square
-        const near = a[i + l] + a[i + r] + a[i + u] + a[i + d], far = a[i + l + u] + a[i + r + u] + a[i + l + d] + a[i + r + d]
-        b[i] = v + (v - b[i]) * 0.984 + (near * 4 + far - 20 * v) * 0.0235 - v * 0.0006
-      }
-      ;[a, b] = [b, a]
+      ripple(a, b); [a, b] = [b, a]
+      if (awake) { ripple(own, before); [own, before] = [before, own] }
     }
+    if (!awake) { own.fill(0); before.fill(0) }
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = y * w + x, v = a[i]
       const gx = (x < w - 1 ? a[i + 1] : v) - (x ? a[i - 1] : v), gy = (y < h - 1 ? a[i + w] : v) - (y ? a[i - w] : v)
       o.v[i] = 0.92 * clamp(Math.hypot(gx, gy) * 7.5 + Math.abs(v) * 2.4 - 0.05)
       o.lit[i] = 0.35 * clamp((gx + gy) * 4 - 0.2)
       o.hue[i] = 0.1 * Math.sin(v * 5 + (gx + gy) * 3 + x * 0.012 + t * 0.15)
+      if (!awake) { mine[i] = 0; continue }
+      const m = own[i], mx = (x < w - 1 ? own[i + 1] : m) - (x ? own[i - 1] : m), my = (y < h - 1 ? own[i + w] : m) - (y ? own[i - w] : m)
+      const ours = Math.hypot(mx, my) * 7.5 + Math.abs(m) * 2.4, drops = Math.hypot(gx - mx, gy - my) * 7.5 + Math.abs(v - m) * 2.4
+      mine[i] = clamp(ours * 1.6 / (ours + drops + 0.02) - 0.2)
     }
   } }
 }
@@ -159,7 +176,7 @@ const foil: Maker = (w, h) => {
       }
     }
   }
-  return { ...o, folds, step(dt, t, p) {
+  return { ...o, folds, oil: 5, step(dt, t, p) {
     if (p.on && pres < 0.02) { lx = p.x; ly = p.y }
     pres += ((p.on ? 1 : 0) - pres) * ease(p.on ? 2.5 : 1, dt)
     if (p.on) { const k = ease(4.5, dt); lx += (p.x - lx) * k; ly += (p.y - ly) * k }

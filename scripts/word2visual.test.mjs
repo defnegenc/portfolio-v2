@@ -1007,14 +1007,18 @@ test('rain falls over a background in its own color, that never goes away', asyn
   assert.deepEqual(errors, [])
 })
 
-test('rain, snow and metal keep their color while other effects light up in a rainbow', async t => {
+test('rain, snow and metal keep their color, other effects light up in a rainbow, and foil and water only at the cursor', async t => {
   const { page, errors } = await open(t, '/drop-caps', { viewport: { width: 900, height: 600 } })
   const write = async text => { await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.insertText(text); await settle(page); return looks(page) }
   for (const { pattern, hover } of await write('Rain\nSnow\nSilver\nGold\nPlatinum')) assert.equal(hover, 'mono', pattern)
-  for (const { pattern, hover, spectrum } of await write('Fire\nBlood\nSun\nWater\nStorm\nLove\nCode\nCloud\nNight\nBrush\nPurple\nCute\nLoops\nFierce\nMusic\nMirror\nHeart')) assert.deepEqual([hover, spectrum], ['rainbow', undefined], pattern)
+  for (const { pattern, hover, spectrum } of await write('Fire\nBlood\nSun\nStorm\nLove\nCode\nCloud\nNight\nBrush\nPurple\nCute\nLoops\nFierce\nMusic\nMirror\nHeart')) assert.deepEqual([hover, spectrum], ['rainbow', undefined], pattern)
   // whatever color came before. One named with it or after it wins
-  for (const { pattern, spectrum } of await write('Foil\nSlice\nTulip\nA leaf\nPurple, then foil')) assert.equal(spectrum, true, pattern)
+  for (const { pattern, spectrum } of await write('Slice\nTulip\nA leaf\nPurple, then a slice')) assert.equal(spectrum, true, pattern)
   for (const { pattern, spectrum, color } of await write('Purple foil\nFoil, then purple')) assert.deepEqual([spectrum, color], [undefined, '#7a3fd0'], pattern)
+  // foil and water are one color, and the cursor's light on them is all of it
+  for (const { pattern, spectrum, color } of await write('Foil\nTin foil\nShiny\nHolographic\nPurple, then foil')) assert.deepEqual([pattern, spectrum, color], ['Foil', 'lit', '#F2B26B'])
+  for (const [i, { pattern, spectrum, color }] of (await write('Puddle\nPurple, then fish\nRainbow water\nPurple splash')).entries())
+    assert.deepEqual([pattern, spectrum, color], ['Puddle', ['lit', 'lit', true, undefined][i], i === 3 ? '#7a3fd0' : '#6FD7E8'])
   assert.deepEqual(errors, [])
 
   // the same on the page with the canvas around it
@@ -1030,11 +1034,30 @@ test('rain, snow and metal keep their color while other effects light up in a ra
     }
     return seen.filter(n => n > 20).length
   })
-  for (const w of ['foil', 'slice', 'tulip']) {
+  for (const w of ['slice', 'tulip']) {
     await page.keyboard.type('purple, then ' + w + ' ')
     await page.waitForTimeout(1500)
     assert.ok(await hues() > 7, w)
   }
+  // foil and water are calm until the cursor comes, and calm again once it stops
+  const away = () => page.mouse.move(450, 300)   // on the paper, so off the canvas
+  for (const w of ['foil', 'puddle']) {
+    await away()
+    await page.keyboard.type('purple, then ' + w + ' ')
+    await page.waitForTimeout(1500)
+    assert.ok(await hues() < 4, w + ' at rest')
+    for (let i = 0, seen = 0; seen <= 7; i++) {
+      assert.ok(i < 200, `${w} at the cursor: ${seen} hues`)
+      // over the canvas, above the sheet of paper
+      await page.mouse.move(100 + i % 60 * 12, 60 - 30 * Math.sin(i / 6))
+      if (i % 10 === 9) seen = await hues()
+    }
+    for (let i = 0; await hues() > 3; i++) {
+      assert.ok(i < 40, w + ' once the cursor stops')
+      await page.waitForTimeout(500)
+    }
+  }
+  await away()
   await page.keyboard.type('purple ')
   await page.waitForTimeout(1500)
   assert.ok(await hues() < 4, 'purple')

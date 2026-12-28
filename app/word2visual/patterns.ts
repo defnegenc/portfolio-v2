@@ -15,8 +15,10 @@ const patterns: Record<string, Look> = {
   Rain: { ...LOOKS.dusk.rain, chars: '▓▒░', rest: 0.18 },
   // the rain in red
   Blood: { ...LOOKS.dusk.rain, chars: '▓▒░', rest: 0.18, color: '#d0213a' },
-  Puddle: { ...secretLook('puddle'), color: '#6FD7E8' },
-  Foil: { ...secretLook('foil'), color: '#F2B26B' },
+  // one calm color, and every color in the ripples the cursor makes
+  Puddle: { ...secretLook('puddle'), color: '#6FD7E8', spectrum: 'lit' },
+  // the same: a rainbow only on the folds under the cursor
+  Foil: { ...secretLook('foil'), color: '#F2B26B', spectrum: 'lit' },
   Aurora: { ...secretLook('aurora'), color: '#64c9c0' },
   Glisten: { ...own, motion: 'glisten', color: '#7FA8F5' },
   Sheen: { ...own, motion: 'sheen', color: '#F08AA8' },
@@ -49,7 +51,7 @@ const patterns: Record<string, Look> = {
 // Keep silver neutral and let the other metals reflect their own color.
 const plain = ['Rain', 'Snow', 'Metal']
 // these are every color at once, whatever word opened them. Only a color named with or after them wins
-const shiny = ['Foil', 'Slices', 'Threads']
+const shiny = ['Slices', 'Threads']
 export const fieldPatterns: Record<string, FieldProps> = Object.fromEntries(Object.entries(patterns).map(([name, look]) => [name, {
   rest: look.render === 'cipher' ? 0.34 : 0.48,
   rain: look.motion !== 'breathe' && look.motion !== 'confetti', breathe: look.motion === 'breathe',
