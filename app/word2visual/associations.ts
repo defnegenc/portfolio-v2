@@ -107,7 +107,7 @@ export const associations: [Canvas, string | null, string][] = [
   // bubbles going back and forth, and the things people say in them
   ['Texts', null, 'text|texting|texted|text message|text back|text speak|sms|imessage|message|messaged|messaging|dm|dming|chat|chatting|chatted|group chat|groupchat|group text|reply|replies|replied|replying|notification|unread|left on read|💬|📱|' +
     'omg|brb|ttyl|wyd|hbu|wbu|idk|ily|tysm|ngl|lmk|omw|gtg|g2g|nvm|smh|tbh|ikr'],
-  ['Typing', null, 'typing|typed|typing away|keep typing|start typing|is typing|typist'],
+  ['Typing', null, 'type|typing|typed|typing away|keep typing|start typing|is typing|typist'],
   ['Mosaic', null, 'pixel|pixelated|pixelate|pixelating|pixelation|pixel art|8-bit|8 bit|16-bit|low res|low-res|low resolution|high res|high-res|high resolution|bitmap|blocky'],
   // browser windows popping up and scrolling by
   ['Feed', null, 'scroll|scrolling|scrolled|doomscroll|doomscrolling|feed|newsfeed|news feed|browser|browse|browsing|website|webpage|web page|pop-up|popup|social media|instagram|tiktok|twitter|fyp|for you page|screen time'],
