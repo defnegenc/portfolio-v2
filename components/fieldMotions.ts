@@ -11,7 +11,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'broken' | 'overload' | 'typing' | 'mosaic'
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'broken' | 'overload' | 'club' | 'typing' | 'mosaic'
 
 export type Pointer = {
   /** on the field right now */
@@ -49,8 +49,6 @@ export type Sim = {
   wheel?: Float32Array
   /** it is stronger near the cursor in one color too, where otherwise only a rainbow is */
   gathers?: boolean
-  /** Hairlines cut through the tiles, thinner than a cell: x, y pairs in cells, and how strong each is, 0..1 */
-  cracks?: { points: number[]; strength: number }[]
   /** Seconds before a one-shot simulation settles and waits for input. */
   duration?: number
   splash?: (x: number, y: number, r: number, amp: number) => void
@@ -851,7 +849,7 @@ function cursorEdge(r: number, v: number) {
 
 // Curved silvered glass. A reversed, enlarged pointer swims below the
 // surface. The glass bends its edges and scatters the light above it.
-const silvered = (w: number, h: number, /** kept at the middle of the reflection */ seen = { x: 0, y: 0 }): Sim => {
+const mirror: Maker = (w, h) => {
   const o = blank(w * h), hand = follow()
   const frost = Float32Array.from(o.v, (_, i) => hash(i % w, Math.floor(i / w), 51) - 0.5)
   const ripple = Float32Array.from(o.v, (_, i) => noise(i % w * 0.08, Math.floor(i / w) * 0.18) - 0.5)
@@ -879,7 +877,6 @@ const silvered = (w: number, h: number, /** kept at the middle of the reflection
     const pad = scale * 0.43
     const mx = right - pad - clamp(across) * (right - left - 2 * pad) - 0.5
     const my = clamp(a.y, top + scale * 0.56, bottom - scale * 0.56)
-    seen.x = mx; seen.y = my
     for (let y = 0, i = 0; y < h; y++) {
       const seam = Math.sin(y * 0.12 + t * 0.4) + Math.sin(y * 0.24 - t * 0.22) * 0.35
       for (let x = 0; x < w; x++, i++) {
@@ -905,8 +902,6 @@ const silvered = (w: number, h: number, /** kept at the middle of the reflection
     }
   } }
 }
-
-const mirror: Maker = (w, h) => silvered(w, h)
 
 // Fold the two margins together. A hand in either one can steer both.
 function foldedAxis(p: Pointer) {
@@ -1695,133 +1690,114 @@ const feed: Maker = (w, h) => {
 }
 
 // ── Broken ──────────────────────────────────────────────────────────────
-/* The mirror, with hairline cracks. One runs after the cursor, and another
-   after its reflection. Where the hand rests they spread out in a star, and
-   what the glass shows slips a little along each one. Then the glass heals. */
+/* Calm silver glass that snaps into sharp pieces around the cursor. Nothing is
+   drawn between them: each piece leans its own way, so it catches the light
+   at another moment than its neighbor, and glints run along the broken edges.
+   Left alone, it becomes one sheet again. */
 const broken: Maker = (w, h) => {
-  const seen = { x: 0, y: 0 }, glass = silvered(w, h, seen), tiny = w < 26 || h < 26, S = tiny ? 0.35 : clamp(Math.min(w, h) / 80, 0.7, 1.1)
-  const { v, hue, lit } = glass, was = { v: new Float32Array(v), hue: new Float32Array(v), lit: new Float32Array(v) }
-  const R = Math.round(25 * S), wide = R * 2 + 1, STEP = 4 * S
-  type Star = { x: number; y: number; grown: number; most: number; rest: number; own: boolean; lines: { points: number[]; from: number; bold: number }[]; slip: Int8Array; edge: Float32Array; moves: number[]; tones: number[] }
-  let stars: Star[] = []
-  // the cracks that follow a moving point: each is a few points, and it is gone after a while
-  let trail: { points: number[]; age: number; bold: number }[] = []
-  const lines: NonNullable<Sim['cracks']> = []
-
-  function star(x: number, y: number, most: number, own: boolean, flip = 1, luck = Math.random): Star {
-    const spokes = tiny ? 4 : 6, all: Star['lines'] = [], moves: number[] = [], tones: number[] = []
-    // each main crack wanders as it goes out: its angle at every step from the middle
-    const reach = Array.from({ length: spokes }, () => R * (0.5 + 0.5 * luck())), turn = luck() * TAU
-    const angles = reach.map((_, j) => {
-      let a = turn + (j + luck() * 0.7) / spokes * TAU
-      return Array.from({ length: Math.ceil(R / STEP) + 2 }, () => a += (luck() - 0.5) * 0.11)
-    })
-    const at = (j: number, d: number) => { const k = Math.min(angles[j].length - 2, Math.floor(d / STEP)), f = d / STEP - k; return angles[j][k] * (1 - Math.min(1, f)) + angles[j][k + 1] * Math.min(1, f) }
-    const spot = (j: number, d: number) => [Math.cos(at(j, d)) * d * flip, Math.sin(at(j, d)) * d]
-    reach.forEach((long, j) => {
-      const points = [0, 0]
-      for (let d = STEP; d < long; d += STEP) points.push(...spot(j, d))
-      all.push({ points, from: 0, bold: 1 })
-      // a finer one splits off on the way
-      if (luck() < 0.75) {
-        const d = long * (0.3 + 0.35 * luck()), side = luck() < 0.5 ? -1 : 1, branch = spot(j, d)
-        let a = at(j, d) + side * (0.45 + 0.4 * luck()), [bx, by] = [branch[0] * flip, branch[1]]
-        for (let k = 0; k < 2 + luck() * 3; k++) { bx += Math.cos(a) * STEP * 1.3; by += Math.sin(a) * STEP * 1.3; a += (luck() - 0.5) * 0.22; branch.push(bx * flip, by) }
-        all.push({ points: branch, from: d / R, bold: 0.6 })
+  const n = w * h, o = blank(n), tiny = w < 26 || h < 26, hand = follow(), S = tiny ? 0.5 : clamp(Math.min(w, h) / 80, 0.75, 1.15), SIZE = 12 * S
+  type Shard = { x: number; y: number; /** how it leans */ ax: number; ay: number; own: number; /** 0 whole, 1 broken */ out: number; left: number; flash: number }
+  const shards: Shard[] = [], at = new Int32Array(n), edge = new Float32Array(n).fill(9), along = new Float32Array(n)
+  // a crooked grid with every square cut in two, which gives long sharp triangles
+  const gw = Math.ceil(w / SIZE) + 3, gh = Math.ceil(h / SIZE) + 3
+  const corner = (c: number, r: number) => [(c - 1 + (hash(c, r, 81) - 0.5) * 0.85) * SIZE, (r - 1 + (hash(c, r, 82) - 0.5) * 0.85) * SIZE]
+  for (let r = 0; r < gh; r++) for (let c = 0; c < gw; c++) {
+    const [a, b, d, e] = [corner(c, r), corner(c + 1, r), corner(c + 1, r + 1), corner(c, r + 1)]
+    for (const tri of hash(c, r, 83) < 0.5 ? [[a, b, d], [a, d, e]] : [[a, b, e], [b, d, e]]) {
+      const id = shards.length, k = id * 3, xs = tri.map(q => q[0]), ys = tri.map(q => q[1])
+      shards.push({ x: (xs[0] + xs[1] + xs[2]) / 3, y: (ys[0] + ys[1] + ys[2]) / 3, ax: hash(k, 1, 84) * 2 - 1, ay: hash(k, 2, 85) * 2 - 1, own: hash(k, 3, 86), out: 0, left: 0, flash: 0 })
+      for (let y = Math.max(0, Math.floor(Math.min(...ys))); y <= Math.min(h - 1, Math.max(...ys)); y++) for (let x = Math.max(0, Math.floor(Math.min(...xs))); x <= Math.min(w - 1, Math.max(...xs)); x++) {
+        let least = 1e9, run = 0
+        for (let j = 0; j < 3; j++) {
+          const [px, py] = tri[j], [qx, qy] = tri[(j + 1) % 3], dx = qx - px, dy = qy - py, long = Math.hypot(dx, dy)
+          const away = ((x - px) * dy - (y - py) * dx) / -long
+          if (away < least) { least = away; run = ((x - px) * dx + (y - py) * dy) / long + hash(id, j, 87) * 40 }
+        }
+        if (least >= -0.01) { const i = y * w + x; at[i] = id; edge[i] = least; along[i] = run }
       }
-    })
-    // and a few join two of them
-    const rings = reach.map((long, j) => { const next = (j + 1) % spokes, most = Math.min(long, reach[next]); return luck() < 0.6 && most > 6 * S ? most * (0.35 + 0.5 * luck()) : 0 })
-    rings.forEach((d, j) => { if (d) all.push({ points: [...spot(j, d), ...spot((j + 1) % spokes, d * 0.88)], from: d / R, bold: 0.7 }) })
-    // which piece of glass each cell is in, and how far each piece has slipped
-    for (let k = 0; k < spokes * 2; k++) { const a = luck() * TAU, far = (0.9 + 1.2 * luck()) * S; moves.push(Math.round(Math.cos(a) * far), Math.round(Math.sin(a) * far)); tones.push(luck() * 2 - 1) }
-    const slip = new Int8Array(wide * wide), edge = new Float32Array(wide * wide)
-    for (let yy = -R, i = 0; yy <= R; yy++) for (let xx = -R; xx <= R; xx++, i++) {
-      const d = Math.hypot(xx, yy), a = Math.atan2(yy, xx * flip)
-      let best = 0, least = TAU * 2
-      for (let j = 0; j < spokes; j++) { const past = ((a - at(j, Math.min(d, R))) % TAU + TAU) % TAU; if (past < least) { least = past; best = j } }
-      slip[i] = best * 2 + +(rings[best] > 0 && d > rings[best] * 0.94)
-      edge[i] = d / Math.min(reach[best], reach[(best + 1) % spokes])
-    }
-    return { x: Math.round(x), y: Math.round(y), grown: 0, most, rest: 0, own, lines: all, slip, edge, moves, tones }
-  }
-
-  // The hand and its reflection each drag a crack along
-  const tips = [{ x: 0, y: 0, on: false }, { x: 0, y: 0, on: false }]
-  function drag(tip: typeof tips[0], x: number, y: number) {
-    const dx = x - tip.x, dy = y - tip.y, d = Math.hypot(dx, dy), far = 7 * S
-    if (!tip.on || d > 45 * S) { Object.assign(tip, { x, y, on: true }); return }
-    if (d < far) return
-    for (let k = 0, n = Math.floor(d / far); k < n; k++) {
-      const a = Math.atan2(dy, dx), off = (Math.random() - 0.5) * 3 * S
-      const nx = tip.x + Math.cos(a) * far - Math.sin(a) * off, ny = tip.y + Math.sin(a) * far + Math.cos(a) * off
-      trail.push({ points: [tip.x, tip.y, nx, ny], age: 0, bold: 1 })
-      if (Math.random() < 0.5) {
-        const b = a + (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.8), long = (2.5 + Math.random() * 5) * S, c = b + (Math.random() - 0.5) * 0.35
-        const mx = nx + Math.cos(b) * long, my = ny + Math.sin(b) * long
-        trail.push({ points: [nx, ny, mx, my, mx + Math.cos(c) * long * 0.8, my + Math.sin(c) * long * 0.8], age: 0, bold: 0.6 })
-      }
-      tip.x = nx; tip.y = ny
     }
   }
 
-  /** The first part of a line, up to `share` of its points. */
-  const part = (points: number[], share: number) => {
-    const end = share * (points.length / 2 - 1), k = Math.floor(end), f = end - k, out = points.slice(0, k * 2 + 2)
-    if (f > 0.01 && k * 2 + 3 < points.length) out.push(points[k * 2] + (points[k * 2 + 2] - points[k * 2]) * f, points[k * 2 + 1] + (points[k * 2 + 3] - points[k * 2 + 1]) * f)
-    return out
-  }
-
-  let begun = false, still = 0, held = { x: 0, y: 0 }, resting: Star[] = []
-  return { ...glass, cracks: lines, step(dt, t, p) {
-    glass.step(dt, t, p)
-    if (!begun) {
-      begun = true
-      // the word itself is answered with one crack
-      if (tiny) stars = [star(w * 0.55, h * 0.4, 1, true)]
-      else { const lane = lanes(p, 20).at(-1)!; stars = [star(lane.x + lane.w * 0.55, lane.y + lane.h * 0.3, 0.75, true)] }
+  let still = 0, held = { x: -99, y: -99 }, wait = 0.1
+  function snap(x: number, y: number, R: number, stay: number) {
+    for (const one of shards) {
+      const d = Math.hypot(one.x - x, one.y - y)
+      if (d > R * (0.75 + 0.5 * one.own)) continue
+      if (one.left <= 0 && one.out < 0.3) one.flash = 1
+      one.left = Math.max(one.left, stay * (0.7 + 0.6 * one.own))
     }
+  }
+  return { ...o, shines: true, glare: 0.86, step(dt, t, p) {
+    const a = hand(p, dt, 8), { view } = p
     if (p.on) {
-      drag(tips[0], p.x, p.y); drag(tips[1], seen.x, seen.y)
-      if (Math.hypot(p.x - held.x, p.y - held.y) > 3) { held = { x: p.x, y: p.y }; still = 0; resting = [] } else still += dt
-      if (still > 0.2 && !resting.length) {
-        // one star at a time in one place, or they turn into a scribble
-        for (const one of stars) if (Math.hypot(one.x - p.x, one.y - p.y) < R * 1.5 || Math.hypot(one.x - seen.x, one.y - seen.y) < R * 1.5) { one.own = false; one.rest = 9 }
-        // the same star twice, the other way around in the reflection
-        const seed = Math.floor(Math.random() * 4000)
-        const dice = () => { let k = seed; return () => HASH[k++ & 4095] }
-        resting = [star(p.x, p.y, 1, false, 1, dice()), star(seen.x, seen.y, 1, false, -1, dice())]
-        stars.push(...resting)
-        while (stars.length > 9) stars.splice(stars.findIndex(one => !resting.includes(one)), 1)
+      for (let k = 0; k < p.path.length; k += 8) snap(p.path[k], p.path[k + 1], 11 * S, 1.5)
+      if (Math.hypot(p.x - held.x, p.y - held.y) > 3) { held = { x: p.x, y: p.y }; still = 0 } else still += dt
+      // it keeps spreading for as long as you stay
+      snap(p.x, p.y, (12 + 12 * clamp(still / 1.6)) * S, 1.1)
+    }
+    if (p.alone && (wait -= dt) < 0) {
+      const where = lanes(p, 20), lane = held.x === -99 ? where.at(-1)! : where[Math.floor(Math.random() * where.length)]
+      if (!p.on) { snap(lane.x + lane.w * (0.3 + 0.4 * Math.random()), lane.y + lane.h * (0.2 + 0.6 * Math.random()), (tiny ? 9 : 14) * S, 2.6); held.x = -98 }
+      wait = 2.4 + Math.random() * 1.6
+    }
+    for (const one of shards) {
+      one.left -= dt
+      one.out += ((one.left > 0 ? 1 : 0) - one.out) * ease(one.left > 0 ? 16 : 2.6, dt)
+      one.flash *= Math.exp(-dt * 5)
+    }
+    // where the light comes from: the hand, or slowly around by itself
+    const lx = a.here * (a.x - view.x) + (1 - a.here) * (view.x + view.w * (0.5 + 0.4 * Math.sin(t * 0.23))), ly = a.here * (a.y - view.y) + (1 - a.here) * (view.y + view.h * (0.5 + 0.4 * Math.cos(t * 0.19)))
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+      const u = (x * 0.8 + y * 0.55) / (34 * S), sheet = 0.5 + 0.5 * Math.sin(u + Math.sin(y * 0.03 + t * 0.2) * 0.7 - t * 0.22)
+      let v = 0.08 + sheet * 0.2, lit = sheet ** 6 * 0.2, hue = (sheet - 0.5) * 0.05
+      const one = shards[at[i]], k = one.out
+      if (k > 0.01) {
+        // a flat piece shows a band of light that slides across it as the light moves
+        const turn = (one.ax * (x - one.x) + one.ay * (y - one.y)) * 0.13 / S + (one.ax * lx + one.ay * ly) * 0.055 / S + one.own * TAU + t * 0.25
+        const face = 0.5 + 0.5 * Math.cos(turn), glare = face ** 5
+        // the broken edge is a bevel: bright in some places, and the bright place runs along it
+        const run = 0.5 + 0.5 * Math.cos(along[i] * 0.2 / S - (lx + ly) * 0.11 / S - t * 1.1 + one.own * 9)
+        const near = Math.exp(-((edge[i] / 0.85) ** 2)), soft = Math.exp(-edge[i] / 2.4), glint = near * run ** 3 + soft * run ** 6 * 0.45
+        const sv = 0.06 + face * 0.42 + glare * 0.35 + glint * 0.8 + one.flash * 0.35, sl = glare * 0.3 + glint * 1.1 + one.flash * 0.3
+        v += (sv - v) * k; lit += (sl - lit) * k; hue += ((one.own - 0.5) * 0.16 + soft * (run - 0.5) * 0.24 - hue) * k
       }
-    } else { tips[0].on = tips[1].on = false; still = 0; resting = []; held = { x: -99, y: -99 } }
-    for (const one of stars) {
-      const touched = resting.includes(one)
-      one.rest = touched ? 0 : one.rest + dt
-      // it snaps, and then creeps for as long as you stay
-      if (touched || one.own) one.grown += (one.most - one.grown) * ease(one.grown < 0.55 ? 9 : 0.8, dt)
-      else if (one.rest > 1.1) one.grown -= dt * (one.rest > 8 ? 2.4 : 0.55)
+      o.v[i] = clamp(v); o.lit[i] = clamp(lit); o.hue[i] = hue
     }
-    stars = stars.filter(one => one.own || one.grown > 0.02 || one.rest < 0.5)
-    trail = trail.filter(one => (one.age += dt) < 2.4)
+  } }
+}
 
-    // What the glass shows, slipped along the cracks
-    was.v.set(v); was.hue.set(hue); was.lit.set(lit)
-    for (const one of stars) for (let yy = Math.max(0, one.y - R); yy <= Math.min(h - 1, one.y + R); yy++) for (let xx = Math.max(0, one.x - R); xx <= Math.min(w - 1, one.x + R); xx++) {
-      const k = (yy - one.y + R) * wide + xx - one.x + R
-      if (one.edge[k] > one.grown) continue
-      const m = one.slip[k] * 2, x = clamp(xx + one.moves[m], 0, w - 1), y = clamp(yy + one.moves[m + 1], 0, h - 1), i = yy * w + xx, j = y * w + x
-      // and each piece leans another way, so one is brighter than the next
-      const tone = one.tones[one.slip[k]] * clamp((one.grown - one.edge[k]) * 5)
-      v[i] = clamp(was.v[j] + tone * 0.13); hue[i] = was.hue[j] + tone * 0.05; lit[i] = clamp(was.lit[j] + tone * 0.13)
+// ── Club ────────────────────────────────────────────────────────────────
+/* Colored lights hung from the ceiling over a dark floor. Half of them turn one
+   way and half the other, so the beams cross, and they strobe in turns: some
+   are always on, so the room as a whole never flashes. */
+const CLUB = [0.9, 0.62, 0.76, 0.5, 0.84, 0.56]
+const club: Maker = (w, h) => {
+  const n = w * h, o = blank(n), hand = follow(), LAMPS = 12, cx = (w - 1) / 2, cy = -0.5 - h * 0.05
+  const angle = new Float32Array(n), far = new Float32Array(n)
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { angle[i] = Math.atan2(x - cx, y - cy) / TAU; far[i] = Math.hypot(x - cx, y - cy) }
+  const on = [new Float32Array(LAMPS), new Float32Array(LAMPS)]
+  return { ...o, shines: true, glare: 0.75, step(dt, t, p) {
+    const a = hand(p, dt, 9), beat = t * 1.9, reach = Math.hypot(w / 2, h)
+    for (const [side, lamps] of on.entries()) for (let j = 0; j < LAMPS; j++) {
+      const at = beat / 2 + j * 5 / LAMPS + side * 0.5, since = at - Math.floor(at)
+      lamps[j] = p.gentle ? 0.7 : 0.38 + 0.9 * Math.exp(-since * 2.4) * Math.min(1, since * 18)
     }
-
-    lines.length = 0
-    for (const one of stars) for (const line of one.lines) {
-      const share = clamp((one.grown - line.from) / Math.max(0.12, 1 - line.from) * 1.15)
-      if (share > 0.01) lines.push({ points: part(line.points, share).map((q, k) => q + (k % 2 ? one.y : one.x)), strength: line.bold })
+    // they swing as they turn, like the ones on a motor
+    const spin = [t * 0.032 + 0.018 * Math.sin(t * 0.9), -t * 0.026 + 0.022 * Math.sin(t * 0.7 + 2)]
+    for (let i = 0; i < n; i++) {
+      let v = 0, lit = 0, hue = 0.7
+      for (let side = 0; side < 2; side++) {
+        const turn = (angle[i] - spin[side]) * LAMPS, j = Math.round(turn), d = Math.abs(turn - j), id = ((j % LAMPS) + LAMPS) % LAMPS
+        // an even beam with a hot middle, and it fades toward the floor
+        const beam = clamp(1 - (d / 0.25) ** 2), power = on[side][id] * (1 - 0.35 * far[i] / reach), one = beam * power
+        lit += beam ** 8 * power * 0.62
+        if (one > v) { v = one; hue = CLUB[(id * 5 + side * 2) % CLUB.length] }
+      }
+      // the hand is a spotlight of its own
+      const dx = i % w - a.x, dy = Math.floor(i / w) - a.y, spot = a.here * Math.exp(-(dx * dx + dy * dy) / 90)
+      if (spot > v) hue = CLUB[Math.floor(beat / 2) % CLUB.length]
+      o.v[i] = clamp(Math.max(v, spot)); o.lit[i] = clamp(lit * (1 + a.here * 0.4) + spot * spot * 0.6); o.hue[i] = hue
     }
-    for (const one of trail) lines.push({ points: part(one.points, clamp(one.age * 9, 0.05)), strength: one.bold * clamp((2.4 - one.age) / 0.9) })
   } }
 }
 
@@ -1941,4 +1917,4 @@ const mosaic: Maker = (w, h) => {
   } }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, trippy, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed, broken, overload, typing, mosaic }
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, trippy, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed, broken, overload, club, typing, mosaic }

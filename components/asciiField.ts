@@ -1016,7 +1016,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
   function mixShades() {
     for (let i = 0; i < 256; i++) {
-      if (spectrum || human && !exact || hard && motion === 'rays') { shades.set(wheel(i / 256), i * 3); continue }
+      if (spectrum || human && !exact || motion === 'club' || hard && motion === 'rays') { shades.set(wheel(i / 256), i * 3); continue }
       if (motion === 'juicy') {
         // The amber rim picks up mint and lilac reflections as the film tilts.
         const tilt = Math.sin(i / 256 * Math.PI * 2)
@@ -1149,7 +1149,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       ptr.path = []
     }
 
-    const { v, hue: hu, lit, shines, folds, oil = 0, mine, wheel: round, gathers, cracks, glare: most = 1 } = sim!
+    const { v, hue: hu, lit, shines, folds, oil = 0, mine, wheel: round, gathers, glare: most = 1 } = sim!
     const highlight = spectrum === 'red' ? mono : WHITE
     if (human && simClock < 7.7) {
       const fade = Math.max(0, Math.min(1, (7.7 - simClock) / 1.2))
@@ -1200,7 +1200,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
             const m = (from + (shades[h * 3 + k] - from) * near) * depth
             return m + (highlight[k] - m) * white * most
           }
-          const quiet = Math.max(lightMode ? 0.26 : 0.04, base * (lightMode ? 0.8 : 0.5) + g * 0.1) * (hard && motion === 'rays' ? 0.46 : 1)
+          const quiet = Math.max(lightMode ? 0.26 : 0.04, base * (lightMode ? 0.8 : 0.5) + g * 0.1) * (motion === 'club' ? 0.4 : hard && motion === 'rays' ? 0.46 : 1)
           const alpha = Math.min(1, quiet + val * (lightMode ? 0.35 : 0.4) + light * (lightMode ? 0.9 : 0.6))
           stamp(tiles ? Math.min(TILE_VARIANTS - 1, Math.floor(Math.min(1, base + val * 0.45 + light * (lightMode ? 0.9 : 0.5)) * TILE_VARIANTS)) : cidx[i], c, r, mix(ownR, 0), mix(ownG, 1), mix(ownB, 2), alpha)
           continue
@@ -1238,20 +1238,6 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     }
     plateCtx.putImageData(image, 0, 0, c0 * stampW, r0 * stampH, (c1 - c0) * stampW, (r1 - r0) * stampH)
     ctx!.drawImage(plate, 0, 0, cols * cellW, rows * cellH)
-    if (cracks) {
-      // cut through the tiles, so the paper shows. A line drawn on top would sit on the glass
-      ctx!.save()
-      ctx!.globalCompositeOperation = 'destination-out'
-      ctx!.lineJoin = 'bevel'
-      for (const { points, strength } of cracks) {
-        ctx!.lineWidth = 0.5 + 1.4 * strength
-        ctx!.globalAlpha = Math.min(1, strength * 2.5)
-        ctx!.beginPath()
-        for (let k = 0; k < points.length; k += 2) ctx!.lineTo((points[k] + 0.5) * cellW, (points[k + 1] + 0.5) * cellW)
-        ctx!.stroke()
-      }
-      ctx!.restore()
-    }
   }
 
   // ── Slices ───────────────────────────────────────────────────────────
