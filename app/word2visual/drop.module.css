@@ -70,8 +70,13 @@
 .other:focus-visible { outline: 2px solid; outline-offset: -2px }
 @media (hover: hover) { .other:hover { background: color-mix(in srgb, var(--ink) 10%, var(--bg)) } }
 /* above the buttons: what happens to an entry, and the one solid button on the page */
-.send { flex: 0 0 100%; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; margin-bottom: 16px; padding: 0 8px; font-size: 16px }
+.send { flex: 0 0 100%; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; margin-bottom: 16px; padding: 0 8px; font-size: 16px }
 .sheetOfPaper:has(.send) .foot { flex-wrap: wrap }
+/* the email and the button are one row, under the words */
+.send:has(input) p { flex: 0 0 100% }
+.send input { flex: 1 1 0; min-width: 0; box-sizing: border-box; height: 44px; padding: 0 12px; border: 1px solid var(--ink); border-radius: 0; font: inherit; font-size: 16px; color: inherit; background: none }
+.send input::placeholder { color: inherit; opacity: 0.75 }
+.send input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px }
 .sheetOfPaper .send button { flex: none; min-height: 44px; padding: 0 20px; border: 0; font: inherit; cursor: pointer; color: var(--bg); background: var(--ink) }
 .sheetOfPaper .send button:hover { background: color-mix(in srgb, var(--ink) 85%, var(--bg)) }
 .send button:disabled { cursor: default }
