@@ -1835,8 +1835,9 @@ const club: Maker = (w, h) => {
 
 // ── Overload ────────────────────────────────────────────────────────────
 /* Too much of everything. The other canvases take turns behind it, sped up,
-   while windows and messages keep popping up on top of each other, faster and
-   faster. Nothing ever flashes across the whole canvas. */
+   and tear sideways, while windows and messages in every size pile up on top of
+   each other and one window leaves a trail of itself. Nothing ever flashes
+   across the whole canvas. */
 const SHOUTS = ['omg', 'lol', 'wyd', 'u up?', 'hi', 'hurry!!', 'brb', '<3', 'wut', 'hi', 'reply', 'omg omg', '!!!', 'ttyl', 'lmk', 'yay', 'help', 'r u ok?', '?!', 'im crying']
 const overload: Maker = (w, h) => {
   const o = blank(w * h), wheel = new Float32Array(w * h), tiny = w < 26 || h < 26
@@ -1852,25 +1853,32 @@ const overload: Maker = (w, h) => {
   let at = 0, since = 0, now = turns[0](w, h), next: Sim | undefined
   type Item = { window: boolean; text: string; me: boolean; x: number; y: number; age: number; life: number; hue: number; picture: number; w: number; h: number }
   const items: Item[] = []
-  let wait = 0.1, busy = 0, count = 0, went = 0
+  let wait = 0.05, busy = 0, count = 0, went = 0
+  // a window that is dragged along and leaves copies of itself, and the strips that slipped
+  let trail: { x: number; y: number; dx: number; dy: number; left: number; wait: number; w: number; h: number; hue: number; picture: number } | undefined, rest = 0.15
+  const strips: { y: number; h: number; off: number; left: number }[] = [], shift = new Int16Array(h)
   function pop(x: number, y: number) {
     const window = count % 5 < 2, text = SHOUTS[Math.floor(Math.random() * SHOUTS.length)]
-    const ww = 21 + Math.floor(Math.random() * 10)
-    items.push({ window, text, me: Math.random() < 0.5, x: Math.round(x), y: Math.round(y), age: 0, life: 1.6 + Math.random() * 2, hue: count * 0.381, picture: count % PICTURES.length, w: ww, h: 20 })
+    const big = Math.random() ** 2.2, ww = 19 + Math.floor(big * 30)
+    items.push({ window, text, me: Math.random() < 0.5, x: Math.round(x), y: Math.round(y), age: 0, life: 1.4 + Math.random() * 2, hue: count * 0.381, picture: count % PICTURES.length, w: ww, h: Math.round(ww * 0.66) + 5 })
     count++
   }
   return { ...o, wheel, step(dt, t, p) {
     const slow = p.gentle ? 0.4 : 1
-    busy = Math.min(1, busy + dt / 7)
+    busy = Math.min(1, busy + dt / 3)
     since += dt * slow
-    if (since > 2.2 && !next) next = turns[++at % turns.length](w, h)
-    if (since > 3) { now = next!; next = undefined; since = 0 }
-    const mix = next ? clamp((since - 2.2) / 0.8) : 0, fast = dt * 1.7 * slow
-    now.step(fast, t * 1.7 * slow, p); next?.step(fast, t * 1.7 * slow, p)
+    if (since > 1.1 && !next) next = turns[++at % turns.length](w, h)
+    if (since > 1.6) { now = next!; next = undefined; since = 0 }
+    const mix = next ? clamp((since - 1.1) / 0.5) : 0, speed = 2.8 * slow, fast = dt * speed
+    now.step(fast, t * speed, p); next?.step(fast, t * speed, p)
+    if (!p.gentle && Math.random() < dt * (3 + 9 * busy)) strips.push({ y: Math.floor(Math.random() * h), h: 3 + Math.floor(Math.random() * 13), off: Math.round((Math.random() - 0.5) * 34), left: 0.12 + Math.random() * 0.3 })
+    shift.fill(0)
+    for (let k = strips.length - 1; k >= 0; k--) { const s = strips[k]; if ((s.left -= dt) < 0) strips.splice(k, 1); else shift.fill(s.off, s.y, s.y + s.h) }
     const under = (sim: Sim, i: number) => Math.max(0, sim.v[i]) * 0.75 + sim.lit[i] * 0.4
-    for (let i = 0; i < o.v.length; i++) {
-      o.v[i] = clamp(under(now, i) * (1 - mix) + (next ? under(next, i) * mix : 0), 0, 0.72)
-      o.lit[i] = 0; wheel[i] = now.hue[i] + t * 0.06 * slow
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+      const from = y * w + (x + shift[y] + w * 4) % w
+      o.v[i] = clamp((under(now, from) * (1 - mix) + (next ? under(next, from) * mix : 0)) * 1.4, 0, 0.85)
+      o.lit[i] = 0; wheel[i] = now.hue[from] + t * 0.2 * slow + shift[y] * 0.02
     }
     if (tiny) {
       wait -= dt * slow
@@ -1883,23 +1891,35 @@ const overload: Maker = (w, h) => {
     }
     const where = lanes(p, 26)
     if (p.alone && (wait -= dt * slow) < 0) {
-      wait = (0.5 - 0.36 * busy) * (0.6 + Math.random() * 0.8)
+      wait = (0.11 - 0.055 * busy) * (0.6 + Math.random() * 0.8) / slow
       const lane = where[Math.floor(Math.random() * where.length)]
-      if (items.length < 34) pop(lane.x + Math.random() * lane.w, lane.y + lane.h * (0.06 + 0.94 * Math.random()))
+      if (items.length < (p.gentle ? 34 : 90)) pop(lane.x + Math.random() * lane.w, lane.y + lane.h * (0.06 + 0.94 * Math.random()))
+    }
+    if (p.alone && !p.gentle) {
+      if (!trail && (rest -= dt) < 0) {
+        const lane = where[Math.floor(Math.random() * where.length)], ww = 24 + Math.floor(Math.random() * 14), right = Math.random() < 0.5 ? 1 : -1
+        trail = { x: lane.x + Math.random() * lane.w, y: lane.y + lane.h * Math.random() * 0.5 + 12, dx: right * (3 + Math.random() * 3), dy: 2 + Math.random() * 2.5, left: 9 + Math.floor(Math.random() * 7), wait: 0, w: ww, h: Math.round(ww * 0.66) + 5, hue: Math.random(), picture: count % PICTURES.length }
+      }
+      if (trail && (trail.wait -= dt) < 0) {
+        trail.wait = 0.045
+        items.push({ window: true, text: '', me: false, x: Math.round(trail.x), y: Math.round(trail.y), age: 0, life: 1.9, hue: trail.hue += 0.05, picture: trail.picture, w: trail.w, h: trail.h })
+        trail.x += trail.dx; trail.y += trail.dy
+        if (!--trail.left) { trail = undefined; rest = 1.3 - 0.8 * busy }
+      }
     }
     // the cursor only makes it worse
     went += p.path.length / 2
-    if (p.on && went > 11) { went = 0; pop(p.x + 8, p.y + 4); if (items.length > 44) items.shift() }
+    if (p.on && went > (p.gentle ? 11 : 5)) { went = 0; pop(p.x + 8, p.y + 4); if (items.length > (p.gentle ? 44 : 110)) items.shift() }
     for (let k = items.length - 1; k >= 0; k--) if ((items[k].age += dt * slow) > items[k].life) items.splice(k, 1)
     for (const one of items) {
       own = one.hue
       const grown = Math.min(clamp(0.35 + one.age * 6), clamp((one.life - one.age) * 7, 0.3))
       // they shake a little, each in its own time
-      const x = one.x + (p.gentle ? 0 : Math.round(Math.sin(one.age * 13 + one.hue * 9) * 0.8))
+      const x = one.x + (p.gentle ? 0 : Math.round(Math.sin(one.age * 24 + one.hue * 9) * (0.8 + busy)))
       if (!one.window) { bubble(x + (one.me ? 9 : -9), one.y, one.me, one.text, -1, grown, 1); continue }
       const ww = Math.max(9, Math.round(one.w * grown)), wh = Math.max(7, Math.round(one.h * grown)), left = x - (ww >> 1)
       frame(left, one.y - wh, ww, wh, 1, 0)
-      if (grown === 1) show(left + 2, one.y - wh + 6, ww - 4, 12, one.picture, 1, 0)
+      if (grown === 1) show(left + 2, one.y - wh + 6, ww - 4, wh - 8, one.picture, 1, 0)
     }
   } }
 }

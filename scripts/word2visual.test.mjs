@@ -563,6 +563,23 @@ test('paper is saved as a picture, with the canvas around it', async t => {
   assert.deepEqual(errors, [])
 })
 
+test('a word typed wrong and fixed still switches on', async t => {
+  const { page, errors } = await open(t, '/word2visual')
+  await page.locator('.bio-page').focus()
+  await page.keyboard.type('just as overstimulatingh', { delay: 40 })
+  const lit = name => page.locator('.bio-page').getByRole('button', { name, pressed: true }).waitFor()
+  await page.keyboard.press('Backspace')
+  await lit('overstimulating')
+  // also when it took a moment to notice
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('some rainhj', { delay: 40 })
+  await settle(page)
+  await page.keyboard.press('Backspace')
+  await page.keyboard.press('Backspace')
+  await lit('rain')
+  assert.deepEqual(errors, [])
+})
+
 test('a link types itself out, and ends up just as it was sent', async t => {
   const { page, errors } = await open(t, '/word2visual', { viewport: { width: 700, height: 500 } })
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
