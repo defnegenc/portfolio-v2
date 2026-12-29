@@ -969,31 +969,36 @@ const kaleidoscope: Maker = (w, h) => {
   const o = blank(w * h), hand = follow()
   const sector = TAU / 6
   return { ...o, oil: 1, step(dt, t, p) {
-    const a = hand(p, dt, 9)
+    const a = hand(p, dt, 5)
     const { mid, size, x: cx, y: cy } = foldedAxis(p)
-    const slide = (Math.abs(a.x - mid) - cx) * a.here / size
-    const lift = (a.y - cy) * a.here / size
-    const twist = t * 0.11 + slide * 0.6
-    const tilt = t * 0.17 + lift * 0.45
+    // Keep the glass at the scale of the small canvas. More room reveals
+    // more pieces instead of stretching highlights into continuous lines.
+    const glass = Math.min(size, 14)
+    const turn = glass / size
+    const slide = Math.tanh((Math.abs(a.x - mid) - cx) / size) * a.here * 0.62
+    const lift = Math.tanh((a.y - cy) / size) * a.here * 0.62
+    const twist = (t * 0.052 + slide * 0.34) * turn
+    const tilt = (t * 0.078 + lift * 0.3) * turn
     const c = Math.cos(tilt), s = Math.sin(tilt)
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
       const dx = Math.abs(x - mid) - cx, dy = y - cy
       const angle = Math.atan2(dy, dx) + twist
       const fold = Math.abs(angle - sector * Math.round(angle / sector))
-      const r = Math.sqrt(dx * dx + dy * dy) / size
+      const r = Math.sqrt(dx * dx + dy * dy) / glass
       const u = r * Math.cos(fold), v = r * Math.sin(fold)
       // Three intersecting families of cuts form triangles and diamonds.
-      const h1 = (u * c - v * s + slide) * 1.95 + 0.23 * Math.sin(t * 0.5)
-      const h2 = (u * s + v * c + lift) * 1.95 + 0.31 * Math.cos(t * 0.37)
+      const h1 = (u * c - v * s + slide) * 1.66 + 0.22 * Math.sin(t * 0.23)
+      const h2 = (u * s + v * c + lift) * 1.66 + 0.28 * Math.cos(t * 0.17)
       const a1 = Math.sin(Math.PI * h1)
       const a2 = Math.sin(Math.PI * (h1 * 0.5 + h2 * 0.866))
       const a3 = Math.sin(Math.PI * (h1 * 0.5 - h2 * 0.866))
       const seam = Math.min(Math.abs(a1), Math.abs(a2), Math.abs(a3))
       const facet = a1 * a2 * a3
-      const glint = clamp(1 - seam * 7)
-      o.v[i] = clamp(0.18 + 1.28 * Math.abs(facet) + 0.16 * a2 + glint * 0.73)
-      o.lit[i] = 0.72 * glint + 0.24 * Math.abs(facet)
-      o.hue[i] = 0.13 * a1 + 0.09 * a3 + (facet > 0 ? 0.32 : 0)
+      const glint = (0.42 + 0.58 * a2 * a2) / (1 + 100 * seam * seam)
+      o.v[i] = clamp(0.16 + 1.22 * Math.abs(facet) + 0.13 * a2 + glint * 0.48)
+      o.lit[i] = (0.37 + a.here * 0.11) * glint + 0.16 * Math.abs(facet)
+      // Blend through the seam so a turning facet never flips color in one frame.
+      o.hue[i] = 0.11 * a1 + 0.07 * a3 + 0.135 * (1 + Math.tanh(12 * facet))
     }
   } }
 }

@@ -329,7 +329,7 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Hallucinations', 'Hallucinations', { pattern: 'Trippy' }],
     ['I feel dizzy', 'dizzy', { pattern: 'Dizzy', motion: 'dizzy', spectrum: 'lit' }],
     ['Vertigo', 'Vertigo', { pattern: 'Dizzy' }],
-    ['A kaleidoscope', 'kaleidoscope', { pattern: 'Kaleidoscope', motion: 'kaleidoscope' }],
+    ['A kaleidoscope', 'kaleidoscope', { pattern: 'Kaleidoscope', motion: 'kaleidoscope', spectrum: true }],
     ['So high', 'high', { pattern: 'Drunk', motion: 'drunk' }],
     ['High tide', 'High tide', { pattern: 'Waves' }],
     ['A little tipsy', 'tipsy', { pattern: 'Drunk' }],

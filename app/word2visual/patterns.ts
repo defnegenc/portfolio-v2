@@ -61,7 +61,7 @@ const patterns: Record<string, Look> = {
   // colored strobes from the ceiling
   Club: { ...own, motion: 'club', color: '#b04cf0', rest: 0.1 },
   Trippy: { ...own, motion: 'trippy', color: '#AA67E8', spectrum: true },
-  Kaleidoscope: { ...own, motion: 'kaleidoscope', color: '#409AA0', spectrum: true },
+  Kaleidoscope: { ...own, motion: 'kaleidoscope', color: '#409AA0', spectrum: true, rest: 0.125 },
   Dizzy: { ...own, motion: 'dizzy', color: '#9283D8' },
   Drunk: { ...own, motion: 'drunk', color: '#E46183' },
   Metal: { ...own, motion: 'metal', color: '#ACB6C0' },
