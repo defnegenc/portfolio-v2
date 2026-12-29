@@ -11,7 +11,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'broken' | 'overload' | 'club' | 'typing' | 'mosaic'
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'broken' | 'overload' | 'club' | 'typing' | 'writer' | 'mosaic'
 
 export type Pointer = {
   /** on the field right now */
@@ -1246,46 +1246,46 @@ const juicy: Maker = (w, h) => {
   } }
 }
 
-// Two currents lean into each other. One follows a touch immediately, the
-// other catches up, so the brightest point is where they finally meet.
+// Two folds of light lean into each other. A stroke draws them together,
+// leaving a warm seam that gradually opens up again.
 const love: Maker = (w, h) => {
-  const o = blank(w * h), quick = follow(), slow = follow()
-  return { ...o, step(dt, t, p) {
-    const a = quick(p, dt, 14), b = slow(p, dt, 3.6)
-    o.v.fill(0); o.lit.fill(0)
-    function pair(start: number, end: number, offset: number) {
-      const span = end - start
-      if (span < 1) return
-      const width = clamp(span * 0.068, 1.25, 4)
-      const reach = clamp(h * 0.2, 5, 32)
-      const touch = (hand: typeof a, y: number) => {
-        const dx = hand.x - clamp(hand.x, start, end)
-        return hand.here * Math.exp(-(dx * dx + (y - hand.y) ** 2) / (reach * reach))
-      }
-      for (let y = 0; y < h; y++) {
-        const u = y / h, phase = u * 6.8 - t * 0.74 + offset
-        const center = start + span * (0.5 + 0.13 * Math.sin(phase * 0.8 + t * 1.13))
-        const gap = span * 0.24 * Math.sin(phase + 0.55 * Math.sin(phase + t * 0.4))
-        const near = touch(a, y), lag = touch(b, y)
-        const first = center + gap + (a.x - center - gap) * near
-        const second = center - gap + (b.x - center + gap) * lag
-        const swell = 0.8 + 0.25 * Math.sin(phase * 1.5 + t * 0.4)
-        for (let x = Math.max(0, Math.floor(start)); x < Math.min(w, end); x++) {
+  const o = blank(w * h), hand = follow()
+  const trail = new Float32Array(w * h), warmth = new Float32Array(w * h)
+  return { ...o, shines: true, glare: 0.78, step(dt, t, p) {
+    const a = hand(p, dt, 12), span = clamp(p.view.h * 0.43, 12, 38)
+    const time = p.gentle ? 0 : t, radius = span * 0.44
+    const fade = Math.exp(-dt * 1.9), gather = ease(0.94, dt), cool = ease(2.4, dt)
+    for (let k = 0; k < p.path.length; k += 4) {
+      const px = p.path[k], py = p.path[k + 1]
+      for (let y = Math.max(0, Math.ceil(py - radius)); y <= Math.min(h - 1, py + radius); y++) {
+        for (let x = Math.max(0, Math.ceil(px - radius)); x <= Math.min(w - 1, px + radius); x++) {
           const i = y * w + x
-          const rose = 1 / (1 + ((x - first) / (width * swell)) ** 2)
-          const gold = 1 / (1 + ((x - second) / (width * (1.6 - swell))) ** 2)
-          const together = Math.sqrt(rose * gold)
-          const glimmer = noise(x * 0.32, y * 0.36 - t * 0.45, t * 0.4)
-          o.v[i] = clamp((rose + gold) * (0.68 + glimmer * 0.46) + together * 0.45)
-          o.lit[i] = clamp(together * 1.35 + glimmer ** 5 * o.v[i])
-          o.hue[i] = (0.15 * gold - 0.055 * rose) / (gold + rose + 0.01)
+          trail[i] = Math.max(trail[i], 1 - ((x - px) ** 2 + (y - py) ** 2) / (radius * radius))
         }
       }
     }
-    if (p.cover && p.cover.w < p.view.w * 0.89 && p.cover.h > p.view.h * 0.55) {
-      pair(0, p.cover.x, 0)
-      pair(p.cover.x + p.cover.w, w, 1.4)
-    } else pair(0, w, 0)
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+      const u = x / span, v = y / span
+      const d = ((x - a.x) ** 2 + (y - a.y) ** 2) / (radius * radius)
+      const pull = Math.max(trail[i], a.here * Math.exp(-d))
+      trail[i] *= fade
+      const near = p.on ? clamp(1 - d * 1.8) : 0
+      warmth[i] += (near - warmth[i]) * (near > warmth[i] ? gather : cool)
+
+      const drift = noise(u * 0.95, v + time * 0.13, time * 0.18)
+      const silk = noise(u * 1.6 + drift, v * 1.4 - time * 0.15, time * 0.23)
+      const pulse = (0.5 + 0.5 * Math.cos(time * 3.2 - 2 * u + 3 * drift)) ** 4
+      const phase = u * 3.3 + v * 3.7 + drift * 5 + silk * 3 - time * 1.18 - pull * 1.65
+      const gap = (1.22 + 0.96 * Math.sin(v * 2.8 - u * 2 + time * 0.68 + silk * 4)) * (1 - 0.94 * pull)
+      const rose = 1 / (1 + 12 * (1 - Math.cos(phase - gap)))
+      const blush = 1 / (1 + 7 * (1 - Math.cos(phase + gap)))
+      const together = Math.sqrt(rose * blush)
+      const light = 0.63 + silk * 0.38 + pulse * 0.26
+      o.v[i] = clamp(light * (rose * 0.82 + blush * 0.68 + together * 0.42) + pull * 0.7)
+      o.lit[i] = clamp(light * (rose * 0.37 + blush * 0.24 + together * 0.53) + pull * 0.56) * (1 - warmth[i] ** 2)
+      const tint = 0.24 + 0.2 * (rose - blush) + 0.12 * silk
+      o.hue[i] = tint + (0.995 - tint) * warmth[i]
+    }
   } }
 }
 
@@ -1391,10 +1391,10 @@ const plot = (o: Omit<Sim, 'step'>, w: number, h: number) => (x: number, y: numb
 }
 type Lane = { x: number; y: number; w: number; h: number }
 /** Where there is room for a column of things: on both sides of the paper, or above and under it on a phone. */
-function lanes({ view: a, cover: b }: Pointer, tall: number): Lane[] {
+function lanes({ view: a, cover: b }: Pointer, tall: number, minWidth = 27): Lane[] {
   const all = { x: a.x, y: a.y, w: a.w, h: a.h }
   if (!b) return [all]
-  const sides = [{ ...all, w: b.x - a.x }, { ...all, x: b.x + b.w, w: a.x + a.w - b.x - b.w }].filter(lane => lane.w > 27)
+  const sides = [{ ...all, w: b.x - a.x }, { ...all, x: b.x + b.w, w: a.x + a.w - b.x - b.w }].filter(lane => lane.w > minWidth)
   if (sides.length) return sides
   const rows = [{ ...all, h: b.y - a.y }, { ...all, y: b.y + b.h, h: a.y + a.h - b.y - b.h }].filter(lane => lane.h > tall)
   return rows.length ? rows : [all]
@@ -1521,6 +1521,65 @@ const texts: Maker = (w, h) => {
     for (let n = sent.length - 1; n >= 0; n--) if ((sent[n].age += dt) > 2.4) sent.splice(n, 1)
     for (const one of sent) bubble(one.x, Math.round(one.y - one.age * one.age * 3.2 - one.age * 3), true, one.text, -1, clamp(0.5 + one.age * 6), clamp((2.4 - one.age) / 0.7), one.hue)
     if (here && rested < 1.5) bubble(Math.round(beside('')), y, true, '', t, clamp(0.4 + here), 1, count * 0.19)
+  } }
+}
+
+// ── Writer ──────────────────────────────────────────────────────────────
+// Loose pen exercises. A downstroke presses the nib into the paper and a
+// quick upstroke barely grazes it. Fresh ink is stronger than the dry strokes.
+const writer: Maker = (w, h) => {
+  const o = blank(w * h), ink = new Float32Array(w * h)
+  let pool = 0
+  function dab(field: Float32Array, x: number, y: number, radius: number, pressure: number) {
+    const left = Math.max(0, Math.ceil(x - radius)), right = Math.min(w - 1, x + radius)
+    for (let r = Math.max(0, Math.ceil(y - radius)); r <= Math.min(h - 1, y + radius); r++) {
+      for (let c = left; c <= right; c++) {
+        const i = r * w + c
+        const d = Math.sqrt((x - c) ** 2 + (y - r) ** 2)
+        field[i] = Math.max(field[i], pressure * clamp(radius - d))
+      }
+    }
+  }
+  return { ...o, step(dt, t, p) {
+    o.v.fill(0); o.hue.fill(0)
+    lanes(p, 16, 12).forEach((lane, side) => {
+      const rows = clamp(Math.round(lane.h / 29), 1, 6), height = lane.h / rows
+      const span = lane.w * 0.86
+      const size = Math.min(height * 0.4, span * 0.31)
+      for (let row = 0; row < rows; row++) {
+        const clock = (p.gentle ? 0 : t * 0.44) + side * 1.6 + rows - row - 0.35
+        const cycle = Math.floor(clock / rows), age = clock - cycle * rows
+        const seed = row + side * 7 + cycle * 17
+        const length = clamp(age * 1.35)
+        const opacity = clamp((rows - age) * 1.5) * (1 - 0.52 * age / rows)
+        const turns = 3.5 + hash(seed, 2, 1) * 3.5
+        const slant = 0.35 + hash(seed, 3, 1) * 0.38
+        const steps = Math.ceil((span + turns * size * 4) * 2)
+        for (let j = 0; j <= steps * length; j++) {
+          const u = j / steps, taper = Math.sin(u * Math.PI)
+          const angle = TAU * (turns * (1 - (1 - u) ** 1.6) + seed * 0.37)
+          const swing = size * taper * (0.14 + 0.9 * noise(u * 9, seed, 3))
+          const loop = Math.sin(angle) * swing
+          const x = lane.x + lane.w * 0.07 + u * span - slant * loop - 0.38 * swing * Math.cos(angle)
+          const y = lane.y + height * (row + 0.5) + loop + size * ((0.5 - u) * 0.64 + Math.sin(8 * u + seed) * 0.19)
+          const weight = 0.5 + 0.5 * Math.cos(angle)
+          dab(o.v, x, y, 1.08 + weight * taper * 0.7, opacity * (0.64 + 0.36 * taper))
+        }
+      }
+    })
+
+    for (let i = 0; i < p.path.length; i += 2) {
+      const down = i > 0 ? clamp(p.path[i + 1] - p.path[i - 1]) : 0
+      dab(ink, p.path[i], p.path[i + 1], 1.24 + down * 0.75, 1)
+    }
+    pool = p.on && !p.path.length ? Math.min(1, pool + dt * 1.2) : 0
+    if (p.on) dab(ink, p.x, p.y, 1.3 + pool * 0.95, 1)
+    for (let i = 0; i < ink.length; i++) {
+      if (!ink[i]) continue
+      o.v[i] = Math.max(o.v[i], ink[i])
+      if (ink[i] > 0.22) o.hue[i] = 0.75
+      ink[i] = Math.max(0, ink[i] - dt * 0.29)
+    }
   } }
 }
 
@@ -1925,48 +1984,50 @@ const overload: Maker = (w, h) => {
 }
 
 // ── Pixels ──────────────────────────────────────────────────────────────
-/* A picture that hasn't loaded yet, in very big pixels. Under the cursor they
-   split, and split again, until they are as small as they get. Behind it they
-   clump back together. */
+// A dithered wave of pixels spreads from the edges of the sheet.
+// A stroke sends the rows sliding past one another, then back into register.
 const mosaic: Maker = (w, h) => {
-  const o = blank(w * h), put = plot(o, w, h), BIG = Math.min(w, h) < 40 ? 8 : 16, S = scaleOf(h), CELL = 4
-  // how sharp each patch is, 0..1. The cursor raises it, and it slowly blurs again
-  const gw = Math.ceil(w / CELL) + BIG, gh = Math.ceil(h / CELL) + BIG, sharp = new Float32Array(gw * gh)
+  const o = blank(w * h), wake = new Float32Array(w * h)
+  const reach = clamp(Math.min(w, h) * 0.16, 3, 17)
+  function pull(x: number, y: number) {
+    const left = Math.max(0, Math.floor(x - reach)), right = Math.min(w, x + reach)
+    for (let r = Math.max(0, Math.floor(y - reach)); r < Math.min(h, y + reach); r++) {
+      for (let c = left; c < right; c++) {
+        const d = ((x - c) ** 2 + (y - r) ** 2) / (reach * reach)
+        wake[r * w + c] = Math.max(wake[r * w + c], 1 - d)
+      }
+    }
+  }
   return { ...o, step(dt, t, p) {
-    const fade = Math.exp(-dt / 1.1), R = 24 * S
-    for (let i = 0; i < sharp.length; i++) sharp[i] *= fade
-    const focus = (x: number, y: number) => {
-      for (let r = Math.max(0, Math.floor((y - R) / CELL)); r <= Math.min(gh - 1, (y + R) / CELL); r++) for (let c = Math.max(0, Math.floor((x - R) / CELL)); c <= Math.min(gw - 1, (x + R) / CELL); c++) {
-        const d = Math.hypot((c + 0.5) * CELL - x, (r + 0.5) * CELL - y) / R
-        if (d < 1) sharp[r * gw + c] = Math.max(sharp[r * gw + c], 1.12 * (1 - d))
-      }
-    }
-    for (let k = 0; k < p.path.length; k += 6) focus(p.path[k], p.path[k + 1])
-    if (p.on) focus(p.x, p.y)
+    for (let i = 0; i < p.path.length; i += 6) pull(p.path[i], p.path[i + 1])
+    if (p.on) pull(p.x, p.y)
+    const paper = p.cover, time = p.gentle ? 0 : t
+    const cx = paper ? paper.x + paper.w / 2 : w / 2
+    const cy = paper ? paper.y + paper.h / 2 : h / 2
+    const fade = Math.exp(-dt * 1.9)
+    for (let y = 0, i = 0; y < h; y++) {
+      const dy = Math.abs(y + 0.5 - cy) - (paper?.h ?? 0) / 2
+      const slide = (hash(y, 1, 4) - 0.5) * reach * (p.gentle ? 0 : 3)
+      for (let x = 0; x < w; x++, i++) {
+        const dx = Math.abs(x + 0.5 - cx) - (paper?.w ?? 0) / 2
+        const edge = Math.max(dx, dy)
+        const touch = wake[i]
+        wake[i] *= fade
+        if (paper && edge < 0.5) { o.v[i] = -1; continue }
 
-    o.v.fill(-1)
-    const block = (x: number, y: number, size: number) => {
-      if (x >= w || y >= h) return
-      let near = 0
-      for (let r = Math.floor(y / CELL); r * CELL < y + size; r++) for (let c = Math.floor(x / CELL); c * CELL < x + size; c++) near = Math.max(near, sharp[r * gw + c])
-      // left alone, a few of the big ones still split and join, each in its own time
-      const own = size >= 8 ? hash(x, y, size) : 0, idle = p.alone && size >= 8 && Math.sin(t * (0.25 + own * 0.3) + own * 40) > (size === 16 ? 0.1 : 0.72)
-      const smallest = near > 0.8 ? 1 : near > 0.58 ? 2 : near > 0.34 ? 4 : near > 0.1 ? 8 : BIG
-      if (size > 1 && (size > smallest || idle)) {
-        const half = size / 2
-        for (let q = 0; q < 4; q++) block(x + (q & 1) * half, y + (q >> 1) * half, half)
-        return
+        const u = x + slide * touch
+        const grain = noise(u * 0.11, y * 0.11, time * 0.21)
+        const wave = 0.5 + 0.5 * Math.cos(edge * 0.32 - time * 1.6 + grain * 1.4)
+        const shade = 0.14 + 0.42 * wave + 0.32 * grain
+        const dot = hash(Math.round(u), y, 3)
+        const bright = clamp(0.5 + (shade - dot) * 2.8)
+        const streak = clamp((0.5 + 0.5 * Math.sin(u * 0.34 + y * 73)) * touch)
+        o.v[i] = clamp(0.09 + bright * shade * 0.85 + streak * 0.95)
+        o.hue[i] = (grain - 0.5) * 0.42 + 0.24 * streak
+        o.lit[i] = 0.22 * bright * wave + streak * 0.75
       }
-      const cx = x + size / 2, cy = y + size / 2
-      const light = clamp((noise(cx * 0.026 + t * 0.09, cy * 0.026, t * 0.07) - 0.5) * 1.9 + 0.5 + (hash(x, y, 9) - 0.5) * 0.4)
-      const hue = (noise(cx * 0.017 - t * 0.05, cy * 0.02 + 30, t * 0.05) - 0.5) * 1.1 + (hash(x, y, 11) - 0.5) * 0.12
-      const v = clamp(0.24 + light * 0.72 + near * 0.3), lit = clamp(light - 0.7) * 0.9 + near * 0.1
-      // a line of paper between the big ones
-      const full = size > 1 ? size - 1 : size
-      for (let r = 0; r < full; r++) for (let c = 0; c < full; c++) put(x + c, y + r, v, lit, hue)
     }
-    for (let y = 0; y < h; y += BIG) for (let x = 0; x < w; x += BIG) block(x, y, BIG)
   } }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, trippy, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed, broken, overload, club, typing, mosaic }
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, trippy, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed, broken, overload, club, typing, writer, mosaic }

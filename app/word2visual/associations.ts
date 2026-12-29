@@ -3,7 +3,7 @@ import { secretWords } from '@/components/secretWords'
 /* What each word brings to mind. This is the list to edit: add a word between
    the bars and it works everywhere. A trailing s is matched too. A color after
    the canvas tints it, so fire is the sunset, in orange. */
-export type Canvas = 'Rain' | 'Dewy' | 'Juicy' | 'Love' | 'Human' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Trippy' | 'Kaleidoscope' | 'Dizzy' | 'Drunk' | 'Metal' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Pulse' | 'Cipher' | 'Letters' | 'Texts' | 'Typing' | 'Mosaic' | 'Feed' | 'Broken' | 'Club' | 'Overload' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'Stardust' | 'Sound' | 'Music' | 'Voice' | 'Waves' | 'Air' | 'Updraft' | 'Breath' | 'Slices' | 'pixels' | 'site'
+export type Canvas = 'Rain' | 'Dewy' | 'Juicy' | 'Love' | 'Human' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Trippy' | 'Kaleidoscope' | 'Dizzy' | 'Drunk' | 'Metal' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Pulse' | 'Cipher' | 'Letters' | 'Texts' | 'Typing' | 'Writer' | 'Mosaic' | 'Feed' | 'Broken' | 'Club' | 'Overload' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'Stardust' | 'Sound' | 'Music' | 'Voice' | 'Waves' | 'Air' | 'Updraft' | 'Breath' | 'Slices' | 'pixels' | 'site'
 
 export const associations: [Canvas, string | null, string][] = [
   ['Threads', '#4f9e3a', 'leaf|leaves|foliage|tea|matcha|basil|plant|vine|ivy|garden|gardener|flower|root|jungle|forest|tree|branch|branches|seed|sprout|grow|grows|growing|grew|bloom|blooming|blossom|weed|moss|fern|meadow|orchard|wilderness|nature|botanical|greenhouse|spring|springtime|picnic'],
@@ -15,7 +15,7 @@ export const associations: [Canvas, string | null, string][] = [
   // hidden ones, the same words as in the terminal. They keep the color the canvas already has
   ['Dewy', null, 'dewy'],
   ['Juicy', null, 'juicy|viscosity|viscous'],
-  ['Love', null, 'heart|heartbeat|kiss|kisses|love|loved|lover|loving|in love|fall in love|falling in love|crush|crushes|hug|soulmate|marriage|wedding|valentine|adore|adored|affection'],
+  ['Love', null, 'heart|heartbeat|kiss|kisses|love|loved|lover|loving|in love|fall in love|falling in love|hug|soulmate|marriage|wedding|valentine|adore|adored|affection'],
   ['Sheen', '#981534', 'erotic'],
   ['Human', null, 'human'],
   ['Puddle', null, secretWords.puddle + '|fish|fishes|goldfish|fishing|fishbowl|aquarium|trout|minnow'],
@@ -109,6 +109,7 @@ export const associations: [Canvas, string | null, string][] = [
   // bubbles going back and forth, and the things people say in them
   ['Texts', null, 'text|texting|texted|text message|text back|text speak|sms|imessage|message|messaged|messaging|dm|dming|chat|chatting|chatted|group chat|groupchat|group text|reply|replies|replied|replying|notification|unread|left on read|💬|📱|' +
     'omg|brb|ttyl|wyd|hbu|wbu|idk|ily|tysm|ngl|lmk|omw|gtg|g2g|nvm|smh|tbh|ikr'],
+  ['Writer', null, 'writer'],
   ['Typing', null, 'type|typing|typed|typing away|keep typing|start typing|is typing|typist'],
   ['Mosaic', null, 'pixel|pixelated|pixelate|pixelating|pixelation|pixel art|8-bit|8 bit|16-bit|low res|low-res|low resolution|high res|high-res|high resolution|bitmap|blocky'],
   // browser windows popping up and scrolling by
@@ -150,7 +151,7 @@ export const layouts = {
 
 /* Words the canvas answers, in its own words. These don't match a trailing s, since his isn't a greeting */
 export const replies: [string, string, string][] = [
-  ['<3', '#ed3030', 'girly|❤|❤️|<3|babe|babes'],
+  ['<3', '#ed3030', 'girly|❤|❤️|<3|babe|babes|crush|crushes'],
   [':3', '#e680a5', 'cute|cuter|cutest|cutie|cuties|adorable|:3'],
   ['o', '#77a7c6', 'loop|loops|looping|looped|circle|circles|circular|circling|circled|ring|rings|hoop|hoops|oval|ovals|round|round and round|orbit|orbits'],
   ['♪♫', '#a393d0', 'note|notes|musical note|musical notes|quarter note|quarter notes|eighth note|eighth notes|half note|half notes|whole note|whole notes|sixteenth note|sixteenth notes|quaver|quavers|crotchet|crotchets|treble clef|bass clef|music notation|musical notation|🎵|🎶|🎼'],
