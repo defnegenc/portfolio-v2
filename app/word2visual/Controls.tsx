@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import css from './drop.module.css'
+import { send, sends } from './share'
 
 /** What can be done with the page. Sound comes last, so it stays in its corner while the rest comes and goes. */
 export default function Controls({ saves, link, again, sound }: {
@@ -29,6 +30,11 @@ export default function Controls({ saves, link, again, sound }: {
     try { await navigator.clipboard.writeText(await link!()); setCopied(true) }
     catch { setError('Couldn’t copy the link. Try again.') }
   }
+  async function share() {
+    setError('')
+    try { await send({ url: await link!() }) }
+    catch { setError('Couldn’t share the link. Try again.') }
+  }
   const kinds = Object.keys(saves ?? {})
   // the caret stays where it is
   const still = (event: React.SyntheticEvent) => event.preventDefault()
@@ -38,8 +44,8 @@ export default function Controls({ saves, link, again, sound }: {
       <a href="#write">write yours</a>
     </>}
     {kinds.map(kind => <button key={kind} aria-label={`save ${kind}`} disabled={!!saving} aria-busy={saving === kind} onClick={() => save(kind)}>save{kinds.length > 1 && ' ' + kind}</button>)}
-    {saves && link && <button className={css.link} aria-live="polite" onClick={copy}>{copied ? 'copied' : 'copy link'}</button>}
-    <button aria-pressed={sound.on} onPointerDown={still} onMouseDown={still} onClick={sound.press}>sound</button>
+    {saves && link && (sends() ? <button onClick={share}>share</button> : <button className={css.link} aria-live="polite" onClick={copy}>{copied ? 'copied' : 'copy link'}</button>)}
+    <button aria-pressed={sound.on} onMouseDown={still} onClick={sound.press}>sound</button>
     {error && <div role="alert">{error}</div>}
   </div>
 }

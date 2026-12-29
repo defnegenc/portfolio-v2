@@ -5,6 +5,9 @@
 /* the empty page, until it is known what goes on it */
 .page[data-theme=system] { --bg: #f4f2ec; --ink: #1a1918; --accent: #2b009e; color-scheme: light }
 @media (prefers-color-scheme: dark) { .page[data-theme=system] { --bg: #0a0a0a; --ink: #e8e6e0; --accent: #b9a6f5; color-scheme: dark } }
+/* what a phone shows around the page, above its toolbar and behind its keyboard */
+:global(:is(html, body)):has(.page:is([data-theme=light], [data-theme=system])) { background: #f4f2ec }
+@media (prefers-color-scheme: dark) { :global(:is(html, body)):has(.page[data-theme=system]) { background: #0a0a0a } }
 /* the title is for screen readers and search */
 .title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 .sheet { flex: 1; display: grid; width: min(820px, 89vw); margin: 0 auto; padding: 40px 0 56px }
@@ -19,8 +22,9 @@
 @media (hover: hover) { :is(.nav a, .about > button, .controls :is(a, button)):hover:not([aria-pressed=true], [aria-busy=true]) { background: color-mix(in srgb, var(--ink) 10%, var(--bg)) } }
 .controls :is([aria-pressed=true], [aria-busy=true]) { color: var(--bg); background: var(--ink) }
 .controls [role=alert] { position: absolute; right: 0; bottom: calc(100% + 4px); width: max-content; max-width: min(520px, 76vw); padding: 6px 8px; background: var(--bg) }
-/* apart from its neighbor like the rest */
-.about { margin-left: 8px }
+/* on a scrap of the same paper, right in the corner, where it never covers the writing */
+.about { position: fixed; top: var(--from, 0px); right: 0 }
+.about > button { width: 44px; height: 44px; font-size: 18px; background: var(--bg) }
 /* a note on the same paper, with the page dimmed behind it */
 .about dialog { box-sizing: border-box; width: min(540px, 89vw); max-height: 89dvh; margin: auto; padding: 0; border: 0; font: 16px/1.7 var(--font-mono); color: var(--ink); background: var(--bg); outline: 0 }
 /* a step lighter than the paper at night, where dimming it hardly shows */
@@ -28,10 +32,10 @@
 .about dialog::backdrop { background: rgb(0 0 0 / 0.35) }
 .about dialog > div { padding: 12px 40px 40px }
 .about dialog button { display: block; width: 40px; height: 40px; margin: 0 -28px 0 auto; padding: 0; border: 0; font: 24px/1 var(--font-mono); cursor: pointer; color: inherit; background: none }
+.about dialog p + p { margin-top: 1em }
 .about dialog a { color: inherit; text-underline-offset: 4px }
 .about dialog a:hover { color: var(--bg); background: var(--ink) }
 .about dialog :is(a, button):focus-visible { outline: 2px solid }
-/* under the line that asks for a new text */
 /* the caret of a text that types itself */
 .page :global(.replay-caret) { display: inline-block; width: 1ch; height: 1.2em; vertical-align: -0.2em; background: var(--ink); scroll-margin-block: 24px 120px }
 
@@ -48,7 +52,9 @@
 
 /* the canvas all around a sheet of paper: a whole page to begin with, and longer when the writing is */
 .behind { position: fixed; inset: 0 }
-.page[data-mode=paper] { --award: var(--accent) }
+/* --seen and --from are the part of the window that a phone's keyboard leaves in sight. The canvas goes on behind the keyboard */
+.page[data-mode=paper] { --award: var(--accent); position: fixed; inset: var(--from, 0px) 0 auto; height: var(--seen, 100dvh) }
+.page[data-mode=paper] :global(.block-caret) { scroll-margin-block: 24px 80px }
 .sheetOfPaper { --air: 64px; position: relative; flex: none; box-sizing: border-box; display: flex; flex-direction: column; width: min(660px, 89vw); min-height: calc(100dvh - 2 * var(--air)); margin: var(--air) auto; padding: 56px 56px 0; background: var(--bg); transition: translate 0.25s }
 .sheetOfPaper :global(.bio-page) { position: relative; flex: 1 0 auto; min-height: 3lh; overflow-wrap: anywhere; font-size: 16px }
 .sheetOfPaper :global(.bio-page[aria-placeholder]):has(> p:only-child > br:only-child)::before {
@@ -62,20 +68,22 @@
 .sheetOfPaper :global(.clear-page):hover { text-decoration: underline; text-underline-offset: 4px }
 /* the last line of the paper. It stays in sight when the writing is longer than the window */
 .sheetOfPaper .foot { display: flex; align-items: center; margin: auto -8px 0; padding: 48px 0 20px; font: 14px/1.5 var(--font-mono) }
-.sheetOfPaper .nav { padding: 0 }
 .sheetOfPaper .foot .controls { margin-right: 0 }
 .sheetOfPaper p { margin: 0 }
 .sheetOfPaper p + p { margin-top: 1.5em }
 @media (max-width: 700px) {
   .sheetOfPaper p + p { margin-top: 1em }
+  .page[data-mode=paper] { justify-content: safe center }
   /* as tall as the writing, so the canvas has the rest of the screen */
-  .sheetOfPaper { --air: 28px; width: max(84vw, 286px); min-height: 42dvh; padding: 24px 20px 0 }
-  .sheetOfPaper .foot { --gap: clamp(2px, (100vw - 340px) / 10, 8px); padding: 24px 0 10px; font-size: 13px }
+  .sheetOfPaper { --air: 28px; width: max(84vw, 286px); min-height: min(42dvh, var(--seen, 100dvh) * 0.7); padding: 24px 20px 0 }
+  .sheetOfPaper .foot { --gap: clamp(2px, (100vw - 340px) / 10, 8px); padding: 8px 0 10px; font-size: 14px }
+  /* on the same line as the other buttons, at the other end */
+  .sheetOfPaper :global(.clear-page) { position: sticky; bottom: 10px; z-index: 1; align-self: flex-start; min-height: 39px; margin: 8px 0 -47px -5px; padding: 9px 5px; line-height: 21px }
   .sheetOfPaper .foot .controls { flex-wrap: nowrap; gap: var(--gap) }
-  .about { margin-left: var(--gap) }
   .sheetOfPaper .foot :is(a, button) { padding: 9px 5px }
   .sheetOfPaper .foot .link { min-width: calc(9ch + 10px) }
-  .about dialog > div { padding: 8px 24px 28px }
+  .about dialog { line-height: 1.5 }
+  .about dialog > div { padding: 4px 24px 24px }
   .about dialog button { margin-right: -16px }
   .paper { font-size: 16px }
   .sheet { padding-top: 28px }

@@ -71,7 +71,7 @@ function follow(root: HTMLElement) {
   const edge = viewport ? viewport.offsetTop + viewport.height : innerHeight
   const foot = root.closest('main')?.querySelector('footer')
   const bottom = foot
-    ? Math.min(edge, innerHeight - foot.getBoundingClientRect().height) - parseFloat(getComputedStyle(root).lineHeight)
+    ? Math.min(edge, foot.closest('main')!.getBoundingClientRect().bottom) - foot.getBoundingClientRect().height - parseFloat(getComputedStyle(root).lineHeight)
     : edge - 96
   const over = spot.bottom > bottom ? spot.bottom - bottom : spot.top < 0 ? spot.top - 96 : 0
   if (over) (page ?? window).scrollBy({ top: over })

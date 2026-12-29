@@ -16,6 +16,7 @@ export default function About({ embedded }: { embedded?: boolean }) {
       <div>
         <button aria-label="Close" onClick={close}>×</button>
         <p>I borrowed the canvas from <a href="/" target={embedded ? '_top' : undefined}>my website</a> and fortified it with more visuals. The hope is for the words you type to paint a canvas. To play with our words using pixels, or ones and zeros.</p>
+        <p>Try typing pixels, ones and zeros, rain, snow, blood, shine, love, broken, trippy or confetti. Then add pink, bigger, faster or go dark.</p>
         <p>You can write something and share the link. The link replays your words and how you moved across the canvas. Whoever opens it can play too. Try it with the sound on!</p>
       </div>
     </dialog>

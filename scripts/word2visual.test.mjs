@@ -1,11 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { chromium } from 'playwright'
+import { chromium, webkit } from 'playwright'
 
 const site = process.env.PORTFOLIO_URL ?? 'http://localhost:3000'
-async function open(t, path = '/drop-caps', options = {}) {
-  const browser = await chromium.launch()
+async function open(t, path = '/drop-caps', options = {}, engine = chromium) {
+  const browser = await engine.launch()
   t.after(() => browser.close())
   // the word canvas opens in the theme of the device
   const context = await browser.newContext({ colorScheme: 'light', ...options }), page = await context.newPage()
@@ -603,7 +603,6 @@ test('a link types itself out, and ends up just as it was sent', async t => {
     await other.locator('canvas').first().waitFor()
     await settle(other)
     assert.equal(await other.locator('[contenteditable=true]').count(), 0)
-    assert.equal(await other.getByRole('navigation').innerText(), 'home')
     return other
   }
   const lit = view => view.locator('.bio-page [aria-pressed=true]').allTextContents()
@@ -815,7 +814,7 @@ test('the buttons stay on one line on a phone, and sound never moves', async t =
     const line = page => page.locator('footer').locator('a:visible, button:visible').evaluateAll(all => all.map(el => el.getBoundingClientRect()).map(box => [box.left, box.right, box.top]))
     const fits = boxes => boxes.forEach(([left, right, top], i) => assert.ok(top === boxes[0][2] && right <= width && left >= (boxes[i - 1]?.[1] ?? 0), JSON.stringify(boxes)))
     fits(await line(page))
-    assert.equal((await line(page)).length, 5)
+    assert.equal((await line(page)).length, 3)
     await page.getByRole('button', { name: 'Copy link' }).click()
     await page.getByRole('button', { name: 'Copied' }).waitFor()
     fits(await line(page))
@@ -827,11 +826,111 @@ test('the buttons stay on one line on a phone, and sound never moves', async t =
     await sent.goto(await page.evaluate(() => navigator.clipboard.readText()))
     await sent.getByRole('button', { name: 'replay' }).waitFor()
     fits(await line(sent))
-    // the way home works while it is played back
-    await sent.getByRole('button', { name: 'replay' }).click()
-    await sent.getByRole('link', { name: 'home' }).click()
-    await sent.waitForURL(new URL('/', site).href)
   }
+})
+
+test('on a phone the first tap opens the writing, which stays in the middle of what the keyboard leaves', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true })
+  // the canvas has the whole screen, also behind the keyboard
+  const middle = async (top, height) => {
+    const box = await page.locator('main > div:has(.bio-page)').boundingBox(), canvas = await page.locator('canvas').first().boundingBox()
+    assert.ok(Math.abs(box.x + box.width / 2 - 195) < 1 && Math.abs(box.y + box.height / 2 - top - height / 2) < 1, JSON.stringify(box))
+    assert.ok(canvas.y === 0 && canvas.height === 664, JSON.stringify(canvas))
+  }
+  await middle(0, 664)
+  assert.equal(await page.getByRole('navigation').count(), 0)
+  // the browser only opens the keyboard for a new focus
+  await page.evaluate(() => { window.focused = 0; document.querySelector('.bio-page').addEventListener('focus', () => window.focused++) })
+  await page.touchscreen.tap(195, 60)
+  assert.equal(await page.evaluate(() => window.focused), 1)
+  // a keyboard over the lower half, with the window moved up a little
+  const keyboard = (height, offsetTop) => page.evaluate(([height, offsetTop]) => {
+    for (const [name, value] of Object.entries({ height, offsetTop })) Object.defineProperty(visualViewport, name, { value, configurable: true })
+    visualViewport.dispatchEvent(new Event('resize'))
+  }, [height, offsetTop])
+  await keyboard(330, 40)
+  await page.waitForTimeout(100)
+  await middle(40, 330)
+  await page.keyboard.insertText('Another line of it. '.repeat(30))
+  await page.keyboard.type('end')
+  await settle(page)
+  const caret = await page.locator('.block-caret').boundingBox(), foot = await page.locator('footer').boundingBox()
+  assert.ok(caret.y > 40 && caret.y + caret.height <= foot.y + 0.5 && foot.y + foot.height <= 370.5, JSON.stringify([caret, foot]))
+  // with something written, a tap on the canvas is only for the canvas
+  await page.touchscreen.tap(10, 200)
+  assert.equal(await page.evaluate(() => window.focused), 1)
+  await page.getByRole('button', { name: 'clear', exact: true }).tap()
+  await keyboard(664, 0)
+  await page.waitForTimeout(400)
+  await middle(0, 664)
+  assert.deepEqual(errors, [])
+})
+
+test('the keys play like a video while they are on, so a silent iPhone lets them through', async t => {
+  const { page, errors } = await open(t, '/word2visual')
+  await page.evaluate(() => { Object.defineProperty(navigator, 'audioSession', { value: { type: 'auto' } }) })
+  const type = () => page.evaluate(() => navigator.audioSession.type), sound = on => page.getByRole('button', { name: 'sound', pressed: on })
+  await sound(false).click()
+  await sound(true).waitFor()
+  assert.equal(await type(), 'playback')
+  await sound(true).click()
+  await sound(false).waitFor()
+  assert.equal(await type(), 'auto')
+  assert.deepEqual(errors, [])
+})
+
+test('a tap on sound turns the keys on in Safari too', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true }, webkit)
+  await page.evaluate(() => {
+    window.heard = 0
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (...at) { window.heard++; window.state = this.context.state; return start.apply(this, at) }
+  })
+  await page.touchscreen.tap(195, 60)
+  await page.getByRole('button', { name: 'sound', pressed: false }).tap()
+  await page.getByRole('button', { name: 'sound', pressed: true }).waitFor()
+  await page.keyboard.type('snow', { delay: 40 })
+  assert.deepEqual(await page.evaluate(() => [window.heard, window.state, document.querySelector('.bio-page').textContent]), [5, 'running', 'snow'])
+  assert.deepEqual(errors, [])
+})
+
+test('a phone sends the link and the picture from its own menu', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true })
+  await page.evaluate(() => {
+    window.sent = []
+    navigator.canShare = () => true
+    navigator.share = async what => { sent.push(what.url ?? what.files[0].type); if (sent.length === 1) throw new DOMException('Closed', 'AbortError') }
+  })
+  await page.keyboard.type('snow ', { delay: 30 })
+  await settle(page)
+  // closing the menu is not a mistake
+  await page.getByRole('button', { name: 'share' }).tap()
+  await page.waitForFunction(() => sent.length === 1)
+  await page.getByRole('button', { name: 'save' }).tap()
+  await page.waitForFunction(() => sent.length === 2)
+  const sent = await page.evaluate(() => window.sent)
+  assert.match(sent[0], /word2visual#poem-light=/)
+  assert.equal(sent[1], 'image/png')
+  assert.equal(await page.locator('footer [role=alert]').count(), 0)
+  // clear is on the same line as the rest
+  const tops = await page.locator('.clear-page, footer button').evaluateAll(all => all.map(el => Math.round(el.getBoundingClientRect().top)))
+  assert.equal(tops.length, 4)
+  assert.equal(new Set(tops).size, 1, tops.join())
+  assert.deepEqual(errors, [])
+})
+
+test('every word in the note does something', async t => {
+  const { page, errors } = await open(t, '/word2visual')
+  await page.getByRole('button', { name: 'About this page' }).click()
+  const tips = await page.getByRole('dialog').locator('p').nth(1).innerText()
+  const words = tips.replace('Try typing ', '').replace('Then add ', '').replace(/\.$/, '').split(/, | or |\. /)
+  assert.equal(words.length, 14)
+  await page.keyboard.press('Escape')
+  await page.locator('.bio-page').focus()
+  await page.keyboard.insertText(words.join('. ') + '. ')
+  await settle(page)
+  assert.deepEqual(await page.locator('.bio-page [data-key]').allTextContents(), words)
+  assert.deepEqual(errors, [])
 })
 
 test('the question mark says what the page is, and leaves everything as it was', async t => {
