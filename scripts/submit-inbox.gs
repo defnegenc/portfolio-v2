@@ -12,8 +12,12 @@
 const LONGEST = 1000
 // letters nobody can see, which could hide a message to an AI that reads the sheet
 const HIDDEN = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff\u{e0000}-\u{e0fff}]/gu
-// so nobody can fill the sheet with a script
-const MOST_IN_A_DAY = 300
+// After this many in a day, the rest go to a second tab. A flood then stays out of the
+// way, and what other people send that day is still kept
+const FIRST_TAB = 300
+// The sheet has to end somewhere. Someone who keeps at it can still get here, since a
+// script can't tell visitors apart. Only something in front of it can limit each of them
+const MOST_IN_A_DAY = 5000
 
 function doPost(event) {
   let ok = false
@@ -37,7 +41,8 @@ function keep({ text, theme, data }) {
     const n = day === today ? Number(count) : 0
     if (n >= MOST_IN_A_DAY) return false
 
-    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0]
+    const book = SpreadsheetApp.getActiveSpreadsheet()
+    const sheet = n < FIRST_TAB ? book.getSheets()[0] : book.getSheetByName('Overflow') || book.insertSheet('Overflow', book.getSheets().length)
     if (!sheet.getLastRow()) sheet.appendRow(['Day', 'Entry', 'Watch it'])
     // the ' keeps an entry that starts with = from running as a formula, which could read the other entries
     sheet.appendRow([today, "'" + seen, 'https://defne.io/word2visual#poem-' + theme + '=' + data])
