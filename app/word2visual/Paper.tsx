@@ -7,13 +7,13 @@ import { rainIn, strong } from '@/components/color'
 import EditableBio, { type CanvasState } from '../cli/EditableBio'
 import '../cli/lab.css'
 import About from './About'
-import Back from './Back'
 import type { Mode } from './Canvas'
 import Controls from './Controls'
 import { exportPaper } from './export'
 import { fieldPatterns } from './patterns'
 import { once } from './story'
 import { useGestures } from './gestures'
+import { useKeyboard } from './keyboard'
 import { useReplay } from './replay'
 import { linkTo } from './share'
 import { useSystemLight } from './system'
@@ -36,6 +36,7 @@ export default function Paper({ embedded, shared }: Mode) {
   const sheet = useRef<HTMLDivElement>(null), behind = useRef<HTMLDivElement>(null), now = useRef<{ text: string; on: string[] }>(null)
   const { upTo, cue, page, again, sound } = useReplay(shared)
   const gestures = useGestures(page, text, !shared, state.opened.at(-1)?.key)
+  useKeyboard(page)
   const light = state.light ?? bare, last = state.opened.at(-1), look = last?.look ?? base
   const color = state.color ?? (state.spectrum === 'mixed' ? '#697cff' : look.color), empty = color ? undefined : blank[light ? 'light' : 'dark']
 
@@ -58,11 +59,10 @@ export default function Paper({ embedded, shared }: Mode) {
         onWrite={(text, on) => { now.current = { text, on }; setText(text); if (!text) setBase(initial) }}
         controls={{ light, apply: setState, shuffle: () => setBase(plain[Math.floor(Math.random() * plain.length)]) }} />
       <footer className={css.foot}>
-        {!embedded && <Back sent={!!shared} />}
         <Controls again={shared && again} sound={sound} link={() => linkTo({ ...now.current!, stays: true, strokes: gestures(now.current!.on) }, bare ? 'light' : 'dark')}
           saves={!shared && text.trim() ? { picture: () => exportPaper(sheet.current!, behind.current!.querySelector('canvas')!) } : undefined} />
-        <About embedded={embedded} />
       </footer>
     </div>
+    <About embedded={embedded} />
   </main>
 }

@@ -1,4 +1,5 @@
 import { startField } from '@/components/asciiField'
+import { send, sends } from './share'
 
 // The bundled typeface travels with the offline document.
 async function embeddedFace(family: string) {
@@ -70,6 +71,13 @@ export function download(file: Blob, name: string) {
   link.download = name
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+}
+
+// On a phone a download ends up in Files. From the menu a picture can go to Photos, or to someone
+async function keep(picture: Blob, name: string) {
+  const files = [new File([picture], name, { type: picture.type })]
+  if (!sends() || !navigator.canShare?.({ files })) return download(picture, name)
+  await send({ files }).catch(() => download(picture, name))
 }
 
 type Paint = (ctx: CanvasRenderingContext2D) => void
@@ -173,7 +181,7 @@ export async function exportPaper(sheet: HTMLElement, back: HTMLCanvasElement) {
   for (const paint of page.text) paint(ctx)
   const blob = await new Promise<Blob | null>(resolve => image.toBlob(resolve, 'image/png'))
   if (!blob) throw new Error('Image export failed')
-  download(blob, 'word2visual.png')
+  await keep(blob, 'word2visual.png')
 }
 
 export async function exportImage(paper: HTMLElement) {
@@ -210,5 +218,5 @@ export async function exportImage(paper: HTMLElement) {
   for (const paint of page.text) paint(ctx)
   const blob = await new Promise<Blob | null>(resolve => image.toBlob(resolve, 'image/png'))
   if (!blob) throw new Error('Image export failed')
-  download(blob, 'drop-cap.png')
+  await keep(blob, 'drop-cap.png')
 }

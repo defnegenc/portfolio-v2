@@ -32,6 +32,11 @@ export async function linkTo(shared: Shared, theme?: 'light' | 'dark') {
   return `${location.origin}${location.pathname}#poem${theme ? '-' + theme : ''}=${data}`
 }
 
+/** A phone has its own menu for sending things to people and apps. On a computer a copied link or a saved file is quicker. */
+export const sends = () => 'share' in navigator && matchMedia('(pointer: coarse)').matches
+/** Opens that menu. Closing it without sending anything is fine too. */
+export const send = (what: ShareData) => navigator.share(what).catch(error => { if (error.name !== 'AbortError') throw error })
+
 /* A link says which theme it was made in, before the =. The oldest ones don't, and those were made in light. */
 export const poem = /^#poem(?:-(light|dark))?=(.*)$/
 /** Runs before the page is first drawn, so a poem never opens in the wrong theme for a moment. */
