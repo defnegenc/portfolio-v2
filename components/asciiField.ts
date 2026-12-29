@@ -96,7 +96,7 @@ function hexToRgb(hex: string): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
 }
 
-type Drop = { x: number; y: number; vx: number; vy: number; int: number; hot: number; ph: number; life: number; land?: number }
+type Drop = { x: number; y: number; vx: number; vy: number; int: number; hot: number; ph: number; life: number }
 
 /* Drawing tens of thousands of characters one by one is what makes a big field
    slow. The graphics card draws them all in one go: a list of where each one
@@ -355,7 +355,6 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let field = new Float32Array(0)
   let hotf  = new Float32Array(0)
   let drops: Drop[] = []
-  let streamAcc = 0
 
   // Web: anchor points dropped along the cursor's path, silk threads between neighbours
   type Node = { x: number; y: number }
@@ -602,17 +601,12 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   }
 
   // ── Trickle ──────────────────────────────────────────────────────────
-  function spawnTrickle(x: number, y: number, int: number, hot: number, vy = 9 + Math.random() * 26, land?: number) {
+  function spawnTrickle(x: number, y: number, int: number, hot: number) {
     if (drops.length > 7000) return
-    drops.push({ x, y, vx: 0, vy, int, hot, land, ph: Math.random() * Math.PI * 2, life: Infinity })
+    drops.push({ x, y, vx: 0, vy: 9 + Math.random() * 26, int, hot, ph: Math.random() * Math.PI * 2, life: Infinity })
   }
 
   function deposit(idx: number, int: number, hot: number) {
-    // Human keeps the source of the strongest mark for its color and decay.
-    if (human) {
-      if (int >= field[idx]) { field[idx] = int; hotf[idx] = hot }
-      return
-    }
     if (int > field[idx]) field[idx] = int
     if (hot > hotf[idx]) hotf[idx] = hot
   }
@@ -631,28 +625,14 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     if (mouseCell.c >= 0) for (let k = 0; k < 2; k++) if (Math.random() < 0.7) {
       spawnTrickle(mouseCell.c + (Math.random() - 0.5) * 5 * cursorScale, mouseCell.r + (Math.random() - 0.5) * 2 * cursorScale, 0.75 + Math.random() * 0.25, 1)
     }
-    advanceDrops(dt)
-  }
-
-  function advanceDrops(dt: number) {
-    const sec = dt / 60
     const k = Math.pow(0.9, dt), kh = Math.pow(0.93, dt)
-    const boltFade = Math.pow(0.961, dt)
-    for (let i = 0; i < field.length; i++) {
-      field[i] *= human && hotf[i] ? boltFade : k
-      if (!human) hotf[i] *= kh
-    }
+    for (let i = 0; i < field.length; i++) { field[i] *= k; hotf[i] *= kh }
     // Advance drops; crawl = speed pulses, tiny sideways drift; deposit along the path
     for (let i = drops.length - 1; i >= 0; i--) {
       const d = drops[i]
       const crawl = 0.55 + 0.45 * Math.sin(time * 6 + d.ph)
       const y0 = d.y
-      d.y += d.vy * (human ? 0.72 + 0.28 * crawl : crawl) * sec
-      const landed = d.land !== undefined && d.y >= d.land
-      if (landed) {
-        d.y = d.land!
-        sim!.splash!(d.x, d.y, 1.9, 1.35)
-      }
+      d.y += d.vy * crawl * sec
       if (Math.random() < 0.06) d.x += (Math.random() - 0.5) * 1.2
       const c = Math.round(d.x)
       if (c >= 0 && c < cols) {
@@ -660,7 +640,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         const rh = Math.round(d.y)
         if (rh >= 0 && rh < rows) deposit(rh * cols + c, Math.min(1, d.int + 0.15), d.hot)
       }
-      if (landed || d.y >= rows || c < 0 || c >= cols) drops.splice(i, 1)
+      if (d.y >= rows || c < 0 || c >= cols) drops.splice(i, 1)
     }
   }
 
@@ -719,9 +699,9 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   const lead = () => mouse.x > -999 && (spectrum !== 'lit' || motion === 'dizzy' || idle < 0.6) ? mouse : null
 
   // ── Web ──────────────────────────────────────────────────────────────
-  function stepWeb() {
+  function stepWeb(from = lead()) {
     // Drop an anchor every few cells of travel; tie it to its nearest neighbours
-    const from = lead(), at = { x: from ? Math.floor(from.x / cellW) : -1, y: from ? Math.floor(from.y / cellH) : -1 }
+    const at = { x: from ? Math.floor(from.x / cellW) : -1, y: from ? Math.floor(from.y / cellH) : -1 }
     if (at.x >= 0 && Math.hypot(at.x - lastNode.x, at.y - lastNode.y) > Math.min(6, cols / 5)) {
       lastNode.x = at.x; lastNode.y = at.y
       const idx = nodes.push({ x: at.x, y: at.y }) - 1
@@ -980,7 +960,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     sim = null
     if (!width || !height) return
     simRows = Math.ceil(height / cellW) + 1
-    sim = makeSim!(cols, simRows)
+    sim = createSim()
     if (sim.duration && canvas.dataset.over !== undefined) simClock = sim.duration
     ptr.on = false; ptr.path = []; trail = []; knot = null
     // a very large canvas is drawn a little less sharp, so it still moves smoothly
@@ -1112,42 +1092,43 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   }
 
   const gentle = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  // A few heavy drops land in the margins. Lightning hits the same water.
-  const impacts = [
-    // time, horizontal position, depth, lightning
-    [0.5, 0.13, 0.61, false], [1.45, 0.89, 0.75, false],
-    [2.7, 0.08, 0.48, true], [3.45, 0.82, 0.36, false],
-    [4.25, 0.93, 0.64, true], [4.73, 0.16, 0.8, false],
-    [5.16, 0.86, 0.82, false], [5.48, 0.11, 0.56, true],
-  ] as const
-  function stormFront(dt: number, prev: number) {
-    const { x, y, w, h } = ptr.view
-    const t = simClock
-    if (t > prev) {
-      const intensity = Math.max(0, Math.min(1, (t - 0.3) / 5, (6.1 - t) / 0.8))
-      if (!gentle && t < 6.1) {
-        streamAcc += dt * w * (0.085 + 2.6 * intensity ** 2)
-        for (; streamAcc >= 1; streamAcc--) {
-          spawnTrickle(x + Math.random() * w, y, 0.6 + Math.random() * 0.38, 0, h * (0.95 + Math.random() * 1.3))
+  // These motions normally paint straight into the renderer's grid. Human
+  // takes turns with that grid and blends it like any other simulation.
+  function fieldBrush(kind: 'brush' | 'confetti' | 'lightning' | 'slices' | 'geometric' | 'breathe'): Maker {
+    return (w, h) => {
+      field.fill(0); hotf.fill(0)
+      if (kind === 'brush') pen = null
+      if (kind === 'geometric') { nodes = []; threads = []; lastNode.x = -1e9 }
+      if (kind === 'confetti') { shower = true; drops = []; heaps = []; piled = false }
+      if (kind === 'slices') cutStrips()
+      const v = new Float32Array(w * h), hue = new Float32Array(w * h), lit = new Float32Array(w * h)
+      let strike = 0
+      return { v, hue, lit, step(dt, t, p) {
+        if (kind === 'brush') brushPoint(p.x * cellW, p.y * cellW, t * 1000)
+        if (kind === 'geometric') stepWeb({ x: p.x * cellW, y: p.y * cellW })
+        if (kind === 'confetti') stepConfetti(dt * 60)
+        if (kind === 'lightning' && t >= strike) {
+          bolt(p.x, p.view.y, p.x + between(-0.1, 0.1) * p.view.w, p.y, 1, 0)
+          strike = t + between(0.22, 0.48)
         }
-      }
-      for (const [at, side, depth, strike] of impacts) {
-        if (prev > at || t <= at) continue
-        const cx = x + w * (h > w ? 0.15 + side * 0.7 : side)
-        const cy = y + h * (h > w ? 0.48 + depth * 0.5 : depth)
-        if (strike && !gentle) {
-          const start = cx + (Math.random() - 0.5) * w * 0.18
-          bolt(start, y, cx, cy, 1, 0)
-          bolt(start, y, cx + w * (side > 0.5 ? -0.08 : 0.08), y + (cy - y) * 0.86, 0.82, 0)
-          sim!.splash!(cx, cy, 2.4, 1.9)
-        } else if (gentle) {
-          if (strike) sim!.splash!(cx, cy, 2, 1.2)
-        } else {
-          spawnTrickle(cx, y, 1, 0, h * 1.35, cy)
+        if (kind === 'slices') stepSlices(dt, { x: p.x * cellW, y: p.y * cellH })
+        for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+          const j = Math.round(y * cellW / cellH) * cols + x
+          if (kind === 'breathe') v[i] = (breatheNoise(x / w, y / h) + 2) / 4
+          else if (j < field.length) {
+            v[i] = kind === 'slices' ? sliceAt(x, Math.floor(j / cols)) : field[j]
+            if (kind === 'confetti') hue[i] = hotf[j] / HUE_TONES
+          }
         }
-      }
+      } }
     }
-    advanceDrops(dt * 60)
+  }
+
+  function createSim() {
+    return makeSim!(cols, simRows, human ? [
+      fieldBrush('brush'), fieldBrush('confetti'), fieldBrush('lightning'),
+      fieldBrush('slices'), fieldBrush('geometric'), fieldBrush('breathe'),
+    ] : undefined)
   }
 
   function drawSim(dt: number) {
@@ -1158,7 +1139,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // A tap can start and end between frames. Let it catch the same colors.
     if (motion === 'dizzy' && trail.length) glow = Math.max(glow, 0.55)
     glow += ((on ? 1 : 0) - glow) * (1 - Math.exp(-dt / 60 * (on ? 8 : 2)))
-    if ((on || motion === 'mosaic' || motion === 'texts' || motion === 'feed' || motion === 'broken' || motion === 'overload' || motion === 'typing' || motion === 'writer' || ptr.basement) && cover?.current) {
+    if ((on || human || motion === 'mosaic' || motion === 'texts' || motion === 'feed' || motion === 'broken' || motion === 'overload' || motion === 'typing' || motion === 'writer' || ptr.basement) && cover?.current) {
       const sheet = cover.current.getBoundingClientRect(), frame = canvas.getBoundingClientRect()
       ptr.cover = { x: (sheet.x - frame.x) / cellW, y: (sheet.y - frame.y) / cellW, w: sheet.width / cellW, h: sheet.height / cellW }
     }
@@ -1175,25 +1156,13 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     const steps = beams ? 1 : Math.min(4, Math.max(1, Math.ceil(dt / 60 / 0.034 - 0.01)))
     const each = beams ? dt / 60 : Math.min(0.034, dt / 60 / steps)
     for (let k = 0; k < steps; k++) {
-      const prev = simClock
       if (!still) simClock += each
-      if (human && (simClock < sim!.duration! || drops.length)) stormFront(each, prev)
       sim!.step(each, simClock, ptr)
       ptr.path = []
     }
 
     const { v, hue: hu, lit, shines, folds, oil = 0, mine, wheel: round, gathers, glare: most = 1 } = sim!
     const highlight = spectrum === 'red' ? mono : WHITE
-    if (human && simClock < 7.7) {
-      const fade = Math.max(0, Math.min(1, (7.7 - simClock) / 1.2))
-      for (let j = 0; j < field.length; j++) {
-        const rain = field[j] * fade
-        if (rain <= v[j]) continue
-        v[j] = rain
-        hu[j] = hotf[j] ? 0.115 : 0.59
-        lit[j] = hotf[j] ? rain * 0.58 : rain ** 4 * 0.24
-      }
-    }
     const tall = cellH / cellW
     const vr = region?.current
     const c0 = vr ? Math.max(0, Math.floor(vr.x / cellW) - 1) : 0, c1 = vr ? Math.min(cols, Math.ceil((vr.x + vr.w) / cellW) + 1) : cols
@@ -1295,9 +1264,9 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     }
   }
 
-  function stepSlices(sec: number) {
+  function stepSlices(sec: number, at = lead()) {
     const R = slicesReach()
-    const at = lead(), on = !!at
+    const on = !!at
     const mx = at ? at.x / cellW : 0, my = at ? at.y / cellH : 0
     const toward = (rate: number) => 1 - Math.exp(-sec * rate)
     for (const b of strips) {
@@ -1335,8 +1304,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     if (canvas.dataset.take !== take) {
       take = canvas.dataset.take; shower = true; storm = STORM; delete canvas.dataset.over
       if (sim?.duration) {
-        simClock = 0; streamAcc = 0; drops = []; field.fill(0); hotf.fill(0)
-        sim = makeSim!(cols, simRows)
+        simClock = 0; drops = []; field.fill(0); hotf.fill(0)
+        sim = createSim()
       }
     }
     // what plays once has played

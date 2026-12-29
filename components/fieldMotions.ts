@@ -55,7 +55,7 @@ export type Sim = {
   step: (dt: number, t: number, p: Pointer) => void
 }
 
-export type Maker = (w: number, h: number) => Sim
+export type Maker = (w: number, h: number, brushes?: Maker[]) => Sim
 
 const clamp = (x: number, a = 0, b = 1) => x < a ? a : x > b ? b : x
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt)
@@ -1325,39 +1325,130 @@ const pulse: Maker = (w, h) => {
   } }
 }
 
-// A bank of mist gathers, then rain exposes the water underneath. The
-// sunlight and floating specks outlast the storm. Only the water is iridescent.
-const human: Maker = (w, h) => {
-  const water = puddle(w, h), mist = breath(w, h), sun = rays(w, h), dust = stardust(w, h)
-  const { v, hue, lit } = water
-  const duration = 8.8
-  const smooth = (t: number) => { const x = clamp(t); return x * x * (3 - 2 * x) }
-  return { ...water, duration, step(dt, t, p) {
-    water.step(dt, t, { ...p, on: false, alone: false })
-    const haze = 0.72 * smooth(t / 0.9) * smooth((5.8 - t) / 3)
-    const light = smooth((t - 5.25) / 1.8) * smooth((duration - t) / 1.6)
-    const sparks = smooth((t - 4) / 2) * smooth((duration - t) / 1.2)
-    const tide = smooth((7.8 - t) / 1.9)
-    if (haze) mist.step(dt, t, p)
-    if (light) sun.step(dt, t, p)
-    if (t > 2.7 && t < duration) dust.step(dt, t, { ...p, alone: true })
-    for (let i = 0; i < v.length; i++) {
-      const ripple = v[i] * Math.max(tide, water.mine![i])
-      const cloud = mist.v[i] * haze, beam = sun.v[i] * light * 1.35, mote = dust.v[i] * sparks * 2.1
-      const peak = Math.max(ripple, cloud, beam, mote)
-      v[i] = peak
-      if (!peak) { lit[i] = 0; continue }
-      if (peak === ripple) {
-        hue[i] = i % w / w + Math.floor(i / w) / h * 0.65 - t * 0.055 + hue[i] * 1.4
-        lit[i] *= ripple
-      } else if (peak === cloud) {
-        hue[i] = 0.735; lit[i] = mist.lit[i] * haze * 0.45
-      } else if (peak === beam) {
-        hue[i] = 0.075; lit[i] = sun.lit[i] * light * 0.7
-      } else {
-        hue[i] = 0.97; lit[i] = mote * 0.62
+// A new shuffle for each reading. The field's older effects share one drawing
+// buffer, so weave them through the independent simulations a few beats apart.
+const human: Maker = (w, h, brushes = []) => {
+  const o = blank(w * h), duration = 8.8
+  function shuffle(list: Maker[]) {
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[list[i], list[j]] = [list[j], list[i]]
+    }
+    return list
+  }
+  const rest = Object.values(SIMS).filter(make => ![human, breath, puddle, love].includes(make))
+  const order = [love, ...shuffle(rest)]
+  const limit = 4
+  const spacing = Math.max(limit, Math.floor(order.length / Math.max(1, brushes.length)) + 1)
+  shuffle(brushes).forEach((make, i) => order.splice(2 + spacing * i, 0, make))
+  const quiet = [love, ...shuffle([glisten, voice, stardust, sheen])]
+  function margin(p: Pointer) {
+    const where = lanes(p, 5, 5)
+    return where[Math.floor(Math.random() * where.length)]
+  }
+
+  // One inhale, then the first tears. Every drop disturbs the same water.
+  const mist = breath(w, h), water = puddle(w, h)
+  const tears: { x: number; y: number; end: number; speed: number }[] = []
+  let due = 0.95
+  function cry(dt: number, t: number, p: Pointer) {
+    const gentle = p.gentle
+    if (t < 3.6) mist.step(dt, t, p)
+    const inhale = clamp(t / 1.35) * clamp((3.6 - t) / 2.25)
+    if (t >= due && t < 5.9) {
+      const lane = margin(p)
+      const rain = clamp((t - 1) / 4)
+      tears.push({
+        x: Math.floor(lane.x + lane.w * (0.08 + Math.random() * 0.84)),
+        y: lane.y, end: lane.y + lane.h * (0.48 + Math.random() * 0.46),
+        speed: lane.h * (0.72 + rain * (0.8 + Math.random())),
+      })
+      due = t + (gentle ? 1 : 0.58 / (1 + 45 * rain ** 3))
+    }
+    for (let k = tears.length - 1; k >= 0; k--) {
+      const drop = tears[k], from = drop.y
+      drop.y = Math.min(drop.end, from + drop.speed * dt)
+      for (let y = Math.floor(from); y <= drop.y; y++) {
+        const i = y * w + drop.x
+        o.v[i] = 1; o.hue[i] = 0.59; o.lit[i] = 0.1
+      }
+      if (drop.y >= drop.end) {
+        water.splash!(drop.x, drop.end, 1.9, 1.35)
+        tears.splice(k, 1)
       }
     }
+    water.step(dt, t, { ...p, alone: false, on: false })
+    const tide = clamp((6.9 - t) / 2.4)
+    for (let i = 0; i < o.v.length; i++) {
+      const haze = mist.v[i] * inhale, ring = water.v[i] * tide
+      if (Math.max(haze, ring) <= o.v[i]) continue
+      if (ring > haze) {
+        o.v[i] = ring; o.lit[i] = water.lit[i] * ring
+        o.hue[i] = 0.53 + water.hue[i] * 1.7 + (i % w) / w * 0.28 - t * 0.03
+      } else {
+        o.v[i] = haze; o.lit[i] = mist.lit[i] * inhale * 0.45
+        o.hue[i] = 0.76 + mist.hue[i]
+      }
+    }
+  }
+
+  // Each moving hand draws a different looping stroke in the exposed margins.
+  const start = (index: number, p: Pointer) => {
+    const lane = margin(p)
+    const phase = Math.random() * TAU, bend = Math.random() * TAU
+    const fx = 2 + Math.random() * 4, fy = 2 + Math.random() * 4
+    const sim = (p.gentle ? quiet : order)[index](w, h)
+    const radius = Math.max(8, Math.min(lane.w, lane.h) * 0.65)
+    let x = 0, y = 0, age = 0
+    return (dt: number, speed: number, p: Pointer) => {
+      const elapsed = dt * speed
+      const ax = lane.x + lane.w * (0.5 + 0.46 * Math.sin(phase + age * fx))
+      const ay = lane.y + lane.h * (0.5 + 0.46 * Math.sin(bend + age * fy))
+      if (!age) { x = ax; y = ay }
+      const path = [], distance = Math.hypot(ax - x, ay - y)
+      const n = Math.max(1, Math.ceil(distance))
+      for (let k = 1; k <= n; k++) path.push(x + (ax - x) * k / n, y + (ay - y) * k / n)
+      x = ax; y = ay
+      age += elapsed
+      path.push(...p.path)
+      sim.step(elapsed, age, { ...p, on: true, alone: true, x, y, path, speed: distance * 9 / elapsed })
+      const strength = clamp(age * 7) * (1 + Math.max(0, speed - 1) * 0.2)
+      for (let r = 0, i = 0; r < h; r++) for (let c = 0; c < w; c++, i++) {
+        const d = ((c - x) ** 2 + (r - y) ** 2) / (radius * radius)
+        const ink = (sim.v[i] + sim.lit[i] * 0.35) * strength * (0.42 + 0.82 / (1 + d))
+        if (ink <= o.v[i]) continue
+        o.v[i] = Math.min(1, ink)
+        o.hue[i] = index === 0 ? 0.96 + sim.hue[i] * 0.15 : phase / TAU + (sim.wheel ?? sim.hue)[i] + age * 0.09
+        o.lit[i] = sim.lit[i] * 0.48
+      }
+    }
+  }
+
+  let next = 0, last = 0
+  const hands: ReturnType<typeof start>[] = []
+  return { ...o, duration, step(dt, t, p) {
+    if (t === last || last >= duration) return
+    if (t >= duration) {
+      last = duration
+      hands.length = 0
+      o.v.fill(-1)
+      return
+    }
+    last = t
+    const elapsed = t - 2.5, span = duration - 2.5 - 0.3
+    const progress = p.gentle ? 0 : clamp(elapsed / span)
+    const rush = progress ** 3
+    const beat = p.gentle ? elapsed * 0.65 : elapsed + (order.length - span) * rush
+    // Short-lived marks at first. By the end each gesture outlives several
+    // others, without having to run the entire collection at once.
+    const fade = Math.exp(-dt * (0.35 + 3.85 * (1 - progress) ** 2))
+    for (let i = 0; i < o.v.length; i++) o.v[i] *= fade
+    if (t < 6.9) cry(dt, t, p)
+    while (next < (p.gentle ? quiet : order).length && next <= beat) {
+      if (hands.length === (p.gentle ? 1 : limit)) hands.shift()
+      hands.push(start(next++, p))
+    }
+    for (const draw of hands) draw(dt, p.gentle ? 0.32 : 0.9 + 2.8 * rush, p)
   } }
 }
 
