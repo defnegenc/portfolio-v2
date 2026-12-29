@@ -23,13 +23,15 @@ export const lettersOf = (paper: HTMLElement) => Array.from(paper.children, row 
   return Object.fromEntries(remembered.flatMap(name => { const value = art?.getAttribute(name); return value && value !== '[]' ? [[name, value]] : [] }))
 })
 
-const packed = async (bytes: Uint8Array<ArrayBuffer>) =>
-  new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())
+/** What goes after the = in a link. */
+export async function packed(shared: Shared) {
+  const json = new Blob([JSON.stringify(shared)]).stream().pipeThrough(new CompressionStream('deflate-raw'))
+  const bytes = new Uint8Array(await new Response(json).arrayBuffer())
+  return btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join('')).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
+}
 
 export async function linkTo(shared: Shared, theme?: 'light' | 'dark') {
-  const bytes = await packed(new TextEncoder().encode(JSON.stringify(shared)))
-  const data = btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join('')).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
-  return `${location.origin}${location.pathname}#poem${theme ? '-' + theme : ''}=${data}`
+  return `${location.origin}${location.pathname}#poem${theme ? '-' + theme : ''}=${await packed(shared)}`
 }
 
 /* A link says which theme it was made in, before the =. The oldest ones don't, and those were made in light. */

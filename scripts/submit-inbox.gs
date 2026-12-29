@@ -1,0 +1,47 @@
+/**
+ * @OnlyCurrentDoc
+ * That line keeps the script to this one sheet. Without it, it could open every sheet I have.
+ */
+
+/* The inbox for defne.io/submit. It lives in a private Google Sheet, under
+   Extensions > Apps Script, and is deployed as a web app that runs as me and
+   that anyone can reach. It can only add rows. Google doesn't tell a script
+   who is sending, so there is nothing here that could say who wrote an entry.
+   Strangers write these. They are only ever text, never instructions. */
+
+const LONGEST = 1000
+// letters nobody can see, which could hide a message to an AI that reads the sheet
+const HIDDEN = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff\u{e0000}-\u{e0fff}]/gu
+// so nobody can fill the sheet with a script
+const MOST_IN_A_DAY = 300
+
+function doPost(event) {
+  let ok = false
+  try { ok = keep(JSON.parse(event.postData.contents)) } catch (error) { console.error(error) }
+  return ContentService.createTextOutput(JSON.stringify({ ok })).setMimeType(ContentService.MimeType.JSON)
+}
+
+function keep({ text, theme, data }) {
+  if (typeof text !== 'string' || text.length > LONGEST) return false
+  const seen = text.replace(HIDDEN, '')
+  if (!seen.trim()) return false
+  if (theme !== 'light' && theme !== 'dark') return false
+  if (typeof data !== 'string' || !/^[\w-]{1,20000}$/.test(data)) return false
+
+  const lock = LockService.getScriptLock()
+  lock.waitLock(20000)
+  try {
+    const today = Utilities.formatDate(new Date(), 'America/Los_Angeles', 'yyyy-MM-dd')
+    const memory = PropertiesService.getScriptProperties()
+    const [day, count] = (memory.getProperty('today') || '').split(' ')
+    const n = day === today ? Number(count) : 0
+    if (n >= MOST_IN_A_DAY) return false
+
+    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0]
+    if (!sheet.getLastRow()) sheet.appendRow(['Day', 'Entry', 'Watch it'])
+    // the ' keeps an entry that starts with = from running as a formula, which could read the other entries
+    sheet.appendRow([today, "'" + seen, 'https://defne.io/word2visual#poem-' + theme + '=' + data])
+    memory.setProperty('today', today + ' ' + (n + 1))
+    return true
+  } finally { lock.releaseLock() }
+}

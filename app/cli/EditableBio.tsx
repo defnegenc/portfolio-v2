@@ -136,7 +136,7 @@ function addUp(rows: Word[][], active: string[], taken?: boolean): CanvasState {
 }
 
 /** Text that plays on a canvas. Finishing a word switches it on, and clicking it does it again. */
-export default function EditableBio({ start, autoFocus, controls, on: already = [], taken, reading, upTo, cue, onWrite }: {
+export default function EditableBio({ start, autoFocus, controls, on: already = [], taken, reading, upTo, cue, ask, onWrite }: {
   start: string; autoFocus: boolean; controls: CanvasWords
   /** the words that are on to begin with, when the text was written somewhere else */
   on?: string[]
@@ -148,13 +148,15 @@ export default function EditableBio({ start, autoFocus, controls, on: already = 
   upTo?: number
   /** The canvas the author was drawing on during a replay. */
   cue?: string
+  /** what the empty page says, instead of typing out examples */
+  ask?: string
   onWrite?: (text: string, on: string[]) => void
 }) {
   const root = useRef<HTMLDivElement>(null)
   const [doc, setDoc] = useState(() => makeDoc(start))
   const [started, setStarted] = useState(false)
   const begin = () => setStarted(true)
-  const example = useExamples(!reading && !started && !doc.text)
+  const example = useExamples(!reading && !ask && !started && !doc.text)
   useEffect(() => { if (autoFocus) root.current!.focus({ preventScroll: true }) }, [autoFocus])
   // the words that are on, in the order they were switched on
   const [active, setActive] = useState(already)
@@ -268,7 +270,7 @@ export default function EditableBio({ start, autoFocus, controls, on: already = 
 
   return <><div key={drawn} ref={root} className="lab-story bio-page" data-story contentEditable={!reading} suppressContentEditableWarning
     onPointerDown={begin} onKeyDown={begin} onCompositionStart={begin}
-    aria-placeholder={reading ? undefined : prompt} data-example={example || undefined}
+    aria-placeholder={reading ? undefined : ask ?? prompt} data-example={example || undefined}
     role={reading ? undefined : 'textbox'} aria-multiline={reading ? undefined : true} aria-label={reading ? undefined : 'Editable text'} spellCheck={false}>
     {rows.map((row, i) => <p key={doc.ids[i]}>
       {row.length > 1 || row[0].word ? row.flatMap((word, k): ReactNode[] => {

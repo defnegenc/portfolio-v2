@@ -4,9 +4,10 @@ import { useEffect, useLayoutEffect, useState } from 'react'
 import DropCap from './DropCap'
 import Paper from './Paper'
 import { poem, readLink, type Shared } from './share'
+import Submit from './Submit'
 import css from './drop.module.css'
 
-const views = { paper: Paper, 'drop-cap': DropCap }
+const views = { paper: Paper, submit: Submit, 'drop-cap': DropCap }
 export type Mode = {
   /** in a window on the homepage */
   embedded: boolean
@@ -34,7 +35,7 @@ export default function Canvas({ place, title }: { place: keyof typeof views; ti
   const View = views[place]
   return <>
     <h1 className={css.title}>{title}</h1>
-    {!page || page.broken ? <main className={css.page} data-theme={place === 'paper' ? 'system' : 'light'} suppressHydrationWarning>
+    {!page || page.broken ? <main className={css.page} data-theme={place === 'drop-cap' ? 'light' : 'system'} suppressHydrationWarning>
       {page && <p className={css.broken}>Part of this link is missing. Ask for it again, or <a href="#write">write your own</a>.</p>}
     </main> : <View key={page.address} embedded={page.embedded} shared={page.shared} />}
   </>
