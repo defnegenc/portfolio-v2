@@ -1470,7 +1470,7 @@ test('the reflected cursor moves across the opposite margin in both themes', asy
   assert.deepEqual(errors, [])
 })
 
-test('human moves for at least five seconds and replays on click', async t => {
+test('human moves for at least five seconds, clears the canvas and replays on click', async t => {
   const { page, errors } = await open(t, '/word2visual', { viewport: { width: 900, height: 500 } })
   const editor = page.locator('.bio-page')
   await editor.focus()
@@ -1482,6 +1482,11 @@ test('human moves for at least five seconds and replays on click', async t => {
   await page.waitForTimeout(Math.max(0, start + 5000 - Date.now()))
   assert.ok(await moving(page) > 20)
   await stops(page, 'human')
+  const blank = await page.locator('canvas').first().evaluate(canvas => {
+    const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)
+    return data.every((value, i) => Math.abs(value - data[i % 4]) <= 3)
+  })
+  assert.ok(blank, 'no marks remain after the flood')
   await editor.getByRole('button', { name: 'human' }).click()
   await plays(page, 'human again')
   assert.deepEqual(errors, [])
