@@ -168,6 +168,10 @@ export default function EditableBio({ start, autoFocus, controls, on: already = 
   Object.assign(latest.current, { doc, controls, onWrite, active, left })
   const finished = useRef('')
   const pause = useRef<ReturnType<typeof setTimeout>>(undefined)
+  // where the writing stopped, until the word before it had its turn
+  const due = useRef<number>(undefined)
+  // where the last letter was typed, or taken back
+  const wrote = useRef<number>(undefined), took = useRef(0)
   const read = () => rowsOf(latest.current.doc.text)
   const everything = () => [...read(), latest.current.left]
   const playing = upTo !== undefined, rows = playing ? rowsOf(doc.text.slice(0, upTo)) : read()
@@ -227,7 +231,21 @@ export default function EditableBio({ start, autoFocus, controls, on: already = 
     finished.current = word ? word.key + word.end : ''
   }
 
+  // a word gets its color and its canvas together, so one never comes without the other
+  useEffect(() => {
+    if (growing !== undefined || due.current === undefined) return
+    const end = due.current
+    due.current = undefined
+    // going back to a word that is on already doesn't do it again
+    const word = took.current ? read().flat().find(word => word.end === end) : undefined
+    if (!word || !latest.current.active.includes(word.key)) playAt(end)
+  }, [growing])   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => clearTimeout(pause.current), [])
+  function rest(end: number) {
+    clearTimeout(pause.current)
+    due.current = end
+    pause.current = setTimeout(() => setGrowing(undefined), 260)
+  }
 
   function keep(next: string, typing?: number, back?: boolean) {
     const { doc, active, left } = latest.current
@@ -253,17 +271,23 @@ export default function EditableBio({ start, autoFocus, controls, on: already = 
     if (restore) { setActive(restore.active); setLeft(restore.left) }
     else if (cleared.current.has(next)) { setActive([]); setLeft([]) }
     else keep(next.text, typing, back)
+    // a few letters that were typed by mistake and taken back are still part of writing the word
+    const before = latest.current.doc.text, last = wrote.current
+    const fixed = typing === undefined && !back && last && took.current < 3 && next.text === before.slice(0, last - 1) + before.slice(last) ? last - 1 : undefined
+    wrote.current = typing ?? fixed
+    if (fixed === undefined && typing === undefined) due.current = undefined
     latest.current.doc = next
     // a word that was deleted can be written again
     if (finished.current && !read().flat().some(word => word.key + word.end === finished.current)) finished.current = ''
     setDoc(next)
-    setGrowing(typing)
+    setGrowing(typing ?? fixed)
+    took.current = fixed === undefined ? 0 : took.current + 1
+    if (fixed !== undefined) rest(fixed)
   }, (end, added, follows) => {
-    clearTimeout(pause.current)
     // a space finishes a word, and a letter finishes a mark like ( that opens one. # may still become a color.
     // What was there before stays as it was
     if (follows && (/^[^\p{L}\p{N}]$/u.test(added) || /[^\p{L}\p{N}\s#]\p{L}$/u.test(latest.current.doc.text.slice(0, end)))) playAt(end - 1)
-    pause.current = setTimeout(() => { setGrowing(undefined); playAt(end) }, 260)
+    rest(end)
   }, () => setDrawn(n => n + 1), ''), [drawn])   // eslint-disable-line react-hooks/exhaustive-deps
 
   return <><div key={drawn} ref={root} className="lab-story bio-page" data-story contentEditable={!reading} suppressContentEditableWarning
