@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "npm run build",
+  "outputDirectory": "out",
+  "cleanUrls": true,
+  "functions": { "api/submit.mjs": { "maxDuration": 30 } },
+  "redirects": [
+    { "source": "/sponge", "destination": "/sponge/", "permanent": false },
+    { "source": "/kilim", "destination": "/kilim/", "permanent": false }
+  ]
+}

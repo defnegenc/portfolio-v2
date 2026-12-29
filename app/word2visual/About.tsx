@@ -17,7 +17,7 @@ export default function About({ embedded, submit }: { embedded?: boolean; submit
         <button aria-label="Close" onClick={close}>×</button>
         {submit ? <>
           <p>Send me a poem, a journal entry or any other writing. I might use snippets of it in my videos.</p>
-          <p>I get your words, how you moved across the canvas, the day and your email. I’m the only one who sees your email, and it’s just so I can tell you if I use something. If you want credit, put your handle at the end. If you don’t, I won’t say who wrote it. Please leave out other people’s names.</p>
+          <p>I get your words, how you moved across the canvas, and the day. I can’t see who sent it, so I can’t write back. If you want credit, put your handle at the end. Please leave out other people’s names.</p>
         </> : <>
           <p>I borrowed the canvas from <a href="/" target={embedded ? '_top' : undefined}>my website</a> and fortified it with more visuals. The hope is for the words you type to paint a canvas. To play with our words using pixels, or ones and zeros.</p>
           <p>You can write something and share the link. The link replays your words and how you moved across the canvas. Whoever opens it can play too. Try it with the sound on!</p>
