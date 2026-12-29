@@ -534,7 +534,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     ctx!.scale(ratio, ratio)
     // small cells, so the field reads as texture on a big monitor too
     // at its largest one cell is the whole canvas
-    const fine = motion === 'juicy' || motion === 'dewy'
+    const fine = motion === 'juicy' || motion === 'dewy' || motion === 'writer'
     const targetCW = Math.min(width || Infinity, zoom * apart * (fine ? 5 : cipher || letters || tiles ? 7 : trailMode ? 8 : 6))
     // Keep large monitors from multiplying per-frame sprite work without limit.
     const baseCellH = tiles ? targetCW : targetCW * ((trailMode || soft) ? 1.5 : 1.4)
@@ -996,10 +996,9 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   }
 
   function buildStamps(ratio: number) {
-    // the big pixels are solid: their tiles touch, and only their color says how lit they are
-    const solid = motion === 'mosaic', gutter = solid ? 0 : (pearl && lightMode ? 1 : 2) * ratio
+    const gutter = (pearl && lightMode ? 1 : 2) * ratio
     const shapes = document.createElement('canvas')
-    // Cache four glow levels for the pulse so only the crest blooms.
+    // Cache four glow levels so only the crest blooms.
     const count = motion === 'pulse' ? 4 * nVariants : nVariants
     shapes.width = stampW * count; shapes.height = stampH
     const a = shapes.getContext('2d', { willReadFrequently: true })!
@@ -1011,7 +1010,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         a.shadowColor = `rgba(0,0,0,${Math.floor(c / nVariants) / 3})`
       }
       if (tiles) {
-        const frac = solid ? 1 : 0.45 + 0.55 * (c / (TILE_VARIANTS - 1)), tw = tileSize(stampW, gutter, frac), th = tileSize(stampH, gutter, frac)
+        const frac = 0.45 + 0.55 * (c / (TILE_VARIANTS - 1)), tw = tileSize(stampW, gutter, frac), th = tileSize(stampH, gutter, frac)
         a.fillRect(c * stampW + (stampW - tw) / 2, (stampH - th) / 2, tw, th)
       } else a.fillText(chars[c % nVariants], (c + 0.5) * stampW, stampH / 2)
     }
@@ -1028,6 +1027,29 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   function mixShades() {
     for (let i = 0; i < 256; i++) {
       if (spectrum || human && !exact || motion === 'club' || hard && motion === 'rays') { shades.set(wheel(i / 256), i * 3); continue }
+      if (motion === 'mosaic') {
+        const at = (hue + 0.052 * Math.sin(i / 256 * Math.PI * 2) + 1) % 1
+        shades.set(hslToRgb(at, exact ? satBase : 0.62, exact ? litBase : lightMode ? 0.47 : 0.71), i * 3)
+        continue
+      }
+      if (motion === 'writer') {
+        // Wet and dry strokes use the same ink, including a named color.
+        const wet = i >= 128
+        const depth = exact ? litBase : lightMode ? 0.38 : 0.72
+        const value = wet ? depth + (lightMode ? -depth : 1 - depth) * 0.48 : depth
+        shades.set(hslToRgb(hue, exact ? satBase : 0.34, value), i * 3)
+        continue
+      }
+      if (motion === 'love') {
+        // The folds occupy the lower part of the palette. Only a held
+        // touch reaches the contrasting color at the far end.
+        const tint = i / 255, held = Math.max(0, (tint - 0.58) / 0.42)
+        const base = exact ? [chR, chG, chB] : hslToRgb(0.897 + 0.17 * Math.min(tint, 0.58), lightMode ? 0.68 : 0.8, lightMode ? 0.52 : 0.67)
+        const accent = exact && satBase < 0.1 ? mono : !exact || hue > 0.9 || hue < 0.045 ? [183, 0, 36]
+          : hue >= 0.49 && hue < 0.69 ? [255, 246, 0] : hue >= 0.69 ? [255, 17, 140] : mono
+        shades.set(base.map((value, k) => value + (accent[k] - value) * held), i * 3)
+        continue
+      }
       if (motion === 'juicy') {
         // The amber rim picks up mint and lilac reflections as the film tilts.
         const tilt = Math.sin(i / 256 * Math.PI * 2)
@@ -1136,7 +1158,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // A tap can start and end between frames. Let it catch the same colors.
     if (motion === 'dizzy' && trail.length) glow = Math.max(glow, 0.55)
     glow += ((on ? 1 : 0) - glow) * (1 - Math.exp(-dt / 60 * (on ? 8 : 2)))
-    if ((on || motion === 'love' || motion === 'texts' || motion === 'feed' || motion === 'broken' || motion === 'overload' || motion === 'typing' || ptr.basement) && cover?.current) {
+    if ((on || motion === 'mosaic' || motion === 'texts' || motion === 'feed' || motion === 'broken' || motion === 'overload' || motion === 'typing' || motion === 'writer' || ptr.basement) && cover?.current) {
       const sheet = cover.current.getBoundingClientRect(), frame = canvas.getBoundingClientRect()
       ptr.cover = { x: (sheet.x - frame.x) / cellW, y: (sheet.y - frame.y) / cellW, w: sheet.width / cellW, h: sheet.height / cellW }
     }
@@ -1149,7 +1171,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     ptr.gentle = gentle
     ptr.path = trail; trail = []
     // Only the physics needs substeps. Beams can go straight to the new time.
-    const beams = motion === 'rays' || motion === 'pulse'
+    const beams = motion === 'rays' || motion === 'pulse' || motion === 'love'
     const steps = beams ? 1 : Math.min(4, Math.max(1, Math.ceil(dt / 60 / 0.034 - 0.01)))
     const each = beams ? dt / 60 : Math.min(0.034, dt / 60 / steps)
     for (let k = 0; k < steps; k++) {
@@ -1226,7 +1248,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           const wide = rainbow || !!spectrum && !!round
           if (wide) { const h = (((turn % 1) + 1) * 256 | 0) & 255; eR = shades[h * 3]; eG = shades[h * 3 + 1]; eB = shades[h * 3 + 2] }
           const s = wide ? light * (spectrum === 'mixed' ? 0.42 : 0.85) : 0.2 + light * 0.8
-          const [wR, wG, wB] = spectrum || human || motion === 'love' ? highlight : mono
+          const [wR, wG, wB] = spectrum || human ? highlight : mono
           eR += (wR - eR) * s; eG += (wG - eG) * s; eB += (wB - eB) * s
           if (spectrum === 'lit' && ours < 1) {
             const m = ours, k = 0.2 + light * 0.8
