@@ -11,7 +11,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'broken' | 'overload' | 'typing' | 'mosaic'
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'broken' | 'overload' | 'club' | 'typing' | 'mosaic'
 
 export type Pointer = {
   /** on the field right now */
@@ -49,8 +49,6 @@ export type Sim = {
   wheel?: Float32Array
   /** it is stronger near the cursor in one color too, where otherwise only a rainbow is */
   gathers?: boolean
-  /** cells below 0 are not empty but hairlines, brighter than the color at night and darker on paper. -1 is the strongest */
-  cracks?: boolean
   /** Seconds before a one-shot simulation settles and waits for input. */
   duration?: number
   splash?: (x: number, y: number, r: number, amp: number) => void
@@ -1692,96 +1690,145 @@ const feed: Maker = (w, h) => {
 }
 
 // ── Broken ──────────────────────────────────────────────────────────────
-/* Quiet glass, until you hold the cursor somewhere. Fine cracks grow from
-   under it, and your reflection shows in them, bent a little differently in
-   every shard. Left alone, the glass closes again. */
+/* A sheet of silver glass that gives way under the cursor. It breaks into
+   rough pieces of every size, the break runs outward, and the pieces are
+   knocked apart so there are gaps between them. Here and there an edge catches
+   the light. Left alone, they slide back into one sheet. */
 const broken: Maker = (w, h) => {
-  const n = w * h, o = blank(n), tiny = w < 26 || h < 26, S = tiny ? 0.4 : clamp(Math.min(w, h) / 80, 0.7, 1.15), hand = follow()
-  const R = Math.round(30 * S), wide = R * 2 + 1, spokes = tiny ? 5 : 7
-  type Crack = { x: number; y: number; /** how far it has grown, 0..1 */ grown: number; most: number; rest: number; own: boolean
-    gap: Float32Array; edge: Float32Array; tilt: Float32Array; side: Float32Array }
-  let cracks: Crack[] = [], begun = 0, still = 0, from = { x: 0, y: 0 }
-
-  function crack(x: number, y: number, most: number, own: boolean): Crack {
-    const luck = Math.floor(Math.random() * 900), r = (a: number, b: number, c: number) => hash(a + luck, b, c)
-    const size = wide * wide, one = { x: Math.round(x), y: Math.round(y), grown: 0, most, rest: 0, own, gap: new Float32Array(size), edge: new Float32Array(size), tilt: new Float32Array(size), side: new Float32Array(size) }
-    const line = Array.from({ length: spokes }, (_, j) => (j + 0.1 + r(j, 1, 61) * 0.8) / spokes * TAU), long = line.map((_, j) => R * (0.45 + 0.55 * r(j, 2, 62)))
-    // every other one splits off further out, so the middle stays fine
-    const start = line.map((_, j) => j % 2 ? R * (0.16 + 0.14 * r(j, 3, 67)) : 0)
-    const ring = (j: number, m: number) => S * (7 + 9 * m) * (0.72 + 0.56 * r(j, m, 63))
-    for (let yy = -R, i = 0; yy <= R; yy++) for (let xx = -R; xx <= R; xx++, i++) {
-      const d = Math.hypot(xx, yy), angle = (Math.atan2(yy, xx) + (noise(d * 0.22 / S, luck) - 0.5) * 0.2 + TAU * 2) % TAU
-      let j = line.findIndex(edge => edge > angle)
-      if (j < 0) j = spokes
-      const a0 = j ? line[j - 1] : line[spokes - 1] - TAU, a1 = j < spokes ? line[j] : line[0] + TAU, before = (j + spokes - 1) % spokes, after = j % spokes
-      const near = angle - a0 < a1 - angle ? before : after
-      let gap = d < long[near] && d >= start[near] ? Math.min(angle - a0, a1 - angle) * d : 9, m = 0
-      for (; m < 5; m++) {
-        const f = (angle - a0) / (a1 - a0), at = ring(before, m) * (1 - f) + ring(after, m) * f
-        // only some are joined across, or it would be a web
-        if (at > Math.min(long[before], long[after]) || r(before, m, 64) < 0.6) continue
-        gap = Math.min(gap, Math.abs(d - at))
-        if (d < at) break
-      }
-      one.gap[i] = gap
-      // how much of the crack has to grow before it gets here
-      one.edge[i] = d / (long[before] * (1 - (angle - a0) / (a1 - a0)) + long[after] * (angle - a0) / (a1 - a0))
-      one.tilt[i] = r(before, m, 65) - 0.5; one.side[i] = r(before, m, 66) - 0.5
+  const n = w * h, o = blank(n), tiny = w < 26 || h < 26, hand = follow(), S = tiny ? 0.55 : clamp(Math.min(w, h) / 80, 0.75, 1.15)
+  type Piece = { hx: number; hy: number; r: number; own: number
+    x: number; y: number; vx: number; vy: number; turn: number; spin: number; /** where it is knocked to */ tx: number; ty: number; tt: number
+    left: number; /** seconds until the break gets here */ wait: number; flash: number; out: boolean }
+  const all: Piece[] = [], at = new Int32Array(n), edge = new Uint8Array(n)
+  /* Glass splits along straight lines. Every piece is cut in two again and again,
+     mostly across its long side and never quite in the middle, and some stop
+     early, so there are slabs next to splinters. */
+  let roll = 0
+  const luck = () => hash(++roll, 91, 3)
+  function cut(cells: number[], size: number) {
+    let mx = 0, my = 0, xx = 0, yy = 0, xy = 0
+    for (const i of cells) { mx += i % w; my += Math.floor(i / w) }
+    mx /= cells.length; my /= cells.length
+    if (cells.length < size) {
+      for (const i of cells) at[i] = all.length
+      all.push({ hx: mx, hy: my, r: 0, own: luck(), x: 0, y: 0, vx: 0, vy: 0, turn: 0, spin: 0, tx: 0, ty: 0, tt: 0, left: 0, wait: 0, flash: 0, out: false })
+      return
     }
-    return one
+    for (const i of cells) { const dx = i % w - mx, dy = Math.floor(i / w) - my; xx += dx * dx; yy += dy * dy; xy += dx * dy }
+    const long = 0.5 * Math.atan2(2 * xy, xx - yy) + (luck() - 0.5) * 1.5, spread = Math.sqrt(Math.max(xx, yy) / cells.length)
+    const nx = Math.cos(long), ny = Math.sin(long), off = (luck() - 0.5) * spread * 1.1, one: number[] = [], two: number[] = []
+    for (const i of cells) ((i % w - mx) * nx + (Math.floor(i / w) - my) * ny < off ? one : two).push(i)
+    if (!one.length || !two.length) return cut(cells, Infinity)
+    // a new limit for each half: a few stay big
+    for (const half of [one, two]) cut(half, half.length > 420 * S * S ? size : S * S * (24 + 190 * luck() ** 2))
   }
-  // The mirror's arrow, turned around: below 0 inside it
-  const arrow = (r: number, v: number) => Math.min(Math.max(-r, (r - v * 1.12) * 0.67, v - Math.max(0.8 - r * 0.91, 0.56)), Math.max(Math.abs(r - v * 0.44 - 0.02) - 0.093, v + r * 0.44 - 1.17, 0.3 - v))
+  cut(Array.from({ length: n }, (_, i) => i), 24)
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+    const one = all[at[i]]
+    one.r = Math.max(one.r, Math.hypot(x - one.hx, y - one.hy))
+    // which sides of the piece this cell is on: left 1, right 2, top 4, bottom 8
+    edge[i] = +(x > 0 && at[i - 1] !== at[i]) | +(x < w - 1 && at[i + 1] !== at[i]) << 1 | +(y > 0 && at[i - w] !== at[i]) << 2 | +(y < h - 1 && at[i + w] !== at[i]) << 3
+  }
 
-  return { ...o, shines: true, glare: 0.92, cracks: true, step(dt, t, p) {
-    const a = hand(p, dt, 9), size = clamp(Math.min(p.view.w, p.view.h) * 0.43, 7, 38)
-    if (!begun) {
-      // the word itself is answered with one small crack
-      cracks = tiny ? [crack(w * 0.8, h * 0.16, 0.9, true)] : lanes(p, 20).slice(-1).map(lane => crack(lane.x + lane.w * 0.55, lane.y + lane.h * 0.3, 0.5, true))
+  let still = 0, held = { x: -99, y: -99 }, wait = 0.1, begun = false
+  function hit(x: number, y: number, R: number, force: number, stay: number, px = 0, py = 0) {
+    for (const one of all) {
+      const dx = one.hx - x, dy = one.hy - y, d = Math.hypot(dx, dy)
+      if (d > R * (0.7 + 0.6 * one.own)) continue
+      one.left = Math.max(one.left, stay * (0.7 + 0.6 * one.own))
+      if (one.out) continue
+      // small ones fly further than slabs
+      const far = force * (1.25 - d / R * 0.8) * clamp(7 / (one.r + 1), 0.7, 1.5) * S
+      one.out = true; one.wait = d / 85; one.flash = 0
+      one.tx = dx / (d + 1.5) * far + px * far * 0.5; one.ty = dy / (d + 1.5) * far + py * far * 0.5
+      one.tt = (hash(one.hx | 0, one.hy | 0, 95) - 0.5) * 0.75 * clamp(6 / (one.r + 1), 0.35, 1.3)
     }
-    begun += dt
-    // held is slower than a stroll, so a hand that trembles still counts
-    if (!p.on || Math.hypot(p.x - from.x, p.y - from.y) > 5) { from = { x: p.x, y: p.y }; still = 0 } else still += dt
-    let under = cracks.find(one => Math.hypot(one.x - p.x, one.y - p.y) < R * 0.45)
-    if (p.on && still > 0.22 && !under) {
-      cracks.push(under = crack(p.x, p.y, 1, false))
-      if (cracks.length > 7) cracks.splice(cracks.findIndex(one => !one.own), 1)
+  }
+  return { ...o, shines: true, glare: 0.86, step(dt, t, p) {
+    const a = hand(p, dt, 8), { view } = p
+    if (p.on) {
+      const { path } = p, long = path.length
+      const gx = long > 2 ? path[long - 2] - path[0] : 0, gy = long > 2 ? path[long - 1] - path[1] : 0, g = Math.hypot(gx, gy) || 1
+      for (let k = 0; k < long; k += 8) hit(path[k], path[k + 1], 11 * S, 4.2, 1.5, gx / g, gy / g)
+      if (Math.hypot(p.x - held.x, p.y - held.y) > 3) { held = { x: p.x, y: p.y }; still = 0 } else still += dt
+      // held, it gives way further out
+      hit(p.x, p.y, (10 + 14 * clamp(still / 1.4)) * S, 4.6, 1)
     }
-    for (const one of cracks) {
-      const touched = p.on && one === under
-      one.rest = touched ? 0 : one.rest + dt
-      if (touched) one.most = Math.max(one.most, 1)
-      // quick at first, and then it creeps for as long as you stay
-      if (touched || one.own && one.grown < 0.5) one.grown += (one.most - one.grown) * ease(one.grown < 0.4 ? 2.6 : 0.9, dt)
-      else if (one.rest > 1.6 && (!one.own || one.grown > 0.5)) one.grown -= dt * 0.45
+    if (p.alone && !p.on && (wait -= dt) < 0) {
+      const where = lanes(p, 20), lane = begun ? where[Math.floor(Math.random() * where.length)] : where.at(-1)!
+      hit(lane.x + lane.w * (0.3 + 0.4 * Math.random()), lane.y + lane.h * (begun ? 0.15 + 0.7 * Math.random() : 0.35), (tiny ? 9 : 15) * S, 4.4, 2.4)
+      begun = true; wait = 2.6 + Math.random() * 1.8
     }
-    cracks = cracks.filter(one => one.own || one.grown > 0.02 || one.rest < 1)
-
+    for (const one of all) {
+      if (!one.out) continue
+      if (one.wait > 0) { one.wait -= dt; if (one.wait <= 0) one.flash = 1; else continue }
+      one.left -= dt; one.flash *= Math.exp(-dt * 7)
+      const gone = one.left > 0, k = gone ? 260 : 26, drag = Math.exp(-dt * (gone ? 17 : 9))
+      one.vx = (one.vx + ((gone ? one.tx : 0) - one.x) * k * dt) * drag; one.vy = (one.vy + ((gone ? one.ty : 0) - one.y) * k * dt) * drag; one.spin = (one.spin + ((gone ? one.tt : 0) - one.turn) * k * dt) * drag
+      one.x += one.vx * dt; one.y += one.vy * dt; one.turn += one.spin * dt
+      if (!gone && Math.hypot(one.x, one.y) < 0.35 && Math.abs(one.turn) < 0.03) { one.out = false; one.x = one.y = one.turn = one.vx = one.vy = one.spin = 0 }
+    }
+    // the sheet, and holes where pieces have moved
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
-      const u = (x + 0.44 * y) / size + Math.sin(y * 0.1 + t * 0.4) * 0.05
-      const facet = Math.sin(u * 5 + t * 0.19), silver = 0.5 + 0.5 * Math.cos(4 * u + facet * 1.45 - t * 0.27)
-      const near = a.here * Math.exp(-((x - a.x) ** 2 + (y - a.y) ** 2) / (150 * S * S))
-      o.v[i] = 0.05 + silver * 0.13 + near * 0.34
-      o.lit[i] = silver ** 7 * 0.12 + near * 0.1
-      o.hue[i] = 0.05 * facet + near * 0.12
+      const one = all[at[i]]
+      if (one.out && one.wait <= 0) { o.v[i] = -1; continue }
+      const sheet = 0.5 + 0.5 * Math.sin((x * 0.8 + y * 0.55) / (34 * S) + Math.sin(y * 0.03 + t * 0.2) * 0.7 - t * 0.22)
+      o.v[i] = 0.12 + sheet * 0.26; o.lit[i] = sheet ** 6 * 0.22; o.hue[i] = (sheet - 0.5) * 0.06
     }
-    const scale = 36 * S
-    for (const one of cracks) if (one.grown > 0.01) for (let yy = Math.max(0, one.y - R); yy <= Math.min(h - 1, one.y + R); yy++) for (let xx = Math.max(0, one.x - R); xx <= Math.min(w - 1, one.x + R); xx++) {
-      const k = (yy - one.y + R) * wide + xx - one.x + R, i = yy * w + xx, left = one.grown - one.edge[k]
-      if (left <= 0 || o.v[i] < 0) continue
-      const there = clamp(left * 4)
-      if (one.gap[k] < 0.56) { o.v[i] = -clamp(0.2 + left * 1.3, 0, 0.8); continue }
-      // each shard has slipped and turned a little, so what it shows doesn't meet its neighbor
-      const tilt = one.tilt[k], side = one.side[k], turn = side * 0.36
-      const dx = xx - one.x + (a.here ? (a.x - one.x) * 0.5 : 0) + tilt * 9 * S, dy = yy - one.y + (a.here ? (a.y - one.y) * 0.5 : 0) + side * 9 * S
-      const rx = dx * Math.cos(turn) - dy * Math.sin(turn), ry = dx * Math.sin(turn) + dy * Math.cos(turn)
-      const edge = arrow(0.3 - rx / scale, ry / scale + 0.5) * scale, inside = clamp(0.5 - edge * 0.9), rim = 1 / (1 + (edge * 1.3) ** 2)
-      const u = (xx + 0.44 * yy) / size + tilt * 2.4, silver = 0.5 + 0.5 * Math.cos(4 * u - t * 0.4)
-      // the side of a shard that faces the light
-      const lip = one.gap[k] < 1.5 && side > 0.1 ? 0.2 : 0
-      o.v[i] += (silver * 0.1 + side * 0.1 + inside * 0.4 + rim * 0.3) * there
-      o.lit[i] = clamp(o.lit[i] + (rim * 0.6 + lip) * there)
-      o.hue[i] += (side * 0.26 + inside * 0.1) * there
+    const lx = a.here ? a.x : view.x + view.w * (0.5 + 0.4 * Math.sin(t * 0.23)), ly = a.here ? a.y : view.y
+    all.forEach((one, id) => {
+      if (!one.out || one.wait > 0) return
+      const cx = one.hx + one.x, cy = one.hy + one.y, cos = Math.cos(one.turn), sin = Math.sin(one.turn), r = Math.ceil(one.r) + 1, there = clamp(Math.hypot(one.x, one.y) / 1.5)
+      const ax = hash(id, 1, 96) * 2 - 1, ay = hash(id, 2, 97) * 2 - 1, lean = (ax * lx + ay * ly) * 0.05 / S + one.own * TAU + t * 0.25
+      // the sides that face the light
+      const faces = (lx < cx ? 1 : 2) | (ly < cy ? 4 : 8), bright = one.own > 0.5 ? 1 : 0.15
+      for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(h - 1, cy + r); y++) for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(w - 1, cx + r); x++) {
+        const dx = x - cx, dy = y - cy, hx = Math.round(one.hx + dx * cos + dy * sin), hy = Math.round(one.hy - dx * sin + dy * cos)
+        if (hx < 0 || hy < 0 || hx >= w || hy >= h) continue
+        const j = hy * w + hx
+        if (at[j] !== id) continue
+        // a flat piece of mirror: a soft band of light lies across it, and moves as the light does
+        const face = 0.5 + 0.5 * Math.cos((ax * (hx - one.hx) + ay * (hy - one.hy)) * 0.19 / S + lean), i = y * w + x
+        const glint = edge[j] & faces ? bright * there * (0.3 + 0.7 * noise(hx * 0.3, hy * 0.3, t * 0.8)) : 0
+        o.v[i] = clamp(0.08 + face * 0.44 + face ** 4 * 0.34 + glint * 0.35 + one.flash * 0.3)
+        o.lit[i] = clamp(face ** 4 * 0.44 + glint * 0.7 + one.flash * 0.35)
+        o.hue[i] = (one.own - 0.5) * 0.15 + (face - 0.5) * 0.06
+      }
+    })
+  } }
+}
+
+// ── Club ────────────────────────────────────────────────────────────────
+/* Colored lights hung from the ceiling over a dark floor. Half of them turn one
+   way and half the other, so the beams cross, and they strobe in turns: some
+   are always on, so the room as a whole never flashes. */
+const CLUB = [0.9, 0.62, 0.76, 0.5, 0.84, 0.56]
+const club: Maker = (w, h) => {
+  const n = w * h, o = blank(n), hand = follow(), LAMPS = 12, cx = (w - 1) / 2, cy = -0.5 - h * 0.05
+  const angle = new Float32Array(n), far = new Float32Array(n)
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { angle[i] = Math.atan2(x - cx, y - cy) / TAU; far[i] = Math.hypot(x - cx, y - cy) }
+  const on = [new Float32Array(LAMPS), new Float32Array(LAMPS)]
+  return { ...o, shines: true, glare: 0.75, step(dt, t, p) {
+    const a = hand(p, dt, 9), beat = t * 1.9, reach = Math.hypot(w / 2, h)
+    for (const [side, lamps] of on.entries()) for (let j = 0; j < LAMPS; j++) {
+      const at = beat / 2 + j * 5 / LAMPS + side * 0.5, since = at - Math.floor(at)
+      lamps[j] = p.gentle ? 0.7 : 0.38 + 0.9 * Math.exp(-since * 2.4) * Math.min(1, since * 18)
+    }
+    // they swing as they turn, like the ones on a motor
+    const spin = [t * 0.032 + 0.018 * Math.sin(t * 0.9), -t * 0.026 + 0.022 * Math.sin(t * 0.7 + 2)]
+    for (let i = 0; i < n; i++) {
+      let v = 0, lit = 0, hue = 0.7
+      for (let side = 0; side < 2; side++) {
+        const turn = (angle[i] - spin[side]) * LAMPS, j = Math.round(turn), d = Math.abs(turn - j), id = ((j % LAMPS) + LAMPS) % LAMPS
+        // an even beam with a hot middle, and it fades toward the floor
+        const beam = clamp(1 - (d / 0.25) ** 2), power = on[side][id] * (1 - 0.35 * far[i] / reach), one = beam * power
+        lit += beam ** 8 * power * 0.62
+        if (one > v) { v = one; hue = CLUB[(id * 5 + side * 2) % CLUB.length] }
+      }
+      // the hand is a spotlight of its own
+      const dx = i % w - a.x, dy = Math.floor(i / w) - a.y, spot = a.here * Math.exp(-(dx * dx + dy * dy) / 90)
+      if (spot > v) hue = CLUB[Math.floor(beat / 2) % CLUB.length]
+      o.v[i] = clamp(Math.max(v, spot)); o.lit[i] = clamp(lit * (1 + a.here * 0.4) + spot * spot * 0.6); o.hue[i] = hue
     }
   } }
 }
@@ -1922,4 +1969,4 @@ const mosaic: Maker = (w, h) => {
   } }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, trippy, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed, broken, overload, typing, mosaic }
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, trippy, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed, broken, overload, club, typing, mosaic }

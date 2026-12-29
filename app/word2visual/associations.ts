@@ -3,7 +3,7 @@ import { secretWords } from '@/components/secretWords'
 /* What each word brings to mind. This is the list to edit: add a word between
    the bars and it works everywhere. A trailing s is matched too. A color after
    the canvas tints it, so fire is the sunset, in orange. */
-export type Canvas = 'Rain' | 'Dewy' | 'Juicy' | 'Love' | 'Human' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Trippy' | 'Kaleidoscope' | 'Dizzy' | 'Drunk' | 'Metal' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Pulse' | 'Cipher' | 'Letters' | 'Texts' | 'Typing' | 'Mosaic' | 'Feed' | 'Broken' | 'Overload' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'Stardust' | 'Sound' | 'Music' | 'Voice' | 'Waves' | 'Air' | 'Updraft' | 'Breath' | 'Slices' | 'pixels' | 'site'
+export type Canvas = 'Rain' | 'Dewy' | 'Juicy' | 'Love' | 'Human' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Trippy' | 'Kaleidoscope' | 'Dizzy' | 'Drunk' | 'Metal' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Pulse' | 'Cipher' | 'Letters' | 'Texts' | 'Typing' | 'Mosaic' | 'Feed' | 'Broken' | 'Club' | 'Overload' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'Stardust' | 'Sound' | 'Music' | 'Voice' | 'Waves' | 'Air' | 'Updraft' | 'Breath' | 'Slices' | 'pixels' | 'site'
 
 export const associations: [Canvas, string | null, string][] = [
   ['Threads', '#4f9e3a', 'leaf|leaves|foliage|tea|matcha|basil|plant|vine|ivy|garden|gardener|flower|root|jungle|forest|tree|branch|branches|seed|sprout|grow|grows|growing|grew|bloom|blooming|blossom|weed|moss|fern|meadow|orchard|wilderness|nature|botanical|greenhouse|spring|springtime|picnic'],
@@ -23,13 +23,15 @@ export const associations: [Canvas, string | null, string][] = [
   ['Mirror', null, 'cursor|mirror|mirrored|mirroring|reflect|reflected|reflecting|reflective|reflection|looking glass|glass|glassy|frosted glass|mirror image|magnifying mirror|funhouse mirror|rearview mirror|🪞'],
   // everything at once
   ['Overload', null, 'overstimulating|overstimulated|overstimulate|overstimulation|overstimulates|sensory overload|information overload|overload|overloaded|overloading|brainrot|brain rot'],
-  // glass that cracks. The long ones win over screen, glass and mirror by themselves
+  // glass that snaps into shining pieces. The long ones win over screen, glass and mirror by themselves
   ['Broken', null, 'broken|crack|cracked|cracking|shatter|shattered|shattering|smash|smashed|smashing|fracture|fractured|' +
     ['broken', 'cracked', 'shattered', 'smashed'].flatMap(how => ['screen', 'glass', 'mirror', 'window', 'phone', 'phone screen'].map(what => how + ' ' + what)).join('|')],
-  ['Trippy', null, 'trippy|trippier|trippiest|hallucinate|hallucinating|hallucination|mind bending|mind-bending'],
+  // colored lights from the ceiling, whatever the words around it do
+  ['Club', null, 'club|nightclub|clubbing|club light|strobe|strobe light'],
+  ['Trippy', null, 'trippy|trippier|trippiest|trippin|trippin\'|trippin’|tripping|tripped|hallucinate|hallucinating|hallucination|mind bending|mind-bending'],
   ['Kaleidoscope', null, 'kaleidoscope|kaleidoscopic'],
   ['Dizzy', null, 'dizzy|dizziness|dizzying|vertigo|head spinning|room spinning|😵‍💫'],
-  ['Drunk', null, 'drunk|high|drunken|tipsy|woozy|double vision|seeing double|🥴'],
+  ['Drunk', null, 'drunk|high|drunken|intoxicated|intoxication|intoxicating|intoxicate|tipsy|woozy|double vision|seeing double|🥴'],
   ['Metal', '#f8b445', 'gold|golden|gilded|gold leaf'],
   ['Metal', '#b76e79', 'rose gold'],
   ['Metal', '#c0c0c0', 'silver|silvery|sterling silver|silvered'],
@@ -45,7 +47,7 @@ export const associations: [Canvas, string | null, string][] = [
   ['Sheen', '#df396f', 'woman|women'],
   ['Sheen', null, 'shine|shined|shining|shone|shiny|shinier|shiniest|sheen|silk|silky|satin|velvet|pearly|opal|lustrous|ambient|ambience|god|godly|serene|serenity|tranquil|tranquility|placid|bliss|blissful|luminous|aspire|aspiring|aspiration|aspirational|hope|hopeful|inspire|inspired|inspiring|inspiration|optimistic|optimism'],
   // saying yes to something shines too. All right is one phrase, so it never moves the page to the right
-  ['Sheen', null, 'okay|ok|okayy|okayyy|o k a y|okey dokey|okie dokie|all right|alright|alrighty|all good|sounds good|it\'s okay|it’s okay|it\'s ok|it’s ok|it\'s all right|it’s all right|it\'s alright|it’s alright'],
+  ['Sheen', null, 'all right|alright|alrighty|all good|sounds good|it\'s all right|it’s all right|it\'s alright|it’s alright'],
   ['Rays', '#f5b83d', 'ray|noon|midday|afternoon|daytime|daylight|sun|sunny|sunshine|sunlight|sunray|sunbeam|outside|outside world|outdoors|ray of light|sun ray|smile|smiled|smiling|smiley|grin|grinned|grinning'],
   ['Rays', '#9a9fff', 'heaven|heavens|heavenly|angel|angelic|divine|holy|sacred|blessed|blessing|cathedral|church|prayer'],
   ['Stardust', null, 'ethereal|stardust|fairy|fairies|fairy dust|pixie|pixie dust|firefly|fireflies|wish|wishes|wishing|dreamy|enchanted|enchanting|starry|starlight'],
@@ -124,7 +126,7 @@ export const shapes = {
   italic: 'italic|slanted|tilt|tilted|lean|leaning|slouch',
   big: 'big|huge|giant|enormous|massive|gigantic|elephant|mountain|dinosaur',
   mixed: 'mixed color|mixed colour',
-  hard: 'go hard|goes hard|party|parties|rave|club|nightclub',
+  hard: 'go hard|goes hard|party|parties|rave|lit',
   calm: 'calm down|calms down',
   // the whole canvas in every color, until another color or a reset. Nothing on the site mentions it
   rainbow: 'rainbow|rainbow mode|gay|queer|homoerotic|lgbt|colorful|colourful|multicolor|multicolored|technicolor|psychedelic|iridescence|unicorn|every color|every colour|all the colors|all the colours',
@@ -162,6 +164,7 @@ export const replies: [string, string, string][] = [
   ['zzz', '#697cff', 'snore|snores|snored|snoring|zzz|zzzz'],
   ['tick tock', '#8cafc6', 'clock|clocks|alarm clock|tick tock|tick|tock'],
   ['nom', '#f5b83d', 'hungry|hungrier|hunger|nom|nom nom|nom nom nom'],
+  ['ok', '#f08aa8', 'ok|okay|okayy|okayyy|okok|okokok|o k|o k a y|okey dokey|okie dokie'],
   ['uh oh', '#f26a4b', 'oops|oopsie|whoops|uh oh|uh-oh'],
   ['wowowowow', '#f08aa8', 'wow|woww|wowww|wowow|wowowow|wowowowow'],
   ['hi', '#f2b26b', 'hello|hello there|hi|hii|hiii|hi there|hey|heyy|hey there|hiya|howdy|hola|merhaba|greetings'],

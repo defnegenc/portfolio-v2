@@ -231,6 +231,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   const soft = breathe || water
 
   const written = cipher && repeat ? repeat + (repeat.length > 1 ? ' ' : '') : ''
+  // a canvas in one color that is drawn on with the cursor
+  const drawn = brush && shape === 'twinkle'
   const noteBrush = /[♪♫]/.test(written)
   // what the canvas says back in words, like wut dee or who’s there
   const phrase = repeat === 'ha' || /^[a-z’ ]{3,}$/.test(repeat ?? '')
@@ -324,6 +326,15 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           continue
         }
         const t = (i / HUE_TONES) * Math.PI * 2
+        if (drawn) {
+          /* What the cursor draws goes a good way around from the canvas, or it
+             would be one more shade of it. Yellow goes toward pink, since the
+             other way is green on yellow. On light paper pink goes toward violet,
+             since yellow is hard to see there. */
+          const away = hue > 0.04 && hue < 0.3 || lightMode && (hue > 0.85 || hue <= 0.04) ? -1 : 1, to = (hue + away * (0.21 + 0.07 * Math.sin(t)) + 1) % 1
+          tones.push(hslToRgb(to, 0.92, (lightMode ? 0.47 : 0.72) + Math.cos(t) * 0.04))
+          continue
+        }
         // a stroke that passes through green goes soft there, where it would be neon
         const at = hue + Math.sin(t) * 0.17, green = Math.max(0, Math.min(1, (0.17 + (slices ? 0.03 : 0) - Math.abs(at - 0.35)) / 0.06))
         tones.push(hslToRgb(at, sat + (Math.min(sat, 0.38) - sat) * green, lit + Math.cos(t) * 0.05))
@@ -1016,7 +1027,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
   function mixShades() {
     for (let i = 0; i < 256; i++) {
-      if (spectrum || human && !exact || hard && motion === 'rays') { shades.set(wheel(i / 256), i * 3); continue }
+      if (spectrum || human && !exact || motion === 'club' || hard && motion === 'rays') { shades.set(wheel(i / 256), i * 3); continue }
       if (motion === 'juicy') {
         // The amber rim picks up mint and lilac reflections as the film tilts.
         const tilt = Math.sin(i / 256 * Math.PI * 2)
@@ -1149,7 +1160,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       ptr.path = []
     }
 
-    const { v, hue: hu, lit, shines, folds, oil = 0, mine, wheel: round, gathers, cracks, glare: most = 1 } = sim!
+    const { v, hue: hu, lit, shines, folds, oil = 0, mine, wheel: round, gathers, glare: most = 1 } = sim!
     const highlight = spectrum === 'red' ? mono : WHITE
     if (human && simClock < 7.7) {
       const fade = Math.max(0, Math.min(1, (7.7 - simClock) / 1.2))
@@ -1173,10 +1184,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         if (c >= from && c < to) { c = to - 1; continue }
         const i = r * cols + c
         const j = sr * cols + c
-        if (v[j] < 0) {
-          if (cracks) stamp(nVariants - 1, c, r, mono[0], mono[1], mono[2], -v[j])
-          continue
-        }
+        if (v[j] < 0) continue
         const ours = spectrum === 'lit' ? mine ? mine[j] * glow : glow : 0   // the cursor's part of the light, which is a rainbow and brighter
         const close = gathers && !rainbow && !spectrum ? mine![j] : 0
         const val = Math.min(1, v[j] * (1 + (ours + close) * 0.7)), light = Math.min(1, lit[j] + close * v[j] * 0.6)
@@ -1203,7 +1211,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
             const m = (from + (shades[h * 3 + k] - from) * near) * depth
             return m + (highlight[k] - m) * white * most
           }
-          const quiet = Math.max(lightMode ? 0.26 : 0.04, base * (lightMode ? 0.8 : 0.5) + g * 0.1) * (hard && motion === 'rays' ? 0.46 : 1)
+          const quiet = Math.max(lightMode ? 0.26 : 0.04, base * (lightMode ? 0.8 : 0.5) + g * 0.1) * (motion === 'club' ? 0.4 : hard && motion === 'rays' ? 0.46 : 1)
           const alpha = Math.min(1, quiet + val * (lightMode ? 0.35 : 0.4) + light * (lightMode ? 0.9 : 0.6))
           stamp(tiles ? Math.min(TILE_VARIANTS - 1, Math.floor(Math.min(1, base + val * 0.45 + light * (lightMode ? 0.9 : 0.5)) * TILE_VARIANTS)) : cidx[i], c, r, mix(ownR, 0), mix(ownG, 1), mix(ownB, 2), alpha)
           continue
@@ -1402,7 +1410,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         if (cipher) {
           // Scrambling characters: every cell reshuffles many times a second, faster where it's
           // bright and under the cursor. Brightness comes from the field or the breathe noise.
-          let val: number, hot: number
+          let val: number, hot: number, mark = 0
           if (water) {
             val = Math.max(restLevel + grain[i] * restLevel * 0.6, field[i] + flash)
             hot = hotf[i]
@@ -1417,7 +1425,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
               const lit = Math.max(0, Math.sin(time * (1.7 + own * 1.3) + own * 97) - 0.72) / 0.28
               const glow = lit * lit * (3 - 2 * lit)
               val = Math.max(val, restLevel + glow * (0.9 - restLevel))
-              hot = Math.max(hot, glow * 0.9)
+              if (!drawn || noteBrush) hot = Math.max(hot, glow * 0.9)
+              else if (glow > 0.1) mark = 1
             }
           } else {
             const influence = Math.max(0, 1 - dist / (130 * reach))
@@ -1427,9 +1436,10 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           const rate = still ? hot * 0.4 : inline ? 0.045 + hot * 0.15 : 0.12 + val * 0.5 + hot * 0.4
           if (!written && Math.random() < rate * dt) cidx[i] = Math.floor(Math.random() * chars.length)
           const opacity = Math.max(lightMode ? 0.12 : 0.05, Math.min(0.95, (lightMode ? 0.2 : 0.12) + val * (lightMode ? 0.95 : 0.8)))
-          glyph(cidx[i], opacity, 0, px, py)
+          // the ones that twinkle by themselves stay in the canvas's own color
+          glyph(cidx[i], opacity, mark, px, py)
           if (noteBrush && field[i] > 0.02) glyph(cidx[i], Math.min(1, field[i] * 2.1), 1, px, py)
-          else if (hot > 0.05) glyph(cidx[i], Math.min(1, opacity * hot), rainbow ? rainbowTone(swirl(nx, ny)) : 1, px, py)
+          else if (hot > 0.05) glyph(cidx[i], Math.min(1, drawn ? hot * 1.7 : opacity * hot), rainbow ? rainbowTone(swirl(nx, ny)) : 1, px, py)
           continue
         }
 
