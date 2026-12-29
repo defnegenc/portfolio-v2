@@ -1690,79 +1690,111 @@ const feed: Maker = (w, h) => {
 }
 
 // ── Broken ──────────────────────────────────────────────────────────────
-/* Calm silver glass that snaps into sharp pieces around the cursor. Nothing is
-   drawn between them: each piece leans its own way, so it catches the light
-   at another moment than its neighbor, and glints run along the broken edges.
-   Left alone, it becomes one sheet again. */
+/* A sheet of silver glass that gives way under the cursor. It breaks into
+   rough pieces of every size, the break runs outward, and the pieces are
+   knocked apart so there are gaps between them. Here and there an edge catches
+   the light. Left alone, they slide back into one sheet. */
 const broken: Maker = (w, h) => {
-  const n = w * h, o = blank(n), tiny = w < 26 || h < 26, hand = follow(), S = tiny ? 0.5 : clamp(Math.min(w, h) / 80, 0.75, 1.15), SIZE = 12 * S
-  type Shard = { x: number; y: number; /** how it leans */ ax: number; ay: number; own: number; /** 0 whole, 1 broken */ out: number; left: number; flash: number }
-  const shards: Shard[] = [], at = new Int32Array(n), edge = new Float32Array(n).fill(9), along = new Float32Array(n)
-  // a crooked grid with every square cut in two, which gives long sharp triangles
-  const gw = Math.ceil(w / SIZE) + 3, gh = Math.ceil(h / SIZE) + 3
-  const corner = (c: number, r: number) => [(c - 1 + (hash(c, r, 81) - 0.5) * 0.85) * SIZE, (r - 1 + (hash(c, r, 82) - 0.5) * 0.85) * SIZE]
-  for (let r = 0; r < gh; r++) for (let c = 0; c < gw; c++) {
-    const [a, b, d, e] = [corner(c, r), corner(c + 1, r), corner(c + 1, r + 1), corner(c, r + 1)]
-    for (const tri of hash(c, r, 83) < 0.5 ? [[a, b, d], [a, d, e]] : [[a, b, e], [b, d, e]]) {
-      const id = shards.length, k = id * 3, xs = tri.map(q => q[0]), ys = tri.map(q => q[1])
-      shards.push({ x: (xs[0] + xs[1] + xs[2]) / 3, y: (ys[0] + ys[1] + ys[2]) / 3, ax: hash(k, 1, 84) * 2 - 1, ay: hash(k, 2, 85) * 2 - 1, own: hash(k, 3, 86), out: 0, left: 0, flash: 0 })
-      for (let y = Math.max(0, Math.floor(Math.min(...ys))); y <= Math.min(h - 1, Math.max(...ys)); y++) for (let x = Math.max(0, Math.floor(Math.min(...xs))); x <= Math.min(w - 1, Math.max(...xs)); x++) {
-        let least = 1e9, run = 0
-        for (let j = 0; j < 3; j++) {
-          const [px, py] = tri[j], [qx, qy] = tri[(j + 1) % 3], dx = qx - px, dy = qy - py, long = Math.hypot(dx, dy)
-          const away = ((x - px) * dy - (y - py) * dx) / -long
-          if (away < least) { least = away; run = ((x - px) * dx + (y - py) * dy) / long + hash(id, j, 87) * 40 }
-        }
-        if (least >= -0.01) { const i = y * w + x; at[i] = id; edge[i] = least; along[i] = run }
-      }
+  const n = w * h, o = blank(n), tiny = w < 26 || h < 26, hand = follow(), S = tiny ? 0.55 : clamp(Math.min(w, h) / 80, 0.75, 1.15)
+  type Piece = { hx: number; hy: number; r: number; own: number
+    x: number; y: number; vx: number; vy: number; turn: number; spin: number; /** where it is knocked to */ tx: number; ty: number; tt: number
+    left: number; /** seconds until the break gets here */ wait: number; flash: number; out: boolean }
+  const all: Piece[] = [], at = new Int32Array(n), edge = new Uint8Array(n)
+  /* Glass splits along straight lines. Every piece is cut in two again and again,
+     mostly across its long side and never quite in the middle, and some stop
+     early, so there are slabs next to splinters. */
+  let roll = 0
+  const luck = () => hash(++roll, 91, 3)
+  function cut(cells: number[], size: number) {
+    let mx = 0, my = 0, xx = 0, yy = 0, xy = 0
+    for (const i of cells) { mx += i % w; my += Math.floor(i / w) }
+    mx /= cells.length; my /= cells.length
+    if (cells.length < size) {
+      for (const i of cells) at[i] = all.length
+      all.push({ hx: mx, hy: my, r: 0, own: luck(), x: 0, y: 0, vx: 0, vy: 0, turn: 0, spin: 0, tx: 0, ty: 0, tt: 0, left: 0, wait: 0, flash: 0, out: false })
+      return
     }
+    for (const i of cells) { const dx = i % w - mx, dy = Math.floor(i / w) - my; xx += dx * dx; yy += dy * dy; xy += dx * dy }
+    const long = 0.5 * Math.atan2(2 * xy, xx - yy) + (luck() - 0.5) * 1.5, spread = Math.sqrt(Math.max(xx, yy) / cells.length)
+    const nx = Math.cos(long), ny = Math.sin(long), off = (luck() - 0.5) * spread * 1.1, one: number[] = [], two: number[] = []
+    for (const i of cells) ((i % w - mx) * nx + (Math.floor(i / w) - my) * ny < off ? one : two).push(i)
+    if (!one.length || !two.length) return cut(cells, Infinity)
+    // a new limit for each half: a few stay big
+    for (const half of [one, two]) cut(half, half.length > 420 * S * S ? size : S * S * (24 + 190 * luck() ** 2))
+  }
+  cut(Array.from({ length: n }, (_, i) => i), 24)
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+    const one = all[at[i]]
+    one.r = Math.max(one.r, Math.hypot(x - one.hx, y - one.hy))
+    // which sides of the piece this cell is on: left 1, right 2, top 4, bottom 8
+    edge[i] = +(x > 0 && at[i - 1] !== at[i]) | +(x < w - 1 && at[i + 1] !== at[i]) << 1 | +(y > 0 && at[i - w] !== at[i]) << 2 | +(y < h - 1 && at[i + w] !== at[i]) << 3
   }
 
-  let still = 0, held = { x: -99, y: -99 }, wait = 0.1
-  function snap(x: number, y: number, R: number, stay: number) {
-    for (const one of shards) {
-      const d = Math.hypot(one.x - x, one.y - y)
-      if (d > R * (0.75 + 0.5 * one.own)) continue
-      if (one.left <= 0 && one.out < 0.3) one.flash = 1
+  let still = 0, held = { x: -99, y: -99 }, wait = 0.1, begun = false
+  function hit(x: number, y: number, R: number, force: number, stay: number, px = 0, py = 0) {
+    for (const one of all) {
+      const dx = one.hx - x, dy = one.hy - y, d = Math.hypot(dx, dy)
+      if (d > R * (0.7 + 0.6 * one.own)) continue
       one.left = Math.max(one.left, stay * (0.7 + 0.6 * one.own))
+      if (one.out) continue
+      // small ones fly further than slabs
+      const far = force * (1.25 - d / R * 0.8) * clamp(7 / (one.r + 1), 0.7, 1.5) * S
+      one.out = true; one.wait = d / 85; one.flash = 0
+      one.tx = dx / (d + 1.5) * far + px * far * 0.5; one.ty = dy / (d + 1.5) * far + py * far * 0.5
+      one.tt = (hash(one.hx | 0, one.hy | 0, 95) - 0.5) * 0.75 * clamp(6 / (one.r + 1), 0.35, 1.3)
     }
   }
   return { ...o, shines: true, glare: 0.86, step(dt, t, p) {
     const a = hand(p, dt, 8), { view } = p
     if (p.on) {
-      for (let k = 0; k < p.path.length; k += 8) snap(p.path[k], p.path[k + 1], 11 * S, 1.5)
+      const { path } = p, long = path.length
+      const gx = long > 2 ? path[long - 2] - path[0] : 0, gy = long > 2 ? path[long - 1] - path[1] : 0, g = Math.hypot(gx, gy) || 1
+      for (let k = 0; k < long; k += 8) hit(path[k], path[k + 1], 11 * S, 4.2, 1.5, gx / g, gy / g)
       if (Math.hypot(p.x - held.x, p.y - held.y) > 3) { held = { x: p.x, y: p.y }; still = 0 } else still += dt
-      // it keeps spreading for as long as you stay
-      snap(p.x, p.y, (12 + 12 * clamp(still / 1.6)) * S, 1.1)
+      // held, it gives way further out
+      hit(p.x, p.y, (10 + 14 * clamp(still / 1.4)) * S, 4.6, 1)
     }
-    if (p.alone && (wait -= dt) < 0) {
-      const where = lanes(p, 20), lane = held.x === -99 ? where.at(-1)! : where[Math.floor(Math.random() * where.length)]
-      if (!p.on) { snap(lane.x + lane.w * (0.3 + 0.4 * Math.random()), lane.y + lane.h * (0.2 + 0.6 * Math.random()), (tiny ? 9 : 14) * S, 2.6); held.x = -98 }
-      wait = 2.4 + Math.random() * 1.6
+    if (p.alone && !p.on && (wait -= dt) < 0) {
+      const where = lanes(p, 20), lane = begun ? where[Math.floor(Math.random() * where.length)] : where.at(-1)!
+      hit(lane.x + lane.w * (0.3 + 0.4 * Math.random()), lane.y + lane.h * (begun ? 0.15 + 0.7 * Math.random() : 0.35), (tiny ? 9 : 15) * S, 4.4, 2.4)
+      begun = true; wait = 2.6 + Math.random() * 1.8
     }
-    for (const one of shards) {
-      one.left -= dt
-      one.out += ((one.left > 0 ? 1 : 0) - one.out) * ease(one.left > 0 ? 16 : 2.6, dt)
-      one.flash *= Math.exp(-dt * 5)
+    for (const one of all) {
+      if (!one.out) continue
+      if (one.wait > 0) { one.wait -= dt; if (one.wait <= 0) one.flash = 1; else continue }
+      one.left -= dt; one.flash *= Math.exp(-dt * 7)
+      const gone = one.left > 0, k = gone ? 260 : 26, drag = Math.exp(-dt * (gone ? 17 : 9))
+      one.vx = (one.vx + ((gone ? one.tx : 0) - one.x) * k * dt) * drag; one.vy = (one.vy + ((gone ? one.ty : 0) - one.y) * k * dt) * drag; one.spin = (one.spin + ((gone ? one.tt : 0) - one.turn) * k * dt) * drag
+      one.x += one.vx * dt; one.y += one.vy * dt; one.turn += one.spin * dt
+      if (!gone && Math.hypot(one.x, one.y) < 0.35 && Math.abs(one.turn) < 0.03) { one.out = false; one.x = one.y = one.turn = one.vx = one.vy = one.spin = 0 }
     }
-    // where the light comes from: the hand, or slowly around by itself
-    const lx = a.here * (a.x - view.x) + (1 - a.here) * (view.x + view.w * (0.5 + 0.4 * Math.sin(t * 0.23))), ly = a.here * (a.y - view.y) + (1 - a.here) * (view.y + view.h * (0.5 + 0.4 * Math.cos(t * 0.19)))
+    // the sheet, and holes where pieces have moved
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
-      const u = (x * 0.8 + y * 0.55) / (34 * S), sheet = 0.5 + 0.5 * Math.sin(u + Math.sin(y * 0.03 + t * 0.2) * 0.7 - t * 0.22)
-      let v = 0.08 + sheet * 0.2, lit = sheet ** 6 * 0.2, hue = (sheet - 0.5) * 0.05
-      const one = shards[at[i]], k = one.out
-      if (k > 0.01) {
-        // a flat piece shows a band of light that slides across it as the light moves
-        const turn = (one.ax * (x - one.x) + one.ay * (y - one.y)) * 0.13 / S + (one.ax * lx + one.ay * ly) * 0.055 / S + one.own * TAU + t * 0.25
-        const face = 0.5 + 0.5 * Math.cos(turn), glare = face ** 5
-        // the broken edge is a bevel: bright in some places, and the bright place runs along it
-        const run = 0.5 + 0.5 * Math.cos(along[i] * 0.2 / S - (lx + ly) * 0.11 / S - t * 1.1 + one.own * 9)
-        const near = Math.exp(-((edge[i] / 0.85) ** 2)), soft = Math.exp(-edge[i] / 2.4), glint = near * run ** 3 + soft * run ** 6 * 0.45
-        const sv = 0.06 + face * 0.42 + glare * 0.35 + glint * 0.8 + one.flash * 0.35, sl = glare * 0.3 + glint * 1.1 + one.flash * 0.3
-        v += (sv - v) * k; lit += (sl - lit) * k; hue += ((one.own - 0.5) * 0.16 + soft * (run - 0.5) * 0.24 - hue) * k
-      }
-      o.v[i] = clamp(v); o.lit[i] = clamp(lit); o.hue[i] = hue
+      const one = all[at[i]]
+      if (one.out && one.wait <= 0) { o.v[i] = -1; continue }
+      const sheet = 0.5 + 0.5 * Math.sin((x * 0.8 + y * 0.55) / (34 * S) + Math.sin(y * 0.03 + t * 0.2) * 0.7 - t * 0.22)
+      o.v[i] = 0.12 + sheet * 0.26; o.lit[i] = sheet ** 6 * 0.22; o.hue[i] = (sheet - 0.5) * 0.06
     }
+    const lx = a.here ? a.x : view.x + view.w * (0.5 + 0.4 * Math.sin(t * 0.23)), ly = a.here ? a.y : view.y
+    all.forEach((one, id) => {
+      if (!one.out || one.wait > 0) return
+      const cx = one.hx + one.x, cy = one.hy + one.y, cos = Math.cos(one.turn), sin = Math.sin(one.turn), r = Math.ceil(one.r) + 1, there = clamp(Math.hypot(one.x, one.y) / 1.5)
+      const ax = hash(id, 1, 96) * 2 - 1, ay = hash(id, 2, 97) * 2 - 1, lean = (ax * lx + ay * ly) * 0.05 / S + one.own * TAU + t * 0.25
+      // the sides that face the light
+      const faces = (lx < cx ? 1 : 2) | (ly < cy ? 4 : 8), bright = one.own > 0.5 ? 1 : 0.15
+      for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(h - 1, cy + r); y++) for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(w - 1, cx + r); x++) {
+        const dx = x - cx, dy = y - cy, hx = Math.round(one.hx + dx * cos + dy * sin), hy = Math.round(one.hy - dx * sin + dy * cos)
+        if (hx < 0 || hy < 0 || hx >= w || hy >= h) continue
+        const j = hy * w + hx
+        if (at[j] !== id) continue
+        // a flat piece of mirror: a soft band of light lies across it, and moves as the light does
+        const face = 0.5 + 0.5 * Math.cos((ax * (hx - one.hx) + ay * (hy - one.hy)) * 0.19 / S + lean), i = y * w + x
+        const glint = edge[j] & faces ? bright * there * (0.3 + 0.7 * noise(hx * 0.3, hy * 0.3, t * 0.8)) : 0
+        o.v[i] = clamp(0.08 + face * 0.44 + face ** 4 * 0.34 + glint * 0.35 + one.flash * 0.3)
+        o.lit[i] = clamp(face ** 4 * 0.44 + glint * 0.7 + one.flash * 0.35)
+        o.hue[i] = (one.own - 0.5) * 0.15 + (face - 0.5) * 0.06
+      }
+    })
   } }
 }
 
