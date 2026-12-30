@@ -363,6 +363,9 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ...['bug', 'bugs', 'computer bugs'].map(word => [word, word, { pattern: 'Bugs', motion: 'brush' }]),
     ['Fog', 'Fog', { pattern: 'Fog', motion: 'fog' }],
     ...['displace', 'displacement', 'float', 'floating'].map(word => [word, word, { pattern: 'Displace', motion: 'breathe' }]),
+    ...['infinity', 'infinite', 'tunnel', 'frames', 'rectangles'].map(word => [word, word, { pattern: 'Infinity', motion: 'infinity', color: '#ffe8b5' }]),
+    ['Lost', 'Lost', { pattern: 'Cipher' }],
+    ['Geometric', 'Geometric', { pattern: 'Threads' }],
     ['Dopamine', 'Dopamine', { pattern: 'Dopamine', motion: 'dopamine', color: '#ff64ae' }],
     ...['dream', 'dreamed'].map(word =>
       ['I ' + word, word, { pattern: 'Dream', motion: 'dream', color: '#ffe8b5' }]),

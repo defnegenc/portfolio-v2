@@ -17,6 +17,8 @@ effects.set('fall in love', effects.get('love')!)
 // Only the standalone word turns the house to daylight.
 effects.set('day', { scene: 'Day', light: true })
 for (const word of ['bug', 'bugs', 'computer bugs']) effects.set(word, { scene: 'Bugs' })
+// Keep lost on Cipher and geometric on Threads.
+for (const word of ['infinity', 'infinite', 'tunnel', 'frames', 'rectangles']) effects.set(word, { scene: 'Infinity' })
 effects.set('fog', { scene: 'Fog' })
 for (const word of ['displace', 'displacement', 'float', 'floating']) effects.set(word, { scene: 'Displace' })
 effects.set('midnight', { scene: 'Moon' })

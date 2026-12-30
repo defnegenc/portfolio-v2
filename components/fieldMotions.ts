@@ -11,7 +11,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'day' | 'warmth' | 'fluffy' | 'dopamine' | 'dream' | 'fog' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'day' | 'warmth' | 'fluffy' | 'dopamine' | 'dream' | 'infinity' | 'fog' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
 
 export type Pointer = {
   /** on the field right now */
@@ -861,6 +861,66 @@ const dopamine: Maker = (w, h) => {
       }
       last = on ? { x: p.x, y: p.y } : null
     },
+  }
+}
+
+// Infinity • successive tilted thresholds share one moving horizon.
+const infinity: Maker = (w, h) => {
+  const f = blank(w * h), { v, lit, hue } = f, hand = follow()
+  let clock = 0
+  function glow(x: number, y: number, r: number, strength: number, tint: number) {
+    const m = r * 1.9
+    for (let j = Math.max(0, Math.floor(y - m)); j < Math.min(h, y + m); j++)
+      for (let k = Math.max(0, Math.floor(x - m)); k < Math.min(w, x + m); k++) {
+        const a = strength * Math.exp(-((x - k) ** 2 + (y - j) ** 2) / (r * r)), i = j * w + k
+        if (a > v[i]) { v[i] = clamp(a); lit[i] = clamp((a - .38) * 1.53); hue[i] = tint }
+      }
+  }
+  return {
+    ...f,
+    step(dt, _t, p) {
+      const { x: X, y: Y, w: W, h: H } = p.view, quiet = p.gentle || p.reduced
+      clock = quiet ? 4.35 : clock + dt
+      const q = hand(quiet ? { ...p, on: false } : p, dt, 8)
+      const cx = X + W * (.48 + .11 * Math.sin(clock * .67)), cy = Y + H * (.27 + .073 * Math.sin(clock * .81))
+      const fx = cx + (q.x - cx) * q.here * .78, fy = cy + (q.y - cy) * q.here * .81
+      const lean = (fx - X - W * .5) / W
+      v.fill(-1); lit.fill(0)
+      glow(fx, fy, 3.6, .31, .087)
+      glow(fx, fy, .78, .92, .14)
+      // Logarithmic spacing keeps the speed of approach proportional to size.
+      for (let i = 0; i < 19; i++) {
+        const z = (i + clock * 2.4) % 19, d = Math.exp((z - 15.7) * .231)
+        const born = clamp(z * .47) * clamp((19 - z) * 1.8) * clamp(clock * 3.5 - z * .07)
+        if (born <= 0) continue
+        const pull = 1 - Math.exp(-d * 2.2)
+        const drift = clock * .66 + z * .24
+        const x = fx + pull * (X + W * .5 - fx + .092 * W * Math.sin(drift))
+        const y = fy + pull * (Y + H * .5 - fy + .105 * H * Math.cos(drift))
+        const a = d * W * .54, b = d * H * .51
+        const angle = (1.2 + lean * 2.25) * Math.sin(.21 * z - clock * .32) + clock * .21 + .045 * z
+        const c = Math.cos(angle), s = Math.sin(angle)
+        const key = (clock * .95 - z * .121 + 8) % 4
+        const corners = [[-a, -b], [a, -b], [a, b], [-a, b]]
+        for (let face = 0; face < 4; face++) {
+          const [u, r] = corners[face], [l, k] = corners[(face + 1) % 4]
+          const count = Math.ceil(1.5 * Math.hypot(l - u, k - r))
+          for (let j = 0; j < count; j++) {
+            const mix = j / count, dx = u + (l - u) * mix, dy = r + (k - r) * mix
+            const px = x + c * dx - s * dy, py = y + s * dx + c * dy
+            if (px < -5 || px > w + 5 || py < -5 || py > h + 5) continue
+            const dist = Math.abs(face + mix - key)
+            const sheen = Math.exp(-Math.pow(Math.min(dist, 4 - dist) * 5, 2))
+            const fac = .5 + .5 * Math.cos(1.57 * (face + mix) + clock * .91 - z * .47)
+            const power = (.398 + .34 * fac * fac + .65 * sheen) * born
+            const tint = .096 + .095 * Math.sin(z * .44 - clock * .25) + .16 * (1 - fac) + .39 * Math.pow(1 - fac, 3)
+            glow(px, py, .60 + .2 * d, power, tint)
+            if (j % 3 === 0) glow(px, py, 2.1, power * .30, tint)
+          }
+        }
+      }
+      for (let i = 0; i < v.length; i++)if (v[i] < .054) v[i] = -1
+    }
   }
 }
 
@@ -2505,7 +2565,7 @@ const human: Maker = (w, h, brushes = []) => {
     }
     return list
   }
-  const rest = Object.values(SIMS).filter(make => ![human, wishes, space, breath, puddle, love, warmth, moon, day, beach, fluffy, dopamine, fog, dream].includes(make))
+  const rest = Object.values(SIMS).filter(make => ![human, wishes, space, breath, puddle, love, warmth, moon, day, beach, fluffy, dopamine, infinity, fog, dream].includes(make))
   const order = [love, ...shuffle(rest)]
   const limit = 4
   const spacing = Math.max(limit, Math.floor(order.length / Math.max(1, brushes.length)) + 1)
@@ -3416,4 +3476,4 @@ const mosaic: Maker = (w, h) => {
   } }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, day, warmth, fluffy, dopamine, fog, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, insanity: ricochet(false), sanity: ricochet(true), writer, mosaic }
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, day, warmth, fluffy, dopamine, infinity, fog, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, insanity: ricochet(false), sanity: ricochet(true), writer, mosaic }
