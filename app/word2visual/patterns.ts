@@ -20,6 +20,7 @@ const patterns: Record<string, Look> = {
   Puddle: { ...secretLook('puddle'), color: '#6FD7E8' },
   Dewy: { ...own, motion: 'dewy', color: '#799e7d' },
   Juicy: { ...own, motion: 'juicy', color: '#b8a17e' },
+  Warmth: { ...own, motion: 'warmth', color: '#ff0000', rest: 0.055 },
   Love: { ...own, motion: 'love', color: '#dc5c74', rest: 0.095 },
   Human: { ...own, motion: 'human', color: '#a694d6', rest: 0.1 },
   Foil: { ...secretLook('foil'), color: '#F2B26B' },

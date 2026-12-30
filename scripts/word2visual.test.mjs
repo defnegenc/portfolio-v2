@@ -354,12 +354,14 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['So cute', 'cute', { pattern: 'Code', repeat: ':3' }],
     ['Loops', 'Loops', { pattern: 'Code', repeat: 'o' }],
     ['A wedding ring', 'ring', { pattern: 'Code', repeat: 'o' }],
-    ...['heart', 'hearts', 'heartbeat', 'heartbeats', 'kiss', 'kisses', 'love', 'falling in love'].map(word =>
+    ...['love', 'heart', 'hearts'].map(word =>
+      ['Send ' + word, word, { pattern: 'Warmth', motion: 'warmth', color: '#ff0000' }]),
+    ...['heartbeat', 'heartbeats', 'kiss', 'kisses', 'falling in love'].map(word =>
       ['Send ' + word, word, { pattern: 'Love', motion: 'love' }]),
     ['Erotic', 'Erotic', { pattern: 'Sheen', color: '#981534' }],
     ...['❤', '❤️', '<3', 'babe', 'babes', 'crush', 'crushes'].map(word =>
       ['Send ' + word, word, { pattern: 'Code', repeat: '<3', color: '#ed3030' }]),
-    ['A blue heart', 'heart', { pattern: 'Love', color: '#697cff' }],
+    ['A blue heart', 'heart', { pattern: 'Warmth', color: '#697cff' }],
     ['So shiny', 'shiny', { pattern: 'Sheen' }],
     ['They glisten', 'glisten', { pattern: 'Glisten', color: '#7FA8F5' }],
     ['A red heart with glitter', 'glitter', { pattern: 'Glisten', motion: 'glisten', color: '#F08AA8' }],
@@ -2004,15 +2006,16 @@ test('time phrases select direction only while that scene is active', async t =>
 
 test('moon aliases and time compounds play in initials and offline', async t => {
   const { browser, page, errors } = await open(t)
-  const rows = ['night', 'nights', 'moon', 'moons', 'shadow', 'shadows', 'house', 'houses', 'moonlight', 'time travel', 'time machine']
+  const rows = ['night', 'nights', 'nighttime', 'moon', 'moons', 'shadow', 'shadows', 'house', 'houses', 'moonlight', 'time travel', 'time machine', 'love', 'heart']
   await page.keyboard.insertText(rows.map(word => 'A ' + word + '.').join('\n'))
   await settle(page)
   const read = target => target.locator('.initial-art').evaluateAll(els => els.map(el =>
     [el.dataset.pattern, JSON.parse(el.dataset.field).motion, el.dataset.reverse]))
   const initial = await read(page)
-  assert.deepEqual(initial.slice(0, 8), Array(8).fill(['Moon', 'moon', 'false']))
-  assert.equal(initial[8][0], 'Night')
-  assert.deepEqual(initial.slice(9), [['TimeBack', 'passing', 'true'], ['Time', 'passing', 'false']])
+  assert.deepEqual(initial.slice(12), Array(2).fill(['Warmth', 'warmth', 'false']))
+  assert.deepEqual(initial.slice(0, 9), Array(9).fill(['Moon', 'moon', 'false']))
+  assert.equal(initial[9][0], 'Night')
+  assert.deepEqual(initial.slice(10, 12), [['TimeBack', 'passing', 'true'], ['Time', 'passing', 'false']])
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Web page' }).click()
   const offline = await browser.newPage({ offline: true })
@@ -2095,7 +2098,7 @@ for (const [size, options] of [['a desktop', { viewport: { width: 1440, height: 
     HTMLCanvasElement.prototype.getContext = function (...args) { if (this.dataset.take !== undefined) window.starts = (window.starts ?? 0) + 1; return get.apply(this, args) }
   })
   const state = () => page.locator('main canvas').first().evaluate(c => [window.starts ?? 0, c.dataset.max ?? ''])
-  for (const [word, scene] of [['time', 'Time'], ['heart', 'Love'], ['glitter', 'Glisten'], ['doom scroll', 'Doomscroll'], ['doomscroll', 'Doomscroll'], ['congrats', 'Confetti']]) {
+  for (const [word, scene] of [['time', 'Time'], ['heart', 'Warmth'], ['glitter', 'Glisten'], ['doom scroll', 'Doomscroll'], ['doomscroll', 'Doomscroll'], ['congrats', 'Confetti']]) {
     await box.focus()
     await page.keyboard.press('ControlOrMeta+a')
     await page.keyboard.press('Backspace')

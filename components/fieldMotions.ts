@@ -11,7 +11,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'disco' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'warmth' | 'disco' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
 
 export type Pointer = {
   /** on the field right now */
@@ -590,6 +590,108 @@ const passing: Maker = (w, h) => {
               hue[i] = tone
             }
           }
+        }
+      }
+    },
+  }
+}
+
+// Love • keep the original emergence, then diffuse its heat through
+// uneven layers. Each tile cools where it was touched.
+const warmth: Maker = (w, h) => {
+  const field = blank(w * h),
+    { v, hue, lit } = field
+  const grain = Float32Array.from(v, (_, i) => hash(i % w, Math.floor(i / w), 51))
+  const sq = (x: number) => x * x,
+    bell = (x: number) => Math.exp(-x * x),
+    smooth = (x: number) => ((x = clamp(x)), x * x * (3 - 2 * x))
+  const residual = new Float32Array(v.length)
+  let age = 0
+  return {
+    ...field,
+    step(dt, t, p) {
+      const { x: X, y: Y, w: W, h: H } = p.view
+      if (!W || !H) return
+      const still = p.reduced || p.gentle,
+        active = p.on && !still
+      age = still ? 5 : age + dt
+      const mix = smooth((age - 0.54) / 0.81)
+      // On a tall sheet the center is hidden. Project the two halves into
+      // the margins, using the same coordinates for the hand and the heat.
+      const sheet = p.cover
+      const left = sheet && sheet.h > H * 0.65 ? (sheet.x - X) / W : 0
+      const right = sheet && sheet.h > H * 0.65 ? (sheet.x + sheet.w - X) / W : 0
+      const across = (x: number) =>
+        left > 0 && x <= left ? (x * 0.5) / left : right > 0 && right < 1 && x >= right ? 0.5 + ((x - right) * 0.5) / (1 - right) : right > left ? 0.5 : x
+      const px = across((p.x + 0.5 - X) / W),
+        py = (p.y + 0.5 - Y) / H
+      const aspect = Math.min(1.58, H / W)
+      for (let j = 0; j < h; j++) {
+        const y = 2 * ((j + 0.5 - Y) / H - 0.5),
+          d = Math.abs(y),
+          sign = y > 0 ? 1 : -1
+        const delay = d * (sign < 0 ? 1.26 : 1.59),
+          a = age - delay
+        const part = 0.075 + 0.925 * smooth((a + 0.2) / 1.17)
+        const end = 1 - smooth((d - 0.62) / 0.4)
+        const width = (0.022 + 0.099 * part) * (0.28 + 0.72 * Math.sin(Math.PI * clamp(d))) + 0.008
+        const center = 0.5 + 0.105 * y + 0.065 * Math.sin(5 * y - 0.47 * age) * d
+        const front = 0.1 + 0.9 * smooth((a + 0.5) / 0.95)
+        const stream = still ? 2 : age - 2 * d
+        for (let i = 0; i < w; i++) {
+          const n = j * w + i,
+            g = grain[n],
+            x = across((i + 0.5 - X) / W) - center,
+            z = x / width
+          const edge = Math.abs(x) - width
+          const rim = bell(edge / (0.012 + 1.1 / W))
+          const folds = bell((edge - 0.056 - 0.018 * Math.sin(7 * d + z * 0.5)) / 0.04) + 0.38 * bell((edge - 0.132) / 0.048)
+          const silk = 0.5 + 0.5 * Math.cos(17 * z + 3 * Math.sin(stream * 1.7 + z * 3) + y * 4)
+          const heat = bell(z * 1.24)
+          const filaments = bell((z - 0.35 * Math.sin(2.4 * stream + sign)) / 0.19) * sq(0.5 + 0.5 * Math.cos(5.6 * stream + sign))
+          const source = bell((d - 0.22) / 0.24)
+          const ember = heat * (0.27 + 0.2 * silk + 0.41 * source) + 0.42 * filaments
+          let light = (ember + 0.55 * rim + 0.32 * folds + 0.11 * bell(edge / 0.155)) * front * end
+          let tint = -0.026 * rim + 0.002 * heat + 0.128 * filaments + 0.04 * source * heat
+          let shine = 0.04 * rim + 0.13 * heat * source + 0.18 * filaments
+          if (mix > 0) {
+            const fx = across((i + 0.5 - X) / W),
+              fy = (j + 0.5 - Y) / H
+            const dx = fx - px,
+              dy = (fy - py) * aspect
+            const contact = active ? Math.exp(-(dx * dx + dy * dy) / 0.019) : 0
+            const touch = (residual[n] = still ? 0 : residual[n] + (contact - residual[n]) * (1 - Math.exp(-dt * (contact > residual[n] ? 12 : 2.9))))
+            // A brush diffuses the nearby light sideways without moving the source.
+            const xx = (fx - 0.5) * 2 - dy * touch * 0.68
+            const yy = y + dx * touch * 0.68
+            const r = Math.hypot(xx, yy),
+              theta = Math.atan2(yy, xx)
+            const phase = still ? age : t,
+              lag = phase - 2.45 * r
+            const swirl = theta - 0.83 * r + 0.19 * Math.sin(lag * 0.75 + theta)
+            const fold =
+              0.44 * Math.sin(3 * swirl + 0.52 * lag) +
+              0.27 * Math.cos(5 * swirl - 0.47 * lag) +
+              0.23 * Math.sin(2 * swirl + 0.7) +
+              0.16 * Math.cos(7 * swirl + 0.24 * lag)
+            const reach = 0.7 + 0.34 * fold + 0.09 * Math.sin(theta - 0.4 * phase)
+            const diffusion = 1 - smooth((r - reach * 0.48) / (0.52 * reach + 0.14))
+            const ripple = r + 0.13 * fold + 0.054 * Math.cos(4 * theta + 2 * r - 0.43 * phase)
+            const layers = 0.5 + 0.5 * Math.sin(ripple * 23 - 3.35 * phase + Math.sin(theta * 3 + lag))
+            const thread = bell(Math.sin(4 * swirl + 0.55 * lag + fold * 1.9) / 0.33)
+            const fire = thread * layers * layers * smooth((fold + 0.4) / 0.9)
+            const core = bell((r - 0.2) / 0.32)
+            const scatter = (0.46 + 0.31 * fold + 0.17 * layers + 0.13 * thread + 0.37 * fire + 0.2 * core) * diffusion
+            const shineThrough = touch * (0.16 + 0.38 * layers) * (0.23 + 0.77 * diffusion)
+            const margin = 1 - smooth((Math.max(Math.abs(xx), Math.abs(yy)) - 0.78) / 0.26)
+            const spill = (scatter + shineThrough) * smooth((age - 0.23 - r * 0.69) / 0.58) * margin
+            light += (spill - light) * mix
+            tint += mix * (0.004 + 0.12 * fire + 0.043 * core - 0.029 * (1 - layers) + 0.055 * touch - tint)
+            shine += mix * (0.025 + 0.18 * fire + 0.075 * core + 0.15 * touch - shine)
+          }
+          v[n] = light < 0.009 + 0.096 * g ? -1 : clamp(light * (0.74 + 0.44 * g))
+          hue[n] = tint
+          lit[n] = clamp(shine * v[n])
         }
       }
     },
@@ -1792,7 +1894,7 @@ const human: Maker = (w, h, brushes = []) => {
     }
     return list
   }
-  const rest = Object.values(SIMS).filter(make => ![human, breath, puddle, love].includes(make))
+  const rest = Object.values(SIMS).filter(make => ![human, breath, puddle, love, warmth, moon].includes(make))
   const order = [love, ...shuffle(rest)]
   const limit = 4
   const spacing = Math.max(limit, Math.floor(order.length / Math.max(1, brushes.length)) + 1)
@@ -2701,4 +2803,4 @@ const mosaic: Maker = (w, h) => {
   } }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, disco, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, insanity: ricochet(false), sanity: ricochet(true), writer, mosaic }
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, warmth, disco, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, insanity: ricochet(false), sanity: ricochet(true), writer, mosaic }
