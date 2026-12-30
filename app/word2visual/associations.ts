@@ -16,7 +16,7 @@ export const associations: [Canvas, string | null, string][] = [
   ['Dewy', null, 'dewy'],
   ['Juicy', null, 'juicy|viscosity|viscous'],
   ['Warmth', null, 'love|heart'],
-  ['Love', null, 'heartbeat|kiss|kisses|loved|lover|loving|in love|fall in love|falling in love|hug|soulmate|marriage|wedding|valentine|adore|adored|affection'],
+  ['Love', null, 'heartbeat|kiss|kisses|loved|lover|loving|in love|fall in love|falls in love|falling in love|hug|soulmate|marriage|wedding|valentine|adore|adored|affection'],
   ['Sheen', '#981534', 'erotic'],
   ['Human', null, 'human'],
   ['Puddle', null, secretWords.puddle + '|fish|fishes|goldfish|fishing|fishbowl|aquarium|trout|minnow'],
@@ -143,6 +143,8 @@ export const shapes = {
   italic: 'italic|slanted|tilt|tilted|lean|leaning|slouch',
   big: 'big|huge|giant|enormous|massive|gigantic|elephant|mountain|dinosaur',
   reverse: 'reverse', invert: 'invert',
+  // what is on the canvas falls, whatever it is. Falling in love and falling asleep are phrases of their own
+  fall: 'fall|falling',
   mixed: 'mixed color|mixed colour',
   hard: 'go hard|goes hard|party|parties|rave|lit',
   calm: 'calm down|calms down',
@@ -195,7 +197,7 @@ export const resets = 'reset|start over|back to normal|clean slate'
 export const clears = 'clear|clear it|clear all|clear everything|clear the page|clear the paper|clear the canvas|clear the text|clear my poem|start fresh'
 
 /* Words that turn the page's lights off and on, and leave the canvas and its color alone */
-export const lights = { dark: 'dark|darkness|darker|darkest|darken|darkened|pitch black|pitch dark|blackout|dim|dimmer|dimmed|dimly|shadowy|shade|shady|faint|fade|faded|fading|gloom|gloomy|murky|dull|dark mode|go dark|lights off|lights out|turn off the lights|asleep|sleep|slept|sleepy|sleeping|fall asleep|falling asleep|fell asleep|nap|napping|bedtime', light: 'light|bright|brighter|brighten|brightness|glow|glowing|glowy|radiant|gleam|vivid|illuminate|illuminated|light mode|go light|lights on|turn on the lights|awake|awaken|awakened|wake|waking|woke|woken|wake up|wakes up|waking up|woke up|wide awake' }
+export const lights = { dark: 'dark|darkness|darker|darkest|darken|darkened|pitch black|pitch dark|blackout|dim|dimmer|dimmed|dimly|shadowy|shade|shady|faint|fade|faded|fading|gloom|gloomy|murky|dull|dark mode|go dark|lights off|lights out|turn off the lights|asleep|sleep|slept|sleepy|sleeping|fall asleep|falls asleep|falling asleep|fell asleep|nap|napping|bedtime', light: 'light|bright|brighter|brighten|brightness|glow|glowing|glowy|radiant|gleam|vivid|illuminate|illuminated|light mode|go light|lights on|turn on the lights|awake|awaken|awakened|wake|waking|woke|woken|wake up|wakes up|waking up|woke up|wide awake' }
 
 /* Times of day. They keep their canvas from the list above, and turn the page's lights off or on with it */
 export const hours = { dark: 'sunset|dusk|twilight|evening|nightfall|shadow|night|nighttime|tonight|midnight|good night|goodnight|moon|moonlight', light: 'dawn|daybreak|sunrise|good morning|morning|noon|midday|afternoon|daytime|daylight' }

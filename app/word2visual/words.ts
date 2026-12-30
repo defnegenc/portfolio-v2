@@ -18,6 +18,14 @@ export type Effect = { scene: Canvas | 'color' | 'format' | 'lights'; /** turns 
 export const ownColor = (parts: { word: string; scene?: string; ink?: string; chars?: string; color?: string }[], i: number) =>
   (!!parts[i].ink || !!fieldPatterns[parts[i].scene!]?.spectrum) && !parts[i].chars && !(parts[i - 2]?.color && /^\s+$/.test(parts[i - 1].word))
 
+/** Which canvas a falling word is about: the one right after it, as in falling pink stars, or else the last one before it. */
+export function fallsWith(parts: { word: string; scene?: string }[], i: number) {
+  const canvas = (part: { word: string; scene?: string }) => part.scene! in fieldPatterns && !/^[^\p{L}\p{N}]+$/u.test(part.word)
+  let at = i + 1
+  while (parts[at] && !canvas(parts[at]) && (parts[at].scene === 'color' || parts[at].scene === 'format' || /^\s*((the|these|those|all|my|your)\s+)?$/i.test(parts[at].word))) at++
+  return parts[at] && canvas(parts[at]) ? at : parts.findLastIndex((part, k) => k < i && canvas(part))
+}
+
 // the words themselves stay out of the page
 const known = unpack(dictionary)
 /** The words that move the page around. */

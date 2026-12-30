@@ -27,6 +27,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     layer.replaceChildren(canvas)
     canvas.dataset.pace = layer.dataset.pace
     canvas.dataset.reverse = layer.dataset.reverse
+    if (layer.dataset.fall) canvas.dataset.fall = layer.dataset.fall
     canvas.dataset.take = layer.dataset.take ?? ''
     canvas.dataset.goes = layer.dataset.goes ?? ''
     canvas.dataset.scene = layer.dataset.pattern
@@ -94,11 +95,13 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     const prism = red ? undefined : lastPrism
     const spectrum = boostInk ? 'red' : prism?.dataset.format === 'mixed' ? 'mixed' : !!prism && !(tintWord && words.indexOf(tintWord) > words.indexOf(prism))
     const shapes = kinds.flatMap(kind => formats.filter(w => kind.includes(w.dataset.format!)).slice(-1))
+    // a falling word is about the canvas before it, or the one it is right in front of
+    const fall = formats.findLast(w => w.dataset.format === 'fall' && (!selected || words.indexOf(w) > words.indexOf(selected) || selected.dataset.falls === w.dataset.number))
     for (const word of words) {
       const colored = !boostInk && ((spectrum && word === prism) || (spectrum !== true && word === tintWord))
       const timed = word.dataset.format === 'go' || word.dataset.format === 'stop'
         ? word === playback : word.dataset.format! in tempo && formats.includes(word)
-      word.setAttribute('aria-pressed', String(word === selected || colored || shapes.includes(word) || word.dataset.format === 'reset' || word.dataset.format! in steps || word.dataset.format === 'reverse' || word.dataset.format === 'invert' || timed || spread(1, word.dataset.format!) !== 1))
+      word.setAttribute('aria-pressed', String(word === selected || colored || shapes.includes(word) || word.dataset.format === 'reset' || word.dataset.format! in steps || word.dataset.format === 'reverse' || word.dataset.format === 'invert' || word === fall || timed || spread(1, word.dataset.format!) !== 1))
     }
     const format = shapes.map(w => w.dataset.format!)
     layer.parentElement!.dataset.format = format.join(' ')
@@ -106,6 +109,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     const much = (w: HTMLElement) => Number(w.dataset.times)
     const flipped = (name: string) => formats.reduce((count, w) => count + (w.dataset.format === name ? Number(w.dataset.times ?? 1) % 2 : 0), 0) % 2 === 1
     data.reverse = String(flipped('reverse') !== (selected?.dataset.picture === 'TimeBack'))
+    if (fall) data.fall = 'true'; else delete data.fall
     layer.style.filter = flipped('invert') ? 'invert(1)' : ''
     data.pace = String(formats.reduce((pace, w) => w.dataset.format! in tempo && much(w) ? Math.min(60, (pace || 1) * (w.dataset.format === 'fast' ? much(w) : 1 / much(w))) : Math.min(60, tempo[w.dataset.format!]?.(pace) ?? pace), 1))
     const playing = layer.querySelector('canvas')
@@ -114,7 +118,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     if (nth > Number(data.nth ?? nth)) data.take = String(Number(data.take ?? 0) + 1)
     data.nth = String(nth)
     data.goes = once(selected?.dataset.picture) ? selected!.dataset.times ?? '' : ''
-    if (playing) { playing.dataset.pace = data.pace; playing.dataset.reverse = data.reverse; playing.dataset.take = data.take ?? ''; playing.dataset.goes = data.goes }
+    if (playing) { playing.dataset.pace = data.pace; playing.dataset.reverse = data.reverse; if (fall) playing.dataset.fall = 'true'; else delete playing.dataset.fall; playing.dataset.take = data.take ?? ''; playing.dataset.goes = data.goes }
     // the canvas leaves room for the letter
     const printed = layer.parentElement!.querySelector<HTMLElement>('.initial-ink')!, [weight, family] = faces[format.find(f => f in faces) ?? 'times']
     printed.style.fontFamily = family

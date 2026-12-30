@@ -8,12 +8,12 @@ import BlockCaret from './BlockCaret'
 import { fieldPatterns } from '../word2visual/patterns'
 import { once, passing, spread } from '../word2visual/story'
 import { clear, editable, lines, makeDoc, type Doc } from '../word2visual/typing'
-import { moves, ownColor, parseStory } from '../word2visual/words'
+import { fallsWith, moves, ownColor, parseStory } from '../word2visual/words'
 
 /** One canvas a word has opened. */
 export type Opened = { key: string; word: string; look: FieldProps; scene?: string; /** exaggerated, as in timemaxxing */ max?: boolean }
 /** What the words that are switched on add up to. Nothing on means the canvas that was there before. */
-export type CanvasState = { lit: string[]; opened: Opened[]; /** how often a canvas that plays once was asked for */ take?: number; color?: string; spectrum?: true | 'mixed' | 'red'; hard?: boolean; reverse?: boolean; invert?: boolean; pace: number; light?: boolean; /** how big the pixels are */ zoom: number; /** how far apart the pixels are */ apart: number
+export type CanvasState = { lit: string[]; opened: Opened[]; /** how often a canvas that plays once was asked for */ take?: number; color?: string; spectrum?: true | 'mixed' | 'red'; hard?: boolean; reverse?: boolean; invert?: boolean; /** what is on the canvas falls */ fall?: boolean; pace: number; light?: boolean; /** how big the pixels are */ zoom: number; /** how far apart the pixels are */ apart: number
   /** how many steps the page was moved. Two to a side is as far as it goes, and one up */
   x: number; y: number }
 export type CanvasWords = {
@@ -28,7 +28,7 @@ const within = (least: number, value: number, most: number) => Math.max(least, M
 // these add up, so each click on one is one more
 const toggles = (format?: string) => format === 'reverse' || format === 'invert'
 const adds = (format = '') => toggles(format) || format === 'fast' || format === 'slow' || format in sizes || format in moves || spread(1, format) !== 1
-const works = ({ scene, format }: Partial<Word>) => scene && scene !== 'site' && (scene !== 'format' || toggles(format) || format === 'reset' || format === 'rainbow' || format === 'mixed' || format! in tempo || format! in sizes || format === 'clear' || format! in moves || spread(1, format!) !== 1)
+const works = ({ scene, format }: Partial<Word>) => scene && scene !== 'site' && (scene !== 'format' || toggles(format) || format === 'fall' || format === 'reset' || format === 'rainbow' || format === 'mixed' || format! in tempo || format! in sizes || format === 'clear' || format! in moves || spread(1, format!) !== 1)
 
 // every word with its place in the text
 // A maxxing word goes by the name of the word inside it, so what that started carries on.
@@ -96,12 +96,13 @@ function addUp(rows: Word[][], active: string[], taken?: boolean): CanvasState {
     if (format === 'reset') { showing.set(key, key); continue }
     const slot = word.color ? 'color' : format === 'rainbow' || format === 'mixed' ? 'spectrum'
       : scene === 'lights' ? 'lights' : !format ? 'canvas' : format === 'hard' ? 'hard'
-      : format === 'go' || format === 'stop' ? 'playback' : key
+      : format === 'go' || format === 'stop' ? 'playback' : format === 'fall' ? 'fall' : key
     showing.set(slot, key)
     if (toggles(format)) {
       if ((times ?? 1) % 2) state[format] = !state[format]
       continue
     }
+    if (format === 'fall') { state.fall = true; continue }
     if (word.color) {
       state.color = word.color
       if (state.spectrum === true) { delete state.spectrum; showing.delete('spectrum') }
@@ -131,6 +132,11 @@ function addUp(rows: Word[][], active: string[], taken?: boolean): CanvasState {
       if (!state.pace && !stopped(words, words.indexOf(word))) {
         state.pace = 1
         showing.delete('playback')
+      }
+      // falling is about one canvas, so the next one stays where it is
+      if (state.fall && words[fallsWith(words, words.findIndex(w => w.key === showing.get('fall')))] !== word) {
+        delete state.fall
+        showing.delete('fall')
       }
       state.opened.push({ key, word: word.word, scene, max: word.max, look: { ...look, color: inkOf(word), rest: Math.min(0.18, look.rest ?? 0.18), repeat: word.chars, goes: times } })
     }
