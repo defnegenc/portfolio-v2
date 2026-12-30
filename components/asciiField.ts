@@ -1097,7 +1097,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let stamps: { at: Int32Array; cover: Uint8Array }[] = []
   let simRows = 0, simClock = 0, stampW = 0, stampH = 0
   let idle = 0, glow = 0   // seconds since the cursor last moved, and how much of its rainbow is left
-  const softMotion = motion === 'fluffy' || motion === 'dopamine' || motion === 'dream'
+  const softMotion = motion === 'day' || motion === 'fluffy' || motion === 'dopamine' || motion === 'dream'
   const reduced = (softMotion || motion === 'matrix' || motion === 'lavaLamp' || motion === 'trippy' || motion === 'kaleidoscope' || motion === 'dizzy' || motion === 'drunk' || motion === 'passing' || motion === 'moon' || motion === 'warmth') && window.matchMedia('(prefers-reduced-motion: reduce)')
   const ptr: Pointer = { on: false, x: 0, y: 0, path: [], alone: !!rain, view: { x: 0, y: 0, w: 0, h: 0 } }
   let trail: number[] = []
@@ -1156,7 +1156,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
   function mixShades() {
     for (let i = 0; i < 256; i++) {
-      if (spectrum || (motion === 'dream' && !exact) || (human || motion === 'space' || motion === 'wishes') && !exact || motion === 'club' || motion === 'disco' || motion === 'godRays' || hard && sunlight) { shades.set(wheel(i / 256), i * 3); continue }
+      if (spectrum || ((motion === 'dream' || motion === 'day' || motion === 'kaleidoscope') && !exact) || (human || motion === 'space' || motion === 'wishes') && !exact || motion === 'club' || motion === 'disco' || motion === 'godRays' || hard && sunlight) { shades.set(wheel(i / 256), i * 3); continue }
       if (motion === 'lavaLamp') {
         // Red wax heats to yellow. Other dyes brighten within the chosen hue.
         const heat = i / 255
@@ -1303,7 +1303,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // A tap can start and end between frames. Let it catch the same colors.
     if (motion === 'dizzy' && trail.length) glow = Math.max(glow, 0.55)
     glow += ((on ? 1 : 0) - glow) * (1 - Math.exp(-dt / 60 * (on ? 8 : 2)))
-    if ((on || human || motion === 'passing' || motion === 'moon' || motion === 'warmth' || motion === 'disco' || motion === 'mosaic' || motion === 'texts' || motion === 'feed' || motion === 'doomscroll' || motion === 'broken' || motion === 'overload' || motion === 'typing' || motion === 'writer' || ptr.basement) && cover?.current) {
+    if ((on || human || motion === 'day' || motion === 'kaleidoscope' || motion === 'passing' || motion === 'moon' || motion === 'warmth' || motion === 'disco' || motion === 'mosaic' || motion === 'texts' || motion === 'feed' || motion === 'doomscroll' || motion === 'broken' || motion === 'overload' || motion === 'typing' || motion === 'writer' || ptr.basement) && cover?.current) {
       const sheet = cover.current.getBoundingClientRect(), frame = canvas.getBoundingClientRect()
       ptr.cover = { x: (sheet.x - frame.x) / cellW, y: (sheet.y - frame.y) / cellW, w: sheet.width / cellW, h: sheet.height / cellW }
     }
@@ -1331,7 +1331,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     if (!past) {
       for (let k = 0; k < steps; k++) {
         if (!still) simClock += (rewind ? 1 : direction) * each
-        sim!.step(still && (softMotion || motion === 'passing' || motion === 'moon' || motion === 'warmth') ? 0 : each, simClock, ptr)
+        sim!.step(still && (motion === 'kaleidoscope' || softMotion || motion === 'passing' || motion === 'moon' || motion === 'warmth') ? 0 : each, simClock, ptr)
         ptr.path = []
         ptr.strike = false
       }

@@ -11,7 +11,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'warmth' | 'fluffy' | 'dopamine' | 'dream' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'day' | 'warmth' | 'fluffy' | 'dopamine' | 'dream' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
 
 export type Pointer = {
   /** on the field right now */
@@ -1938,44 +1938,188 @@ const lavaLamp: Maker = (w, h) => {
   } }
 }
 
-// A turning tube of colored glass. Fold each wedge back on itself, then
-// slide the glass behind the mirrors without moving the center of the flower.
+// Day • the same little house under a moving sun.
+const day: Maker = (w, h) => {
+  const field = blank(w * h),
+    { v, lit, hue } = field
+  const grain = Float32Array.from(v, (_, i) => hash(i % w, Math.floor(i / w), 73))
+  const smooth = (x: number) => {
+    x = clamp(x)
+    return x * x * (3 - 2 * x)
+  }
+  const sq = (x: number) => x * x
+  let phase = 0.22,
+    offset = 0
+  return {
+    ...field,
+    step(dt, t, p) {
+      const { y: Y, h: H } = p.view
+      let { x: X, w: W } = p.view
+      if (!W || !H) return
+      const hand = clamp((p.x + 0.5 - X) / W)
+      // Keep the full pointer range, even when a tall sheet would hide the
+      // house. Frame the scene in the wider margin in that case.
+      if (p.cover && p.cover.h > H * 0.65 && p.cover.y + p.cover.h > Y + H * 0.68) {
+        const left = p.cover.x - X,
+          right = X + W - p.cover.x - p.cover.w
+        if (Math.max(left, right) > 0) {
+          if (right > left) X = p.cover.x + p.cover.w
+          W = Math.max(left, right)
+        }
+      }
+      const quiet = p.reduced || p.gentle
+      const free = 0.5 - 0.35 * Math.cos(t * 0.43 + 0.62)
+      if (quiet) phase = 0.2
+      else if (p.on) {
+        phase = 0.1 + 0.8 * hand
+        offset = phase - free
+      } else {
+        offset *= Math.exp(-dt * 2.2)
+        phase = free + offset
+      }
+      const a = (phase - 0.1) / 0.8,
+        high = Math.sin(a * Math.PI),
+        tilt = Math.cos(a * Math.PI)
+      const S = Math.min(W, H),
+        horizon = Y + 0.365 * H
+      const sx = X + phase * W,
+        sy = Y + (0.275 - 0.148 * high) * H
+      const r = Math.max(2.95, S * 0.078),
+        cx = Math.round(X + (W - 1) * 0.5),
+        cy = Y + 0.819 * H
+      const unit = Math.max(0.79, Math.min(W / 56, H / 81))
+      const dx = (tilt * 2.15 + ((cx - sx) / W) * 0.51) * S * 0.171,
+        dy = H * (0.112 + 0.047 * high)
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const i = y * w + x,
+            g = grain[i],
+            u = (x - X) / W
+          const d = (y - horizon) / H,
+            rr = (sq(x - sx) + sq(y - sy)) / (r * r)
+          const glare = 1 / (1 + 0.33 * rr),
+            haze = Math.exp(-Math.abs(d) * 18)
+          let value,
+            white = 0,
+            color = 0.18 + 0.1 * g
+          if (d <= 0) {
+            const disk = smooth((1.15 - rr) * 3)
+            const angle = Math.atan2(y - sy, x - sx)
+            const ray = smooth((Math.cos(10 * angle) - 0.62) * 3) * smooth((rr - 1.55) * 2) * smooth((3.16 - rr) * 1.4)
+            const sky = (0.035 + 0.108 * haze + 0.04 * g) * (1 - glare)
+            value = sky + 0.155 * glare + disk * 0.79 + ray * 0.78
+            white = 0.05 * disk
+            color = disk > 0.05 ? 0.045 + 0.06 * (1 - rr) : ray > 0.02 || rr < 5 ? 0.061 : 0.53 + 0.031 * g
+          } else {
+            const ridge = 0.5 + 0.5 * Math.sin(u * 11 + d * 9 + Math.sin(u * 21 - d * 7))
+            const pool = Math.exp(-sq((x - sx + tilt * d * W * 0.91) / (0.285 * W)))
+            value = (0.09 + 0.11 * ridge + 0.11 * haze + 0.15 * pool + 0.085 * smooth((d - 0.2) * 7)) * (0.65 + 0.41 * g)
+            color = 0.235 - 0.116 * pool + 0.037 * g - 0.05 * d
+            const q = (x - cx) / unit,
+              z = (cy - y) / unit
+            // Sweep the gable profile across the ground away from the sun.
+            const f = (y - cy) / dy
+            if (f >= 0 && f < 1.16) {
+              const cross = Math.abs((x - cx - f * dx) / unit)
+              const edge = Math.min(6, 5.9 - (f - 0.6) * 12)
+              const shade = smooth(edge + 0.7 - cross) * smooth((1.08 - f) * 9)
+              value += (0.8 - 0.16 * f - value) * shade
+              if (shade > 0.25) {
+                color = 0.64 + 0.022 * f
+                white = 0.42 * shade
+              }
+            }
+            const roof = 12.8 - Math.abs(q) * 0.92
+            if (z >= 0 && z <= roof && Math.abs(q) < 6.25) {
+              const side = clamp((-q * tilt) / 4)
+              value = 0.74 + 0.2 * side
+              color = 0.085
+              if (Math.abs(q) > 5.2 && z < 6.7) {
+                value = 0.97
+                color = 0.024
+              }
+              if (z > 6.45) {
+                value = 0.91 + 0.07 * side
+                color = 0.026
+              }
+              if (z > roof - 1.6) {
+                value = 1
+                color = 0.012
+              }
+              if (
+                Math.abs(x - cx) <= Math.max(2, Math.round(2 * unit)) &&
+                Math.abs(y - Math.round(cy - 4.2 * unit)) <= Math.max(2, Math.round(2 * unit))
+              ) {
+                value = x === cx || y === Math.round(cy - 4.2 * unit) ? 0.08 : 1
+                color = 0.608
+                white = 0.2
+              }
+            }
+            if (q > 2.5 && q < 4.5 && z > roof && z < 12.3) {
+              value = 0.98
+              color = 0.013
+            }
+          }
+          v[i] = clamp(value)
+          lit[i] = clamp(white)
+          hue[i] = color
+        }
+    },
+  }
+}
+
+// Facet • six pairs of mirrors cut the same sliding planes.
 const kaleidoscope: Maker = (w, h) => {
-  const o = blank(w * h), hand = follow()
-  const sector = TAU / 6
-  return { ...o, oil: 1, step(dt, t, p) {
-    const a = hand(p, dt, 5)
-    const { mid, size, x: cx, y: cy } = foldedAxis(p)
-    // Keep the glass at the scale of the small canvas. More room reveals
-    // more pieces instead of stretching highlights into continuous lines.
-    const glass = Math.min(size / (p.grow ?? 1), 14) * (p.grow ?? 1)
-    const turn = glass / size
-    const slide = Math.tanh((Math.abs(a.x - mid) - cx) / size) * a.here * 0.62
-    const lift = Math.tanh((a.y - cy) / size) * a.here * 0.62
-    const twist = (t * 0.052 + slide * 0.34) * turn
-    const tilt = (t * 0.078 + lift * 0.3) * turn
-    const c = Math.cos(tilt), s = Math.sin(tilt)
-    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
-      const dx = Math.abs(x - mid) - cx, dy = y - cy
-      const angle = Math.atan2(dy, dx) + twist
-      const fold = Math.abs(angle - sector * Math.round(angle / sector))
-      const r = Math.sqrt(dx * dx + dy * dy) / glass
-      const u = r * Math.cos(fold), v = r * Math.sin(fold)
-      // Three intersecting families of cuts form triangles and diamonds.
-      const h1 = (u * c - v * s + slide) * 1.66 + 0.22 * Math.sin(t * 0.23)
-      const h2 = (u * s + v * c + lift) * 1.66 + 0.28 * Math.cos(t * 0.17)
-      const a1 = Math.sin(Math.PI * h1)
-      const a2 = Math.sin(Math.PI * (h1 * 0.5 + h2 * 0.866))
-      const a3 = Math.sin(Math.PI * (h1 * 0.5 - h2 * 0.866))
-      const seam = Math.min(Math.abs(a1), Math.abs(a2), Math.abs(a3))
-      const facet = a1 * a2 * a3
-      const glint = (0.42 + 0.58 * a2 * a2) / (1 + 100 * seam * seam)
-      o.v[i] = clamp(0.16 + 1.22 * Math.abs(facet) + 0.13 * a2 + glint * 0.48)
-      o.lit[i] = (0.37 + a.here * 0.11) * glint + 0.16 * Math.abs(facet)
-      // Blend through the seam so a turning facet never flips color in one frame.
-      o.hue[i] = 0.11 * a1 + 0.07 * a3 + 0.135 * (1 + Math.tanh(12 * facet))
-    }
-  } }
+  const out = blank(w * h),
+    { v, lit, hue } = out
+  let tilt = 0,
+    depth = 0,
+    age = 0
+  return {
+    ...out,
+    step(dt, t, p) {
+      const { x: X, y: Y, w: W, h: H } = p.view
+      // Fold the visible margins together behind the paper. Keep the hand
+      // in viewport coordinates so a sweep still spans the whole instrument.
+      const tall = p.cover && p.cover.h > H * 0.65
+      const gapX = tall ? p.cover!.w : 0,
+        gapY = p.cover && !tall && p.cover.h > H * 0.25 ? p.cover.h : 0
+      const S = Math.min(W - gapX, H - gapY)
+      if (S <= 0) return
+      const still = p.reduced || p.gentle,
+        on = p.on && !still
+      age = still ? 0 : age + dt
+      const ease = 1 - Math.exp(-dt * (on ? 8 : 2.2))
+      tilt = still ? 0 : tilt + ((on ? (p.x - X) / W - 0.5 : 0) - tilt) * ease
+      depth = still ? 0 : depth + ((on ? (p.y - Y) / H - 0.5 : 0) - depth) * ease
+      const cut = 0.34 + 0.04 * Math.sin(age * 0.79) + 0.115 * depth
+      const lean = 0.25 * Math.sin(age * 0.61) + tilt * 1.24
+      const arc = Math.PI / 6
+      for (let i = 0; i < v.length; i++) {
+        const lx = (i % w) + 0.5 - X - W * 0.5,
+          ly = Math.floor(i / w) + 0.5 - Y - H * 0.5
+        const x = (lx - Math.sign(lx) * gapX * 0.5) / S,
+          y = (ly - Math.sign(ly) * gapY * 0.5) / S
+        const r = Math.hypot(x, y),
+          a = Math.abs(((Math.atan2(y, x) + Math.PI * 3 + arc + 0.3 * lean) % (2 * arc)) - arc)
+        const u = r * Math.cos(a),
+          b = r * Math.sin(a)
+        const d = u - cut + lean * b
+        const e = Math.abs(d) - (0.092 - 0.58 * b)
+        const shade = clamp(0.5 - e * S * 0.63) * clamp(b * S) * clamp((0.224 - Math.abs(d) - b) * S)
+        const edge = Math.exp(-Math.abs(e) * S * 1.05)
+        const shard =
+          Math.exp(-Math.abs(Math.abs(u - 0.457 + 0.09 * depth) - 0.48 * b + 0.04 * lean) * S * 0.8) * clamp((0.105 - b) * S)
+        const c =
+          shade * (0.32 + 0.47 * clamp(0.45 + d * 6) + 0.16 * Math.cos(49 * b)) +
+          0.43 * edge * clamp((0.16 - b) * S) +
+          0.62 * shard
+        v[i] = c > 0.042 ? clamp(c) : -1
+        hue[i] = 0.445 + 0.37 * clamp(b * 8) + 0.15 * lean + (d > 0 ? 0.06 : 0)
+        lit[i] = clamp(edge * 0.76 + shard * 0.39 + shade * 0.12)
+      }
+    },
+  }
 }
 
 // A barely visible spiral winds up on contact. The two sides have their
@@ -2316,7 +2460,7 @@ const human: Maker = (w, h, brushes = []) => {
     }
     return list
   }
-  const rest = Object.values(SIMS).filter(make => ![human, wishes, space, breath, puddle, love, warmth, moon, beach, fluffy, dopamine, dream].includes(make))
+  const rest = Object.values(SIMS).filter(make => ![human, wishes, space, breath, puddle, love, warmth, moon, day, beach, fluffy, dopamine, dream].includes(make))
   const order = [love, ...shuffle(rest)]
   const limit = 4
   const spacing = Math.max(limit, Math.floor(order.length / Math.max(1, brushes.length)) + 1)
@@ -3227,4 +3371,4 @@ const mosaic: Maker = (w, h) => {
   } }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, warmth, fluffy, dopamine, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, insanity: ricochet(false), sanity: ricochet(true), writer, mosaic }
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, day, warmth, fluffy, dopamine, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, insanity: ricochet(false), sanity: ricochet(true), writer, mosaic }

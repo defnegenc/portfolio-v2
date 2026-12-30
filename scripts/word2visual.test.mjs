@@ -232,7 +232,8 @@ test('words, numbers, punctuation and colors all mean something', async t => {
   const { page, errors } = await open(t)
   const cases = [
     ['I cried', 'cried', { pattern: 'Rain', chars: '▓▒░' }],
-    ['An autumn day', 'autumn', { pattern: 'Threads', color: '#d9702b' }],
+    ['Day', 'Day', { pattern: 'Day', motion: 'day', color: '#ce5624' }],
+    ['An autumn', 'autumn', { pattern: 'Threads', color: '#d9702b' }],
     ['Oh, istanbul', 'istanbul', { pattern: 'Night' }],
     ['Cold ice', 'ice', { pattern: 'Snow' }],
     ['It cost $1,984', '$1,984', { repeat: '$1,984', color: '#3fae49' }],
@@ -343,7 +344,7 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Hallucinations', 'Hallucinations', { pattern: 'Trippy' }],
     ['I feel dizzy', 'dizzy', { pattern: 'Dizzy', motion: 'dizzy', spectrum: 'lit' }],
     ['Vertigo', 'Vertigo', { pattern: 'Dizzy' }],
-    ['A kaleidoscope', 'kaleidoscope', { pattern: 'Kaleidoscope', motion: 'kaleidoscope', spectrum: true }],
+    ['A kaleidoscope', 'kaleidoscope', { pattern: 'Kaleidoscope', motion: 'kaleidoscope', color: '#ffe8b5' }],
     ['So high', 'high', { pattern: 'Drunk', motion: 'drunk' }],
     ['High tide', 'High tide', { pattern: 'Waves' }],
     ['A little tipsy', 'tipsy', { pattern: 'Drunk' }],
@@ -1456,6 +1457,26 @@ test('deleting or reversing goes hard restores the sun and its previous speed', 
   assert.deepEqual(errors, [])
 })
 
+test('standalone day lights the house without overriding a later scene', async t => {
+  const { page, errors } = await open(t, '/word2visual', { colorScheme: 'dark' })
+  const box = page.locator('.bio-page')
+  await box.focus()
+  for (const [text, theme, scenes] of [
+    ['today.', 'dark', []],
+    ['night.', 'dark', ['Moon']],
+    ['DAY,', 'light', ['Day']],
+    ['night.', 'dark', ['Moon']],
+    ['a day at the house.', 'light', ['Day', 'Moon']],
+  ]) {
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.type(text)
+    await settle(page)
+    assert.equal(await page.locator('main').getAttribute('data-theme'), theme, text)
+    assert.deepEqual(await box.locator('[aria-pressed=true]').evaluateAll(els => els.map(el => el.dataset.picture)), scenes, text)
+  }
+  assert.deepEqual(errors, [])
+})
+
 test('times of day switch the lights, deleting leaves them that way, and fire is never blue', async t => {
   const { page, errors } = await open(t, '/word2visual')
   const box = page.locator('.bio-page'), theme = () => page.locator('main').getAttribute('data-theme')
@@ -2302,7 +2323,7 @@ test('maxxing leaves colors, other words, deleting and undo as they were', async
 test('a maxxing word in a link plays back from the word inside it', async t => {
   const { page, errors } = await open(t, '/word2visual', { permissions: ['clipboard-read', 'clipboard-write'] })
   await page.locator('.bio-page').focus()
-  await page.keyboard.type('a timemaxxing day ')
+  await page.keyboard.type('a timemaxxing session ')
   await settle(page)
   await page.getByRole('button', { name: 'copy link' }).click()
   const link = await page.waitForFunction(() => navigator.clipboard.readText()).then(h => h.jsonValue())
@@ -2318,7 +2339,7 @@ test('a maxxing word in a link plays back from the word inside it', async t => {
   })
   await page.goto(link)
   await page.locator('.bio-page [data-picture=Time][aria-pressed=true]').waitFor()
-  await page.waitForFunction(() => document.querySelector('.bio-page').textContent.trim() === 'a timemaxxing day')
+  await page.waitForFunction(() => document.querySelector('.bio-page').textContent.trim() === 'a timemaxxing session')
   assert.equal(await page.locator('main canvas').first().getAttribute('data-max'), 'true')
   const seen = await page.evaluate(() => window.seen)
   assert.ok(seen.filter(([text]) => text.length < 13).every(([, , max]) => !max), JSON.stringify(seen))
