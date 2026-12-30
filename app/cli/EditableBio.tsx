@@ -147,6 +147,8 @@ function addUp(rows: Word[][], active: string[], taken?: boolean): CanvasState {
     const { inline, ...look } = fieldPatterns.Pulse
     state.opened.push({ key: showing.get('hard')!, word: last?.word ?? '', scene: 'Pulse', max: last?.max, look })
   }
+  // Direction belongs to the selected phrase, so it cannot leak into the next scene.
+  if (last?.scene === 'TimeBack') state.reverse = !state.reverse
   state.lit = [...showing.values()]
   return state
 }
@@ -276,13 +278,20 @@ export default function EditableBio({ start, autoFocus, controls, on: sent, take
     let at = 0
     while (at < next.length && next[at] === doc.text[at]) at++
     edge.current = typing ?? at
-    const are = new Set(rowsOf(next, edge.current).flat().map(word => word.key))
+    const now = rowsOf(next, edge.current).flat(), are = new Set(now.map(word => word.key))
     const names = new Map<string, string>(), gone: Word[] = []
+    // Shortening “time travel” to “time trave” leaves a complete forward
+    // cue. Keep its place in the playback order, including on undo.
+    for (const word of were) {
+      if (!active.includes(word.key) || are.has(word.key) || !(word.scene === 'TimeBack' || word.scene === 'Time')) continue
+      const cue = now.find(w => (w.scene === 'Time' || w.scene === 'TimeBack') && w.end - w.word.length === word.end - word.word.length)
+      if (cue) names.set(word.key, cue.key)
+    }
     // undoing a deletion gives the word its place back
     if (back) for (const { key } of left) { if (are.has(before(key)) && !were.some(word => word.key === before(key))) names.set(key, before(key)) }
     // undoing the word itself, or writing on until sea is season, doesn't leave anything
     else if (typing === undefined || next.length < doc.text.length) for (const word of were) {
-      if (!word.scene || are.has(word.key) || !active.includes(word.key)) continue
+      if (!word.scene || names.has(word.key) || are.has(word.key) || !active.includes(word.key)) continue
       const key = (word.max ? word.key.replace(/(?=#\d+$)/, 'maxxing') : word.key) + '~' + (left.filter(other => before(other.key) === word.key).length + 1)
       names.set(word.key, key)
       gone.push({ ...word, key })

@@ -7,6 +7,8 @@ type Look = Omit<FieldProps, 'color'> & { color?: string | null }
 // weather and light move by themselves, and the rest wait for the cursor
 const own = { render: 'tiles', breathe: false, rain: true, rest: 0.18 } as const
 
+const time = { ...own, motion: 'passing', color: '#478dad', rest: 0.055 } as const
+
 const patterns: Record<string, Look> = {
   // before a word has said anything
   Quiet: { color: '#8f8c84', render: 'tiles', motion: 'breathe' },
@@ -26,7 +28,9 @@ const patterns: Record<string, Look> = {
   Sheen: { ...own, motion: 'sheen', color: '#F08AA8' },
   Rays: { ...own, motion: 'rays', color: '#F5B83D' },
   GodRays: { ...own, motion: 'godRays', color: '#FFE4A6' },
-  Time: { ...own, motion: 'passing', color: '#478dad', rest: 0.055 },
+  Time: time,
+  TimeBack: time,
+  Moon: { ...own, motion: 'moon', color: '#478dad', rest: 0.055 },
   Feather: { ...own, motion: 'feather', color: '#ffe1bb', rest: 0.055 },
   Disco: { ...own, motion: 'disco', color: '#8195be', rest: 0.08 },
   Stardust: { ...own, motion: 'stardust', color: '#B9A6F5' },

@@ -93,8 +93,8 @@ test('clicking a word that is on does it again, and never switches it off', asyn
     await page.keyboard.type(' ' + name)
     await settle(page)
     assert.equal(await theme(), mode, name)
-    // only the night is a picture of its own
-    if (name !== 'midnight') assert.deepEqual([(await looks(page))[0].pattern, (await looks(page))[0].color], [before.pattern, before.color], name)
+    if (name === 'shadow') assert.equal((await looks(page))[0].motion, 'moon')
+    else if (name !== 'midnight') assert.deepEqual([(await looks(page))[0].pattern, (await looks(page))[0].color], [before.pattern, before.color], name)
   }
   assert.deepEqual(errors, [])
 })
@@ -1966,6 +1966,60 @@ test('go dark stays dark once it is deleted, also in a link', async t => {
   await page.keyboard.type(' go light ', { delay: 30 })
   await settle(page)
   assert.equal(await theme(), 'light')
+  assert.deepEqual(errors, [])
+})
+
+test('time phrases select direction only while that scene is active', async t => {
+  const { page, errors, write } = await maxxed(t)
+  const state = () => page.evaluate(() => {
+    const canvas = document.querySelector('main canvas')
+    return [Array.from(document.querySelectorAll('.bio-page [aria-pressed=true]'), el => el.textContent), canvas.dataset.reverse, Number(canvas.dataset.pace)]
+  })
+  for (const phrase of ['going back in time', 'go back in time', 'time travel', 'time machine']) {
+    await write(phrase + '.')
+    await settle(page)
+    assert.deepEqual(await state(), [[phrase], String(phrase !== 'time machine'), 1])
+  }
+  await write('time trave')
+  await settle(page)
+  assert.deepEqual(await state(), [['time'], 'false', 1])
+  await page.keyboard.type('l ')
+  await settle(page)
+  assert.deepEqual(await state(), [['time travel'], 'true', 1])
+  await page.keyboard.press('Backspace')
+  await page.keyboard.press('Backspace')
+  await settle(page)
+  assert.deepEqual(await state(), [['time'], 'false', 1])
+  await page.keyboard.press('ControlOrMeta+z')
+  await settle(page)
+  assert.deepEqual(await state(), [['time travel'], 'true', 1])
+  await write('faster time travel ')
+  await settle(page)
+  assert.deepEqual(await state(), [['faster', 'time travel'], 'true', 1.8])
+  await page.keyboard.type('house ')
+  await settle(page)
+  assert.equal((await state())[1], 'false')
+  assert.deepEqual(errors, [])
+})
+
+test('moon aliases and time compounds play in initials and offline', async t => {
+  const { browser, page, errors } = await open(t)
+  const rows = ['night', 'nights', 'moon', 'moons', 'shadow', 'shadows', 'house', 'houses', 'moonlight', 'time travel', 'time machine']
+  await page.keyboard.insertText(rows.map(word => 'A ' + word + '.').join('\n'))
+  await settle(page)
+  const read = target => target.locator('.initial-art').evaluateAll(els => els.map(el =>
+    [el.dataset.pattern, JSON.parse(el.dataset.field).motion, el.dataset.reverse]))
+  const initial = await read(page)
+  assert.deepEqual(initial.slice(0, 8), Array(8).fill(['Moon', 'moon', 'false']))
+  assert.equal(initial[8][0], 'Night')
+  assert.deepEqual(initial.slice(9), [['TimeBack', 'passing', 'true'], ['Time', 'passing', 'false']])
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Web page' }).click()
+  const offline = await browser.newPage({ offline: true })
+  offline.on('pageerror', error => errors.push(error.message))
+  await offline.setContent(await readFile(await (await download).path(), 'utf8'))
+  await offline.locator('article canvas').first().waitFor({ timeout: 5000 })
+  assert.deepEqual(await read(offline), initial)
   assert.deepEqual(errors, [])
 })
 
