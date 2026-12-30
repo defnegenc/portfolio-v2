@@ -12,6 +12,8 @@ for (const [scene, ink, words] of associations) add(words, { scene, ...(ink && {
 // Exact compounds only. In particular, “time travels” is not a rewind command.
 for (const phrase of ['going back in time', 'go back in time', 'time travel']) effects.set(phrase, { scene: 'TimeBack' })
 effects.set('time machine', { scene: 'Time' })
+// Keep the other forms of this phrase on their existing scene.
+effects.set('fall in love', effects.get('love')!)
 // Only the standalone word turns the house to daylight.
 effects.set('day', { scene: 'Day', light: true })
 effects.set('midnight', { scene: 'Moon' })

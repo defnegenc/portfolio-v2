@@ -363,9 +363,9 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Dopamine', 'Dopamine', { pattern: 'Dopamine', motion: 'dopamine', color: '#ff64ae' }],
     ...['dream', 'dreamed'].map(word =>
       ['I ' + word, word, { pattern: 'Dream', motion: 'dream', color: '#ffe8b5' }]),
-    ...['love', 'heart', 'hearts'].map(word =>
+    ...['love', 'heart', 'hearts', 'fall in love'].map(word =>
       ['Send ' + word, word, { pattern: 'Warmth', motion: 'warmth', color: '#ff0000' }]),
-    ...['heartbeat', 'heartbeats', 'kiss', 'kisses', 'falling in love'].map(word =>
+    ...['heartbeat', 'heartbeats', 'kiss', 'kisses', 'in love', 'falling in love'].map(word =>
       ['Send ' + word, word, { pattern: 'Love', motion: 'love' }]),
     ['Erotic', 'Erotic', { pattern: 'Sheen', color: '#981534' }],
     ...['❤', '❤️', '<3', 'babe', 'babes', 'crush', 'crushes'].map(word =>
@@ -1697,7 +1697,7 @@ test('both mirror words work and love gives moving light', async t => {
   await page.keyboard.insertText('Find your cursor in the mirror. Fall in love. Turn off the lights.')
   for (const name of ['mirror', 'cursor']) assert.equal(await word(name).getAttribute('data-picture'), 'Mirror')
   await word('Fall in love').click()
-  assert.equal(await word('Fall in love').getAttribute('data-picture'), 'Love')
+  assert.equal(await word('Fall in love').getAttribute('data-picture'), 'Warmth')
   for (const theme of ['light', 'dark']) {
     if (theme === 'dark') await word('Turn off the lights').click()
     await page.locator('main[data-theme=' + theme + ']').waitFor()
