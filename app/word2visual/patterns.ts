@@ -25,6 +25,7 @@ const patterns: Record<string, Look> = {
   Glisten: { ...own, motion: 'glisten', color: '#7FA8F5' },
   Sheen: { ...own, motion: 'sheen', color: '#F08AA8' },
   Rays: { ...own, motion: 'rays', color: '#F5B83D' },
+  GodRays: { ...own, motion: 'godRays', color: '#FFE4A6' },
   Time: { ...own, motion: 'passing', color: '#478dad', rest: 0.055 },
   Feather: { ...own, motion: 'feather', color: '#ffe1bb', rest: 0.055 },
   Disco: { ...own, motion: 'disco', color: '#8195be', rest: 0.08 },
