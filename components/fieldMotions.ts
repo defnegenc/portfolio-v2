@@ -2565,7 +2565,7 @@ const human: Maker = (w, h, brushes = []) => {
     }
     return list
   }
-  const rest = Object.values(SIMS).filter(make => ![human, wishes, space, breath, puddle, love, warmth, moon, day, beach, fluffy, dopamine, infinity, fog, dream].includes(make))
+  const rest = Object.values(SIMS).map(make => make === whirlpool ? openBox : make).filter(make => ![human, wishes, space, breath, puddle, love, warmth, moon, day, beach, fluffy, dopamine, infinity, fog, dream].includes(make))
   const order = [love, ...shuffle(rest)]
   const limit = 4
   const spacing = Math.max(limit, Math.floor(order.length / Math.max(1, brushes.length)) + 1)
@@ -3476,4 +3476,94 @@ const mosaic: Maker = (w, h) => {
   } }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, day, warmth, fluffy, dopamine, infinity, fog, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, insanity: ricochet(false), sanity: ricochet(true), writer, mosaic }
+// Keep the original opening box in Human’s rotation.
+const openBox = ricochet(false)
+
+// Each cell enters along a loose curl, speeds up as its radius collapses,
+// and descends through the throat. The hand bends the axis of the drain.
+const whirlpool: Maker = (w, h) => {
+  const out = blank(w * h),
+    { v, hue, lit } = out
+  const grains = Array.from({ length: Math.max(940, Math.round(w * h * 0.38)) }, (_, i) => {
+    const a = hash(i, 1, 3),
+      b = hash(i, 2, 7),
+      c = hash(i, 5, 3)
+    return { a, b, c, arm: i % 3, phase: hash(i, 4, 6), scatter: (a - 0.5) * (0.18 + 0.93 * b ** 3) }
+  })
+  let t = 0,
+    phase = 0,
+    x = 0,
+    y = 0
+  function put(X: number, Y: number, amp: number, tone: number, white: number) {
+    const I = Math.floor(X),
+      J = Math.floor(Y)
+    for (let j = J; j <= J + 1; j++)
+      for (let i = I; i <= I + 1; i++) {
+        if (i < 0 || j < 0 || i >= w || j >= h) continue
+        const k = j * w + i,
+          alpha = amp * (1 - Math.abs(i - X)) * (1 - Math.abs(j - Y))
+        if (alpha < 0.026) continue
+        if (alpha > v[k]) {
+          hue[k] = tone
+          lit[k] = white * alpha
+        }
+        v[k] = clamp(Math.max(0, v[k]) * 0.84 + alpha)
+      }
+  }
+  return {
+    ...out,
+    shines: true,
+    step(dt, _, p) {
+      const V = p.view,
+        W = V.w,
+        H = V.h,
+        still = p.reduced || p.gentle
+      t += still ? 0 : dt
+      const chaos = still ? 0.5 : 1 - Math.exp(-t * 0.68)
+      phase += still ? 0 : dt * (0.084 + 0.157 * chaos)
+      const R = Math.min(W * 0.67, H * 0.63)
+      const ax = V.x + W * 0.5,
+        ay = V.y + Math.min(H * 0.24, ((p.cover?.y ?? H * 0.5) - V.y) * 0.57)
+      const move = still ? 1 : ease(5, dt)
+      x += ((p.on ? clamp((p.x - ax) * 0.62, -0.31 * W, 0.31 * W) : 0) - x) * move
+      y += ((p.on ? clamp((p.y - ay) * 0.37, -H * 0.12, H * 0.098) : 0) - y) * move
+      v.fill(-1)
+      hue.fill(0)
+      lit.fill(0)
+      for (const b of grains) {
+        const u = (b.phase + phase * (0.94 + 0.12 * b.c)) % 1
+        const drop = clamp((u - 0.67) / 0.33)
+        const radius =
+          R * (0.032 + 1.04 * Math.pow(1 - u, 1.45) + 0.083 * Math.sin(drop * 3.14)) * (0.94 + 0.12 * b.c)
+        const wind = -Math.log(1.06 - u)
+        const a =
+          drop * 8 +
+          b.arm * 2.094 +
+          wind * (2.62 + chaos * 0.98) +
+          t * 0.37 +
+          b.scatter * (1 + chaos) +
+          chaos * 0.19 * Math.sin(u * 11 + t * 0.86 + b.arm * 2)
+        const rx = radius * Math.cos(a),
+          ry = radius * Math.sin(a) * 0.58
+        const dx = rx + x * (0.33 + 0.67 * u),
+          dy = ry + y * (0.33 + 0.67 * u)
+        const wobble =
+          R * 0.23 * drop * Math.sin(drop * 4.8 - t * 0.95) +
+          R * chaos * (0.048 + 0.027 * drop) * Math.sin(t * 1.52 + u * 4.7)
+        let X = ax + dx + wobble,
+          Y = ay + dy + rx * 0.105 + H * (0.032 * u + 0.84 * drop ** 1.77)
+        if (p.on) {
+          const d = Math.hypot(X - p.x, Y - p.y),
+            f = clamp(1 - d / (R * 0.48))
+          X -= (Y - p.y) * f * 0.86
+          Y += (X - p.x) * f * 0.86
+        }
+        const tone = 0.475 + (0.205 * b.arm) / 2 + 0.045 * Math.sin(3 * u + b.c * 3 + t * 0.36)
+        const strength = (0.35 + 0.98 * b.c ** 2) * clamp(u * 9) * clamp((1 - u) * 18) * (1 - drop * 0.09)
+        put(X, Y, strength, tone, b.c ** 4 * 0.56)
+      }
+    },
+  }
+}
+
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, day, warmth, fluffy, dopamine, infinity, fog, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, insanity: whirlpool, sanity: ricochet(true), writer, mosaic }
