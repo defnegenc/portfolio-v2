@@ -360,6 +360,9 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Loops', 'Loops', { pattern: 'Code', repeat: 'o' }],
     ['A wedding ring', 'ring', { pattern: 'Code', repeat: 'o' }],
     ['So fluffy', 'fluffy', { pattern: 'Fluffy', motion: 'fluffy', color: '#ffe3dc' }],
+    ...['bug', 'bugs', 'computer bugs'].map(word => [word, word, { pattern: 'Bugs', motion: 'brush' }]),
+    ['Fog', 'Fog', { pattern: 'Fog', motion: 'fog' }],
+    ...['displace', 'displacement', 'float', 'floating'].map(word => [word, word, { pattern: 'Displace', motion: 'breathe' }]),
     ['Dopamine', 'Dopamine', { pattern: 'Dopamine', motion: 'dopamine', color: '#ff64ae' }],
     ...['dream', 'dreamed'].map(word =>
       ['I ' + word, word, { pattern: 'Dream', motion: 'dream', color: '#ffe8b5' }]),

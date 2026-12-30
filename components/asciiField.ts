@@ -1,3 +1,4 @@
+import { createBugs, createDisplacement } from './fieldMaps'
 import { fieldPlayback } from './fieldPlayback'
 import { LARGE_SLICES, LARGE_TYPE, MAXXING } from './maxxing'
 import { SIMS, type GlistenMotion, type Maker, type Pointer, type SecretMotion, type Sim } from './fieldMotions'
@@ -19,6 +20,7 @@ type Box = { x: number; y: number; w: number; h: number }
 export type Region = Box & { hidden?: Box }
 
 export interface FieldProps {
+  displace?: boolean
   inline?: boolean
   /** Rain falls and water ripples by themselves, and lightning strikes for a few seconds. Nothing ever draws without the cursor. */
   rain?: boolean
@@ -180,10 +182,10 @@ function makePainter(): Painter | null {
 }
 
 /** What can change while a field is running. */
-export type Colors = Pick<FieldProps, 'color' | 'lightMode' | 'exact' | 'accent' | 'hues' | 'spectrum' | 'hard'>
+export type Colors = Pick<FieldProps, 'displace' | 'color' | 'lightMode' | 'exact' | 'accent' | 'hues' | 'spectrum' | 'hard'>
 
 export function startField(canvas: HTMLCanvasElement, renew: () => void, {
-  inline, rain, chars: charsStr, trailMode = false, breathe: breatheProp = false,
+  inline, displace, rain, chars: charsStr, trailMode = false, breathe: breatheProp = false,
   lightMode = false, color, render = 'glyphs', motion = 'breathe', hover = 'mono',
   accent, hues, spectrum, hard, crisp, message, shape = 'sun', exact, repeat, rest: restLevel = 0.05, zoom = 1, apart = 1, letter, apiRef, cover, region,
 }: FieldProps) {
@@ -315,7 +317,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // Hand-drawn notes stand out from the symbols twinkling on their own.
     const stroke = noteBrush && !accent && spectrum !== 'red' ? hslToRgb((hue + 0.29) % 1, 0.86, lightMode ? 0.4 : 0.78) : mono
     tones = [[chR, chG, chB], stroke]
-    if (spectrum && (!confetti || spectrum === 'mixed' || spectrum === 'red')) for (let i = 0; i < HUE_TONES; i++) tones.push(wheel(i / HUE_TONES))
+    if (displace || charsStr === '01!?' || spectrum && (!confetti || spectrum === 'mixed' || spectrum === 'red')) for (let i = 0; i < HUE_TONES; i++) tones.push(wheel(i / HUE_TONES))
     // The pieces use their own palette even with a single-color hover.
     else if (rainbow || confetti) {
       // Keep muted dark palettes soft even at the brightest part of a stroke.
@@ -1097,7 +1099,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let stamps: { at: Int32Array; cover: Uint8Array }[] = []
   let simRows = 0, simClock = 0, stampW = 0, stampH = 0
   let idle = 0, glow = 0   // seconds since the cursor last moved, and how much of its rainbow is left
-  const softMotion = motion === 'day' || motion === 'fluffy' || motion === 'dopamine' || motion === 'dream'
+  const softMotion = motion === 'fog' || motion === 'day' || motion === 'fluffy' || motion === 'dopamine' || motion === 'dream'
   const reduced = (softMotion || motion === 'matrix' || motion === 'lavaLamp' || motion === 'trippy' || motion === 'kaleidoscope' || motion === 'dizzy' || motion === 'drunk' || motion === 'passing' || motion === 'moon' || motion === 'warmth') && window.matchMedia('(prefers-reduced-motion: reduce)')
   const ptr: Pointer = { on: false, x: 0, y: 0, path: [], alone: !!rain, view: { x: 0, y: 0, w: 0, h: 0 } }
   let trail: number[] = []
@@ -1156,7 +1158,11 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
   function mixShades() {
     for (let i = 0; i < 256; i++) {
-      if (spectrum || ((motion === 'dream' || motion === 'day' || motion === 'kaleidoscope') && !exact) || (human || motion === 'space' || motion === 'wishes') && !exact || motion === 'club' || motion === 'disco' || motion === 'godRays' || hard && sunlight) { shades.set(wheel(i / 256), i * 3); continue }
+      if (motion === 'fog' && exact && !spectrum) {
+        shades.set(hslToRgb(hue, satBase, lightMode ? Math.min(.40, litBase) : Math.max(.52, litBase)), i * 3)
+        continue
+      }
+      if (spectrum || ((motion === 'fog' || motion === 'dream' || motion === 'day' || motion === 'kaleidoscope') && !exact) || (human || motion === 'space' || motion === 'wishes') && !exact || motion === 'club' || motion === 'disco' || motion === 'godRays' || hard && sunlight) { shades.set(wheel(i / 256), i * 3); continue }
       if (motion === 'lavaLamp') {
         // Red wax heats to yellow. Other dyes brighten within the chosen hue.
         const heat = i / 255
@@ -1501,6 +1507,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   }
 
   let take = canvas.dataset.take
+  const readBug = cipher && drawn && charsStr === '01!?' ? createBugs() : undefined
+  let slide: ReturnType<typeof createDisplacement> | undefined
   function draw() {
     // the page asked for it again
     if (canvas.dataset.take !== take) {
@@ -1572,6 +1580,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     if (near && grow > 1) aim(cols, rows)
     const values = magnify(past?.cells[0] ?? field, 0, cols, rows), heat = magnify(past?.cells[1] ?? hotf, 1, cols, rows), flare = past?.flash ?? flash
 
+    // Switching on displacement keeps the original grid, grain and clock.
+    slide = displace ? slide ?? createDisplacement() : undefined
     // draw only the cells that can be seen
     const vr = region?.current
     const c0 = vr ? Math.max(0, Math.floor(vr.x / cellW) - 1) : 0
@@ -1621,6 +1631,12 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         }
 
         if (cipher) {
+          if (readBug) {
+            const bit = readBug(c, r, cols, rows, mouse.x / cellW, mouse.y / cellH, now * .001)
+            glyph(cidx[i] & 1, (lightMode ? .23 : .14) + grain[i] * .16, 0, px, py)
+            if (bit?.opacity) glyph(bit.glyph, bit.opacity, rainbowTone(bit.tone), px, py)
+            continue
+          }
           // Scrambling characters: every cell reshuffles many times a second, faster where it's
           // bright and under the cursor. Brightness comes from the field or the breathe noise.
           let val: number, hot: number, mark = 0
@@ -1692,12 +1708,22 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           // Cursor glow with a wobbling outline
           const ang = Math.atan2(dy, dx)
           const wob = 1 + 0.35 * Math.sin(ang * 3 + time * 2.4) + 0.2 * Math.sin(ang * 5 - time * 3.3)
-          const influence = slices ? near && grow > 1 ? sliceAt(colAt[c], Math.round(rowAt[r])) : sliceAt(c, r) : Math.max(0, 1 - dist / (190 * wob * reach))
+          const piece = slide?.(c, r, cols, rows, dx / cellW, dy / cellH, now * .001)
+          if (piece && !piece.hole) noise = breatheNoise(piece.x / cols, piece.y / rows)
+          const influence = slide ? 0 : slices ? near && grow > 1 ? sliceAt(colAt[c], Math.round(rowAt[r])) : sliceAt(c, r) : Math.max(0, 1 - dist / (190 * wob * reach))
           noise += influence * 3
-          const g = grain[i]
+          const g = grain[piece && !piece.hole ? piece.y * cols + piece.x : i]
           const val = Math.max(0, Math.min(1, (noise + 2) / 4 + g * 0.22))
           const charIdx = Math.min(TILE_VARIANTS - 1, Math.floor(val * TILE_VARIANTS))
           const opacity = Math.max(lightMode ? 0.1 : 0.03, Math.min(lightMode ? 1 : 0.9, val * (lightMode ? 0.95 : 0.7) + g * 0.1))
+          if (piece) {
+            glyph(charIdx, opacity * (1 - piece.power * (piece.hole ? .98 : .56)), 0, px, py)
+            if (!piece.hole) {
+              const lift = Math.round((TILE_VARIANTS - 1 - charIdx) * .57 * piece.power)
+              glyph(charIdx + lift, piece.alpha * (.71 + .29 * val), rainbowTone(piece.tint), px, py)
+            }
+            continue
+          }
           if (influence > 0) {
             /* sin(ang), not ang: atan2 jumps from +π to −π on the left of the
                cursor, which cut a hard seam through the glow that the colours
@@ -1784,7 +1810,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     if (!cellW || !cellH) return
     const rect = canvas!.getBoundingClientRect()
     const x = point.x * rect.width, y = point.y * rect.height
-    if (brush) brushPoint(x, y, event.timeStamp)
+    if (brush && !readBug) brushPoint(x, y, event.timeStamp)
     else setMouse(x + rect.left, y + rect.top, event.timeStamp)
   }
   canvas.addEventListener('field-pointer', playback)
@@ -1822,13 +1848,13 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   const wake = () => { if (!document.hidden) resize() }
   window.addEventListener('pageshow', wake)
   document.addEventListener('visibilitychange', wake)
-  if (brush) {
+  if (brush && !readBug) {
     container.addEventListener('pointerenter', paint)
     container.addEventListener('pointermove', paint)
     container.addEventListener('pointerleave', lift)
     container.addEventListener('pointercancel', lift)
   } else {
-    if (makeSim) container.addEventListener('pointermove', onPointerMove)
+    if (makeSim || readBug) container.addEventListener('pointermove', onPointerMove)
     else container.addEventListener('mousemove', onMouseMove)
     container.addEventListener('mouseleave', onMouseLeave)
     container.addEventListener('touchstart', onTouchStart, { passive: true })
@@ -1870,7 +1896,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     document.removeEventListener('visibilitychange', wake)
     ro.disconnect()
     window.removeEventListener('resize', measure)
-    if (brush) {
+    if (brush && !readBug) {
       container.removeEventListener('pointerenter', paint)
       container.removeEventListener('pointermove', paint)
       container.removeEventListener('pointerleave', lift)
@@ -1887,9 +1913,9 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
   /** Other colors, without starting over: the rain that is falling keeps falling. */
   const recolor = (next: Colors) => {
-    if (next.color === color && next.lightMode === lightMode && next.exact === exact && next.accent === accent && next.hues === hues && next.spectrum === spectrum && next.hard === hard) return
+    if (next.displace === displace && next.color === color && next.lightMode === lightMode && next.exact === exact && next.accent === accent && next.hues === hues && next.spectrum === spectrum && next.hard === hard) return
     const rebuild = sim && pearl && lightMode !== !!next.lightMode
-    ;({ color, lightMode = false, exact, accent, hues, spectrum, hard } = next)
+    ;({ displace, color, lightMode = false, exact, accent, hues, spectrum, hard } = next)
     if (rebuild) buildStamps(stampRatio)
     mixColors()
     if (width && height) buildAtlas()

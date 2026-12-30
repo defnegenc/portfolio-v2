@@ -5,7 +5,7 @@ import { startField, type Colors, type FieldProps } from './asciiField'
 export type { CanvasApi, Render, Motion, Hover, Shape } from './asciiField'
 
 export default function AsciiCanvas({ pace, reverse, fall, invert, take, max, inText, hand, ...props }: FieldProps & { /** exaggerated, as in timemaxxing. It carries on from where it is */ max?: boolean; hand?: { current: { x: number; y: number } | null }; pace?: number; reverse?: boolean; /** what is on it falls */ fall?: boolean; invert?: boolean; /** a new number plays what only plays once again */ take?: number; /** inside a paragraph, where only a span may go */ inText?: boolean }) {
-  const { inline, rain, chars, trailMode, breathe, lightMode, color, render, motion, hover, shape, exact, accent, hues, spectrum, hard, crisp, message, repeat, letter, rest, zoom = 1, apart = 1, apiRef, cover, region } = props
+  const { inline, rain, chars, trailMode, breathe, lightMode, color, render, motion, hover, shape, displace, exact, accent, hues, spectrum, hard, crisp, message, repeat, letter, rest, zoom = 1, apart = 1, apiRef, cover, region } = props
   const canvasRef = useRef<HTMLCanvasElement>(null)
   /* A browser can drop a canvas's drawing context (memory pressure, a tab
      left in the background, a phone locking), which leaves the field blank
@@ -14,7 +14,7 @@ export default function AsciiCanvas({ pace, reverse, fall, invert, take, max, in
   const [gen, setGen] = useState(0)
 
   const field = useRef<ReturnType<typeof startField>>(undefined), colors = useRef<Colors>({})
-  colors.current = { color, lightMode, exact, accent, hues, spectrum, hard }
+  colors.current = { color, lightMode, displace, exact, accent, hues, spectrum, hard }
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
@@ -25,7 +25,7 @@ export default function AsciiCanvas({ pace, reverse, fall, invert, take, max, in
     return next
   }, [hand, inline, rain, chars, trailMode, breathe, render, motion, hover, shape, crisp, message, repeat, letter, rest, zoom, apart, apiRef, cover, region, gen])
   // a new color is only a new color, so what is on the canvas carries on
-  useEffect(() => { field.current?.recolor({ color, lightMode, exact, accent, hues, spectrum, hard }) }, [color, lightMode, exact, accent, hues, spectrum, hard])
+  useEffect(() => { field.current?.recolor({ color, lightMode, displace, exact, accent, hues, spectrum, hard }) }, [color, lightMode, displace, exact, accent, hues, spectrum, hard])
 
   const Container = inline || inText ? 'span' : 'div'
   return (

@@ -11,7 +11,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'day' | 'warmth' | 'fluffy' | 'dopamine' | 'dream' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'day' | 'warmth' | 'fluffy' | 'dopamine' | 'dream' | 'fog' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
 
 export type Pointer = {
   /** on the field right now */
@@ -861,6 +861,51 @@ const dopamine: Maker = (w, h) => {
       }
       last = on ? { x: p.x, y: p.y } : null
     },
+  }
+}
+
+// Fog • a clearing drifts with the low bank, then closes from the edges.
+const fog: Maker = (w, h) => {
+  const f = blank(w * h), { v, lit, hue } = f
+  const track: { x: number, y: number, at: number }[] = []
+  const puff = (x: number) => Math.exp(-x * x)
+  let age = 0
+  return {
+    ...f,
+    step(dt, _t, p) {
+      const { x: X, y: Y, w: W, h: H } = p.view, scale = Math.min(82, H)
+      const still = p.gentle || p.reduced
+      age = still ? 0 : age + dt
+      if (still) track.length = 0
+      while (track.length && age - track[0].at > 2.8) track.shift()
+      const prev = track.at(-1)
+      if (p.on && !still && (!prev || Math.hypot(p.x - prev.x, p.y - prev.y) > 2 || age - prev.at > .09))
+        track.push({ x: p.x, y: p.y, at: age })
+      const gap = new Float32Array(w * h), bank = new Float32Array(w * h)
+      for (const q of track) {
+        const elapsed = age - q.at, r = Math.min(12, W * .20) * Math.exp(-elapsed * .62)
+        const u = q.x + elapsed * 2.7, z = q.y - elapsed * 1.3, s = clamp(1 - elapsed * .46)
+        for (let j = Math.max(0, Math.floor(z - r * 1.6)); j < Math.min(h, z + r * 1.6); j++)
+          for (let k = Math.max(0, Math.floor(u - r * 1.6)); k < Math.min(w, u + r * 1.6); k++) {
+            const i = j * w + k, d = Math.hypot((j - z) * 1.16, (k - u) * .91) / r
+            gap[i] = Math.max(gap[i], s * clamp(1.24 - d * .87))
+            bank[i] = Math.max(bank[i], s * puff((d - 1.22) * 4))
+          }
+      }
+      for (let j = 0; j < h; j++)for (let k = 0; k < w; k++) {
+        const i = j * w + k, x = (k - X) / scale, y = (j - Y) / H
+        const a = x - age * .046, b = x + age * .022
+        const curl = noise(a * 4, y * 6, age * .063) - .5
+        const z = y + .14 * curl + .033 * (noise(a * 9, y * 13) - .5)
+        const top = puff((z - .24 - .087 * Math.sin(5 * a + 2)) / .16)
+        const far = puff((z - .71 - .13 * Math.cos(b * 6)) / .225)
+        const silk = noise(3 * a, z * 19, age * .16)
+        const haze = (top * .88 + far) * (.28 + .48 * silk + .52 * curl) + .14 * noise(b * 5, y * 9, age * .08)
+        const value = clamp(.048 + .65 * haze + .11 * bank[i]) * (1 - gap[i] * (.77 + .23 * silk))
+        v[i] = value < .018 ? -1 : value
+        lit[i] = clamp(.28 + value * .86); hue[i] = .552 + .07 * silk
+      }
+    }
   }
 }
 
@@ -2460,7 +2505,7 @@ const human: Maker = (w, h, brushes = []) => {
     }
     return list
   }
-  const rest = Object.values(SIMS).filter(make => ![human, wishes, space, breath, puddle, love, warmth, moon, day, beach, fluffy, dopamine, dream].includes(make))
+  const rest = Object.values(SIMS).filter(make => ![human, wishes, space, breath, puddle, love, warmth, moon, day, beach, fluffy, dopamine, fog, dream].includes(make))
   const order = [love, ...shuffle(rest)]
   const limit = 4
   const spacing = Math.max(limit, Math.floor(order.length / Math.max(1, brushes.length)) + 1)
@@ -3371,4 +3416,4 @@ const mosaic: Maker = (w, h) => {
   } }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, day, warmth, fluffy, dopamine, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, insanity: ricochet(false), sanity: ricochet(true), writer, mosaic }
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, day, warmth, fluffy, dopamine, fog, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, insanity: ricochet(false), sanity: ricochet(true), writer, mosaic }
