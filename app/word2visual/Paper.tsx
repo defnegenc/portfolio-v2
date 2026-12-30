@@ -51,7 +51,7 @@ export default function Paper({ embedded, shared }: Mode) {
       onPointerLeave={() => { hand.current = null }}>
       {/* a canvas that keeps going starts over when its word is clicked again. One that plays once does so by itself */}
       <AsciiCanvas hand={keepHover ? hand : undefined} cover={look.motion === 'human' || look.motion === 'mirror' || look.motion === 'disco' || look.motion === 'mosaic' || look.motion === 'texts' || look.motion === 'feed' || look.motion === 'doomscroll' || look.motion === 'broken' || look.motion === 'overload' || look.motion === 'typing' || look.motion === 'writer' || look.motion === 'rays' || look.motion === 'pulse' ? sheet : undefined} key={once(last?.scene) ? undefined : state.take} {...look} hard={state.hard} zoom={state.zoom} apart={state.apart} color={color ?? empty} exact={!!state.color || !!empty}
-        accent={look.hover === 'mono' ? strong(color!, light) : undefined} {...last?.scene === 'Rain' && rainIn(color!, light)} spectrum={state.spectrum || (state.color ? undefined : look.spectrum)} lightMode={light} pace={state.pace} reverse={!!state.reverse} invert={state.invert} take={state.take} />
+        accent={look.hover === 'mono' ? strong(color!, light) : undefined} {...last?.scene === 'Rain' && rainIn(color!, light)} spectrum={state.spectrum || (state.color ? undefined : look.spectrum)} lightMode={light} pace={state.pace} reverse={!!state.reverse} invert={state.invert} take={state.take} max={last?.max} />
     </div>
     {/* two steps to the edge of the window, and never over the top of it */}
     <div ref={sheet} className={css.sheetOfPaper} style={{ translate: `calc(max(0px, 50vw - 50% - 16px) * ${state.x / 2}) max(0px - var(--air), ${state.y * 60}px)` }}>

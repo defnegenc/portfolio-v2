@@ -6,7 +6,13 @@ import { fieldPatterns } from './patterns'
 /** What a word does: put a canvas behind the letter (in its own color or characters), color it, shape it, or turn the page dark. */
 export type Effect = { scene: Canvas | 'color' | 'format' | 'lights'; /** turns the page's lights on or off, on its own or along with a canvas */ light?: boolean; ink?: string; chars?: string; color?: string; format?: string
   /** 2.5 in 2.5x bigger */
-  times?: number }
+  times?: number
+  /** timemaxxing: the canvas of time, exaggerated */
+  max?: boolean
+  /** timemax, on its way to timemaxxing */
+  part?: boolean
+  /** how much of a maxxing word is the word itself, 4 in timemaxxing */
+  stem?: number }
 
 /** Fire and blood have a color of their own, and water, foil, slices and pink flowers have one with a rainbow at the cursor, which wins over one named earlier. In blue fire it doesn't. */
 export const ownColor = (parts: { word: string; scene?: string; ink?: string; chars?: string; color?: string }[], i: number) =>
@@ -50,6 +56,9 @@ const hex = sticky('#(?:[\\da-f]{6}|[\\da-f]{3})(?![\\p{L}\\p{N}])')
 const mark = sticky("(?:(?![.,…]|.\\uFE0F|[\\u{10000}-\\u{10FFFF}]|(?<=[\\p{L}\\p{N}])['’-])[\\p{P}\\p{S}]|" +
   '(?<![\\p{L}])\\d+(?:[.,:]\\d+)*(?![\\d.,:]* ?[x×](?![\\p{L}])))+')
 
+// timemaxxing, doom scrollmaxxing. Only a whole suffix counts, so timemaxxings is not a word
+const suffix = sticky(`maxxing${end}`), partial = sticky(`m(?:a(?:x(?:x(?:in?)?)?)?)?${end}`)
+
 const scales = ({ format = '' }: Effect) => ['bigger', 'smaller', 'fast', 'slow', 'tighter', 'sparser', 'reverse', 'invert'].includes(format)
 function by(effect: Effect, count: string): Effect {
   const times = Number(count.replaceAll(',', ''))
@@ -60,12 +69,22 @@ function by(effect: Effect, count: string): Effect {
 const bigger: Effect = { scene: 'format', format: 'bigger' }
 
 type Found = { end: number; effect: Effect }
-/** The word that starts at this place, if the canvas knows one. A whole phrase wins over the words inside it. */
-function wordAt(text: string, at: number): Found | undefined {
+/** The word that starts at this place, if the canvas knows one. A whole phrase wins over the words inside it.
+ *  Half of maxxing only counts where the caret is, while it is still being written. */
+function wordAt(text: string, at: number, caret?: number): Found | undefined {
   const next = (pattern: RegExp, from = at) => { pattern.lastIndex = from; return pattern.exec(text) }
   const whole = (from: number, fits: (effect: Effect) => unknown = () => true) => known.startingAt(text, from).find(({ end, value }) => fits(value) && next(ends, end))
   if (next(starts)) {
     const here = known.startingAt(text, at)
+    for (const { end, value } of here) {
+      const max = !!next(suffix, end)
+      if (!max && !(next(partial, end) && partial.lastIndex === caret)) continue
+      // only a canvas can be exaggerated, not a color or a size
+      const honey = text.slice(at, end).toLowerCase() === 'honey', scene = honey ? { scene: 'Juicy' as const } : value
+      if (!(scene.scene in fieldPatterns)) continue
+      const from = max ? suffix.lastIndex : caret!, much = max && scene.scene === 'Confetti' && next(goes, from)
+      return { end: much ? goes.lastIndex : from, effect: { ...scene, ...(max ? { max } : { part: true }), stem: end - at, ...(much && { times: Math.min(10, Math.max(1, Number(much[1] ?? much[2]))) }) } }
+    }
     for (const { end, value } of here) {
       const much = value.scene === 'Confetti' && next(goes, end)
       if (much) return { end: goes.lastIndex, effect: { ...value, times: Math.min(10, Math.max(1, Number(much[1] ?? much[2]))) } }
@@ -100,11 +119,11 @@ function signOf(name: string): Effect {
 }
 
 /** The text in pieces: what is between the words, a word, what is between, and so on. */
-function split(text: string) {
+function split(text: string, caret?: number) {
   const parts: string[] = [], effects: Effect[] = []
   let from = 0, at = 0
   while (at < text.length) {
-    const found = wordAt(text, at)
+    const found = wordAt(text, at, caret)
     if (!found) { at += text.codePointAt(at)! > 0xffff ? 2 : 1; continue }
     parts.push(text.slice(from, at), text.slice(at, found.end))
     effects.push(found.effect)
@@ -117,22 +136,25 @@ function split(text: string) {
 function colorsPicture(parts: string[], i: number) {
   const picture = (word?: string) => {
     if (!word) return false
-    const scene = known.get(word)?.scene
+    const scene = known.get(word.replace(/maxxing$/i, ''))?.scene
     return scene && scene !== 'Metal' && scene in fieldPatterns
   }
   return (/^\s+$/.test(parts[i + 1]) && picture(parts[i + 2])) ||
     (/^\s+in\s+$/i.test(parts[i - 1]) && picture(parts[i - 2]))
 }
 
-export function parseStory(paragraphs: string[], arranging = false) {
+/** `caret` is where somebody is writing, counted from the start of the first paragraph. */
+export function parseStory(paragraphs: string[], arranging = false, caret = -1) {
+  let start = 0
   return paragraphs.map(text => {
     const counts = new Map<string, number>()
-    const { parts, effects } = split(text)
+    const { parts, effects } = split(text, caret - start)
+    start += text.length + 1
     return parts.map((word, i) => {
       if (i % 2 === 0) return { word, occurrence: 0 }
       let effect = effects[(i - 1) / 2]
       if (word.toLowerCase() === 'honey' && !colorsPicture(parts, i)) effect = { scene: 'Juicy' }
-      if (effect.scene === 'Metal' && effect.ink && colorsPicture(parts, i)) effect = { scene: 'color', color: effect.ink }
+      if (effect.scene === 'Metal' && effect.ink && !effect.max && colorsPicture(parts, i)) effect = { scene: 'color', color: effect.ink }
       if (!arranging && effect.format! in moves) return { word, occurrence: 0 }
       const id = effect.color ?? effect.format ?? effect.scene
       const occurrence = counts.get(id) ?? 0

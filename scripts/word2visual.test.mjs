@@ -1991,3 +1991,128 @@ test('doom scrolling is a separate feed and leaves the next scene at its own spe
   assert.equal(await page.locator('main canvas').first().getAttribute('data-pace'), '1')
   assert.deepEqual(errors, [])
 })
+
+for (const [size, options] of [['a desktop', { viewport: { width: 1440, height: 900 } }], ['a phone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) test('maxxing grows what is already playing, letter by letter, on ' + size, async t => {
+  const { page, errors } = await open(t, '/word2visual', options)
+  const box = page.locator('.bio-page')
+  // every start of a field asks its canvas for a context once
+  await page.evaluate(() => {
+    const get = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (...args) { if (this.dataset.take !== undefined) window.starts = (window.starts ?? 0) + 1; return get.apply(this, args) }
+  })
+  const state = () => page.locator('main canvas').first().evaluate(c => [window.starts ?? 0, c.dataset.max ?? ''])
+  for (const [word, scene] of [['time', 'Time'], ['heart', 'Love'], ['glitter', 'Glisten'], ['doom scroll', 'Doomscroll'], ['doomscroll', 'Doomscroll'], ['congrats', 'Confetti']]) {
+    await box.focus()
+    await page.keyboard.press('ControlOrMeta+a')
+    await page.keyboard.press('Backspace')
+    await page.keyboard.type(word)
+    await box.locator('[data-picture=' + scene + '][aria-pressed=true]').waitFor()
+    await page.waitForTimeout(60)
+    const [starts, plain] = await state()
+    assert.equal(plain, '', word)
+    for (const letter of 'maxxing') {
+      assert.deepEqual(await state(), [starts, ''], word + ' before ' + letter)
+      await page.keyboard.type(letter)
+      // a rest in the middle of the word doesn't end it either
+      await page.waitForTimeout(letter === 'a' ? 400 : 30)
+    }
+    await page.waitForFunction(() => document.querySelector('main canvas').dataset.max)
+    await settle(page)
+    await page.keyboard.type(' ')
+    await settle(page)
+    assert.deepEqual(await state(), [starts, 'true'], word)
+    assert.equal(await box.locator('[data-picture=' + scene + '][aria-pressed=true]').textContent(), word + 'maxxing')
+  }
+  assert.deepEqual(errors, [])
+})
+
+// what is lit and whether it is exaggerated, on a small canvas, since only the words matter here
+async function maxxed(t) {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 700, height: 500 } })
+  const box = page.locator('.bio-page')
+  await box.focus()
+  return {
+    page, errors,
+    write: async text => {
+      await page.keyboard.press('ControlOrMeta+a')
+      await page.keyboard.press('Backspace')
+      await page.keyboard.type(text)
+    },
+    fresh: async () => { await page.reload(); await box.focus() },
+    shows: async (words, max, message) => {
+      const read = () => page.evaluate(() => [[...document.querySelectorAll('.bio-page [aria-pressed=true]')].map(el => el.textContent), document.querySelector('main canvas').dataset.max === 'true'])
+      await settle(page)
+      for (let i = 0; i < 20 && JSON.stringify(await read()) !== JSON.stringify([words, max]); i++) await page.waitForTimeout(100)
+      assert.deepEqual(await read(), [words, max], message)
+    },
+  }
+}
+
+test('maxxing is only a whole suffix on a canvas', async t => {
+  const { page, errors, write, fresh, shows } = await maxxed(t)
+  for (const text of ['maxxing ', 'timemaxxings ', 'timemaxxingmaxxing ', 'timemaxxin ', 'bluemaxxing ', 'fastermaxxing ', 'sometimemaxxing ']) {
+    await fresh()
+    await write(text)
+    await shows([], false, text)
+  }
+  // a word that only starts like one stops playing once it is finished
+  await write('sea')
+  await shows(['sea'], false)
+  await page.keyboard.type('m ')
+  await shows([], false)
+  assert.deepEqual(errors, [])
+})
+
+test('maxxing leaves colors, other words, deleting and undo as they were', async t => {
+  const { page, errors, write, shows } = await maxxed(t)
+  await write('blue TimeMaxxing, ')
+  await shows(['blue', 'TimeMaxxing'], true)
+  await write('gold glittermaxxing in red ')
+  await shows(['glittermaxxing', 'red'], true)
+  // the next canvas has its own size, and the plain word is plain again
+  await page.keyboard.type('and rain ')
+  await shows(['red', 'rain'], false)
+  await write('heartmaxxing ')
+  await shows(['heartmaxxing'], true)
+  await page.keyboard.type('heart ')
+  await shows(['heart'], false)
+  // backspace takes it back to the word inside it, and undo brings a deleted one back
+  await write('timemaxxing')
+  await shows(['timemaxxing'], true)
+  for (let i = 0; i < 7; i++) await page.keyboard.press('Backspace')
+  await shows(['time'], false)
+  await write('timemaxxing ')
+  await shows(['timemaxxing'], true)
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.press('Backspace')
+  await shows([], true, 'a deleted word leaves its canvas the way it was')
+  await page.keyboard.press('ControlOrMeta+z')
+  await shows(['timemaxxing'], true)
+  assert.deepEqual(errors, [])
+})
+
+test('a maxxing word in a link plays back from the word inside it', async t => {
+  const { page, errors } = await open(t, '/word2visual', { permissions: ['clipboard-read', 'clipboard-write'] })
+  await page.locator('.bio-page').focus()
+  await page.keyboard.type('a timemaxxing day ')
+  await settle(page)
+  await page.getByRole('button', { name: 'copy link' }).click()
+  const link = await page.waitForFunction(() => navigator.clipboard.readText()).then(h => h.jsonValue())
+  await page.goto('about:blank')
+  await page.addInitScript(() => {
+    window.seen = []
+    const look = () => {
+      const text = document.querySelector('.bio-page')?.textContent, canvas = document.querySelector('main canvas')
+      if (canvas && text && window.seen.at(-1)?.[0] !== text) window.seen.push([text, document.querySelectorAll('.bio-page [data-picture=Time][aria-pressed=true]').length, canvas.dataset.max ?? ''])
+      requestAnimationFrame(look)
+    }
+    look()
+  })
+  await page.goto(link)
+  await page.locator('.bio-page [data-picture=Time][aria-pressed=true]').waitFor()
+  await page.waitForFunction(() => document.querySelector('.bio-page').textContent.trim() === 'a timemaxxing day')
+  assert.equal(await page.locator('main canvas').first().getAttribute('data-max'), 'true')
+  const seen = await page.evaluate(() => window.seen)
+  assert.ok(seen.filter(([text]) => text.length < 13).every(([, , max]) => !max), JSON.stringify(seen))
+  assert.deepEqual(errors, [])
+})

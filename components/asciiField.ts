@@ -1,4 +1,5 @@
 import { fieldPlayback } from './fieldPlayback'
+import { LARGE_SLICES, LARGE_TYPE, MAXXING } from './maxxing'
 import { SIMS, type GlistenMotion, type Maker, type Pointer, type SecretMotion, type Sim } from './fieldMotions'
 
 export type Render = 'glyphs' | 'tiles' | 'cipher' | 'letters'
@@ -227,6 +228,11 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let flash = 0
   const slices = shape === 'slices' && tiles && breathe
   const twinkle = shape === 'twinkle' && cipher
+  // Maxxing is read from the canvas on every frame, like the pace, so a word that grows into it carries on
+  const maxxing = slices ? LARGE_SLICES : cipher && !makeSim && (brush || breathe) ? LARGE_TYPE : MAXXING[motion]
+  // how far along it is, and how much larger and faster that makes things right now. One is the plain word
+  let swell = 0, grow = 1, hurry = 1, cellGrow = 1
+  const enlarged = () => canvas.dataset.max !== undefined
   const rainbow = hover === 'rainbow' && repeat !== '<3'
   // "soft" = the breathe/water family (vs. the legacy trail/default looks)
   const soft = breathe || water
@@ -457,9 +463,11 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   // type can grow this much before it runs into the next cell
   const fuller = Math.min(1.2, 1 / apart)
   const tileSize = (cell: number, gutter: number, frac: number) => Math.min(cell, (cell / apart - gutter) * frac)
+  // Large cells are few, and too large to keep a sprite of every shade
+  const direct = () => cellW > 40 || cellGrow > 1
   function buildAtlas() {
     dropSheet()
-    if (cellW > 40) return
+    if (direct()) return
     fitAtlas()
     spriteW = Math.ceil(cellW * dpr)
     spriteH = Math.ceil(cellH * dpr)
@@ -511,7 +519,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     const sx = ((tone % perRow) * nVariants + charIdx) * spriteW
     const sy = (Math.floor(tone / perRow) * LEVELS + l) * spriteH
     // a cell the size of a stamp or a screen is drawn directly, there are only a few
-    if (cellW > 40) {
+    if (direct()) {
       const [r, g, b] = tones[tone], frac = 0.45 + 0.55 * (charIdx / (TILE_VARIANTS - 1))
       ctx!.fillStyle = `rgba(${r}, ${g}, ${b}, ${(l + 1) / LEVELS})`
       const w = tiles ? tileSize(cellW, 2, frac) : cellW / Math.max(1, apart), h = tiles ? tileSize(cellH, 2, frac) : cellH / Math.max(1, apart)
@@ -529,8 +537,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     list[at] = px - cellW / 2; list[at + 1] = py - cellH / 2; list[at + 2] = sx; list[at + 3] = sy
   }
 
-  function resize() {
-    const were = { cols, rows }
+  function resize(keep = false) {
+    const were = { cols, rows, field, hotf }
     width = container!.offsetWidth
     height = container!.offsetHeight
     const ratio = pixelRatio()
@@ -540,7 +548,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // small cells, so the field reads as texture on a big monitor too
     // at its largest one cell is the whole canvas
     const fine = motion === 'juicy' || motion === 'dewy' || motion === 'writer'
-    const targetCW = Math.min(width || Infinity, zoom * apart * (fine ? 5 : cipher || letters || tiles ? 7 : trailMode ? 8 : 6))
+    const targetCW = Math.min(width || Infinity, zoom * cellGrow * apart * (fine ? 5 : cipher || letters || tiles ? 7 : trailMode ? 8 : 6))
     // Keep large monitors from multiplying per-frame sprite work without limit.
     const baseCellH = tiles ? targetCW : targetCW * ((trailMode || soft) ? 1.5 : 1.4)
     // only the visible part costs anything, so size the budget to it
@@ -566,7 +574,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     const n = cols * rows
     grain = new Float32Array(n)
     // a cell under the cursor can be drawn twice
-    list = new Float32Array(cellW > 40 ? 0 : n * 8)
+    list = new Float32Array(direct() ? 0 : n * 8)
     listed = 0
     cidx  = new Uint8Array(n)
     for (let i = 0; i < n; i++) {
@@ -597,6 +605,11 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     rewind = history()
     field = new Float32Array(n)
     hotf  = new Float32Array(n)
+    // the same strokes, in larger or smaller cells
+    if (keep) for (let i = 0; i < n; i++) {
+      const j = Math.floor((((i / cols) | 0) + 0.5) * were.rows / rows) * were.cols + Math.floor((i % cols + 0.5) * were.cols / cols)
+      field[i] = were.field[j]; hotf[i] = were.hotf[j]
+    }
     nodes = []; threads = []; lastNode.x = -1e9
     // confetti only falls once, so what is in the air stays there
     drops = confetti ? drops.map(d => ({ ...d, x: d.x * cols / were.cols, y: d.y * rows / were.rows })) : []
@@ -606,6 +619,65 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     if (letter && width && height) clearLetter()
     if (makeSim) startSim(ratio)
   }
+
+  // ── Maxxing ──────────────────────────────────────────────────────────
+  /* Which point of the simulation each cell shows, and the resampled field.
+     The columns and the rows are looked up apart, so a frame costs one pass. */
+  const near = maxxing.how === 'camera'
+  let colAt = new Float32Array(0), rowAt = new Float32Array(0), closeUp: Float32Array[] = []
+  function anchor(x: number, y: number, w: number, h: number): [number, number] {
+    const [ax, ay] = maxxing.at ?? [0.5, 0.5], sheet = maxxing.lanes && ptr.cover
+    if (!sheet) return [w * ax, h * ay]
+    const across = (a: number, b: number, at: number, end: number) => at < (a + b) / 2 ? a / 2 : (b + end) / 2
+    // the margins at the sides, or above and under the paper on a phone
+    return sheet.x > w * 0.12 ? [across(sheet.x, sheet.x + sheet.w, x, w), h * ay] : [w * ax, across(sheet.y, sheet.y + sheet.h, y, h)]
+  }
+  /** From a point on the canvas to the one in the simulation that is drawn there, in cells. */
+  function seen(x: number, y: number, w = cols, h = simRows): [number, number] {
+    if (!near || grow === 1) return [x, y]
+    const [ax, ay] = anchor(x, y, w, h)
+    return [ax + (x - ax) / grow, ay + (y - ay) / grow]
+  }
+  function aim(w: number, h: number) {
+    if (colAt.length !== w) colAt = new Float32Array(w)
+    if (rowAt.length !== h) rowAt = new Float32Array(h)
+    for (let c = 0; c < w; c++) colAt[c] = Math.max(0, Math.min(w - 1.001, seen(c, h / 2, w, h)[0]))
+    for (let r = 0; r < h; r++) rowAt[r] = Math.max(0, Math.min(h - 1.001, seen(w / 2, r, w, h)[1]))
+  }
+  function magnify(from: Float32Array, slot: number, w: number, h: number, turns = 0) {
+    if (!near || grow === 1) return from
+    const out = closeUp[slot]?.length === from.length ? closeUp[slot] : closeUp[slot] = new Float32Array(from.length)
+    for (let r = 0, i = 0; r < h; r++) {
+      const y = rowAt[r] | 0, fy = rowAt[r] - y, down = y < h - 1 ? w : 0
+      for (let c = 0; c < w; c++, i++) {
+        const x = colAt[c] | 0, fx = colAt[c] - x, j = y * w + x, right = x < w - 1 ? 1 : 0
+        const p = from[j], q = from[j + right], s = from[j + down], t = from[j + down + right]
+        // a hue that jumps, or an empty cell, has nothing in between
+        const apart = turns ? Math.max(p, q, s, t) - Math.min(p, q, s, t) > turns : Math.min(p, q, s, t) < 0
+        out[i] = apart ? from[j + (fx > 0.5 ? right : 0) + (fy > 0.5 ? down : 0)] : (p + (q - p) * fx) * (1 - fy) + (s + (t - s) * fx) * fy
+      }
+    }
+    return out
+  }
+  function swellUp(sec: number) {
+    const want = enlarged() ? 1 : 0
+    if (swell === want) return
+    // what had already played plays once more, larger. What is still going carries on
+    if (!swell && want && canvas.dataset.over !== undefined) {
+      delete canvas.dataset.over
+      storm = STORM; shower = true
+      if (sim?.duration) { simClock = 0; sim = createSim(); rewind = history() }
+    }
+    swell = gentle || Math.abs(want - swell) < 0.004 ? want : swell + (want - swell) * (1 - Math.exp(-sec * 4))
+    grow = (cursorScale < 1 && maxxing.phone || maxxing.scale) ** swell
+    hurry = gentle ? 1 : (maxxing.speed ?? 1) ** swell
+    if (maxxing.how !== 'cells') return
+    // a handful of steps, since every one lays the whole grid out again
+    const step = grow ** (swell === want ? 1 : Math.round(swell * 6) / 6 / swell)
+    if (Math.abs(step - cellGrow) > 0.01) { cellGrow = step; resize(true) }
+  }
+  /** How thick a mark is, for the canvases that draw themselves larger. */
+  const nib = () => maxxing.how === 'own' ? grow : 1
 
   // ── Trickle ──────────────────────────────────────────────────────────
   function spawnTrickle(x: number, y: number, int: number, hot: number) {
@@ -665,7 +737,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       goes--
       nextGo = 0.9
       // asked for again and again, it doesn't pile up forever
-      if (drops.length < enough * 3) for (let n = 0; n < enough; n++) {
+      // larger pieces cover more, so there are fewer of them
+      if (drops.length < enough * 3) for (let n = 0; n < enough / nib() ** 1.3; n++) {
         const left = n % 2 === 0
         piece(left ? 0 : cols - 1, rows - 1, (left ? 1 : -1) * cols * Math.random() ** 0.7 * 0.62, -Math.sqrt(2 * pull * rows) * (0.45 + Math.random() * 0.55))
       }
@@ -685,16 +758,17 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       d.x += (d.vx + Math.sin(time * 5 + d.ph) * 3) * sec
       d.y += d.vy * sec
       const col = Math.max(0, Math.min(cols - 1, Math.round(d.x))), heap = heaps[col] ??= []
-      if (d.y >= rows - (d.vy > 0 ? heap.length : 0)) {
+      if (d.y >= rows - 1 + nib() - (d.vy > 0 ? heap.length : 0)) {
         if (room(col, heap)) heap.push(1 + d.hot)
         drops.splice(i, 1)
         continue
       }
       // a piece turns as it falls: flat it is two cells wide, on its side it is one
       const turn = Math.sin(time * 11 * d.life + d.ph), c = Math.round(d.x), r = Math.round(d.y)
-      for (let k = 0; k < (turn > 0 && rows > 40 ? 2 : 1); k++) if (r >= 0 && c + k >= 0 && c + k < cols) {
-        field[r * cols + c + k] = 0.62 + 0.38 * Math.abs(turn)
-        hotf[r * cols + c + k] = 1 + d.hot
+      const size = nib(), across = Math.round((turn > 0 && rows > 40 ? 2 : 1) * size), tall = Math.round(size)
+      for (let n = 0; n < tall; n++) for (let k = 0; k < across; k++) if (r - n >= 0 && r - n < rows && c + k >= 0 && c + k < cols) {
+        field[(r - n) * cols + c + k] = 0.62 + 0.38 * Math.abs(turn)
+        hotf[(r - n) * cols + c + k] = 1 + d.hot
       }
     }
     heaps.forEach((heap, c) => heap.forEach((tone, n) => {
@@ -775,7 +849,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       const steps = Math.max(1, Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay))))
       for (let s2 = 0; s2 <= steps; s2++) {
         const c = Math.round(ax + (bx - ax) * s2 / steps), r = Math.round(ay + (by - ay) * s2 / steps)
-        if (c >= 0 && c < cols && r >= 0 && r < rows) deposit(r * cols + c, int, 1)
+        const thick = nib() * (depth ? 0.5 : 1), side = Math.floor(thick / 2)
+        for (let y = r - side; y < r - side + Math.max(1, Math.round(thick)); y++) for (let x = c - side; x < c - side + Math.max(1, Math.round(thick)); x++) if (x >= 0 && x < cols && y >= 0 && y < rows) deposit(y * cols + x, int, 1)
       }
     }
   }
@@ -856,7 +931,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   // A curve from a to b, pulled toward the control point k, laid down in bristles.
   const BRISTLES = 13
   function ribbon(ax: number, ay: number, kx: number, ky: number, bx: number, by: number, w0: number, w1: number) {
-    const tall = cellH / cellW
+    const tall = cellH / cellW, bristles = Math.round(BRISTLES * nib())
+    w0 *= nib(); w1 *= nib()
     const length = Math.hypot(kx - ax, ky - ay) + Math.hypot(bx - kx, by - ky)
     let turn = Math.abs(Math.atan2(by - ky, bx - kx) - Math.atan2(ky - ay, kx - ax))
     if (turn > Math.PI) turn = 2 * Math.PI - turn
@@ -870,8 +946,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       const n = Math.hypot(tx, ty) || 1
       const x = u * u * ax + 2 * u * t * kx + t * t * bx, y = u * u * ay + 2 * u * t * ky + t * t * by
       const w = w0 + (w1 - w0) * t
-      for (let b = 0; b < BRISTLES; b++) {
-        const off = b / (BRISTLES - 1) - 0.5
+      for (let b = 0; b < bristles; b++) {
+        const off = b / (bristles - 1) - 0.5
         const edge = 1 - Math.abs(off) * 2
         const hb = Math.sin(b * 12.9898) * 43758.5453
         const weight = 0.45 + (hb - Math.floor(hb)) * 0.55
@@ -1142,6 +1218,11 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   function drawSim(dt: number) {
     const vis = region?.current
     ptr.view = { x: (vis?.x ?? 0) / cellW, y: (vis?.y ?? 0) / cellW, w: (vis?.w ?? width) / cellW, h: (vis?.h ?? height) / cellW }
+    if (maxxing.window && grow > 1) {
+      const { x, y, w, h } = ptr.view, [left, top] = seen(x, y), [right, bottom] = seen(x + w, y + h)
+      ptr.view = { x: left, y: top, w: right - left, h: bottom - top }
+      ptr.close = grow
+    }
     const on = !!lead()
     ptr.basement = hard && spectrum === 'red'
     // A tap can start and end between frames. Let it catch the same colors.
@@ -1151,13 +1232,15 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       const sheet = cover.current.getBoundingClientRect(), frame = canvas.getBoundingClientRect()
       ptr.cover = { x: (sheet.x - frame.x) / cellW, y: (sheet.y - frame.y) / cellW, w: sheet.width / cellW, h: sheet.height / cellW }
     }
+    ptr.grow = nib()
     const x = mouse.x / cellW - 0.5, y = mouse.y / cellW - 0.5
-    if (on) { ptr.x = x; ptr.y = y } else knot = null
+    if (on) [ptr.x, ptr.y] = seen(x, y); else knot = null
     // the curve stops halfway to the newest point, so finish it: nothing trails behind the cursor
     if (on && trail.length) trail.push(x, y)
     ptr.on = on
     ptr.hard = hard
     ptr.gentle = gentle
+    if (near && grow > 1) for (let k = 0; k < trail.length; k += 2) [trail[k], trail[k + 1]] = seen(trail[k], trail[k + 1])
     ptr.path = trail; trail = []
     // Only the physics needs substeps. Beams can go straight to the new time.
     const beams = motion === 'rays' || motion === 'pulse' || motion === 'love'
@@ -1165,7 +1248,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     const each = beams ? dt / 60 : Math.min(0.034, dt / 60 / steps)
     const elapsed = still ? 0 : each * steps
     const past = rewind?.read(elapsed, !!ptr.reverse)
-    const { shines, folds, oil = 0, mine, wheel: round, gathers, glare: most = 1 } = sim!
+    const { shines, oil = 0, wheel: round, gathers, glare: most = 1 } = sim!
     if (!past) {
       for (let k = 0; k < steps; k++) {
         if (!still) simClock += (rewind ? 1 : direction) * each
@@ -1175,8 +1258,11 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       }
       if (rewind && canvas.dataset.over === undefined) rewind.save(elapsed, round ? [sim!.v, sim!.hue, sim!.lit, round] : [sim!.v, sim!.hue, sim!.lit])
     }
-    const v = past?.cells[0] ?? sim!.v, hu = past?.cells[1] ?? sim!.hue, lit = past?.cells[2] ?? sim!.lit
-    const wheel = past?.cells[3] ?? round
+    if (near && grow > 1) aim(cols, simRows)
+    const large = (cells: Float32Array, slot: number, turns = 0) => magnify(cells, slot, cols, simRows, turns)
+    const v = large(past?.cells[0] ?? sim!.v, 0), hu = large(past?.cells[1] ?? sim!.hue, 1, 0.2 / (1 + oil)), lit = large(past?.cells[2] ?? sim!.lit, 2)
+    const turned = past?.cells[3] ?? round, wheel = turned && large(turned, 3, 0.2)
+    const folds = sim!.folds && large(sim!.folds, 4), mine = sim!.mine && large(sim!.mine, 5)
     const highlight = spectrum === 'red' ? mono : WHITE
     const tall = cellH / cellW
     const vr = region?.current
@@ -1300,6 +1386,11 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     }
   }
 
+  // the hand where the strips are, which are seen from closer up
+  function handAt() {
+    const [x, y] = seen(mouse.x / cellW, mouse.y / cellH, cols, rows)
+    return { x: x * cellW, y: y * cellH }
+  }
   function sliceAt(c: number, r: number) {
     const b = strips[stripOf[r]]
     if (!b.lit) return 0
@@ -1336,7 +1427,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     still = !pace || ptr.reduced; alone = !!rain && !still; ptr.alone = alone && !human
     // The binary beat has its own clock. Keep the lights travelling between beats.
     const rate = !hard ? pace : gentle ? Math.min(1, pace) : motion === 'pulse' ? pace / 8 : pace
-    drawField(rate || 1)
+    swellUp(Math.min(0.1, (performance.now() - last) / 1000))
+    drawField((rate || 1) * hurry)
     if (!clearing?.width) return
     ctx!.globalAlpha = 1
     ctx!.globalCompositeOperation = 'destination-out'
@@ -1366,7 +1458,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     const elapsed = still ? 0 : dt / 60
     const past = rewind?.read(elapsed, !!ptr.reverse)
     if (!past) {
-      if (slices) stepSlices(dt / 60)
+      if (slices) stepSlices(dt / 60, lead() && handAt())
       if (web) {
         const k = Math.pow(0.985, dt)
         for (let i = 0; i < field.length; i++) { field[i] *= k; hotf[i] *= k }
@@ -1377,7 +1469,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       else if (water) stepDrops(dt)
       if (rewind && canvas.dataset.over === undefined) rewind.save(elapsed, [field, hotf], flash)
     }
-    const values = past?.cells[0] ?? field, heat = past?.cells[1] ?? hotf, flare = past?.flash ?? flash
+    if (near && grow > 1) aim(cols, rows)
+    const values = magnify(past?.cells[0] ?? field, 0, cols, rows), heat = magnify(past?.cells[1] ?? hotf, 1, cols, rows), flare = past?.flash ?? flash
 
     // draw only the cells that can be seen
     const vr = region?.current
@@ -1494,7 +1587,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           // Cursor glow with a wobbling outline
           const ang = Math.atan2(dy, dx)
           const wob = 1 + 0.35 * Math.sin(ang * 3 + time * 2.4) + 0.2 * Math.sin(ang * 5 - time * 3.3)
-          const influence = slices ? sliceAt(c, r) : Math.max(0, 1 - dist / (190 * wob * reach))
+          const influence = slices ? near && grow > 1 ? sliceAt(colAt[c], Math.round(rowAt[r])) : sliceAt(c, r) : Math.max(0, 1 - dist / (190 * wob * reach))
           noise += influence * 3
           const g = grain[i]
           const val = Math.max(0, Math.min(1, (noise + 2) / 4 + g * 0.22))
@@ -1504,7 +1597,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
             /* sin(ang), not ang: atan2 jumps from +π to −π on the left of the
                cursor, which cut a hard seam through the glow that the colours
                then swept past like a clock hand. */
-            const tone = slices && spectrum ? sliceTone(c, r) : rainbow ? rainbowTone(Math.sin(ang) * 0.22 + time * 0.05 + influence * 0.2 + g * 0.06) : 1
+            const tone = slices && spectrum ? near && grow > 1 ? sliceTone(colAt[c], Math.round(rowAt[r])) : sliceTone(c, r) : rainbow ? rainbowTone(Math.sin(ang) * 0.22 + time * 0.05 + influence * 0.2 + g * 0.06) : 1
             // slices come and go by fading into the field rather than switching over
             if (slices && influence < 0.2) {
               glyph(charIdx, opacity, 0, px, py)
@@ -1569,8 +1662,9 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     mouse.y = clientY - rect.top
     idle = 0
     if (sim) trace(mouse.x, mouse.y, time)
-    mouseCell.c = Math.floor(mouse.x / cellW)
-    mouseCell.r = Math.floor(mouse.y / cellH)
+    const [c, r] = seen(mouse.x / cellW, mouse.y / cellH, cols, rows)
+    mouseCell.c = Math.floor(c)
+    mouseCell.r = Math.floor(r)
   }
   const clearMouse = () => { mouse.x = -1000; mouse.y = -1000; mouseCell.c = -1; mouseCell.r = -1; knot = null; ptr.on = false }
 
@@ -1614,9 +1708,10 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
      Listening only to window resize meant any container-only size change (a
      vh clamp settling, a font landing, a panel opening) left a stale bitmap
      stretched to fit the new box. Observe the container itself. */
-  const ro = new ResizeObserver(() => resize())
+  const measure = () => resize()
+  const ro = new ResizeObserver(measure)
   ro.observe(container)
-  window.addEventListener('resize', resize)
+  window.addEventListener('resize', measure)
   /* coming back to the page (from the GUI, another tab, the back button)
      re-measures and redraws, so the field never comes back blank */
   const wake = () => { if (!document.hidden) resize() }
@@ -1669,7 +1764,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     window.removeEventListener('pageshow', wake)
     document.removeEventListener('visibilitychange', wake)
     ro.disconnect()
-    window.removeEventListener('resize', resize)
+    window.removeEventListener('resize', measure)
     if (brush) {
       container.removeEventListener('pointerenter', paint)
       container.removeEventListener('pointermove', paint)

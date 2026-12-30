@@ -29,6 +29,10 @@ export type Pointer = {
   reverse?: boolean
   /** the visitor asked their device for less motion, for a canvas that slows down where others stop */
   gentle?: boolean
+  /** How much larger than usual to draw, for a maxxing word. Moves smoothly from 1. */
+  grow?: number
+  /** How much closer the field is seen, when `view` is only the part of it that shows. */
+  close?: number
   /** it was asked for by name, so it should run without waiting for the cursor */
   alone: boolean
   /** the part of the field that is on screen, in cells */
@@ -124,7 +128,7 @@ const puddle: Maker = (w, h) => {
     if ((p.on || p.alone) && (wait -= dt) < 0) {
       const { view } = p
       // a small canvas gets fewer drops, or the rings would fill it
-      wait = (0.45 + Math.random() * 0.75) * clamp(6500 / (view.w * view.h), 1, 3.5)
+      wait = (0.45 + Math.random() * 0.75) * clamp(6500 / (view.w * view.h * (p.close ?? 1) ** 2), 1, 3.5)
       let x = p.x, y = p.y
       if (p.alone) {
         // the first one lands in the middle, so asking for it is answered at once
@@ -265,15 +269,18 @@ const aurora: Maker = (w, h) => {
    by growing brighter around it, never by speeding up. */
 
 /** A small four-pointed light, shared between cells so it can glide. `arm` is how far its points reach. */
-function glint(o: Omit<Sim, 'step'>, w: number, h: number, x: number, y: number, bright: number, arm: number, hue: number) {
-  const n = Math.ceil(arm) + 1, x0 = Math.floor(x), y0 = Math.floor(y)
+function glint(o: Omit<Sim, 'step'>, w: number, h: number, x: number, y: number, bright: number, arm: number, hue: number, G = 1) {
+  const n = Math.ceil(arm * G + G), x0 = Math.floor(x), y0 = Math.floor(y)
   for (let r = Math.max(0, y0 - n); r <= Math.min(h - 1, y0 + n); r++) for (let c = Math.max(0, x0 - n); c <= Math.min(w - 1, x0 + n); c++) {
-    const ax = Math.abs(c - x), ay = Math.abs(r - y)
+    const ax = Math.abs(c - x) / G, ay = Math.abs(r - y) / G
     const point = Math.max(clamp(1 - ax) * clamp(1 - ay / (arm + 1)), clamp(1 - ay) * clamp(1 - ax / (arm + 1)))
     const v = bright * point ** 1.25, i = r * w + c
     if (v > o.lit[i]) { o.lit[i] = v; o.v[i] = Math.max(o.v[i], v); o.hue[i] = hue }
   }
 }
+
+/** Larger lights need more room, so most of them make way as they grow. `rank` is 0..1, and the lowest stay. */
+const crowd = (rank: number, G: number) => G === 1 ? 1 : clamp((1 / G - rank) * 14 + 0.5)
 
 /** The cursor, but steadier, and how present it is. */
 function follow() {
@@ -294,18 +301,20 @@ const glisten: Maker = (w, h) => {
     x: x + Math.floor(Math.random() * 4), y: y + Math.floor(Math.random() * 4), arm: Math.random() < 0.16 ? 2 + Math.random() * 2 : Math.random() * 1.2, at: Math.random() * TAU, every: 3.5 + Math.random() * 4.5, tint: Math.random() - 0.5,
   })
   return { ...o, shines: true, glare: 0.85, step(dt, t, p) {
-    const a = hand(p, dt), R = 24 * S
+    const a = hand(p, dt), G = p.grow ?? 1, R = 24 * S * G ** 0.4
     const near = (x: number, y: number) => a.here * Math.exp(-((x - a.x) ** 2 + ((y - a.y) * 1.25) ** 2) / (R * R))
     // it gathers in slow pools, the way it does on a lake
-    const pool = (x: number, y: number) => clamp(noise(x * 0.028 + t * 0.03, y * 0.05, t * 0.05) * 2.2 - 0.62)
+    const pool = (x: number, y: number) => clamp(noise(x * 0.028 / G ** 0.4 + t * 0.03, y * 0.05 / G ** 0.4, t * 0.05) * 2.2 - 0.62)
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
       const g = clamp(pool(x, y) * 0.4 + near(x, y))
       o.v[i] = g * 0.6; o.lit[i] = g * 0.16; o.hue[i] = 0.07 * Math.sin(x * 0.03 + y * 0.05 + t * 0.12)
     }
     for (const d of dots) {
-      const s = 0.5 + 0.5 * Math.sin(d.at + t * TAU / d.every), much = clamp(0.12 + pool(d.x, d.y) * 0.8 + near(d.x, d.y) * 1.2)
-      const b = s * s * s * much
-      if (b > 0.06) glint(o, w, h, d.x, d.y, b, d.arm * s, d.tint * 0.14)
+      const s = 0.5 + 0.5 * Math.sin(d.at + t * TAU / d.every), room = crowd(d.tint + 0.5, G)
+      if (!room) continue
+      const much = clamp(0.12 * G ** 0.7 + pool(d.x, d.y) * 0.8 + near(d.x, d.y) * 1.2)
+      const b = s * s * s * much * room
+      if (b > 0.06) glint(o, w, h, d.x, d.y, b, (d.arm + (G > 1 ? 1 : 0)) * s, d.tint * 0.14, G ** 0.8)
     }
   } }
 }
@@ -313,10 +322,10 @@ const glisten: Maker = (w, h) => {
 // Satin: one broad band of light glides over soft folds. The cursor holds it.
 const sheen: Maker = (w, h) => {
   const o = blank(w * h), hand = follow()
-  const lean = 0.55, span = w + h * lean, wide = clamp(span * 0.14, 10, 34)
+  const lean = 0.55, span = w + h * lean, narrow = clamp(span * 0.14, 10, 34)
   let at = -1, mine = 0.14
   return { ...o, shines: true, glare: 0.55, step(dt, t, p) {
-    const a = hand(p, dt)
+    const a = hand(p, dt), G = p.grow ?? 1, wide = narrow * G
     // by itself it crosses, leaves, and takes its time coming back
     if (p.alone) mine = (mine + dt / 12) % 1
     const own = (mine * 1.3 - 0.15) * span, want = a.x + a.y * lean
@@ -325,9 +334,9 @@ const sheen: Maker = (w, h) => {
     at = a.here > 0.02 ? at + (to - at) * ease(2.4, dt) : own
     if (p.on || a.here > 0.5) mine = clamp((at / span + 0.15) / 1.3, 0, 0.999)
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
-      const u = x + y * lean + (noise(x * 0.018, y * 0.026, t * 0.05) - 0.5) * wide * 1.7
+      const u = x + y * lean + (noise(x * 0.018 / G, y * 0.026 / G, t * 0.05) - 0.5) * wide * 1.7
       const d = (u - at) / wide
-      const fold = 0.5 + 0.5 * Math.sin(u * 0.3 + noise(x * 0.03, y * 0.02, 7) * 6)
+      const fold = 0.5 + 0.5 * Math.sin(u * 0.3 / G + noise(x * 0.03 / G, y * 0.02 / G, 7) * 6)
       const band = Math.exp(-d * d) + 0.42 * Math.exp(-((d - 2.1) ** 2) * 2.4) + 0.24 * Math.exp(-((d + 2) ** 2) * 3)
       o.v[i] = 0.9 * clamp(band * (0.6 + 0.4 * fold))
       // the crest of each fold catches it, the valley stays in color
@@ -413,17 +422,17 @@ const rays: Maker = (w, h) => {
   return { ...o, shines: true, glare: 0.55, step(dt, t, p) {
     const a = hand(p, dt, 3.5)
     start = p.hard ? start ?? t : undefined
-    const elapsed = t - (start ?? t)
+    const elapsed = t - (start ?? t), G = p.grow ?? 1
     if (p.hard && !p.basement) return rotate(elapsed, a)
     const rest = w * (0.5 + 0.12 * Math.sin(t * 0.11)), top = -h * 0.42
     from += (rest + (a.x - rest) * a.here * 0.12 - from) * ease(1.2, dt)
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
       const dy = y - top, turn = (x - from) / dy
-      const n1 = noise(turn * 4.2 + 30, t * 0.07), n2 = noise(turn * 11 + 60 - t * 0.05, t * 0.11)
+      const n1 = noise(turn * 4.2 / G + 30, t * 0.07), n2 = noise(turn * 11 / G + 60 - t * 0.05, t * 0.11)
       const shaft = clamp(n1 * 1.55 + n2 * 0.8 - 0.72) * Math.exp(-turn * turn * 0.75)
       const down = y / h
       // brighter along the shaft the cursor is standing in
-      const near = a.here * Math.exp(-(((x - a.x) / (w * 0.09 + 6)) ** 2))
+      const near = a.here * Math.exp(-(((x - a.x) / ((w * 0.09 + 6) * G ** 0.5)) ** 2))
       o.v[i] = 0.95 * clamp(shaft * (1.25 - 0.85 * down) * (0.85 + near * 0.6) + near * 0.16 * (1 - down * 0.5))
       o.lit[i] = clamp(shaft * (1.15 - 0.95 * down) * (0.8 + near * 0.5) + near * 0.12 * (1 - down))
       o.hue[i] = clamp(turn, -1.5, 1.5) * 0.07 + down * 0.05
@@ -450,7 +459,7 @@ const feather: Maker = (w, h) => {
     }
   })
   return { ...o, shines: true, step(dt, t, p) {
-    const { view } = p, a = hand(p, dt), size = Math.min(view.w, view.h)
+    const { view } = p, a = hand(p, dt), size = Math.min(view.w, view.h), G = p.grow ?? 1
     const age = p.gentle ? 1.6 : Math.abs(t)
     const spread = 1 - 0.86 * Math.exp(-age * 5.6)
     const flash = Math.exp(-age * 3.6)
@@ -464,6 +473,8 @@ const feather: Maker = (w, h) => {
       o.hue[i] = 0.05
     }
     for (const m of dust) {
+      const room = crowd(m.tint + 0.5, G)
+      if (!room) continue
       // A few distant specks are already in the air when the light blooms.
       const far = m.size < 0.32
       const start = far ? m.phase : 0.72 + m.dy * spread * 0.38
@@ -474,7 +485,7 @@ const feather: Maker = (w, h) => {
       const twinkle = (0.5 + 0.5 * Math.cos(m.phase * TAU + age * (1.4 + m.size * 2))) ** 3
       const power = clamp(0.12 + 0.28 * m.size + 0.59 * twinkle + 0.48 * lift + (far ? 0 : flash))
       const arm = m.size > 0.84 ? 0.45 + 2.6 * twinkle : 0.22
-      glint(o, w, h, x, y - lift * size * 0.075, power, arm, m.tint * 0.21)
+      glint(o, w, h, x, y - lift * size * 0.075, power * room, arm, m.tint * 0.21, G ** 0.8)
     }
   } }
 }
@@ -485,12 +496,15 @@ const passing: Maker = (w, h) => {
   const o = blank(w * h)
   const stretch = new Float32Array(h)
   return { ...o, step(dt, t, p) {
-    const { view, path } = p
+    const { view, path } = p, G = p.grow ?? 1
     const rows = Math.max(2, Math.floor(view.h / 2.25))
     o.v.fill(0); o.lit.fill(0)
     for (let j = 0; j < rows; j++) {
       const y = Math.floor(view.y + (j + 0.5) * view.h / rows)
       if (y < 0 || y >= h) continue
+      // thicker lines on the same tracks, so most of the ones between them make way
+      const room = j === Math.floor(rows * (view.w < view.h ? 0.15 : 0.5)) ? 1 : crowd(hash(j, 7, 2), G)
+      if (!room) continue
       const first = j === Math.floor(rows * (view.w < view.h ? 0.15 : 0.5))
       const span = view.w * (first ? 0.77 : 0.5)
       const age = p.gentle ? 3 : Math.abs(t) - (first ? 0 : 0.48 + hash(j, 0, 2) * 1.55)
@@ -502,8 +516,8 @@ const passing: Maker = (w, h) => {
       const speed = first ? 0.15 : 0.18 + hash(j, 1, 2) * 0.32
       const pos = (first ? 0.09 : hash(j, 2, 2)) + (t < 0 ? -1 : 1) * age * speed
       const head = view.x + span * (pos - Math.floor(pos))
-      const tail = Math.min(0.92, age * speed, 0.11 + hash(j, 3, 2) * 0.42 + stretch[y] * 0.55) * span
-      const power = clamp((first ? 1 : 0.38 + hash(j, 4, 2) * 0.6) * clamp(age * 7) + stretch[y] * 0.34)
+      const tail = Math.min(0.92, age * speed, (0.11 + hash(j, 3, 2) * 0.42) * G ** 0.35 + stretch[y] * 0.55) * span
+      const power = clamp((first ? 1 : 0.38 + hash(j, 4, 2) * 0.6) * clamp(age * 7) + stretch[y] * 0.34) * room
       for (let copy = 0; copy <= 2; copy++) {
         const tip = head + copy * span
         for (let x = Math.max(0, Math.floor(tip - tail - 1)); x <= Math.min(w - 1, tip + 1.5); x++) {
@@ -513,6 +527,17 @@ const passing: Maker = (w, h) => {
           o.v[i] = power * Math.max(dot, line * (0.56 + 0.26 * stretch[y]))
           o.hue[i] = 0.13 * (speed - 0.32) + 0.075 * line
           o.lit[i] = dot * power * 0.73
+        }
+        if (G > 1) for (let x = Math.max(0, Math.floor(tip - tail)); x <= Math.min(w - 1, tip + G); x++) {
+          // a round head, and a tail that narrows behind it
+          const dx = tip - x, line = dx > 0 ? clamp(1 - dx / (tail + 0.01)) : 0, half = G * 0.62
+          for (let r = Math.max(0, Math.ceil(y - half)); r <= Math.min(h - 1, y + half); r++) {
+            const i = r * w + x, off = Math.abs(r - y) / half
+            const head = clamp((1.15 - Math.hypot(dx / half, off)) * 2), wake = clamp((line ** 0.5 - off) * 2.5) * (0.4 + 0.42 * line)
+            const v = power * Math.max(head, wake)
+            if (v <= o.v[i]) continue
+            o.v[i] = v; o.lit[i] = head * power * 0.73; o.hue[i] = 0.13 * (speed - 0.32) + 0.075 * line
+          }
         }
       }
     }
@@ -535,7 +560,9 @@ const disco: Maker = (w, h) => {
     const u = idle + (clamp((a.x - view.x) / view.w) - idle) * a.here
     const v = 0.21 + (clamp((a.y - view.y) / view.h) - 0.21) * a.here
     const scale = Math.min(view.w, view.h)
-    const size = Math.max(3, Math.min(scale * 0.36, view.h * 0.32))
+    const G = p.grow ?? 1
+    // the arrow has to fit beside the paper
+    const size = Math.max(3, Math.min(scale * 0.36, view.h * 0.32)) * Math.min(1.7, G)
     const cx = clamp(view.x + u * view.w, view.x + size * 0.34, view.x + view.w - size * 0.34)
     let cy = view.y + v * view.h
     if (cover && cx > cover.x - size * 0.25 && cx < cover.x + cover.w + size * 0.25) {
@@ -553,7 +580,7 @@ const disco: Maker = (w, h) => {
       const px = view.x + (across - Math.floor(across)) * view.w
       const py = view.y + (down - Math.floor(down)) * view.h
       const shine = 0.5 + 0.5 * Math.cos(m.phase + time * 1.6 + u * 4)
-      const span = Math.max(1.2, scale * (0.018 + 0.033 * m.depth))
+      const span = Math.max(1.2, scale * (0.018 + 0.033 * m.depth)) * G
       const tilt = 0.68 * Math.sin(m.phase + u)
       const r = Math.ceil(span * 1.7)
       for (let y = Math.max(0, Math.floor(py) - r); y <= Math.min(h - 1, py + r); y++) {
@@ -604,7 +631,7 @@ const stardust: Maker = (w, h) => {
     if (motes.length < 700) motes.push({ arm: Math.random() < 0.2 ? 1.5 + Math.random() * 1.5 : Math.random(), x, y, up: 1.2 + Math.random() * 2.4, sway: Math.random() * TAU, age: 0, life: 3 + Math.random() * 3.5, bright, tint: Math.random() - 0.5 })
   }
   return { ...o, shines: true, glare: 0.85, step(dt, t, p) {
-    const a = hand(p, dt), { view } = p
+    const a = hand(p, dt), { view } = p, G = p.grow ?? 1
     if (p.alone || p.on) for (due += dt * view.w * view.h / 330; due >= 1; due--) lift(view.x + Math.random() * view.w, view.y + Math.random() * view.h, 0.35 + Math.random() * 0.4)
     const off = () => (Math.random() + Math.random() + Math.random() - 1.5) * 11 * S
     for (let k = 0; k < p.path.length; k += 2) if ((walked += 1) % 2 === 0) lift(p.path[k] + off(), p.path[k + 1] + off(), 0.7 + Math.random() * 0.3)
@@ -620,7 +647,8 @@ const stardust: Maker = (w, h) => {
       const step = p.reverse ? -dt : dt
       m.age += dt; m.y -= m.up * step; m.x += Math.sin(m.sway + t * 0.7) * 0.9 * step
       const b = Math.sin(Math.min(1, m.age / m.life) * Math.PI)
-      if (b > 0.05) glint(o, w, h, m.x, m.y, b * m.bright, m.arm * b, m.tint * 0.2)
+      const room = crowd(m.tint + 0.5, G)
+      if (b > 0.05 && room) glint(o, w, h, m.x, m.y, b * m.bright * room, m.arm * b, m.tint * 0.2, G ** 0.8)
       return m.age < m.life && m.y > -2 && m.y < h + 2
     })
   } }
@@ -904,7 +932,7 @@ const current = (warm: boolean): Maker => (w, h) => {
     m.y = warm ? y : y + Math.sin(m.phase) * scale * 1.8
   }
   return { ...o, step(dt, t, p) {
-    const a = hand(p, dt, 7), speed = gentle ? 0.16 : warm ? 0.55 : 0.48
+    const G = p.grow ?? 1, a = hand(p, dt, 7), speed = gentle ? 0.16 : warm ? 0.55 : 0.48
     const step = (t - last) * speed, elapsed = Math.abs(step), clock = t * speed
     last = t
     // A moving hand stirs both fields. Held still in hot air it feeds a plume.
@@ -956,10 +984,10 @@ const current = (warm: boolean): Maker => (w, h) => {
       const steps = Math.max(1, Math.ceil(Math.hypot(mx, my) / 0.65))
       for (let k = 1; k <= steps; k++) {
         const px = m.x + mx * k / steps, py = m.y + my * k / steps
-        for (let r = Math.floor(py); r <= py + 1; r++) for (let c = Math.floor(px); c <= px + 1; c++) {
+        for (let r = Math.floor(py - G + 1); r <= py + G; r++) for (let c = Math.floor(px - G + 1); c <= px + G; c++) {
           if (r < 0 || c < 0 || r >= h || c >= w) continue
           const i = r * w + c
-          const amount = clamp(light * (1 - Math.abs(px - c)) * (1 - Math.abs(py - r)) * 1.35)
+          const amount = clamp(light * Math.max(0, 1 - Math.abs(px - c) / G) * Math.max(0, 1 - Math.abs(py - r) / G) * 1.35)
           if (amount <= o.v[i]) continue
           o.v[i] = amount
           o.lit[i] = warm ? amount ** 2 : amount * 0.58
@@ -969,10 +997,10 @@ const current = (warm: boolean): Maker => (w, h) => {
       m.x += mx; m.y += my
       if (warm && light > 0.86) {
         const flare = clamp((light - 0.86) * 2.5)
-        glint(o, w, h, m.x, m.y, flare, flare * m.depth * 1.1, 0.046)
+        glint(o, w, h, m.x, m.y, flare, flare * m.depth * 1.1, 0.046, G)
       }
     }
-    if (warm && p.on) glint(o, w, h, p.x, p.y, 1, 0.25, 0.046)
+    if (warm && p.on) glint(o, w, h, p.x, p.y, 1, 0.25, 0.046, G)
   } }
 }
 
@@ -1024,7 +1052,7 @@ const mirror: Maker = (w, h) => {
   const ripple = Float32Array.from(o.v, (_, i) => noise(i % w * 0.08, Math.floor(i / w) * 0.18) - 0.5)
   return { ...o, shines: true, glare: 0.92, step(dt, t, p) {
     const a = hand(p, dt, 9), { view } = p
-    const size = clamp(Math.min(view.w, view.h) * 0.43, 7, 38)
+    const size = clamp(Math.min(view.w, view.h) * 0.43, 7, 38) * (p.grow ?? 1)
     // Keep the folds broad. Only the image of the hand shrinks to fit
     // the opposite margin, even when the writer moves the paper.
     const sheet = p.cover
@@ -1081,7 +1109,7 @@ function foldedAxis(p: Pointer) {
   return {
     mid, x: restingX,
     y: restingY,
-    size: clamp(Math.min(w * 0.17, h * 0.28), 5, 36),
+    size: clamp(Math.min(w * 0.17, h * 0.28), 5, 36) * (p.grow ?? 1),
   }
 }
 
@@ -1316,9 +1344,9 @@ const dewy: Maker = (w, h) => {
       d.vx *= drag; d.vy *= drag
       d.x += d.vx * dt; d.y += d.vy * dt
       const drift = d.phase + t * 1.4
-      const cx = d.x + Math.sin(drift) * d.r * 0.23, cy = d.y + Math.cos(0.8 * drift) * d.r * 0.2
+      const cx = d.x + Math.sin(drift) * d.r * 0.23 * (p.grow ?? 1), cy = d.y + Math.cos(0.8 * drift) * d.r * 0.2 * (p.grow ?? 1)
       const fade = clamp((d.life - d.age) / 1.8)
-      const r = d.r * (0.55 + 0.45 * fade) * (1 - 0.34 * Math.exp(-8 * d.age))
+      const r = d.r * (0.55 + 0.45 * fade) * (1 - 0.34 * Math.exp(-8 * d.age)) * (p.grow ?? 1)
       const stretch = 1 + 0.2 * Math.exp(-1.6 * d.age) * Math.sin(8 * d.age + d.phase)
       const shine = 0.35 + 0.22 * Math.sin(drift)
       const tilt = 0.52 + 0.36 * Math.cos(drift)
@@ -1327,7 +1355,7 @@ const dewy: Maker = (w, h) => {
           const i = y * w + x, u = (x - cx) / (r * stretch), dy = (y - cy) * stretch / r
           const dist = Math.hypot(u, dy)
           const sky = Math.exp(-((u + shine) ** 2 + (dy + 0.38) ** 2) * 8)
-          const rim = Math.exp(-((dist - 0.88) ** 2) * 9)
+          const rim = Math.exp(-((dist - 0.88) ** 2) * 9 * (p.grow ?? 1))
           const glint = sky + rim * clamp(dy * 0.76 + u * tilt) ** 2 * 0.56
           v[i] = Math.max(v[i], fade * (0.7 * rim + 0.65 * glint))
           lit[i] = Math.max(lit[i], fade * glint)
@@ -1467,7 +1495,7 @@ const pulse: Maker = (w, h) => {
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   return { ...o, step(dt, t, p) {
     const a = hand(p, dt, 9), view = p.view
-    const gap = clamp(view.w / 14, 5, 12)
+    const gap = clamp(view.w / 14, 5, 12) * (p.grow ?? 1)
     const clock = t * (reduced ? 0.42 : p.basement ? basementBeat : 2.1)
     for (let x = 0; x < w; x++) {
       const across = (x - view.x + 0.5 - view.w / 2) / gap
@@ -1709,7 +1737,14 @@ const bubbles = (put: Put) => {
 }
 
 const texts: Maker = (w, h) => {
-  const o = blank(w * h), { shell, bubble } = bubbles(plot(o, w, h))
+  const o = blank(w * h), tile = plot(o, w, h)
+  // Bubbles grow by whole tiles, from the corner they were sent from, so the letters stay sharp
+  let k = 1, ox = 0, oy = 0
+  const { shell, bubble } = bubbles((x, y, v, lit, hue) => {
+    if (k === 1) return tile(x, y, v, lit, hue)
+    for (let r = 0; r < k; r++) for (let c = 0; c < k; c++) tile(ox + (x - ox) * k + c, oy + (y - oy) * k + r, v, lit, hue)
+  })
+  const larger = (much: number, room: number, wide: number) => Math.max(1, Math.floor(Math.min(much, room / wide) + 0.01))
   type Text = { text: string; me: boolean; age: number; /** when the dots turn into words */ typed: number; up: number }
   type Thread = { list: Text[]; next: string[]; wait: number }
   let threads: Thread[] = [], shape = ''
@@ -1718,12 +1753,14 @@ const texts: Maker = (w, h) => {
   const sent: { text: string; x: number; y: number; age: number; hue: number }[] = []
   let went = 0, rested = 0, count = Math.floor(Math.random() * SENT.length), here = 0
 
-  function chat(lane: Lane, thread: Thread, dt: number, alone: boolean) {
+  function chat(lane: Lane, thread: Thread, dt: number, alone: boolean, G: number) {
     const { list } = thread, pad = lane.w > 36 ? 4 : 2, room = lane.w - pad * 2 - 1
     const newest = list.at(-1)
     if (alone && (!newest || newest.age > newest.typed) && (thread.wait -= dt) < 0) {
       if (!thread.next.length) {
-        const fits = (chat: string) => chat.split('|').every(text => wide(text.replace('>', '')) + 6 <= room)
+        const within = (room: number) => (chat: string) => chat.split('|').every(text => wide(text.replace('>', '')) + 6 <= room)
+        // short messages leave the most room to grow
+        const fits = G > 1.5 && CHATS.some(within(room / 2)) ? within(room / 2) : within(room)
         if (!deck.some(fits)) deck = [...CHATS].sort(() => Math.random() - 0.5)
         const pick = deck.find(fits)
         if (!pick) return
@@ -1732,23 +1769,26 @@ const texts: Maker = (w, h) => {
       }
       const next = thread.next.shift()!, me = next[0] === '>', text = me ? next.slice(1) : next
       // the first ones come quickly, so there is a conversation right away
-      const early = list.length * (TALL + 2) < lane.h * 0.55
+      const early = list.length * (TALL + 2) * Math.min(2, G) < lane.h * 0.55
       list.push({ text, me, age: 0, typed: me ? 0 : early ? 0.35 : 0.9 + text.length * 0.05, up: 0 })
       thread.wait = early ? 0.22 : 0.9 + Math.random() * 0.9
     }
     let under = 0
+    const sized = (one: Text) => larger(G, room, wide(one.text) + 6)
     for (let n = list.length - 1; n >= 0; n--) {
       const one = list[n], after = list[n + 1]
       one.age += dt
       // two in a row from the same person sit closer
-      if (after) under += TALL + (after.me === one.me ? 1 : 3)
+      if (after) under += TALL * sized(after) + (after.me === one.me ? 1 : 3)
       one.up += (under - one.up) * ease(13, dt)
       const bottom = Math.round(lane.y + lane.h - pad - one.up)
       if (bottom < lane.y) { list.splice(0, n + 1); break }
       const typing = one.age < one.typed
       const grown = clamp(0.35 + one.age * 6)
-      bubble(Math.round(one.me ? lane.x + lane.w - pad : lane.x + pad), bottom, one.me, one.text, typing ? one.age : -1, grown, 1)
+      k = sized(one); ox = Math.round(one.me ? lane.x + lane.w - pad : lane.x + pad); oy = bottom
+      bubble(ox, oy, one.me, one.text, typing ? one.age : -1, grown, 1)
     }
+    k = 1
   }
 
   let turns = 0, since = 0
@@ -1765,7 +1805,7 @@ const texts: Maker = (w, h) => {
     }
     const where = lanes(p, TALL + 2), now = where.map(lane => lane.h === p.view.h ? 'side' : 'row').join()
     if (now !== shape) { shape = now; threads = where.map((_, n) => ({ list: [], next: [], wait: n * 0.5 })) }
-    where.forEach((lane, n) => chat(lane, threads[n], dt, p.alone))
+    where.forEach((lane, n) => chat(lane, threads[n], dt, p.alone, p.grow ?? 1))
 
     // the cursor's own
     const moved = p.path.length / 2
@@ -1773,7 +1813,8 @@ const texts: Maker = (w, h) => {
     here = p.on ? Math.min(1, here + dt * 8) : 0
     // it stays on its own side of the paper
     const lane = where.find(lane => p.x >= lane.x && p.x < lane.x + lane.w) ?? p.view, x = Math.round(p.x) + 1, y = Math.round(p.y) - 1, hue = count * 0.19
-    const beside = (text: string) => clamp(x + (text ? wide(text) : DOTS) + 6, lane.x + 18, lane.x + lane.w - 2)
+    const room = lane.w - 4, much = (text: string) => larger(Math.min(3, p.grow ?? 1), room, (text ? wide(text) : DOTS) + 6)
+    const beside = (text: string) => clamp(x + ((text ? wide(text) : DOTS) + 6) * much(text), lane.x + 18, lane.x + lane.w - 2)
     if (p.on && (went > 46 || went > 5 && rested > 0.45)) {
       const text = SENT[count % SENT.length]
       sent.push({ text, x: Math.round(beside(text)), y, age: 0, hue })
@@ -1781,8 +1822,15 @@ const texts: Maker = (w, h) => {
       count++; went = 0; here = 0
     }
     for (let n = sent.length - 1; n >= 0; n--) if ((sent[n].age += dt) > 2.4) sent.splice(n, 1)
-    for (const one of sent) bubble(one.x, Math.round(one.y - one.age * one.age * 3.2 - one.age * 3), true, one.text, -1, clamp(0.5 + one.age * 6), clamp((2.4 - one.age) / 0.7), one.hue)
-    if (here && rested < 1.5) bubble(Math.round(beside('')), y, true, '', t, clamp(0.4 + here), 1, count * 0.19)
+    for (const one of sent) {
+      k = much(one.text); ox = one.x; oy = Math.round(one.y - one.age * one.age * 3.2 - one.age * 3)
+      bubble(ox, oy, true, one.text, -1, clamp(0.5 + one.age * 6), clamp((2.4 - one.age) / 0.7), one.hue)
+    }
+    if (here && rested < 1.5) {
+      k = much(''); ox = Math.round(beside('')); oy = y
+      bubble(ox, oy, true, '', t, clamp(0.4 + here), 1, count * 0.19)
+    }
+    k = 1
   } }
 }
 
@@ -1804,10 +1852,11 @@ const writer: Maker = (w, h) => {
   }
   return { ...o, step(dt, t, p) {
     o.v.fill(0); o.hue.fill(0)
+    const G = p.grow ?? 1
     lanes(p, 16, 12).forEach((lane, side) => {
       const rows = clamp(Math.round(lane.h / 29), 1, 6), height = lane.h / rows
       const span = lane.w * 0.86
-      const size = Math.min(height * 0.4, span * 0.31)
+      const size = Math.min(height * 0.4 * G, span * 0.31 * G ** 0.35)
       for (let row = 0; row < rows; row++) {
         const clock = (p.gentle ? 0 : t * 0.44) + side * 1.6 + rows - row - 0.35
         const cycle = Math.floor(clock / rows), age = clock - cycle * rows
@@ -1825,17 +1874,17 @@ const writer: Maker = (w, h) => {
           const x = lane.x + lane.w * 0.07 + u * span - slant * loop - 0.38 * swing * Math.cos(angle)
           const y = lane.y + height * (row + 0.5) + loop + size * ((0.5 - u) * 0.64 + Math.sin(8 * u + seed) * 0.19)
           const weight = 0.5 + 0.5 * Math.cos(angle)
-          dab(o.v, x, y, 1.08 + weight * taper * 0.7, opacity * (0.64 + 0.36 * taper))
+          dab(o.v, x, y, (1.08 + weight * taper * 0.7) * G, opacity * (0.64 + 0.36 * taper))
         }
       }
     })
 
     for (let i = 0; i < p.path.length; i += 2) {
       const down = i > 0 ? clamp(p.path[i + 1] - p.path[i - 1]) : 0
-      dab(ink, p.path[i], p.path[i + 1], 1.24 + down * 0.75, 1)
+      dab(ink, p.path[i], p.path[i + 1], (1.24 + down * 0.75) * G, 1)
     }
     pool = p.on && !p.path.length ? Math.min(1, pool + dt * 1.2) : 0
-    if (p.on) dab(ink, p.x, p.y, 1.3 + pool * 0.95, 1)
+    if (p.on) dab(ink, p.x, p.y, (1.3 + pool * 0.95) * G, 1)
     for (let i = 0; i < ink.length; i++) {
       if (!ink[i]) continue
       o.v[i] = Math.max(o.v[i], ink[i])
@@ -1899,7 +1948,7 @@ const ricochet = (closing: boolean): Maker => (w, h) => {
   return { ...o, duration, step(_, t, p) {
     const time = p.gentle ? 2.6 : clamp(closing ? duration - t : t, 0, duration)
     const { x, y, w: width, h: height } = p.view
-    const size = Math.min(width, height), radius = Math.max(0.85, size * 0.016)
+    const size = Math.min(width, height), radius = Math.max(0.85, size * 0.016) * (p.grow ?? 1)
     const bw = size * 0.17, bh = bw * 0.72
     const left = size * 0.085, top = height - bh - left
     const u = clamp((time - 0.12) / 0.96)
@@ -1921,7 +1970,7 @@ const ricochet = (closing: boolean): Maker => (w, h) => {
       }
     }
 
-    const rim = Math.max(0.72, radius * 0.69), steps = Math.max(4, Math.ceil(bw * 1.5))
+    const rim = Math.max(0.72, radius * 0.69 / (p.grow ?? 1) ** 0.5), steps = Math.max(4, Math.ceil(bw * 1.5))
     dab(x + left + bw / 2, y + top, bw * 0.42, 0.12 + u * 0.5, 0.52)
     for (let k = 0; k <= steps; k++) {
       const f = k / steps, xx = x + left + bw * f, yy = y + top + bh * f
@@ -1944,7 +1993,7 @@ const typing: Maker = (w, h) => {
   const rings: { x: number; y: number; age: number }[] = []
   let index = 0, idle = 0
   return { ...o, step(dt, t, p) {
-    const { view } = p, scale = Math.max(6, Math.min(view.w, view.h))
+    const { view } = p, G = p.grow ?? 1, scale = Math.max(6, Math.min(view.w, view.h)) * G ** 0.5
     idle += dt
     if (!rings.length || p.strike || (p.path.length && idle > 0.09) || (p.alone && idle > 0.42)) {
       const x = p.on ? p.x : view.x + view.w * (0.24 + 0.52 * hash(index, 1, 126))
@@ -1958,7 +2007,7 @@ const typing: Maker = (w, h) => {
     o.lit.fill(0)
     for (const ring of rings) {
       ring.age += dt
-      const radius = scale * ring.age * 0.79, width = Math.max(1.25, scale * 0.047)
+      const radius = scale * ring.age * 0.79, width = Math.max(1.25, scale * 0.047 * G ** 0.5)
       const reach = radius + width * 3, fade = clamp(1 - ring.age / 1.15)
       if (!fade) continue
       for (let y = Math.max(0, Math.floor(ring.y - reach)); y < h && y <= ring.y + reach; y++) {
@@ -2000,10 +2049,11 @@ const windows = (put: Put) => {
       put(left + c, top + r, r < bar && !cross && !address || edge ? 0.95 * there : -1, 0, hue)
     }
   }
-  function show(left: number, top: number, ww: number, tall: number, picture: number, there: number, hue: number) {
+  function show(left: number, top: number, ww: number, tall: number, picture: number, there: number, hue: number, size = 1) {
     for (let r = 0; r < tall; r++) for (let c = 0; c < ww; c++) put(left + c, top + r, 0.3 * there, 0, hue)
-    const rows = PICTURES[picture], x = left + ((ww - rows[0].length) >> 1), y = top + (picture === 2 ? tall - rows.length : (tall - rows.length) >> 1)
-    rows.forEach((row, r) => { for (let c = 0; c < row.length; c++) if (row[c] === '#') put(x + c, y + r, there, 0, hue) })
+    const rows = PICTURES[picture], pw = Math.round(rows[0].length * size), ph = Math.round(rows.length * size)
+    const x = left + ((ww - pw) >> 1), y = top + (picture === 2 ? tall - ph : (tall - ph) >> 1)
+    for (let r = 0; r < ph; r++) for (let c = 0; c < pw; c++) if (rows[Math.floor(r / ph * rows.length)][Math.floor(c / pw * rows[0].length)] === '#') put(x + c, y + r, there, 0, hue)
   }
   return { frame, show }
 }
@@ -2016,11 +2066,14 @@ const feed = (doom: boolean): Maker => (w, h) => {
   const copies: { x: number; y: number; age: number; hue: number; picture: number }[] = []
   let went = 0, rested = 9, here = 0, count = 0, since = 0
 
-  function scroll(lane: Lane, thread: Thread, dt: number, alone: boolean, pushed: number, rapid: boolean) {
+  function scroll(lane: Lane, thread: Thread, dt: number, alone: boolean, pushed: number, rapid: boolean, G: number) {
     const { list } = thread, ww = Math.round(clamp(lane.w * 0.64, 23, 36)), gap = 2
+    // As large as asked for, as long as a whole window still fits its margin
+    const size = clamp(Math.min(G, (lane.w - 4) / ww, lane.h * 0.9 / 23), 1, 9)
+    const tall = (post: Post) => size === 1 ? post.h : 7 + Math.round(12 * size) + post.lines.length * 2 + 1
     // moving the cursor over it scrolls it on
     if (alone && (thread.wait -= dt + pushed * 0.018) < 0) {
-      const early = list.reduce((n, post) => n + post.h + gap, 0) < lane.h * 0.6
+      const early = list.reduce((n, post) => n + tall(post) + gap, 0) < lane.h * 0.6
       const lines = Array.from({ length: 1 + Math.floor(Math.random() * 3) }, () => 0.45 + Math.random() * 0.55)
       const last = list.at(-1)?.side ?? Math.random()
       // Each window keeps its color as it moves up the page.
@@ -2032,12 +2085,13 @@ const feed = (doom: boolean): Maker => (w, h) => {
     for (let n = list.length - 1; n >= 0; n--) {
       const post = list[n]
       post.age += dt
-      if (n < list.length - 1) under += list[n + 1].h + gap
+      if (n < list.length - 1) under += tall(list[n + 1]) + gap
       post.up += (under - post.up) * ease(9, dt)
       const bottom = Math.round(lane.y + lane.h - 3 - post.up)
       if (bottom < lane.y) { list.splice(0, n + 1); break }
-      const grown = clamp(0.35 + post.age * 5), bw = Math.max(9, Math.round(post.w * grown)), bh = Math.max(7, Math.round(post.h * grown))
-      const left = Math.round(lane.x + 2 + post.side * (lane.w - post.w - 4) + (post.w - bw) / 2), top = bottom - bh
+      const pw = size === 1 ? post.w : Math.min(lane.w - 4, Math.round(post.w * size))
+      const grown = clamp(0.35 + post.age * 5), bw = Math.max(9, Math.round(pw * grown)), bh = Math.max(7, Math.round(tall(post) * grown))
+      const left = Math.round(lane.x + 2 + post.side * (lane.w - pw - 4) + (pw - bw) / 2), top = bottom - bh
       // Echo the cursor's trail of windows even before a hand arrives.
       if (rapid && grown === 1) {
         const trail = clamp((under - post.up) / 10)
@@ -2048,8 +2102,9 @@ const feed = (doom: boolean): Maker => (w, h) => {
       }
       frame(left, top, bw, bh, 1, post.hue)
       if (grown < 1) continue
-      show(left + 2, top + 6, bw - 4, 12, post.picture, 1, doom ? post.hue + 0.16 : 0)
-      post.lines.forEach((long, k) => { for (let c = 0; c < Math.round((bw - 4) * long); c++) put(left + 2 + c, top + 19 + k * 2, 0.6, 0, post.hue) })
+      const picture = Math.round(12 * size)
+      show(left + 2, top + 6, bw - 4, picture, post.picture, 1, doom ? post.hue + 0.16 : 0, size)
+      post.lines.forEach((long, k) => { for (let c = 0; c < Math.round((bw - 4) * long); c++) put(left + 2 + c, top + 7 + picture + k * 2, 0.6, 0, post.hue) })
     }
   }
 
@@ -2068,13 +2123,13 @@ const feed = (doom: boolean): Maker => (w, h) => {
     const where = lanes(p, 26), now = where.map(lane => lane.h === p.view.h ? 'side' : 'row').join()
     if (now !== shape) { shape = now; threads = where.map((_, n) => ({ list: [], wait: n * (rapid ? 0.08 : 0.4) })) }
     const moved = p.path.length / 2, over = where.find(lane => p.x >= lane.x && p.x < lane.x + lane.w && p.y >= lane.y && p.y < lane.y + lane.h)
-    where.forEach((lane, n) => scroll(lane, threads[n], dt, p.alone, lane === over ? moved : 0, rapid))
+    where.forEach((lane, n) => scroll(lane, threads[n], dt, p.alone, lane === over ? moved : 0, rapid, p.grow ?? 1))
 
     // the window in your hand, held by its bar
-    const W = 21, H = 19
+    const size = Math.min(2, p.grow ?? 1), W = Math.round(21 * size), H = Math.round(19 * size)
     went += moved; rested = moved ? 0 : rested + dt
     here = p.on && rested < 1.2 ? Math.min(1, here + dt * 7) : Math.max(0, here - dt * 5)
-    const hue = t * 0.35, x = Math.round(p.x) - 11, y = Math.round(p.y) - 2, picture = count % PICTURES.length === 2 ? 0 : count % PICTURES.length
+    const hue = t * 0.35, x = Math.round(p.x) - Math.round(11 * size), y = Math.round(p.y) - 2, picture = count % PICTURES.length === 2 ? 0 : count % PICTURES.length
     if (p.on && went > 7) {
       copies.push({ x, y, age: 0, hue, picture })
       if (copies.length > 16) copies.shift()
@@ -2087,7 +2142,7 @@ const feed = (doom: boolean): Maker => (w, h) => {
     if (p.on && here) {
       const ww = Math.max(9, Math.round(W * (0.4 + 0.6 * here))), wh = Math.max(7, Math.round(H * (0.4 + 0.6 * here)))
       frame(x + ((W - ww) >> 1), y, ww, wh, 1, hue)
-      if (here === 1) show(x + 2, y + 6, W - 4, H - 8, picture, 1, hue)
+      if (here === 1) show(x + 2, y + 6, W - 4, H - 8, picture, 1, hue, size)
     }
   } }
 }
@@ -2220,7 +2275,7 @@ const club: Maker = (w, h) => {
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { angle[i] = Math.atan2(x - cx, y - cy) / TAU; far[i] = Math.hypot(x - cx, y - cy) }
   const on = [new Float32Array(LAMPS), new Float32Array(LAMPS)]
   return { ...o, shines: true, glare: 0.75, step(dt, t, p) {
-    const a = hand(p, dt, 9), beat = t * 1.9, reach = Math.hypot(w / 2, h)
+    const G = p.grow ?? 1, a = hand(p, dt, 9), beat = t * 1.9, reach = Math.hypot(w / 2, h)
     for (const [side, lamps] of on.entries()) for (let j = 0; j < LAMPS; j++) {
       const at = beat / 2 + j * 5 / LAMPS + side * 0.5, since = at - Math.floor(at)
       lamps[j] = p.gentle ? 0.7 : 0.38 + 0.9 * Math.exp(-since * 2.4) * Math.min(1, since * 18)
@@ -2232,12 +2287,12 @@ const club: Maker = (w, h) => {
       for (let side = 0; side < 2; side++) {
         const turn = (angle[i] - spin[side]) * LAMPS, j = Math.round(turn), d = Math.abs(turn - j), id = ((j % LAMPS) + LAMPS) % LAMPS
         // an even beam with a hot middle, and it fades toward the floor
-        const beam = clamp(1 - (d / 0.25) ** 2), power = on[side][id] * (1 - 0.35 * far[i] / reach), one = beam * power
+        const beam = clamp(1 - (d / (0.25 * G)) ** 2), power = on[side][id] * (1 - 0.35 * far[i] / reach), one = beam * power
         lit += beam ** 8 * power * 0.62
         if (one > v) { v = one; hue = CLUB[(id * 5 + side * 2) % CLUB.length] }
       }
       // the hand is a spotlight of its own
-      const dx = i % w - a.x, dy = Math.floor(i / w) - a.y, spot = a.here * Math.exp(-(dx * dx + dy * dy) / 90)
+      const dx = i % w - a.x, dy = Math.floor(i / w) - a.y, spot = a.here * Math.exp(-(dx * dx + dy * dy) / (90 * G * G))
       if (spot > v) hue = CLUB[(Math.floor(beat / 2) % CLUB.length + CLUB.length) % CLUB.length]
       o.v[i] = clamp(Math.max(v, spot)); o.lit[i] = clamp(lit * (1 + a.here * 0.4) + spot * spot * 0.6); o.hue[i] = hue
     }
@@ -2253,10 +2308,14 @@ const SHOUTS = ['omg', 'lol', 'wyd', 'u up?', 'hi', 'hurry!!', 'brb', '<3', 'wut
 const overload: Maker = (w, h) => {
   const o = blank(w * h), wheel = new Float32Array(w * h), tiny = w < 26 || h < 26
   const plain = plot(o, w, h)
-  let own = 0
-  const put = (x: number, y: number, v: number, lit = 0) => {
-    plain(x, y, v, lit)
-    if (x >= 0 && y >= 0 && x < w && y < h) wheel[y * w + x] = own
+  // everything on top grows by whole tiles, from the point it popped up at
+  let own = 0, k = 1, ox = 0, oy = 0
+  const put = (x0: number, y0: number, v: number, lit = 0) => {
+    for (let r = 0; r < k; r++) for (let c = 0; c < k; c++) {
+      const x = k === 1 ? x0 : ox + (x0 - ox) * k + c, y = k === 1 ? y0 : oy + (y0 - oy) * k + r
+      plain(x, y, v, lit)
+      if (x >= 0 && y >= 0 && x < w && y < h) wheel[y * w + x] = own
+    }
   }
   const { shell, bubble } = bubbles(put), { frame, show } = windows(put)
   // made when their turn comes, and never more than two at once
@@ -2327,11 +2386,14 @@ const overload: Maker = (w, h) => {
       const grown = Math.min(clamp(0.35 + one.age * 6), clamp((one.life - one.age) * 7, 0.3))
       // they shake a little, each in its own time
       const x = one.x + (p.gentle ? 0 : Math.round(Math.sin(one.age * 24 + one.hue * 9) * (0.8 + busy)))
+      k = Math.round(p.grow ?? 1); ox = x; oy = one.y
+      if (!one.window) k = Math.max(1, Math.min(k, Math.floor(where[0].w / (wide(one.text) + 6))))
       if (!one.window) { bubble(x + (one.me ? 9 : -9), one.y, one.me, one.text, -1, grown, 1); continue }
       const ww = Math.max(9, Math.round(one.w * grown)), wh = Math.max(7, Math.round(one.h * grown)), left = x - (ww >> 1)
       frame(left, one.y - wh, ww, wh, 1, 0)
       if (grown === 1) show(left + 2, one.y - wh + 6, ww - 4, wh - 8, one.picture, 1, 0)
     }
+    k = 1
   } }
 }
 
@@ -2353,13 +2415,13 @@ const mosaic: Maker = (w, h) => {
   return { ...o, step(dt, t, p) {
     for (let i = 0; i < p.path.length; i += 6) pull(p.path[i], p.path[i + 1])
     if (p.on) pull(p.x, p.y)
-    const paper = p.cover, time = p.gentle ? 0 : t
+    const paper = p.cover, time = p.gentle ? 0 : t, G = p.grow ?? 1
     const cx = paper ? paper.x + paper.w / 2 : w / 2
     const cy = paper ? paper.y + paper.h / 2 : h / 2
     const fade = Math.exp(-dt * 1.9)
     for (let y = 0, i = 0; y < h; y++) {
       const dy = Math.abs(y + 0.5 - cy) - (paper?.h ?? 0) / 2
-      const slide = (hash(y, 1, 4) - 0.5) * reach * (p.gentle ? 0 : 3)
+      const slide = (hash(Math.floor(y / G), 1, 4) - 0.5) * reach * (p.gentle ? 0 : 3)
       for (let x = 0; x < w; x++, i++) {
         const dx = Math.abs(x + 0.5 - cx) - (paper?.w ?? 0) / 2
         const edge = Math.max(dx, dy)
@@ -2368,12 +2430,12 @@ const mosaic: Maker = (w, h) => {
         if (paper && edge < 0.5) { o.v[i] = -1; continue }
 
         const u = x + slide * touch
-        const grain = noise(u * 0.11, y * 0.11, time * 0.21)
-        const wave = 0.5 + 0.5 * Math.cos(edge * 0.32 - time * 1.6 + grain * 1.4)
+        const grain = noise(u * 0.11 / G ** 0.6, y * 0.11 / G ** 0.6, time * 0.21)
+        const wave = 0.5 + 0.5 * Math.cos(edge * 0.32 / G ** 0.6 - time * 1.6 + grain * 1.4)
         const shade = 0.14 + 0.42 * wave + 0.32 * grain
-        const dot = hash(Math.round(u), y, 3)
+        const dot = hash(Math.round(u / G), Math.floor(y / G), 3)
         const bright = clamp(0.5 + (shade - dot) * 2.8)
-        const streak = clamp((0.5 + 0.5 * Math.sin(u * 0.34 + y * 73)) * touch)
+        const streak = clamp((0.5 + 0.5 * Math.sin(u * 0.34 / G + Math.floor(y / G) * 73)) * touch)
         o.v[i] = clamp(0.09 + bright * shade * 0.85 + streak * 0.95)
         o.hue[i] = (grain - 0.5) * 0.42 + 0.24 * streak
         o.lit[i] = 0.22 * bright * wave + streak * 0.75
