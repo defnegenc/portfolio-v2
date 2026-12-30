@@ -104,7 +104,7 @@ export function score(text: string, times: number[], ends: number[], strokes: St
 
 // Replay through the same field input as a live hand, without generating
 // mouse events on the reader's page. Their own hand always has priority.
-export function player(page: HTMLElement, cues: ReturnType<typeof score>, choose: (index: number) => void) {
+export function player(page: HTMLElement, cues: ReturnType<typeof score>, choose: (index: number) => void, keys?: string[]) {
   let canvas: HTMLCanvasElement | null = null
   let index = 0, point = 0, next = 0, ready = false, local = false
   const release = () => {
@@ -132,6 +132,11 @@ export function player(page: HTMLElement, cues: ReturnType<typeof score>, choose
       if (elapsed >= next && point < cue.points.length) {
         const target = cue.row < 0 ? page : page.querySelector('article')?.children[cue.row]
         if (!local) canvas = target?.querySelector('canvas') ?? null
+        // A slow frame can reach the first point before the editor commits Glitch.
+        // Keep the point pending, but never stall playback on a stale link.
+        const key = keys?.[cue.pick]
+        if (!local && !point && cue.row < 0 && key && /^glitch(?:es|s)?#/i.test(key) &&
+          canvas?.dataset.glitch !== key && elapsed < cue.end + 600) return
         const edges = canvas && cue.row < 0 ? paperEdges(page, canvas) : undefined
         while (point < cue.points.length && elapsed >= next) {
           const value = cue.points[point++]

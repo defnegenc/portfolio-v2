@@ -46,7 +46,7 @@ export function useReplay(shared?: Shared) {
     let end = 0
     const chars = Array.from(text), times = rhythm(text), ends = chars.map(char => end += char.length)
     const cues = score(text, times, ends, shared?.strokes ?? [])
-    const hand = cues.length ? player(page.current!, cues, setPick) : undefined
+    const hand = cues.length ? player(page.current!, cues, setPick, shared?.on) : undefined
     const finish = Math.max(times.at(-1) ?? 0, cues.at(-1)?.end ?? 0) + 1200
     let frame = 0, n = 0, start = 0, last = 0
     const step = (now: number) => {
