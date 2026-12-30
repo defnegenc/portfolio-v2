@@ -309,6 +309,8 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['A cracked mirror', 'cracked mirror', { pattern: 'Broken' }],
     ['So overstimulating', 'overstimulating', { pattern: 'Overload', spectrum: true }],
     ['insanity', 'insanity', { pattern: 'Insanity', motion: 'insanity', spectrum: true }],
+    ['That sounds crazy', 'crazy', { pattern: 'Insanity', motion: 'insanity', spectrum: true }],
+    ['Even crazier', 'crazier', { pattern: 'Storm' }],
     ['sanity', 'sanity', { pattern: 'Sanity', motion: 'sanity', spectrum: true }],
     ['Pure sensory overload', 'sensory overload', { pattern: 'Overload' }],
     ['My screen', 'screen', { pattern: 'Code' }],
