@@ -3,7 +3,7 @@ import type { FieldProps, startField } from '@/components/asciiField'
 /** How far apart the pixels are after another tighter or sparser. Any closer and they would be one flat color. */
 export const spread = (apart: number, format: string, times = 1.35) => Math.max(0.5, Math.min(8, format === 'tighter' ? apart / times : format === 'sparser' ? apart * times : apart))
 /** These play once and stop, so clicking or writing their word again plays them again. */
-export const once = (scene?: string) => scene === 'Confetti' || scene === 'Storm' || scene === 'Human' || scene === 'Insanity' || scene === 'Sanity'
+export const once = (scene?: string) => scene === 'Confetti' || scene === 'Storm' || scene === 'Insanity' || scene === 'Sanity'
 /** The marks that belong to a sentence. Yay! is about the yay, so they don't replace a picture by themselves, only when clicked. */
 export const passing = (word: string) => /^[!?"“”‘’'«»():;\-–—]+$/.test(word)
 

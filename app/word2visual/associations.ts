@@ -3,7 +3,7 @@ import { secretWords } from '@/components/secretWords'
 /* What each word brings to mind. This is the list to edit: add a word between
    the bars and it works everywhere. A trailing s is matched too. A color after
    the canvas tints it, so fire is the sunset, in orange. */
-export type Canvas = 'Rain' | 'Dewy' | 'Juicy' | 'Love' | 'Warmth' | 'Human' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Matrix' | 'LavaLamp' | 'Trippy' | 'Kaleidoscope' | 'Dizzy' | 'Drunk' | 'Metal' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Pulse' | 'Cipher' | 'Letters' | 'Texts' | 'Typing' | 'Writer' | 'Mosaic' | 'Feed' | 'Doomscroll' | 'Broken' | 'Club' | 'Overload' | 'Insanity' | 'Sanity' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'GodRays' | 'Stardust' | 'Feather' | 'Time' | 'TimeBack' | 'Moon' | 'Disco' | 'Sound' | 'Music' | 'Voice' | 'Beach' | 'Waves' | 'Air' | 'Updraft' | 'Breath' | 'Slices' | 'pixels' | 'site'
+export type Canvas = 'Rain' | 'Dewy' | 'Juicy' | 'Love' | 'Warmth' | 'Human' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Matrix' | 'LavaLamp' | 'Trippy' | 'Kaleidoscope' | 'Dizzy' | 'Drunk' | 'Metal' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Pulse' | 'Cipher' | 'Letters' | 'Texts' | 'Typing' | 'Writer' | 'Mosaic' | 'Feed' | 'Doomscroll' | 'Broken' | 'Club' | 'Overload' | 'Insanity' | 'Sanity' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'GodRays' | 'Stardust' | 'Wishes' | 'Space' | 'Feather' | 'Time' | 'TimeBack' | 'Moon' | 'Disco' | 'Sound' | 'Music' | 'Voice' | 'Beach' | 'Waves' | 'Air' | 'Updraft' | 'Breath' | 'Slices' | 'pixels' | 'site'
 
 export const associations: [Canvas, string | null, string][] = [
   ['Threads', '#4f9e3a', 'leaf|leaves|foliage|tea|matcha|basil|plant|vine|ivy|garden|gardener|flower|root|jungle|forest|tree|branch|branches|seed|sprout|grow|grows|growing|grew|bloom|blooming|blossom|weed|moss|fern|meadow|orchard|wilderness|nature|botanical|greenhouse|spring|springtime|picnic'],
@@ -18,7 +18,7 @@ export const associations: [Canvas, string | null, string][] = [
   ['Warmth', null, 'love|heart'],
   ['Love', null, 'heartbeat|kiss|kisses|loved|lover|loving|in love|fall in love|falls in love|falling in love|hug|soulmate|marriage|wedding|valentine|adore|adored|affection'],
   ['Sheen', '#981534', 'erotic'],
-  ['Human', null, 'human'],
+  ['Human', null, 'human|humanity'],
   ['Puddle', null, secretWords.puddle + '|fish|fishes|goldfish|fishing|fishbowl|aquarium|trout|minnow'],
   ['Foil', null, secretWords.foil + '|glossy|gleaming|polished|brilliant|brilliance|dazzle|dazzled|dazzling|lustre|luster|burnished|sleek|flint|stone|quartz|mica|marble|granite|mineral|ore|geode|coin|sword|blade'],
   ['Mirror', null, 'cursor|mirror|mirrored|mirroring|reflect|reflected|reflecting|reflective|reflection|looking glass|glass|glassy|frosted glass|mirror image|magnifying mirror|funhouse mirror|rearview mirror|🪞'],
@@ -27,7 +27,7 @@ export const associations: [Canvas, string | null, string][] = [
   ['Sanity', null, 'sanity'],
   ['Overload', null, 'overstimulating|overstimulated|overstimulate|overstimulation|overstimulates|sensory overload|information overload|overload|overloaded|overloading|brainrot|brain rot'],
   // glass that snaps into shining pieces. The long ones win over screen, glass and mirror by themselves
-  ['Broken', null, 'broken|crack|cracked|cracking|shatter|shattered|shattering|smash|smashed|smashing|fracture|fractured|' +
+  ['Broken', null, 'imperfect|broken|crack|cracked|cracking|shatter|shattered|shattering|smash|smashed|smashing|fracture|fractured|' +
     ['broken', 'cracked', 'shattered', 'smashed'].flatMap(how => ['screen', 'glass', 'mirror', 'window', 'phone', 'phone screen'].map(what => how + ' ' + what)).join('|')],
   // colored lights from the ceiling, whatever the words around it do
   ['Club', null, 'club|nightclub|clubbing|club light|strobe|strobe light'],
@@ -63,7 +63,9 @@ export const associations: [Canvas, string | null, string][] = [
     'refract|refracted|refracting|refraction|refractive|diffract|diffracted|diffracting|diffraction|diffractive|' +
     'prism|prisms|prismatic|faceted|multifaceted|shard|shard of light|shards of light|light shard|' +
     'split light|splitting light|refracted light|scattered light|splintered light|prismatic light|disco light'],
-  ['Stardust', null, 'ethereal|stardust|fairy|fairies|fairy dust|pixie|pixie dust|firefly|fireflies|wish|wishes|wishing|dreamy|enchanted|enchanting|starry|starlight'],
+  ['Wishes', null, 'wishes'],
+  ['Space', null, 'space'],
+  ['Stardust', null, 'ethereal|stardust|fairy|fairies|fairy dust|pixie|pixie dust|firefly|fireflies|wish|wishing|dreamy|enchanted|enchanting|starry|starlight'],
   ['Sound', null, 'sound|sounding|audio|acoustic|echo|echoes|echoing|echoed|resonate|resonance|reverb|vibration|vibrate|vibrating|frequency|frequencies|sonic|sonar|reverberate|listen|listening|hear|hearing|headphones|speaker|' +
     'heard|listened|audible|earphone|earbud|headset|loudspeaker|stereo|surround sound|sound effect|soundscape|soundcheck|sound system|radio|decibel|hertz|resonant|resonating|resonated|reverberation|reverberating|echo chamber|vibrated|ringing|tuning fork|🎧|🔊'],
   ['Music', null, 'music|musical|musician|melody|melodies|melodic|harmony|harmonies|chord|rhythm|beat|tune|symphony|orchestra|concert|playlist|soundtrack|piano|harp|guitar|violin|jazz|blues|lullaby|remix|dj|turntable|drum|chime|music box|sheet music|' +
@@ -108,7 +110,7 @@ export const associations: [Canvas, string | null, string][] = [
   ['Sunset', '#f2541d', 'fire|fierce|fiercely|ferocious|flame|burn|burning|burnt|ember|lava|volcano|campfire|candle|bonfire|hell'],
   ['Night', null, 'nightfall|tonight|midnight|good night|goodnight|moonlight|star|dream|dreaming|insomnia|lonely|loneliness'],
   ['Moon', null, 'night|nighttime|moon|shadow|house'],
-  ['Night', '#8a6cf0', 'space|outer space|galaxy|galaxies|universe|cosmos|cosmic|planet|astronaut'],
+  ['Night', '#8a6cf0', 'outer space|galaxy|galaxies|universe|cosmos|cosmic|planet|astronaut'],
   ['Night', '#2fa3c7', 'ocean|oceanic|seaside|seascape|seashore|coastline|swim|swimming|underwater|whale|dolphin|mermaid|lake|bosphorus|bosporus'],
 
   ['Night', '#f5b83d', 'an entire city|entire city|city|cities|skyline|building|skyscraper|downtown|street|traffic|subway|taxi|apartment|rooftop|architecture|new york|manhattan|brooklyn|san francisco|istanbul|london|paris|tokyo|chicago|office|metropolis'],
@@ -175,7 +177,7 @@ export const replies: [string, string, string][] = [
   [':3', '#e680a5', 'cute|cuter|cutest|cutie|cuties|adorable|:3'],
   ['o', '#77a7c6', 'loop|loops|looping|looped|circle|circles|circular|circling|circled|ring|rings|hoop|hoops|oval|ovals|round|round and round|orbit|orbits'],
   ['♪♫', '#a393d0', 'note|notes|musical note|musical notes|quarter note|quarter notes|eighth note|eighth notes|half note|half notes|whole note|whole notes|sixteenth note|sixteenth notes|quaver|quavers|crotchet|crotchets|treble clef|bass clef|music notation|musical notation|🎵|🎶|🎼'],
-  ['ha', '#f26a4b', 'funny|funnier|funniest|humor|humour|humorous|humourous|hilarious|hysterical|comical|laugh|laughs|laughed|laughing|laughter|giggle|giggles|giggling|chuckle|chuckles|chuckling|ha|haha|hahaha|hahahaha|hehe|lol|lmao|jk'],
+  ['ha', '#f26a4b', 'stupid|funny|funnier|funniest|humor|humour|humorous|humourous|hilarious|hysterical|comical|laugh|laughs|laughed|laughing|laughter|giggle|giggles|giggling|chuckle|chuckles|chuckling|ha|haha|hahaha|hahahaha|hehe|lol|lmao|jk'],
   ['wut dee', '#f26eae', 'wut dee'],
   ['who’s there', '#f26a4b', 'knock knock|knock, knock|knock-knock'],
   ['beep boop', '#6fd7e8', 'robot|robots|robotic|beep boop|beep|boop'],

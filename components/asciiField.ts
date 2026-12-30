@@ -386,8 +386,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   // Run the phase backward while keeping elapsed time positive for springs and fades.
   let time = 0, direction = 1
   const remember = canvas.dataset.reverse !== undefined && (confetti || lightning || web || brush ||
-    ['puddle', 'dewy', 'juicy', 'voice', 'human', 'texts', 'typing', 'feed', 'doomscroll', 'broken', 'overload'].includes(motion))
-  const history = () => remember ? fieldPlayback(!!letter, human || confetti || lightning) : undefined
+    ['puddle', 'dewy', 'juicy', 'voice', 'human', 'space', 'wishes', 'texts', 'typing', 'feed', 'doomscroll', 'broken', 'overload'].includes(motion))
+  const history = () => remember ? fieldPlayback(!!letter, confetti || lightning) : undefined
   let rewind: ReturnType<typeof history>
   let last = performance.now()
   const mouse = { x: -1000, y: -1000 }
@@ -1155,7 +1155,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
   function mixShades() {
     for (let i = 0; i < 256; i++) {
-      if (spectrum || human && !exact || motion === 'club' || motion === 'disco' || motion === 'godRays' || hard && sunlight) { shades.set(wheel(i / 256), i * 3); continue }
+      if (spectrum || (human || motion === 'space' || motion === 'wishes') && !exact || motion === 'club' || motion === 'disco' || motion === 'godRays' || hard && sunlight) { shades.set(wheel(i / 256), i * 3); continue }
       if (motion === 'lavaLamp') {
         // Red wax heats to yellow. Other dyes brighten within the chosen hue.
         const heat = i / 255
@@ -1413,7 +1413,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           const wide = rainbow || !!spectrum && !!round
           if (wide) { const h = (((turn % 1) + 1) * 256 | 0) & 255; eR = shades[h * 3]; eG = shades[h * 3 + 1]; eB = shades[h * 3 + 2] }
           const s = wide ? light * (spectrum === 'mixed' ? 0.42 : 0.85) : 0.2 + light * 0.8
-          const [wR, wG, wB] = spectrum || human ? highlight : mono
+          const [wR, wG, wB] = spectrum || human || motion === 'space' || motion === 'wishes' ? highlight : mono
           eR += (wR - eR) * s; eG += (wG - eG) * s; eB += (wB - eB) * s
           if (spectrum === 'lit' && ours < 1) {
             const m = ours, k = 0.2 + light * 0.8
@@ -1552,7 +1552,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     idle += dt / 60
     // however hard it goes, it can still be followed on the way down
     stepFall(still ? 0 : dt / 60 / (pace || 1) * Math.min(3, pace || 1))
-    if (sim) { drawSim(sim.duration || hard && (motion === 'pulse' || sunlight) ? dt / calm : dt); animId = requestAnimationFrame(draw); return }
+    if (sim) { drawSim(human || sim.duration || hard && (motion === 'pulse' || sunlight) ? dt / calm : dt); animId = requestAnimationFrame(draw); return }
 
     const elapsed = still ? 0 : dt / 60
     const past = rewind?.read(elapsed, !!ptr.reverse)

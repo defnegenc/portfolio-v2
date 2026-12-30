@@ -318,7 +318,12 @@ export default function EditableBio({ start, autoFocus, controls, on: sent, take
     const before = latest.current.doc.text, last = wrote.current
     const fixed = typing === undefined && !back && last && took.current < 3 && next.text === before.slice(0, last - 1) + before.slice(last) ? last - 1 : undefined
     wrote.current = typing ?? fixed
-    if (fixed === undefined && typing === undefined) due.current = undefined
+    // A quick line break can arrive before the pause that starts Human.
+    if (fixed === undefined && typing === undefined) {
+      const end = due.current
+      const lineBreak = end !== undefined && !back && next.text === before.slice(0, end) + '\n' + before.slice(end)
+      if (!lineBreak || !read().flat().some(word => word.end === end && word.scene === 'Human')) due.current = undefined
+    }
     latest.current.doc = next
     // a word that was deleted can be written again
     if (finished.current && !read().flat().some(word => word.key + word.end === finished.current)) finished.current = ''

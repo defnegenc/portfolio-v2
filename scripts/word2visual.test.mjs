@@ -451,6 +451,15 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Honey rain', 'Honey', { pattern: 'Rain', color: '#eca61f' }],
     ['The viscosity of syrup', 'viscosity', { pattern: 'Juicy', motion: 'juicy' }],
     ['Viscous', 'Viscous', { pattern: 'Juicy', motion: 'juicy' }],
+    ['Making wishes', 'wishes', { pattern: 'Wishes', motion: 'wishes' }],
+    ['A wish', 'wish', { pattern: 'Stardust' }],
+    ['In space', 'space', { pattern: 'Space', motion: 'space' }],
+    ['Outer space', 'Outer space', { pattern: 'Night' }],
+    ['Space dust', 'dust', { pattern: 'Feather' }],
+    ['Extremely imperfect', 'imperfect', { pattern: 'Broken', motion: 'broken' }],
+    ['Too stupid', 'stupid', { pattern: 'Code', repeat: 'ha' }],
+    ['Humanity and godliness', 'Humanity', { pattern: 'Human', motion: 'human' }],
+    ['Godliness', null, {}],
     ['Being human', 'human', { pattern: 'Human', motion: 'human', spectrum: undefined }],
     ['Purple humans', 'humans', { pattern: 'Human', color: '#7a3fd0', spectrum: undefined }],
     ['One slice', 'slice', { pattern: 'Slices', shape: 'slices' }],
@@ -525,6 +534,26 @@ test('the picture and the offline page are saved', async t => {
     await offline.keyboard.press('Enter')
     assert.equal((await looks(offline))[0].pattern, pattern)
   }
+  assert.deepEqual(errors, [])
+})
+
+test('humanity continues across an immediate line break and a plain ending', async t => {
+  const { page, errors } = await open(t, '/word2visual')
+  const box = page.locator('.bio-page')
+  await box.focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('humanity')
+  await page.keyboard.press('Enter')
+  await settle(page)
+  const lit = () => box.locator('[aria-pressed=true]').allTextContents()
+  assert.deepEqual(await lit(), ['humanity'])
+  await page.keyboard.type('and godliness')
+  await settle(page)
+  assert.deepEqual(await lit(), ['humanity'])
+  assert.deepEqual(await box.locator('[data-picture]').allTextContents(), ['humanity'])
+  await page.keyboard.type(' rain ')
+  await settle(page)
+  assert.deepEqual(await lit(), ['rain'])
   assert.deepEqual(errors, [])
 })
 
@@ -1658,7 +1687,7 @@ test('the reflected cursor moves across the opposite margin in both themes', asy
   assert.deepEqual(errors, [])
 })
 
-test('human moves for at least five seconds, clears the canvas and replays on click', async t => {
+test('human keeps moving past the original cutoff and replays on click', async t => {
   const { page, errors } = await open(t, '/word2visual', { viewport: { width: 900, height: 500 } })
   const editor = page.locator('.bio-page')
   await editor.focus()
@@ -1667,15 +1696,11 @@ test('human moves for at least five seconds, clears the canvas and replays on cl
   await editor.locator('[data-picture=Human][aria-pressed=true]').waitFor()
   const start = Date.now()
   await plays(page, 'human')
-  await page.waitForTimeout(Math.max(0, start + 5000 - Date.now()))
+  await page.waitForTimeout(Math.max(0, start + 10000 - Date.now()))
   assert.ok(await moving(page) > 20)
-  await stops(page, 'human')
-  const blank = await page.locator('canvas').first().evaluate(canvas => {
-    const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)
-    return data.every((value, i) => Math.abs(value - data[i % 4]) <= 3)
-  })
-  assert.ok(blank, 'no marks remain after the flood')
+  const first = await page.locator('canvas').first().elementHandle()
   await editor.getByRole('button', { name: 'human' }).click()
+  await page.waitForFunction(canvas => !canvas.isConnected, first)
   await plays(page, 'human again')
   assert.deepEqual(errors, [])
 })

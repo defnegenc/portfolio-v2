@@ -11,7 +11,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'warmth' | 'disco' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'warmth' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
 
 export type Pointer = {
   /** on the field right now */
@@ -315,6 +315,104 @@ const glisten: Maker = (w, h) => {
       const much = clamp(0.12 * G ** 0.7 + pool(d.x, d.y) * 0.8 + near(d.x, d.y) * 1.2)
       const b = s * s * s * much * room
       if (b > 0.06) glint(o, w, h, d.x, d.y, b, (d.arm + (G > 1 ? 1 : 0)) * s, d.tint * 0.14, G ** 0.8)
+    }
+  } }
+}
+
+// A field of small lights. Each star has its own period and a fixed color.
+const starField = (w: number, h: number, colors: number[]) => {
+  const o = blank(w * h)
+  const stars = Array.from({ length: Math.ceil(w * h / 7) }, () => ({
+    x: Math.floor(Math.random() * w), y: Math.floor(Math.random() * h),
+    phase: Math.random() * TAU, speed: 1.6 + Math.random() * 3.5,
+    hue: colors[Math.floor(Math.random() * colors.length)], size: Math.random() ** 8,
+  }))
+  function put(x: number, y: number, value: number, hue: number, light = 0) {
+    x = Math.round(x); y = Math.round(y)
+    const i = y * w + x
+    if (x < 0 || x >= w || y < 0 || y >= h || value <= o.v[i]) return
+    o.v[i] = value; o.hue[i] = hue; o.lit[i] = light
+  }
+  function star(x: number, y: number, value: number, hue: number, size: number) {
+    put(x, y, value, hue, (0.28 + 0.7 * size) * value)
+    const reach = size * value ** 3 * 4
+    for (let j = 1; j <= reach; j++) {
+      const glow = value * (1 - j / (reach + 1))
+      put(x, y + j, glow, hue); put(x, y - j, glow, hue)
+      put(x + j, y, glow * 0.85, hue); put(x - j, y, glow * 0.85, hue)
+    }
+  }
+  return { o, stars, put, star }
+}
+
+// A traveling sheen catches the facets in turn. A stroke leaves them glowing.
+const wishes: Maker = (w, h) => {
+  const { o, stars, star } = starField(w, h, [0.98, 0.04, 0.095, 0.12])
+  const wake = new Float32Array(w * h)
+  let last = -1
+  return { ...o, step(dt, t, p) {
+    if (last === t) return
+    last = t
+    const clock = t * (p.gentle ? 0.3 : 1)
+    o.v.fill(0); o.lit.fill(0)
+    const fade = Math.exp(-dt * 2.3)
+    for (let i = 0; i < wake.length; i++) wake[i] *= fade
+    const touch = (x: number, y: number) => {
+      for (let r = Math.max(0, Math.floor(y - 8)); r <= Math.min(h - 1, y + 8); r++)
+        for (let c = Math.max(0, Math.floor(x - 8)); c <= Math.min(w - 1, x + 8); c++) {
+          const i = r * w + c
+          wake[i] = Math.max(wake[i], 1 - ((r - y) ** 2 + (c - x) ** 2) / 64)
+        }
+    }
+    for (let k = 0; k < p.path.length; k += 2) touch(p.path[k], p.path[k + 1])
+    if (p.on) touch(p.x, p.y)
+    for (const s of stars) {
+      const pulse = 0.5 + 0.5 * Math.cos(clock * s.speed + s.phase)
+      const hot = wake[s.y * w + s.x]
+      const crest = 0.5 + 0.5 * Math.cos(s.y * 0.19 + s.x * 0.12 + 1.6 * clock + Math.sin(s.x * 0.18))
+      const v = clamp(0.21 + pulse ** 2 * (0.49 + 0.8 * crest ** 2) + hot * (0.4 + pulse))
+      star(s.x, s.y, v, s.hue, 1.35 * s.size + hot * 0.65)
+    }
+  } }
+}
+
+// A sweep sets off a trail of expanding, tilted orbits.
+const space: Maker = (w, h) => {
+  const { o, stars, star, put } = starField(w, h, [0.5, 0.59, 0.72, 0.87, 0.055, 0.12])
+  const rings: { x: number; y: number; born: number; tilt: number }[] = []
+  let last = -1
+  return { ...o, step(dt, t, p) {
+    if (last === t) return
+    last = t
+    const clock = t * (p.gentle ? 0.3 : 1)
+    o.v.fill(0); o.lit.fill(0)
+    for (const s of stars) {
+      const pulse = 0.5 + 0.5 * Math.cos(clock * s.speed + s.phase)
+      const swath = Math.cos(s.x * 0.17 + s.y * 0.15 + 2 * Math.sin(0.09 * s.y + clock * 0.5))
+      star(s.x, s.y, clamp(0.22 + pulse ** 2 * (0.49 + 0.52 * swath + s.size * 0.62)), s.hue, s.size)
+    }
+    function orbit(x: number, y: number, r: number, tilt: number, head: number, hue: number, glow: number) {
+      const a = Math.cos(tilt), b = Math.sin(tilt)
+      for (let i = 0; i < r * 8; i++) {
+        const f = i / (r * 8), angle = head - TAU * f
+        const u = r * Math.cos(angle), v = r * 0.42 * Math.sin(angle)
+        const px = x + a * u - b * v, py = y + b * u + a * v
+        put(px, py, glow * (1 - 0.68 * f), hue, 0.52 * (1 - f))
+        if (!i) star(px, py, glow * 1.16, hue, 0.84)
+      }
+    }
+    const add = (x: number, y: number) => {
+      const last = rings.at(-1)
+      if (last && clock - last.born < 0.38 && Math.hypot(last.x - x, last.y - y) < 9) return
+      if (rings.length === 5) rings.shift()
+      rings.push({ x, y, born: clock, tilt: clock * 2 })
+    }
+    for (let k = 0; k < p.path.length; k += 2) add(p.path[k], p.path[k + 1])
+    if (p.on) add(p.x, p.y)
+    for (const ring of rings) {
+      const age = clock - ring.born
+      if (age > 1.6) continue
+      orbit(ring.x, ring.y, 4 + age * 12, ring.tilt + age, age * 5, 0.51 + ring.born * 0.24, clamp(1.5 - age))
     }
   } }
 }
@@ -1954,7 +2052,7 @@ const pulse: Maker = (w, h) => {
 // A new shuffle for each reading. The field's older effects share one drawing
 // buffer, so weave them through the independent simulations a few beats apart.
 const human: Maker = (w, h, brushes = []) => {
-  const o = blank(w * h), duration = 8.8
+  const o = blank(w * h), span = 6
   function shuffle(list: Maker[]) {
     for (let i = list.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1))
@@ -1962,7 +2060,7 @@ const human: Maker = (w, h, brushes = []) => {
     }
     return list
   }
-  const rest = Object.values(SIMS).filter(make => ![human, breath, puddle, love, warmth, moon, beach].includes(make))
+  const rest = Object.values(SIMS).filter(make => ![human, wishes, space, breath, puddle, love, warmth, moon, beach].includes(make))
   const order = [love, ...shuffle(rest)]
   const limit = 4
   const spacing = Math.max(limit, Math.floor(order.length / Math.max(1, brushes.length)) + 1)
@@ -2052,16 +2150,15 @@ const human: Maker = (w, h, brushes = []) => {
 
   let next = 0, last = 0
   const hands: ReturnType<typeof start>[] = []
-  return { ...o, duration, step(dt, t, p) {
-    if (t === last || last >= duration) return
-    if (t >= duration) {
-      last = duration
-      hands.length = 0
-      o.v.fill(-1)
-      return
+  return { ...o, step(dt, t, p) {
+    // Bring the opening forward, then let the gestures run at their usual speed.
+    if (!p.gentle) {
+      t += Math.min(t, 3.8)
+      dt = t - last
     }
+    if (t === last) return
     last = t
-    const elapsed = t - 2.5, span = duration - 2.5 - 0.3
+    const elapsed = t - 2.5
     const progress = p.gentle ? 0 : clamp(elapsed / span)
     const rush = progress ** 3
     const beat = p.gentle ? elapsed * 0.65 : elapsed + (order.length - span) * rush
@@ -2070,9 +2167,12 @@ const human: Maker = (w, h, brushes = []) => {
     const fade = Math.exp(-dt * (0.35 + 3.85 * (1 - progress) ** 2))
     for (let i = 0; i < o.v.length; i++) o.v[i] *= fade
     if (t < 6.9) cry(dt, t, p)
-    while (next < (p.gentle ? quiet : order).length && next <= beat) {
+    const count = p.gentle ? quiet.length : order.length
+    // Keep trading one hand at a time after the crescendo.
+    const cue = beat < count ? beat : count + (beat - count) * 1.5
+    while (next <= cue) {
       if (hands.length === (p.gentle ? 1 : limit)) hands.shift()
-      hands.push(start(next++, p))
+      hands.push(start(next++ % count, p))
     }
     for (const draw of hands) draw(dt, p.gentle ? 0.32 : 0.9 + 2.8 * rush, p)
   } }
@@ -2871,4 +2971,4 @@ const mosaic: Maker = (w, h) => {
   } }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, warmth, disco, stardust, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, insanity: ricochet(false), sanity: ricochet(true), writer, mosaic }
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, warmth, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, insanity: ricochet(false), sanity: ricochet(true), writer, mosaic }

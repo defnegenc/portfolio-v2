@@ -34,6 +34,8 @@ const patterns: Record<string, Look> = {
   Moon: { ...own, motion: 'moon', color: '#478dad', rest: 0.055 },
   Feather: { ...own, motion: 'feather', color: '#ffe1bb', rest: 0.055 },
   Disco: { ...own, motion: 'disco', color: '#8195be', rest: 0.08 },
+  Wishes: { ...own, motion: 'wishes', color: '#eeb6a2', rest: 0.16 },
+  Space: { ...own, motion: 'space', color: '#938edb', rest: 0.14 },
   Stardust: { ...own, motion: 'stardust', color: '#B9A6F5' },
   Sound: { ...own, motion: 'sound', color: '#7CB9CE' },
   Music: { ...own, motion: 'music', color: '#A393D0' },
