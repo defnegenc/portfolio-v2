@@ -49,15 +49,11 @@ function rowsOf(text: string, caret?: number): Word[][] {
    the way they were left. "Goes hard" only applies while it is still on the page. */
 const deleted = (key: string) => /#\d+~\d+$/.test(key), before = (key: string) => key.replace(/(?:maxxing)?(#\d+)~\d+$/, '$1')
 const deletedIn = (on: string[]) => [...new Set(on.filter(deleted))].flatMap(key => rowsOf(key.slice(0, key.lastIndexOf('#'))).flat().filter(word => word.scene).slice(0, 1).map(word => ({ ...word, key })))
-/* The words that typing the text would switch on, for a link that only has the text.
-   A mark that belongs to a sentence doesn't replace a canvas that is already there. */
+/* A text-only link follows the same punctuation rules as typing, even before the first scene. */
 function everyWord(text: string) {
-  let opened = false
-  return rowsOf(text).flat().filter(word => {
-    if (!works(word) || word.format === 'clear' || opened && passing(word.word, text, word.end)) return false
-    opened ||= word.scene! in fieldPatterns
-    return true
-  }).map(word => word.key)
+  return rowsOf(text).flat().filter(word =>
+    works(word) && word.format !== 'clear' && !passing(word.word, text, word.end)
+  ).map(word => word.key)
 }
 // "stop the rain" is about the rain, but a canvas asked for later on starts moving again
 const stopped = (words: Word[], at: number) => words[at - 2]?.format === 'stop' && (/^\s+(the|this|that|all|all the|all this)\s+$/i.test(words[at - 1].word) || /^\s+$/.test(words[at - 1].word) && /ing$|^rain$/i.test(words[at].word))
@@ -246,7 +242,7 @@ export default function EditableBio({ start, autoFocus, controls, on: sent, take
     const lamps = (on: string[]) => on.filter(key => everything().flat().some(word => word.key === key && word.light !== undefined))
     if (word.format === 'clear') { if (!typed || word.word.includes(' ')) clearPage(); return }
     if (word.scene === 'pixels') { setActive(on => [...lamps(on), word.key]); latest.current.controls.shuffle(); return }
-    if (typed && passing(word.word, latest.current.doc.text, word.end) && state.opened.length) return
+    if (typed && passing(word.word, latest.current.doc.text, word.end)) return
     const lit = state.lit.includes(word.key), more = lit && adds(word.format)
     // writing on after a word that was clicked a few times leaves it at that
     if (typed && more) return

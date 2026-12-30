@@ -4,10 +4,9 @@ import type { FieldProps, startField } from '@/components/asciiField'
 export const spread = (apart: number, format: string, times = 1.35) => Math.max(0.5, Math.min(8, format === 'tighter' ? apart / times : format === 'sparser' ? apart * times : apart))
 /** These play once and stop, so clicking or writing their word again plays them again. */
 export const once = (scene?: string) => scene === 'Confetti' || scene === 'Storm' || scene === 'Insanity' || scene === 'Sanity'
-/** The marks that belong to a sentence. Yay! is about the yay, so they don't replace a picture by themselves, only when clicked. */
+/** Sentence punctuation stays quiet. A standalone face or row of marks can start its own scene. */
 export function passing(word: string, text?: string, end = 0) {
-  // In Word2Visual only a complete, standalone sad face requests its own scene.
-  if (word === ':(' && text !== undefined && !/\S/.test(text[end - word.length - 1] ?? '') && !/\S/.test(text[end] ?? '')) return false
+  if (word.length > 1 && text !== undefined && !/\S/.test(text[end - word.length - 1] ?? '') && !/\S/.test(text[end] ?? '')) return false
   return /^[!?"“”‘’'«»():;\-–—]+$/.test(word)
 }
 

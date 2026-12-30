@@ -1101,10 +1101,13 @@ test('writing after a mark leaves the mark alone, and a color only changes the c
   await settle(page)
   assert.deepEqual(await lit(), ['pink'])
   assert.equal(await row(), before)
-  // one that is written now still counts
+  // Attached punctuation stays quiet even before the first scene.
   await page.keyboard.type('really? ', { delay: 40 })
   await settle(page)
-  assert.deepEqual((await lit()).sort(), ['?', 'pink'])
+  assert.deepEqual(await lit(), ['pink'])
+  await page.keyboard.type('??? ', { delay: 40 })
+  await settle(page)
+  assert.deepEqual((await lit()).sort(), ['???', 'pink'])
   assert.deepEqual(errors, [])
 })
 

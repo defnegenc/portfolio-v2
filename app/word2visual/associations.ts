@@ -60,6 +60,7 @@ export const associations: [Canvas, string | null, string][] = [
   ['Rays', '#f5b83d', 'ray|noon|midday|afternoon|daytime|daylight|sun|sunny|sunshine|sunlight|sunray|sunbeam|outside|outside world|outdoors|ray of light|sun ray|smile|smiled|smiling|smiley|grin|grinned|grinning'],
   ['Rays', '#9a9fff', 'heaven|heavens|heavenly|angel|angelic|divine|holy|sacred|blessed|blessing|cathedral|church|prayer'],
   ['Time', null, 'time|time passing'],
+  ['Feather', '#e0a35c', 'crumb'],
   ['Feather', null, 'feather|feathers|lightweight|light as a feather|dust'],
   // Foil also knows disco and prism. Include their plurals so they switch scenes together.
   ['Disco', null, 'disc|disco|discos|disco ball|disco balls|discoball|mirror ball|mirrorball|🪩|' +
@@ -156,7 +157,7 @@ export const shapes = {
   calm: 'calm down|calms down',
   // the whole canvas in every color, until another color or a reset. Nothing on the site mentions it
   rainbow: 'rainbow|rainbow mode|gay|queer|homoerotic|lgbt|colorful|colourful|multicolor|multicolored|technicolor|psychedelic|iridescence|unicorn|every color|every colour|all the colors|all the colours',
-  small: 'tiny|mini|miniature|shy|ant|crumb|atom|microscopic',
+  small: 'tiny|mini|miniature|shy|ant|atom|microscopic',
   bigger: 'bigger|biggest|taller|larger|enlarge|enlarged|zoomed in|magnify|expand|maximize|maximise|scale up|zoom|zoom in', smaller: 'smaller|smallest|shrunk|shrank|shrinking|zoomed out|zoom out|shorter|shrink|minimize|minimise|reduce|compress|scale down',
   // how far apart the pixels are
   tighter: 'tight|tighter|tightest|tightly|dense|denser|densest|densely|compact|packed|packed in|closer together|squeeze|squeezed|crowded', sparser: 'sparse|sparser|sparsest|sparsely|loose|looser|loosest|loosely|airy|airier|roomy|spacious|spread out|spaced out|scatter|scattered|farther apart|further apart',
