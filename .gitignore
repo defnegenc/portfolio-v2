@@ -10,3 +10,10 @@ out/
 tsconfig.tsbuildinfo
 .claude/settings.local.json
 .context/
+
+.agents/
+.claude/
+.codex/
+AGENTS.md
+CLAUDE.md
+SKILL.md
