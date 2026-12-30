@@ -105,7 +105,7 @@ for (const mode of ['cli', 'gui']) {
       ['cat about-me', /I grew up in Istanbul, Turkey\.[\s\S]*play more with our software\.$/],
       ['about-me', /Istanbul[\s\S]*play more with our software\.$/],
       ['cat about', /^As a chronic weather checker[\s\S]*a CLI mode and a GUI mode[\s\S]*not its final interface!\)[\s\S]*AI’s GUI\?$/], ['about', /a CLI mode and a GUI mode/], ['ls', /about\s+about-me/], ['git log', /messy word dumps/],
-      ['git status', /working tree clean/], ['neofetch', /Stanford[\s\S]*4 projects, 4 tidbits/],
+      ['git status', /working tree clean/], ['neofetch', /Stanford[\s\S]*4 projects, 3 tidbits/],
       ['weather rain night', /make it rain/], ['weather', /night/],
       ['curl wttr.in', /night/], ['weather --reset', /back to your weather/],
       ['pmset displaysleepnow', /asleep/], ['caffeinate -d', /awake/],
@@ -158,7 +158,7 @@ for (const mode of ['cli', 'gui']) {
       await open.getByRole('heading', { name: 'Dishcovery' }).waitFor()
       assert.equal(await root.locator('.retro-win').count(), 0)
       await page.keyboard.press('n')
-      // the canvas and the drop caps are pages of their own, so they are passed over
+      // the canvas is a page of its own, so it is passed over
       await open.getByRole('heading', { name: 'Sponge OS' }).waitFor()
       await page.keyboard.press('q')
       await open.waitFor({ state: 'detached' })

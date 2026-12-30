@@ -81,7 +81,6 @@ const PROJECTS = [
    projects as their own short list. */
 const TIDBITS = [
   { name: 'Word-to-Visual Canvas', kind: 'Web toy', year: '2026', href: '/word2visual', sub: 'Write, and the canvas responds to your words' },
-  { name: 'Drop Cap Builder', kind: 'Web toy', year: '2026', href: '/drop-caps', sub: 'Turn the first letter of each paragraph into a tiny interactive canvas' },
   { name: 'Sponge OS', kind: 'Desktop kit', year: '2026', href: '/sponge/', sub: 'Icons, folders and wallpapers for your desktop' },
   { name: 'Kilim',     kind: 'Web toy',     year: '2026', href: '/kilim/', sub: 'Weave an Anatolian rug in your browser' },
 ]

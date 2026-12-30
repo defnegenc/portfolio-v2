@@ -9,14 +9,14 @@ export const dynamic = 'force-static'
 // editor only downloads this bundle when someone wants to export their work.
 export async function GET() {
   const source = (file: string) => readFile(join(process.cwd(), file), 'utf8')
-  const [motions, playback, field, story, css] = await Promise.all([
-    source('components/fieldMotions.ts'), source('components/fieldPlayback.ts'),
+  const [motions, maxxing, playback, field, story, css] = await Promise.all([
+    source('components/fieldMotions.ts'), source('components/maxxing.ts'), source('components/fieldPlayback.ts'),
     source('components/asciiField.ts'), source('app/word2visual/story.ts'),
     source('components/canvas-initial.css'),
   ])
   // the motions keep their own scope, so their helpers can't clash with the engine's
   const scoped = `const { SIMS } = (() => {\n${motions.replace(/^export /gm, '')}\nreturn { SIMS }\n})()`
-  const { outputText } = ts.transpileModule([scoped, playback, field, story].join('\n').replace(/^import .*$/gm, ''), {
+  const { outputText } = ts.transpileModule([scoped, maxxing, playback, field, story].join('\n').replace(/^import .*$/gm, ''), {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020, removeComments: true },
   })
   // the saved page calls these two by name, and nothing else in it needs to be readable

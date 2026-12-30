@@ -11,7 +11,7 @@ import { clear, editable, lines, makeDoc, type Doc } from '../word2visual/typing
 import { moves, ownColor, parseStory } from '../word2visual/words'
 
 /** One canvas a word has opened. */
-export type Opened = { key: string; word: string; look: FieldProps; scene?: string }
+export type Opened = { key: string; word: string; look: FieldProps; scene?: string; /** exaggerated, as in timemaxxing */ max?: boolean }
 /** What the words that are switched on add up to. Nothing on means the canvas that was there before. */
 export type CanvasState = { lit: string[]; opened: Opened[]; /** how often a canvas that plays once was asked for */ take?: number; color?: string; spectrum?: true | 'mixed' | 'red'; hard?: boolean; reverse?: boolean; invert?: boolean; pace: number; light?: boolean; /** how big the pixels are */ zoom: number; /** how far apart the pixels are */ apart: number
   /** how many steps the page was moved. Two to a side is as far as it goes, and one up */
@@ -31,12 +31,13 @@ const adds = (format = '') => toggles(format) || format === 'fast' || format ===
 const works = ({ scene, format }: Partial<Word>) => scene && scene !== 'site' && (scene !== 'format' || toggles(format) || format === 'reset' || format === 'rainbow' || format === 'mixed' || format! in tempo || format! in sizes || format === 'clear' || format! in moves || spread(1, format!) !== 1)
 
 // every word with its place in the text
-function rowsOf(text: string): Word[][] {
+// A maxxing word goes by the name of the word inside it, so what that started carries on.
+function rowsOf(text: string, caret?: number): Word[][] {
   let at = 0
   const seen = new Map<string, number>()
-  return parseStory(lines(text), true).map(words => {
+  return parseStory(lines(text), true, caret).map(words => {
     const placed = words.map((part, i) => {
-      const word = part, name = word.word.toLowerCase(), n = seen.get(name) ?? 0
+      const word = part, name = word.word.slice(0, word.stem).toLowerCase(), n = seen.get(name) ?? 0
       if (word.scene) seen.set(name, n + 1)
       return { ...word, own: ownColor(words, i), key: name + '#' + n, end: at += word.word.length }
     })
@@ -46,7 +47,7 @@ function rowsOf(text: string): Word[][] {
 }
 /* Keep deleted words under their own keys for undo and replay. The lights stay
    the way they were left. "Goes hard" only applies while it is still on the page. */
-const deleted = (key: string) => /#\d+~\d+$/.test(key), before = (key: string) => key.replace(/~\d+$/, '')
+const deleted = (key: string) => /#\d+~\d+$/.test(key), before = (key: string) => key.replace(/(?:maxxing)?(#\d+)~\d+$/, '$1')
 const deletedIn = (on: string[]) => [...new Set(on.filter(deleted))].flatMap(key => rowsOf(key.slice(0, key.lastIndexOf('#'))).flat().filter(word => word.scene).slice(0, 1).map(word => ({ ...word, key })))
 // "stop the rain" is about the rain, but a canvas asked for later on starts moving again
 const stopped = (words: Word[], at: number) => words[at - 2]?.format === 'stop' && (/^\s+(the|this|that|all|all the|all this)\s+$/i.test(words[at - 1].word) || /^\s+$/.test(words[at - 1].word) && /ing$|^rain$/i.test(words[at].word))
@@ -121,7 +122,7 @@ function addUp(rows: Word[][], active: string[], taken?: boolean): CanvasState {
         state.pace = 1
         showing.delete('playback')
       }
-      state.opened.push({ key, word: word.word, scene, look: { ...look, color: inkOf(word), rest: Math.min(0.18, look.rest ?? 0.18), repeat: word.chars, goes: times } })
+      state.opened.push({ key, word: word.word, scene, max: word.max, look: { ...look, color: inkOf(word), rest: Math.min(0.18, look.rest ?? 0.18), repeat: word.chars, goes: times } })
     }
   }
   if (boostInk) {
@@ -134,7 +135,7 @@ function addUp(rows: Word[][], active: string[], taken?: boolean): CanvasState {
   const last = state.opened.at(-1)
   if (state.hard && (!last || last.scene === 'Code' && !last.look.repeat)) {
     const { inline, ...look } = fieldPatterns.Pulse
-    state.opened.push({ key: showing.get('hard')!, word: last?.word ?? '', scene: 'Pulse', look })
+    state.opened.push({ key: showing.get('hard')!, word: last?.word ?? '', scene: 'Pulse', max: last?.max, look })
   }
   state.lit = [...showing.values()]
   return state
@@ -177,12 +178,16 @@ export default function EditableBio({ start, autoFocus, controls, on: already = 
   const due = useRef<number>(undefined)
   // where the last letter was typed, or taken back
   const wrote = useRef<number>(undefined), took = useRef(0)
-  const read = () => rowsOf(latest.current.doc.text)
+  // where the last edit was, for a word that is halfway to maxxing
+  const edge = useRef<number>(undefined)
+  const read = () => rowsOf(latest.current.doc.text, edge.current)
   const everything = () => [...read(), latest.current.left]
-  const playing = upTo !== undefined, rows = playing ? rowsOf(doc.text.slice(0, upTo)) : read()
+  const playing = upTo !== undefined, rows = playing ? rowsOf(doc.text.slice(0, upTo), upTo) : read()
   // while it is played back, a word comes on once the next letter shows that it was finished
   const typing = upTo === doc.text.length ? undefined : upTo
-  const typed = playing && rows.flat().filter(word => word.end < (typing ?? Infinity)).map(word => word.key)
+  // The word inside a maxxing one is on from the first m, and grows once the rest is there.
+  const grows = new Set(playing ? rowsOf(doc.text).flat().filter(word => word.max).map(word => word.key) : [])
+  const typed = playing && rows.flat().filter(word => word.end < (typing ?? Infinity) && !word.part || (word.part || word.max) && grows.has(word.key)).map(word => word.key)
   /* Each word gets its turn as it is typed, even when another one was clicked
      later. What was sent, in the order it was left in, comes back at the end. */
   const turns = typed ? [...active.filter(deleted), ...typed.filter(key => active.includes(key))] : active
@@ -226,11 +231,13 @@ export default function EditableBio({ start, autoFocus, controls, on: already = 
     const lit = state.lit.includes(word.key), more = lit && adds(word.format)
     // writing on after a word that was clicked a few times leaves it at that
     if (typed && more) return
-    if (word.format === 'hard' && once(state.opened.at(-1)?.scene) || !word.format && !word.color && word.scene !== 'lights' && (once(word.scene) || lit && !typed)) setTake(n => n + 1)
+    // the canvas is already playing, and only grows
+    const grows = typed && lit && word.max
+    if (!grows && (word.format === 'hard' && once(state.opened.at(-1)?.scene) || !word.format && !word.color && word.scene !== 'lights' && (once(word.scene) || lit && !typed))) setTake(n => n + 1)
     setActive(on => more ? [...on, word.key] : [...on.filter(key => key !== word.key), word.key])
   }
   function playAt(end: number) {
-    const word = read().flat().find(word => word.end === end && works(word))
+    const word = read().flat().find(word => word.end === end && works(word) && !word.part)
     // once is enough: the space after a word doesn't do it a second time
     if (word && finished.current !== word.key + word.end) play(word, true)
     finished.current = word ? word.key + word.end : ''
@@ -254,14 +261,18 @@ export default function EditableBio({ start, autoFocus, controls, on: already = 
 
   function keep(next: string, typing?: number, back?: boolean) {
     const { doc, active, left } = latest.current
-    const were = rowsOf(doc.text).flat(), are = new Set(rowsOf(next).flat().map(word => word.key))
+    const were = read().flat()
+    let at = 0
+    while (at < next.length && next[at] === doc.text[at]) at++
+    edge.current = typing ?? at
+    const are = new Set(rowsOf(next, edge.current).flat().map(word => word.key))
     const names = new Map<string, string>(), gone: Word[] = []
     // undoing a deletion gives the word its place back
     if (back) for (const { key } of left) { if (are.has(before(key)) && !were.some(word => word.key === before(key))) names.set(key, before(key)) }
     // undoing the word itself, or writing on until sea is season, doesn't leave anything
     else if (typing === undefined || next.length < doc.text.length) for (const word of were) {
       if (!word.scene || are.has(word.key) || !active.includes(word.key)) continue
-      const key = word.key + '~' + (left.filter(other => before(other.key) === word.key).length + 1)
+      const key = (word.max ? word.key.replace(/(?=#\d+$)/, 'maxxing') : word.key) + '~' + (left.filter(other => before(other.key) === word.key).length + 1)
       names.set(word.key, key)
       gone.push({ ...word, key })
     }
@@ -273,6 +284,7 @@ export default function EditableBio({ start, autoFocus, controls, on: already = 
   useLayoutEffect(() => editable(root.current!, () => latest.current.doc, (next, typing, back) => {
     begin()
     const restore = back && cleared.current.get(latest.current.doc)
+    if (restore || cleared.current.has(next)) edge.current = undefined
     if (restore) { setActive(restore.active); setLeft(restore.left) }
     else if (cleared.current.has(next)) { setActive([]); setLeft([]) }
     else keep(next.text, typing, back)
@@ -303,7 +315,7 @@ export default function EditableBio({ start, autoFocus, controls, on: already = 
       {row.length > 1 || row[0].word ? row.flatMap((word, k): ReactNode[] => {
         if (!works(word) || reading && word.format === 'clear') return [word.word]
         // the same element before and after it lights up, so the caret stays where it is
-        if (word.end === (playing ? typing : growing)) return [<span key={k}>{word.word}</span>]
+        if (word.part || word.end === (playing ? typing : growing)) return [<span key={k}>{word.word}</span>]
         const ink = inkOf(word)
         return [<span key={k} role="button" className="word-action" data-picture={word.scene} data-quiet={word.scene === 'format' || word.scene === 'lights' || undefined} data-key={word.key} aria-pressed={state.lit.includes(word.key)}
           style={{ '--word-color': ink ? controls.light ? forLight(ink) : forDark(ink) : 'var(--ink)', ...(word.scene === 'format' && ink && { '--quiet': 'var(--word-color)' }) } as CSSProperties}
