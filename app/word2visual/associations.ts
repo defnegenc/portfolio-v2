@@ -3,7 +3,7 @@ import { secretWords } from '@/components/secretWords'
 /* What each word brings to mind. This is the list to edit: add a word between
    the bars and it works everywhere. A trailing s is matched too. A color after
    the canvas tints it, so fire is the sunset, in orange. */
-export type Canvas = 'Rain' | 'Dewy' | 'Juicy' | 'Love' | 'Warmth' | 'Fluffy' | 'Dopamine' | 'Dream' | 'Infinity' | 'Fog' | 'Bugs' | 'Displace' | 'Human' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Matrix' | 'LavaLamp' | 'Trippy' | 'Kaleidoscope' | 'Dizzy' | 'Drunk' | 'Metal' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Pulse' | 'Cipher' | 'Letters' | 'Texts' | 'Typing' | 'Writer' | 'Mosaic' | 'Feed' | 'Doomscroll' | 'Broken' | 'Club' | 'Overload' | 'Insanity' | 'Sanity' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'GodRays' | 'Stardust' | 'Wishes' | 'Space' | 'Feather' | 'Time' | 'TimeBack' | 'Day' | 'Moon' | 'Disco' | 'Sound' | 'Music' | 'Voice' | 'Beach' | 'Waves' | 'Air' | 'Updraft' | 'Breath' | 'Slices' | 'pixels' | 'site'
+export type Canvas = 'Rain' | 'Dewy' | 'Juicy' | 'Love' | 'Warmth' | 'Fluffy' | 'Dopamine' | 'Dream' | 'Infinity' | 'Fog' | 'Bugs' | 'Glitch' | 'Explosion' | 'Originality' | 'Displace' | 'Human' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Matrix' | 'LavaLamp' | 'Trippy' | 'Kaleidoscope' | 'Dizzy' | 'Drunk' | 'Metal' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Pulse' | 'Cipher' | 'Letters' | 'Texts' | 'Typing' | 'Writer' | 'Mosaic' | 'Feed' | 'Doomscroll' | 'Broken' | 'Club' | 'Overload' | 'Insanity' | 'Sanity' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'GodRays' | 'Stardust' | 'Wishes' | 'Space' | 'Feather' | 'Time' | 'TimeBack' | 'Day' | 'Moon' | 'Disco' | 'Sound' | 'Music' | 'Voice' | 'Beach' | 'Waves' | 'Air' | 'Updraft' | 'Breath' | 'Slices' | 'pixels' | 'site'
 
 export const associations: [Canvas, string | null, string][] = [
   ['Threads', '#4f9e3a', 'leaf|leaves|foliage|tea|matcha|basil|plant|vine|ivy|garden|gardener|flower|root|jungle|forest|tree|branch|branches|seed|sprout|grow|grows|growing|grew|bloom|blooming|blossom|weed|moss|fern|meadow|orchard|wilderness|nature|botanical|greenhouse|spring|springtime|picnic'],
@@ -26,6 +26,8 @@ export const associations: [Canvas, string | null, string][] = [
   ['Foil', null, secretWords.foil + '|glossy|gleaming|polished|brilliant|brilliance|dazzle|dazzled|dazzling|lustre|luster|burnished|sleek|flint|stone|quartz|mica|marble|granite|mineral|ore|geode|coin|sword|blade'],
   ['Mirror', null, 'cursor|mirror|mirrored|mirroring|reflect|reflected|reflecting|reflective|reflection|looking glass|glass|glassy|frosted glass|mirror image|magnifying mirror|funhouse mirror|rearview mirror|🪞'],
   // everything at once
+  ['Explosion', null, 'explosion'],
+  ['Glitch', null, 'glitch'],
   ['Insanity', null, 'insanity'],
   ['Sanity', null, 'sanity'],
   ['Overload', null, 'overstimulating|overstimulated|overstimulate|overstimulation|overstimulates|sensory overload|information overload|overload|overloaded|overloading|brainrot|brain rot'],
@@ -94,7 +96,7 @@ export const associations: [Canvas, string | null, string][] = [
   ['Breath', null, 'breath|breathe|breathing|breathed|inhale|inhaling|inhaled|inhalation|exhale|exhaling|exhaled|exhalation|sigh|sighing|sighed|breathless|' +
     'breathwork|breathe in|breathe out|deep breath|deep breathing|breather|breathy|out of breath|catch my breath|catch your breath|gasp|gasping|gasped|panting|yawn|yawning|yawned'],
   // the tiles in bands that slide past each other
-  ['Slices', null, 'slice|sliced|slicing|slide|sliding|slid|drift|drifted|drifting|shift|shifted|shifting|glitch|glitchy|layer|layered|stripe|striped|stripy|strip|blinds|shutters|collage|torn|shredded|vhs|rewind|' +
+  ['Slices', null, 'slice|sliced|slicing|slide|sliding|slid|drift|drifted|drifting|shift|shifted|shifting|glitchy|layer|layered|stripe|striped|stripy|strip|blinds|shutters|collage|torn|shredded|vhs|rewind|' +
     // cut
     'cut|cutting|slash|slashed|chop|chopped|chopping|split|splitting|rip|ripped|ripping|scissors|knife|knives|razor|fragment|fragmented|dissect|' +
     // moving sideways
@@ -138,7 +140,7 @@ export const associations: [Canvas, string | null, string][] = [
 
   ['Doomscroll', null, 'doom scroll|doom scrolling|doom scrolled|doomscroll|doomscrolling|doomscrolled|doom-scroll|doom-scrolling|doom-scrolled'],
 
-  ['Confetti', null, 'confetti|fun|dance party|dance parties|explode|exploded|exploding|explosion|kaboom|firework|yay|yayy|yayyy|yaay|yaaay|hooray|hurray|hurrah|hip hip hooray|woohoo|woo hoo|woo|yippee|congrats|congratulations|congratulate|congratulated|congratulating|celebrate|celebrated|celebrating|celebration|celebratory|birthday|happy birthday|anniversary|cheers|bravo|tada|ta-da|graduate|graduated|graduating|graduation|winner|champion|victory|victorious|triumph|triumphant|we did it|you did it|i did it|new year|proud|sprinkles|piñata|festive|carnival'],
+  ['Confetti', null, 'confetti|fun|dance party|dance parties|explode|exploded|exploding|kaboom|firework|yay|yayy|yayyy|yaay|yaaay|hooray|hurray|hurrah|hip hip hooray|woohoo|woo hoo|woo|yippee|congrats|congratulations|congratulate|congratulated|congratulating|celebrate|celebrated|celebrating|celebration|celebratory|birthday|happy birthday|anniversary|cheers|bravo|tada|ta-da|graduate|graduated|graduating|graduation|winner|champion|victory|victorious|triumph|triumphant|we did it|you did it|i did it|new year|proud|sprinkles|piñata|festive|carnival'],
 
   ['pixels', null, 'shuffle|random|surprise|surprise me|anything|magic|magical|wild'],
   ['site', null, 'my website'],

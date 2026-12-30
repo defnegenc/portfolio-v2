@@ -19,8 +19,8 @@ function project(x: number, from: number[], to: number[]) {
 }
 const margins = [0.25, 0.75]
 
-type Draft = { at: number; row: number; key?: string; points: number[] }
-export function useGestures(page: RefObject<HTMLElement | null>, text: string, enabled: boolean, key?: string) {
+type Draft = { persistent?: boolean; at: number; row: number; key?: string; points: number[] }
+export function useGestures(page: RefObject<HTMLElement | null>, text: string, enabled: boolean, key?: string, persistent = false) {
   const strokes = useRef<Draft[]>([])
   const previous = useRef('')
   useEffect(() => {
@@ -53,7 +53,7 @@ export function useGestures(page: RefObject<HTMLElement | null>, text: string, e
       if (!current || elapsed > 1000) {
         const row = canvas.closest('article p')
         const index = row ? Array.from(row.parentElement!.children).indexOf(row) : -1
-        current = { at: text.length, row: index, key, points: [] }
+        current = { persistent, at: text.length, row: index, key, points: [] }
         saved.push(current)
       }
       // One integer per sample. Top bits are the delay in 10 ms ticks.
@@ -73,10 +73,10 @@ export function useGestures(page: RefObject<HTMLElement | null>, text: string, e
     root.addEventListener('pointercancel', end, options)
     root.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') end() }, options)
     return () => events.abort()
-  }, [page, text, enabled, key])
+  }, [page, text, enabled, key, persistent])
 
   return (on?: string[]): Stroke[] | undefined => {
-    const saved = strokes.current.filter(s => s.points.length > 1)
+    const saved = strokes.current.filter(s => s.points.length > 1 || s.persistent && s.points.length === 1)
     return saved.length ? saved.map(s => [s.at, s.row, s.key && on ? on.indexOf(s.key) : -1, s.points]) : undefined
   }
 }

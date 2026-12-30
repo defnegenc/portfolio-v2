@@ -82,6 +82,9 @@ type Found = { end: number; effect: Effect }
 function wordAt(text: string, at: number, caret?: number): Found | undefined {
   const next = (pattern: RegExp, from = at) => { pattern.lastIndex = from; return pattern.exec(text) }
   const whole = (from: number, fits: (effect: Effect) => unknown = () => true) => known.startingAt(text, from).find(({ end, value }) => fits(value) && next(ends, end))
+  // A personal signature on its own. Leave pronouns in sentences and phrases alone.
+  if (text.slice(at, at + 2).toLowerCase() === 'me' && /^me[.!?]*$/i.test(text.trim()))
+    return { end: at + 2, effect: { scene: 'Originality' } }
   if (next(starts)) {
     const here = known.startingAt(text, at)
     for (const { end, value } of here) {

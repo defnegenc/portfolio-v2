@@ -12,6 +12,9 @@ const time = { ...own, motion: 'passing', color: '#478dad', rest: 0.055 } as con
 const patterns: Record<string, Look> = {
   // before a word has said anything
   Quiet: { color: '#8f8c84', render: 'tiles', motion: 'breathe' },
+  Glitch: { render: 'tiles', motion: 'breathe' },
+  Originality: { ...own, motion: 'originality', color: '#bb4b82' },
+  Explosion: { ...own, motion: 'explosion', color: '#ff2639', rest: 0, crisp: true },
   Displace: { render: 'tiles', motion: 'breathe', displace: true },
   Bugs: { ...LOOKS.late.rain, motion: 'brush', shape: 'twinkle', chars: '01!?', rest: 0.42 },
   Fog: { ...own, motion: 'fog', color: '#478dad', rest: 0.055 },

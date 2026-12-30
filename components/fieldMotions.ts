@@ -11,7 +11,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'day' | 'warmth' | 'fluffy' | 'dopamine' | 'dream' | 'infinity' | 'fog' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'day' | 'warmth' | 'fluffy' | 'dopamine' | 'dream' | 'infinity' | 'fog' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'originality' | 'explosion' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
 
 export type Pointer = {
   /** on the field right now */
@@ -1836,7 +1836,7 @@ const breath: Maker = (w, h) => {
 }
 
 // Signed distance in arrow heights, measured from the tip.
-function cursorEdge(r: number, v: number) {
+export function cursorEdge(r: number, v: number) {
   const head = Math.max(-r, (r - v * 1.12) * 0.67, v - Math.max(0.8 - r * 0.91, 0.56))
   const stem = Math.max(Math.abs(r - v * 0.44 - 0.02) - 0.093, v + r * 0.44 - 1.17, 0.3 - v)
   return Math.min(head, stem)
@@ -1844,7 +1844,7 @@ function cursorEdge(r: number, v: number) {
 
 // Curved silvered glass. A reversed, enlarged pointer swims below the
 // surface. The glass bends its edges and scatters the light above it.
-const mirror: Maker = (w, h) => {
+const glass = (reflect: boolean): Maker => (w, h) => {
   const o = blank(w * h), hand = follow()
   const frost = Float32Array.from(o.v, (_, i) => hash(i % w, Math.floor(i / w), 51) - 0.5)
   const ripple = Float32Array.from(o.v, (_, i) => noise(i % w * 0.08, Math.floor(i / w) * 0.18) - 0.5)
@@ -1884,7 +1884,7 @@ const mirror: Maker = (w, h) => {
         // Keep the notch and the slanted heel legible through the glass.
         const v = (y - my) / scale + 0.5 + ice * 0.036
         const r = (mx - x) / scale + 0.31 + seam * 0.033 + ice * 0.048
-        const edge = cursorEdge(r, v) * scale
+        const edge = reflect ? cursorEdge(r, v) * scale : Infinity
         const reflection = a.here * clamp(0.5 - edge * 0.88)
         const rim = a.here / (1 + (edge * 1.45) ** 2)
         const shine = silver ** 7 * (0.46 + ice * 0.2)
@@ -1897,6 +1897,8 @@ const mirror: Maker = (w, h) => {
     }
   } }
 }
+
+const mirror = glass(true), originality = glass(false)
 
 // Fold the two margins together. A hand in either one can steer both.
 function foldedAxis(p: Pointer) {
@@ -2565,7 +2567,7 @@ const human: Maker = (w, h, brushes = []) => {
     }
     return list
   }
-  const rest = Object.values(SIMS).map(make => make === whirlpool ? openBox : make).filter(make => ![human, wishes, space, breath, puddle, love, warmth, moon, day, beach, fluffy, dopamine, infinity, fog, dream].includes(make))
+  const rest = Object.values(SIMS).map(make => make === whirlpool ? openBox : make).filter(make => ![originality, explosion, human, wishes, space, breath, puddle, love, warmth, moon, day, beach, fluffy, dopamine, infinity, fog, dream].includes(make))
   const order = [love, ...shuffle(rest)]
   const limit = 4
   const spacing = Math.max(limit, Math.floor(order.length / Math.max(1, brushes.length)) + 1)
@@ -3566,4 +3568,122 @@ const whirlpool: Maker = (w, h) => {
   }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, day, warmth, fluffy, dopamine, infinity, fog, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, insanity: whirlpool, sanity: ricochet(true), writer, mosaic }
+const explosion: Maker = (w, h) => {
+  const out = blank(w * h),
+    { v, lit } = out
+  const pieces = Array.from({ length: 670 }, (_, j) => {
+    const a = hash(j, 3, 8),
+      b = hash(j, 8, 3),
+      c = hash(j, 4, 7),
+      k = j % 29
+    const angle = (6.283 * (k + hash(k, 2, 9) * 0.79)) / 29 + (a - 0.5) * (0.058 + 0.16 * c)
+    const speed = (0.14 + 0.91 * Math.pow(b, 0.67)) * (0.51 + 0.72 * hash(k, 6, 5))
+    return { x: Math.cos(angle) * speed, y: Math.sin(angle) * speed, a, b, c, k, ox: 0, oy: 0 }
+  })
+  function mark(x: number, y: number, r: number, p: number, hot: number) {
+    const X = Math.round(x),
+      Y = Math.round(y)
+    for (let j = Math.max(0, Y - r); j <= Math.min(h - 1, Y + r); j++)
+      for (let i = Math.max(0, X - r); i <= Math.min(w - 1, X + r); i++) {
+        const k = j * w + i
+        if (p > v[k]) {
+          v[k] = p
+          lit[k] = hot
+        }
+      }
+  }
+  return {
+    ...out,
+    shines: true,
+    step(dt, age, p) {
+      const still = p.reduced || p.gentle
+      const t = still ? 0.37 : age
+      v.fill(-1)
+      lit.fill(0)
+      const V = p.view,
+        W = V.w,
+        H = V.h,
+        R = Math.min(W * 0.51, H * 0.45)
+      const cx = V.x + W * 0.5,
+        cy = V.y + Math.max(0.19 * H, Math.min(0.28 * H, ((p.cover?.y ?? H * 0.5) - V.y) * 0.58))
+      if (t > 7.3) return
+      // A single front expands from behind the sheet, then ruptures into tiles.
+      if (t < 1.62) {
+        const reach = 1.1 * (1 - Math.exp(-6 * t))
+        for (let j = 0; j < h; j++)
+          for (let i = 0; i < w; i++) {
+            const dx = (i - cx) / W,
+              dy = (j - cy) / H
+            const block = Math.max(2, Math.round(W / 13)),
+              bx = Math.floor(i / block),
+              by = Math.floor(j / block)
+            const k = hash(bx, by, 11),
+              grain = hash(i, j, 18)
+            const angle = Math.atan2(dy, dx),
+              ray = Math.floor((angle + 3.15) * 10)
+            const r = Math.hypot(dx, dy) * (0.93 + 0.15 * k + 0.19 * hash(ray, 7, 8))
+            const depth = reach - r
+            const power = clamp(depth * 11) * clamp((0.42 + 0.52 * k + 0.24 * r + 0.25 * hash(ray, 3, 5) - t) * 5)
+            if (power <= 0) continue
+            const idx = j * w + i
+            const rim = clamp(1 - Math.abs(depth - 0.12) * 5)
+            v[idx] = power * (0.4 + 0.22 * grain + 0.38 * k + 0.27 * rim) * (hash(ray, 7, 8) < 0.14 ? 0.26 : 1)
+            lit[idx] = power * (0.28 * rim + 0.1 * k)
+          }
+      }
+      // A broken pressure front briefly crosses the denser core.
+      const front = R * (1 - Math.exp(-5.3 * t))
+      if (t < 0.69)
+        for (let k = 0; k < 220; k++) {
+          const a = (k * 6.283) / 220,
+            r = front * (0.87 + 0.05 * Math.sin(5 * a) + 0.04 * Math.sin(13 * a))
+          const power = clamp((0.69 - t) * 2.1) * (0.56 + 0.3 * Math.sin(a * 9 + t))
+          if (power > 0.12) mark(cx + r * Math.cos(a), cy + r * Math.sin(a), 0, power, 0.09)
+        }
+      // Radial splinters carry the eye outward for the first third of a second.
+      if (t < 0.39)
+        for (let j = 0; j < 14; j++) {
+          const a = ((j + 0.55 * hash(j, 7, 2)) * 6.283) / 14
+          const length = front * (0.63 + 0.53 * hash(j, 3, 8))
+          for (let k = 0; k < length; k++) {
+            const r = k / length
+            mark(
+              cx + Math.cos(a) * k,
+              cy + Math.sin(a) * k,
+              0,
+              (1 - 0.34 * r) * clamp((0.39 - t) * 6),
+              0.41 * (1 - r),
+            )
+          }
+        }
+      for (const b of pieces) {
+        const u = Math.max(0, t - b.c * 0.065),
+          q = clamp((u - 0.36) * 1.8)
+        const travel = 1.34 * R * (1 - Math.exp(-5.6 * u)) * (1 + 0.12 * u)
+        const drift = q * R * (0.12 + 0.092 * b.c) * u * u
+        let x = cx + b.x * travel + q * Math.sin(2 * u + b.k) * b.c * 1.6,
+          y = cy + b.y * travel + drift
+        const life = 0.58 + 4.75 * b.a ** 3
+        if (u > life) continue
+        const pull = p.on && !still ? q * clamp(1 - Math.hypot(x - p.x, y - p.y) / (R * 0.45)) : 0
+        b.ox += (pull * (x - p.x) * 1.12 - b.ox) * (1 - Math.exp(-dt * 8))
+        b.oy += (-pull * R * 0.27 - b.oy) * (1 - Math.exp(-dt * 8))
+        x += b.ox
+        y += b.oy
+        const strength = (0.73 + 0.42 * b.c) * clamp((life - u) * 2.6) * (0.79 + 0.21 * Math.exp(-u * 0.76))
+        const radius = b.c > 0.81 && u < 0.38 + b.b * 0.55 ? (b.a > 0.62 ? 2 : 1) : 0
+        const tail = Math.round((3 + 9 * b.b) * Math.exp(-u * 4))
+        for (let j = tail; j >= 0; j--)
+          mark(
+            x - b.x * j,
+            y - b.y * j,
+            j ? 0 : radius,
+            strength * (1 - (j / (tail + 1)) * 0.67),
+            0.7 * (1 - b.b) * Math.exp(-4 * u),
+          )
+      }
+    },
+  }
+}
+
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, day, warmth, fluffy, dopamine, infinity, fog, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, originality, explosion, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, insanity: whirlpool, sanity: ricochet(true), writer, mosaic }

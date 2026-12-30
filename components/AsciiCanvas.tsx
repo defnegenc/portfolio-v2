@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { startField, type Colors, type FieldProps } from './asciiField'
 export type { CanvasApi, Render, Motion, Hover, Shape } from './asciiField'
 
-export default function AsciiCanvas({ pace, reverse, fall, invert, take, max, inText, hand, ...props }: FieldProps & { /** exaggerated, as in timemaxxing. It carries on from where it is */ max?: boolean; hand?: { current: { x: number; y: number } | null }; pace?: number; reverse?: boolean; /** what is on it falls */ fall?: boolean; invert?: boolean; /** a new number plays what only plays once again */ take?: number; /** inside a paragraph, where only a span may go */ inText?: boolean }) {
+export default function AsciiCanvas({ pace, reverse, fall, invert, take, max, glitch, inText, hand, ...props }: FieldProps & { glitch?: string; /** exaggerated, as in timemaxxing. It carries on from where it is */ max?: boolean; hand?: { current: { x: number; y: number } | null }; pace?: number; reverse?: boolean; /** what is on it falls */ fall?: boolean; invert?: boolean; /** a new number plays what only plays once again */ take?: number; /** inside a paragraph, where only a span may go */ inText?: boolean }) {
   const { inline, rain, chars, trailMode, breathe, lightMode, color, render, motion, hover, shape, displace, exact, accent, hues, spectrum, hard, crisp, message, repeat, letter, rest, zoom = 1, apart = 1, apiRef, cover, region } = props
   const canvasRef = useRef<HTMLCanvasElement>(null)
   /* A browser can drop a canvas's drawing context (memory pressure, a tab
@@ -30,7 +30,7 @@ export default function AsciiCanvas({ pace, reverse, fall, invert, take, max, in
   const Container = inline || inText ? 'span' : 'div'
   return (
     <Container style={{ display: 'block', width: '100%', height: '100%' }}>
-      <canvas key={gen} ref={canvasRef} data-pace={pace} data-reverse={reverse} data-fall={fall || undefined} data-take={take} data-goes={props.goes} data-max={max || undefined} style={{ display: 'block', width: '100%', height: '100%', filter: invert ? 'invert(1)' : undefined }} />
+      <canvas key={gen} ref={canvasRef} data-glitch={glitch} data-pace={pace} data-reverse={reverse} data-fall={fall || undefined} data-take={take} data-goes={props.goes} data-max={max || undefined} style={{ display: 'block', width: '100%', height: '100%', touchAction: glitch ? 'pinch-zoom' : undefined, cursor: motion === 'originality' ? 'none' : undefined, filter: invert ? 'invert(1)' : undefined }} />
     </Container>
   )
 }

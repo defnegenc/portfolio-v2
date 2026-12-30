@@ -1,3 +1,4 @@
+import { createSurface, createTears, createFlock } from './fieldSurface'
 import { createBugs, createDisplacement } from './fieldMaps'
 import { fieldPlayback } from './fieldPlayback'
 import { LARGE_SLICES, LARGE_TYPE, MAXXING } from './maxxing'
@@ -1099,7 +1100,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let stamps: { at: Int32Array; cover: Uint8Array }[] = []
   let simRows = 0, simClock = 0, stampW = 0, stampH = 0
   let idle = 0, glow = 0   // seconds since the cursor last moved, and how much of its rainbow is left
-  const softMotion = motion === 'infinity' || motion === 'fog' || motion === 'day' || motion === 'fluffy' || motion === 'dopamine' || motion === 'dream'
+  const softMotion = motion === 'explosion' || motion === 'infinity' || motion === 'fog' || motion === 'day' || motion === 'fluffy' || motion === 'dopamine' || motion === 'dream'
   const reduced = (softMotion || motion === 'matrix' || motion === 'lavaLamp' || motion === 'trippy' || motion === 'kaleidoscope' || motion === 'dizzy' || motion === 'drunk' || motion === 'passing' || motion === 'moon' || motion === 'warmth') && window.matchMedia('(prefers-reduced-motion: reduce)')
   const ptr: Pointer = { on: false, x: 0, y: 0, path: [], alone: !!rain, view: { x: 0, y: 0, w: 0, h: 0 } }
   let trail: number[] = []
@@ -1309,7 +1310,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // A tap can start and end between frames. Let it catch the same colors.
     if (motion === 'dizzy' && trail.length) glow = Math.max(glow, 0.55)
     glow += ((on ? 1 : 0) - glow) * (1 - Math.exp(-dt / 60 * (on ? 8 : 2)))
-    if ((on || human || motion === 'day' || motion === 'kaleidoscope' || motion === 'passing' || motion === 'moon' || motion === 'warmth' || motion === 'disco' || motion === 'mosaic' || motion === 'texts' || motion === 'feed' || motion === 'doomscroll' || motion === 'broken' || motion === 'overload' || motion === 'typing' || motion === 'writer' || ptr.basement) && cover?.current) {
+    if ((on || human || motion === 'explosion' || motion === 'day' || motion === 'kaleidoscope' || motion === 'passing' || motion === 'moon' || motion === 'warmth' || motion === 'disco' || motion === 'mosaic' || motion === 'texts' || motion === 'feed' || motion === 'doomscroll' || motion === 'broken' || motion === 'overload' || motion === 'typing' || motion === 'writer' || ptr.basement) && cover?.current) {
       const sheet = cover.current.getBoundingClientRect(), frame = canvas.getBoundingClientRect()
       ptr.cover = { x: (sheet.x - frame.x) / cellW, y: (sheet.y - frame.y) / cellW, w: sheet.width / cellW, h: sheet.height / cellW }
     }
@@ -1509,12 +1510,25 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let take = canvas.dataset.take
   const readBug = cipher && drawn && charsStr === '01!?' ? createBugs() : undefined
   let slide: ReturnType<typeof createDisplacement> | undefined
+  const flock = motion === 'originality' ? createFlock() : undefined
+  let surface: ReturnType<typeof createSurface> | undefined
+  let tears: ReturnType<typeof createTears> | undefined
+  let tearKey: string | undefined
+  function currentTears() {
+    if (tearKey !== canvas.dataset.glitch) {
+      tearKey = canvas.dataset.glitch
+      tears = tearKey ? createTears() : undefined
+    }
+    return tears
+  }
+
   function draw() {
+    surface?.restore(ctx!)
     // the page asked for it again
     if (canvas.dataset.take !== take) {
       rewind = history()
       take = canvas.dataset.take; shower = true; storm = STORM; delete canvas.dataset.over
-      if (sim?.duration) {
+      if (sim?.duration || motion === 'explosion') {
         simClock = 0; drops = []; field.fill(0); hotf.fill(0)
         sim = createSim()
       }
@@ -1533,6 +1547,17 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     const rate = !hard ? pace : gentle ? Math.min(1, pace) : motion === 'pulse' ? pace / 8 : pace
     swellUp(Math.min(0.1, (performance.now() - last) / 1000))
     drawField((rate || 1) * hurry)
+    const damage = currentTears()
+    if ((flock || damage) && width && height) {
+      surface ??= createSurface()
+      const now = performance.now(), dt = surface.save(ctx!, now)
+      if (damage) {
+        damage.mark(width, height, mouse.x, mouse.y, now)
+        damage.draw(ctx!, surface.source, width, height, lightMode)
+      }
+      // Keep the live tip over the damaged surface and out of the saved pixels.
+      flock?.(ctx!, width, height, mouse.x, mouse.y, dt)
+    } else surface = undefined
     if (!clearing?.width) return
     ctx!.globalAlpha = 1
     ctx!.globalCompositeOperation = 'destination-out'
@@ -1561,7 +1586,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     idle += dt / 60
     // however hard it goes, it can still be followed on the way down
     stepFall(still ? 0 : dt / 60 / (pace || 1) * Math.min(3, pace || 1))
-    if (sim) { drawSim(human || sim.duration || hard && (motion === 'pulse' || sunlight) ? dt / calm : dt); animId = requestAnimationFrame(draw); return }
+    if (sim) { drawSim(human || motion === 'explosion' || sim.duration || hard && (motion === 'pulse' || sunlight) ? dt / calm : dt); animId = requestAnimationFrame(draw); return }
 
     const elapsed = still ? 0 : dt / 60
     const past = rewind?.read(elapsed, !!ptr.reverse)
@@ -1791,6 +1816,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     const rect = canvas!.getBoundingClientRect()
     mouse.x = clientX - rect.left
     mouse.y = clientY - rect.top
+    if (width && height) currentTears()?.mark(width, height, mouse.x, mouse.y, performance.now())
     idle = 0
     if (sim) trace(mouse.x, mouse.y, time)
     const [c, r] = seen(mouse.x / cellW, mouse.y / cellH, cols, rows)

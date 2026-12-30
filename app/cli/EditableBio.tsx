@@ -13,7 +13,7 @@ import { fallsWith, moves, ownColor, parseStory } from '../word2visual/words'
 /** One canvas a word has opened. */
 export type Opened = { key: string; word: string; look: FieldProps; scene?: string; /** exaggerated, as in timemaxxing */ max?: boolean }
 /** What the words that are switched on add up to. Nothing on means the canvas that was there before. */
-export type CanvasState = { lit: string[]; opened: Opened[]; /** how often a canvas that plays once was asked for */ take?: number; color?: string; spectrum?: true | 'mixed' | 'red'; hard?: boolean; reverse?: boolean; invert?: boolean; /** what is on the canvas falls */ fall?: boolean; pace: number; light?: boolean; /** how big the pixels are */ zoom: number; /** how far apart the pixels are */ apart: number
+export type CanvasState = { glitch?: string; lit: string[]; opened: Opened[]; /** how often a canvas that plays once was asked for */ take?: number; color?: string; spectrum?: true | 'mixed' | 'red'; hard?: boolean; reverse?: boolean; invert?: boolean; /** what is on the canvas falls */ fall?: boolean; pace: number; light?: boolean; /** how big the pixels are */ zoom: number; /** how far apart the pixels are */ apart: number
   /** how many steps the page was moved. Two to a side is as far as it goes, and one up */
   x: number; y: number }
 export type CanvasWords = {
@@ -93,6 +93,12 @@ function addUp(rows: Word[][], active: string[], taken?: boolean): CanvasState {
     const slot = word.color ? 'color' : format === 'rainbow' || format === 'mixed' ? 'spectrum'
       : scene === 'lights' ? 'lights' : !format ? 'canvas' : format === 'hard' ? 'hard'
       : format === 'go' || format === 'stop' ? 'playback' : format === 'fall' ? 'fall' : key
+    // A tear modifies the visible surface without opening a new canvas.
+    if (scene === 'Glitch') {
+      if (!deleted(key)) { state.glitch = key; showing.set('glitch', key) }
+      continue
+    }
+    if (slot === 'canvas') { delete state.glitch; showing.delete('glitch') }
     showing.set(slot, key)
     if (toggles(format)) {
       if ((times ?? 1) % 2) state[format] = !state[format]
@@ -248,7 +254,7 @@ export default function EditableBio({ start, autoFocus, controls, on: sent, take
     if (typed && more) return
     // the canvas is already playing, and only grows
     const grows = typed && lit && word.max
-    if (!grows && (word.format === 'hard' && once(state.opened.at(-1)?.scene) || !word.format && !word.color && word.scene !== 'lights' && (once(word.scene) || lit && !typed))) setTake(n => n + 1)
+    if (!grows && (word.format === 'hard' && once(state.opened.at(-1)?.scene) || !word.format && !word.color && word.scene !== 'lights' && (once(word.scene) || lit && !typed && word.scene !== 'Glitch'))) setTake(n => n + 1)
     setActive(on => more ? [...on, word.key] : [...on.filter(key => key !== word.key), word.key])
   }
   function playAt(end: number) {
