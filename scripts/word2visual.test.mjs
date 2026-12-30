@@ -323,6 +323,12 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Women', 'Women', { pattern: 'Sheen', color: '#df396f' }],
     ['Girly', 'Girly', { pattern: 'Code', repeat: '<3', color: '#ed3030' }],
     ['Man and men', null, {}],
+    ['A tulip', 'tulip', { pattern: 'Tulip', motion: 'tulip', render: 'tiles', spectrum: undefined }],
+    ['Purple tulips', 'tulips', { pattern: 'Tulip', color: '#7a3fd0' }],
+    ['A jellyfish', 'jellyfish', { pattern: 'Jellyfish', motion: 'jellyfish', render: 'tiles' }],
+    ['Blue jellyfishes', 'jellyfishes', { pattern: 'Jellyfish', color: '#697cff' }],
+    ['A jelly fish', 'jelly fish', { pattern: 'Jellyfish' }],
+    ['A fish', 'fish', { pattern: 'Puddle' }],
     ['So trippy', 'trippy', { pattern: 'Trippy', motion: 'trippy', spectrum: true }],
     ['I am tripping', 'tripping', { pattern: 'Trippy' }],
     ['We tripped', 'tripped', { pattern: 'Trippy' }],
@@ -1125,13 +1131,13 @@ test('rain falls over a background in its own color, that never goes away', asyn
   assert.deepEqual(errors, [])
 })
 
-test('rain, snow, metal and threads keep their color, other effects light up in a rainbow, and foil, water, slices and tulips only at the cursor', async t => {
+test('rain, snow, metal and threads keep their color, other effects light up in a rainbow, and foil, water, slices and peonies only at the cursor', async t => {
   const { page, errors } = await open(t, '/drop-caps', { viewport: { width: 900, height: 600 } })
   const write = async text => { await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.insertText(text); await settle(page); return looks(page) }
   for (const { pattern, hover, spectrum } of await write('Rain\nSnow\nSilver\nGold\nPlatinum\nOctober\nA leaf\nGarden\nWind\nFriend')) assert.deepEqual([hover, spectrum], ['mono', undefined], pattern)
   for (const { pattern, hover, spectrum } of await write('Fire\nBlood\nSun\nStorm\nCode\nCloud\nNight\nBrush\nPurple\nCute\nLoops\nFierce\nMusic\nMirror')) assert.deepEqual([hover, spectrum], ['rainbow', undefined], pattern)
   // whatever color came before. One named with it or after it wins
-  for (const [i, { spectrum, color }] of (await write('Slice\nTulip\nCherry blossom\nPurple, then a slice')).entries())
+  for (const [i, { spectrum, color }] of (await write('Slice\nPeony\nCherry blossom\nPurple, then a slice')).entries())
     assert.deepEqual([spectrum, color], ['lit', ['#F26A4B', '#e05a8a', '#e05a8a', '#F26A4B'][i]])
   for (const { pattern, spectrum } of await write('Rainbow foil\nRainbow slice\nRainbow tulip\nRainbow october')) assert.equal(spectrum, true, pattern)
   for (const { pattern, spectrum, color } of await write('Purple foil\nFoil, then purple\nPurple tulip\nPurple slice\nPurple october')) assert.deepEqual([spectrum, color], [undefined, '#7a3fd0'], pattern)
@@ -1156,7 +1162,7 @@ test('rain, snow, metal and threads keep their color, other effects light up in 
   })
   // they are calm until the cursor comes, and calm again once it stops
   const away = () => page.mouse.move(450, 300)   // on the paper, so off the canvas
-  for (const w of ['foil', 'puddle', 'slice', 'tulip']) {
+  for (const w of ['foil', 'puddle', 'slice', 'peony']) {
     await away()
     await page.keyboard.type('purple, then ' + w + ' ')
     await page.waitForTimeout(1500)

@@ -11,7 +11,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'broken' | 'overload' | 'club' | 'typing' | 'writer' | 'mosaic'
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'tulip' | 'jellyfish' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'broken' | 'overload' | 'club' | 'typing' | 'writer' | 'mosaic'
 
 export type Pointer = {
   /** on the field right now */
@@ -960,6 +960,150 @@ const trippy: Maker = (w, h) => {
       o.hue[i] = 0.19 * fold + 0.12 * lobe + 0.08 * wave + wake * 0.41
     }
     ;[ink, next] = [next, ink]
+  } }
+}
+
+// Translucent petals seen close up. Each wash pivots from its base,
+// opening away from the hand and catching light along its curled lip.
+const tulip: Maker = (w, h) => {
+  const o = blank(w * h), hand = follow()
+  const size = clamp(Math.min(w, h) * 0.41, 6, 27)
+  const cols = Math.ceil(w / size) + 2
+  const grain = Float32Array.from(o.v, (_, i) => noise((i % w) * 0.18, Math.floor(i / w) * 0.12) - 0.5)
+  const petals = Array.from({ length: cols * (Math.ceil(h / (1.5 * size)) + 2) }, (_, i) => {
+    const row = Math.floor(i / cols)
+    return {
+      x: (i % cols - 0.75 + row % 2 * 0.5 + 0.42 * hash(i, 2, 4)) * size,
+      y: (row - 0.46 + 0.69 * hash(i, 4, 7)) * size * 1.5,
+      side: i % 2 ? -1 : 1, width: size * (0.64 + 0.47 * hash(i, 8, 3)),
+      length: size * (1.14 + 0.55 * hash(i, 9, 2)), phase: TAU * hash(i, 3, 1),
+      open: 0, warmth: 0,
+    }
+  })
+  return { ...o, step(dt, t, p) {
+    o.v.fill(0.09); o.hue.fill(0); o.lit.fill(0)
+    const a = hand(p, dt, 8)
+    for (const f of petals) {
+      const dx = (f.x - a.x) / size, dy = (f.y - a.y) / size
+      const touch = a.here * Math.exp(-0.76 * (dx * dx + dy * dy))
+      const tilt = touch * Math.tanh(dx * 2 + 0.24 * f.side)
+      f.open += ((p.reduced ? 0 : tilt) - f.open) * ease(touch > 0.15 ? 4 : 1.25, dt)
+      f.warmth *= Math.exp(-dt * 1.35)
+      for (let j = 0; j < p.path.length; j += 6) {
+        const d = ((p.path[j] - f.x) ** 2 + (p.path[j + 1] - f.y) ** 2) / (size * size)
+        f.warmth = Math.max(f.warmth, 1 - d * 0.52)
+      }
+      const warm = Math.max(f.warmth, touch), wave = Math.sin(f.phase + t * 0.31)
+      const slant = f.side * (0.56 + wave * 0.18) + 0.85 * f.open
+      const top = f.y - f.length + size * (0.12 * wave + 0.25 * Math.abs(f.open))
+      for (let y = Math.max(0, Math.floor(top)); y < Math.min(h, top + f.length * 2); y++) {
+        const v = (y - top) / f.length - 1
+        const mid = f.x + size * (slant * (0.36 - v) + f.side * 0.24 * (1 - v * v))
+        const width = f.width * (1 - v * 0.21)
+        for (let x = Math.max(0, Math.floor(mid - width)); x < Math.min(w, mid + width); x++) {
+          const u = (x - mid) / width, i = y * w + x
+          const bend = 0.32 * Math.sin(f.phase + 3.45 * v + t * 0.21) + 0.16 * grain[i]
+          const across = u * f.side + bend
+          const ridge = across - 0.11 - 0.62 * v + 0.42 * v * v
+          const fade = clamp(1 - u * u) * clamp(1 - v * v)
+          const silk = Math.exp(-ridge * ridge * (ridge < 0 ? 3.6 : 39))
+          const lip = Math.exp(-ridge * ridge * 108) * clamp(0.63 - v + 0.35 * wave)
+          const wash = fade * (0.7 + 0.27 * silk + 0.24 * grain[i])
+          const light = clamp(0.18 - 0.32 * v + 0.62 * silk + 0.23 * grain[i] + 0.34 * warm)
+          o.v[i] += (0.23 + 0.77 * light - o.v[i]) * wash
+          o.hue[i] += (0.63 * light + 0.23 * Math.cos(f.phase + v) - o.hue[i]) * wash
+          o.lit[i] = o.lit[i] * (1 - wash) + fade * lip * (0.58 + 0.42 * warm)
+        }
+      }
+    }
+    for (let i = 0; i < o.v.length; i++) o.hue[i] = clamp(o.hue[i] + 0.16, 0, 0.99)
+  } }
+}
+
+// Loose folds of light. The brighter ends lift first, with the rest of
+// each wisp following the same current a little later.
+const jellyfish: Maker = (w, h) => {
+  const o = blank(w * h)
+  let handX = 0, handY = 0, pull = 0
+  const scale = clamp(Math.min(w, h) / 54, 0.38, 1.12)
+  const reach = 42 * scale
+  const cols = Math.max(1, Math.round(w / (30 * scale)))
+  const rows = Math.ceil(h / (43 * scale)) + 2, travel = h + 96 * scale
+  const wisps = Array.from({ length: cols * rows }, (_, i) => ({
+    x: (i % cols + 0.32 + 0.36 * hash(i, 2, 7)) * w / cols,
+    y: (Math.floor(i / cols) + ((i % cols) * 0.618 + 0.22) % 1) * travel / rows,
+    phase: i * 2.4 + 0.42, size: scale * (0.78 + 0.38 * hash(i, 8, 2)),
+    speed: scale * (4.4 + 1.7 * hash(i, 8, 5)),
+  }))
+  // Add a soft spot to the same square tiles as the other field motions.
+  function dab(cx: number, cy: number, radius: number, value: number, hue: number, light = 0) {
+    // Bend the strands toward the hand without changing their underlying drift.
+    if (pull) {
+      const dx = handX - cx, dy = handY - cy
+      const d = (dx * dx + dy * dy) / (reach * reach)
+      const gather = pull / (1 + d * d * d)
+      cx += dx * gather
+      cy += dy * gather
+    }
+    const left = Math.max(0, Math.floor(cx - radius)), right = Math.min(w, cx + radius)
+    for (let y = Math.max(0, Math.floor(cy - radius)); y < Math.min(h, cy + radius); y++) {
+      for (let x = left; x < right; x++) {
+        const d = 1 - ((x - cx) ** 2 + (y - cy) ** 2) / (radius * radius)
+        if (d <= 0) continue
+        const i = y * w + x, energy = value * d * d
+        o.v[i] += energy
+        o.hue[i] += energy * hue
+        o.lit[i] = Math.max(o.lit[i], light * d)
+      }
+    }
+  }
+  return { ...o, step(dt, t, p) {
+    o.v.fill(0); o.hue.fill(0); o.lit.fill(0)
+    if (p.on || p.path.length) {
+      handX = p.on ? p.x : p.path[p.path.length - 2]
+      handY = p.on ? p.y : p.path[p.path.length - 1]
+      const strength = p.reduced ? 0.35 : 0.95
+      pull += (strength - pull) * ease(32, dt)
+    } else {
+      pull *= Math.exp(-12 * dt)
+      if (pull < 0.001) pull = 0
+    }
+    for (const f of wisps) {
+      const s = f.size, phase = f.phase + t * 0.275, pulse = Math.sin(phase * 2.4)
+      const x = f.x + 8 * s * Math.cos(phase * 0.67)
+      const y = h + 18 * scale - (f.y + t * f.speed) % travel + 2 * s * pulse
+      const glow = (0.85 + 0.15 * pulse) * clamp((h + 16 * scale - y) / (12 * scale))
+      if (!glow || y + 66 * s < 0) continue
+      dab(x, y, 16 * s, 0.26 * glow, 0.5 + 0.47 * Math.cos(phase))
+      for (let k = 0; k < 7; k++) {
+        const side = (k - 3) / 3, seed = f.phase * 7 + k * 2.4
+        const span = (37 + 14 * Math.sin(seed)) * s
+        const crest = Math.cos(seed + phase) * 5.4
+        const steps = Math.ceil(span * 1.4)
+        for (let j = 0; j <= steps; j++) {
+          const u = j / steps, wave = phase * 1.65 - u * 6.2
+          const spread = 5 + 4 * Math.cos(wave) + 2 * pulse * (1 - u)
+          const sway = (3 + 7 * u) * Math.sin(wave + 0.35 * side) + 2.8 * Math.cos(seed + 4 * u + phase)
+          const eddy = 5 * Math.sin(u * 5 - phase + 0.4 * side) + 2 * Math.sin(u * 8 + seed + phase)
+          const px = x + (side * spread + sway + eddy) * s
+          const py = y + (crest * 1.4 + side * 9 * Math.sin(phase)) * s + span * u
+          const hue = 0.5 + 0.47 * Math.cos(phase + side * 1.1 - u * 4.5)
+          const strength = glow * (1 - u * u) * (0.61 + 0.53 * Math.sin(seed + u * 9 - phase))
+          dab(px, py, 1.6 + 4.9 * s * (1 - u), 0.057 * strength, hue)
+          dab(px, py, 1.6, 0.31 * strength, hue)
+          if (!j) {
+            dab(px, py, 3.5 * s, 0.18 * glow, hue)
+            dab(px, py, 1.48, (1.27 + 0.93 * Math.sin(seed + phase)) * glow, hue, 0.91 * Math.min(1, glow))
+          }
+        }
+      }
+    }
+    for (let i = 0; i < o.v.length; i++) {
+      const energy = o.v[i]
+      if (!energy) continue
+      o.hue[i] /= energy
+      o.v[i] = 1 - Math.exp(-energy * 1.34)
+    }
   } }
 }
 
@@ -2126,4 +2270,4 @@ const mosaic: Maker = (w, h) => {
   } }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, trippy, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed, broken, overload, club, typing, writer, mosaic }
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, trippy, tulip, jellyfish, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed, broken, overload, club, typing, writer, mosaic }

@@ -948,7 +948,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let stamps: { at: Int32Array; cover: Uint8Array }[] = []
   let simRows = 0, simClock = 0, stampW = 0, stampH = 0
   let idle = 0, glow = 0   // seconds since the cursor last moved, and how much of its rainbow is left
-  const reduced = (motion === 'trippy' || motion === 'kaleidoscope' || motion === 'dizzy' || motion === 'drunk') && window.matchMedia('(prefers-reduced-motion: reduce)')
+  const reduced = (motion === 'tulip' || motion === 'jellyfish' || motion === 'trippy' || motion === 'kaleidoscope' || motion === 'dizzy' || motion === 'drunk') && window.matchMedia('(prefers-reduced-motion: reduce)')
   const ptr: Pointer = { on: false, x: 0, y: 0, path: [], alone: !!rain, view: { x: 0, y: 0, w: 0, h: 0 } }
   let trail: number[] = []
   let knot: { x: number; y: number; mx: number; my: number; time: number } | null = null
@@ -1007,6 +1007,19 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   function mixShades() {
     for (let i = 0; i < 256; i++) {
       if (spectrum || human && !exact || motion === 'club' || hard && motion === 'rays') { shades.set(wheel(i / 256), i * 3); continue }
+      if (motion === 'tulip') {
+        const tint = i / 255
+        const at = exact ? hue : (0.888 + 0.154 * tint) % 1
+        const level = lightMode ? 0.36 + 0.33 * tint : 0.35 + 0.51 * tint
+        shades.set(hslToRgb(at, exact ? satBase : 0.82, level), i * 3)
+        continue
+      }
+      if (motion === 'jellyfish' && !exact) {
+        const tint = i / 255
+        const at = 0.568 + 0.351 * tint
+        shades.set(hslToRgb(at, lightMode ? 0.74 : 0.94, lightMode ? 0.61 : 0.815), i * 3)
+        continue
+      }
       if (motion === 'mosaic') {
         const at = (hue + 0.052 * Math.sin(i / 256 * Math.PI * 2) + 1) % 1
         shades.set(hslToRgb(at, exact ? satBase : 0.62, exact ? litBase : lightMode ? 0.47 : 0.71), i * 3)
@@ -1217,7 +1230,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           const wide = rainbow || !!spectrum && !!round
           if (wide) { const h = (((turn % 1) + 1) * 256 | 0) & 255; eR = shades[h * 3]; eG = shades[h * 3 + 1]; eB = shades[h * 3 + 2] }
           const s = wide ? light * (spectrum === 'mixed' ? 0.42 : 0.85) : 0.2 + light * 0.8
-          const [wR, wG, wB] = spectrum || human ? highlight : mono
+          const [wR, wG, wB] = spectrum || human || motion === 'tulip' || motion === 'jellyfish' ? highlight : mono
           eR += (wR - eR) * s; eG += (wG - eG) * s; eB += (wB - eB) * s
           if (spectrum === 'lit' && ours < 1) {
             const m = ours, k = 0.2 + light * 0.8
