@@ -386,6 +386,8 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['time passing', 'time passing', { pattern: 'Time', motion: 'passing' }],
     ['lightweight!', 'lightweight', { pattern: 'Feather', motion: 'feather' }],
     ['A feather', 'feather', { pattern: 'Feather' }],
+    ['Gathering dust', 'dust', { pattern: 'Feather', motion: 'feather' }],
+    ['Fairy dust', 'Fairy dust', { pattern: 'Stardust' }],
     ['Light as a feather', 'Light as a feather', { pattern: 'Feather' }],
     ['A disco ball', 'disco ball', { pattern: 'Disco', motion: 'disco' }],
     ['disc', 'disc', { pattern: 'Disco' }],

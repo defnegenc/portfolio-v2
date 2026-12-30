@@ -56,7 +56,7 @@ export const associations: [Canvas, string | null, string][] = [
   ['Rays', '#f5b83d', 'ray|noon|midday|afternoon|daytime|daylight|sun|sunny|sunshine|sunlight|sunray|sunbeam|outside|outside world|outdoors|ray of light|sun ray|smile|smiled|smiling|smiley|grin|grinned|grinning'],
   ['Rays', '#9a9fff', 'heaven|heavens|heavenly|angel|angelic|divine|holy|sacred|blessed|blessing|cathedral|church|prayer'],
   ['Time', null, 'time|time passing'],
-  ['Feather', null, 'feather|feathers|lightweight|light as a feather'],
+  ['Feather', null, 'feather|feathers|lightweight|light as a feather|dust'],
   // Foil also knows disco and prism. Include their plurals so they switch scenes together.
   ['Disco', null, 'disc|disco|discos|disco ball|disco balls|discoball|mirror ball|mirrorball|🪩|' +
     'refract|refracted|refracting|refraction|refractive|diffract|diffracted|diffracting|diffraction|diffractive|' +
@@ -99,7 +99,7 @@ export const associations: [Canvas, string | null, string][] = [
   ['Blood', '#d0213a', 'blood|bleed|bleeding|wound|vampire'],
   ['Storm', null, 'storm|stormed|stormy|thunder|lightning|thunderstorm|bolt|electric|electricity|electrical|energy|shock|shocked|zap|flash|power|powerful|idea|eureka|genius|adrenaline|caffeine|panic|panicked|headache|migraine|pain|painful|hurt|hurting|hurtful|ache|aching|agony|agonizing|anguish|anguished|turmoil|torment|tormented|torture|tortured|suffer|suffering|suffered|despair|distress|distressed|misery|miserable|trauma|traumatic|crisis|upheaval|unrest|conflict|struggle|struggling|violence|violent|terror|horror|nightmare|stress|stressed|stressful|tension|frustrated|frustration|overwhelmed|overwhelming|restless|tumult|turbulent|turbulence|chaos|chaotic|crazy|crazier|craziest|insane|erratic|erratically|unpredictable|volatile|unstable|frenzy|frenzied|manic|jitter|jittery|twitchy|anxiety|anxious'],
   ['Storm', '#f2341d', 'anger|angry|rage|fury|furious|scream|screaming|danger|dangerous|alarm|war'],
-  ['Snow', null, 'snow|snowed|snowy|snowing|snowfall|snowflake|blizzard|flurries|winter|december|january|cold|ice|icy|frost|frozen|freeze|freezing|glacier|igloo|penguin|dust|ash|ashes'],
+  ['Snow', null, 'snow|snowed|snowy|snowing|snowfall|snowflake|blizzard|flurries|winter|december|january|cold|ice|icy|frost|frozen|freeze|freezing|glacier|igloo|penguin|ash|ashes'],
   ['Snow', '#e03a3a', 'christmas|santa|holiday'],
   ['Cloud', null, 'cloud|cloudy|overcast|mist|misty|haze|hazy|smoke|steam|fluffy|cotton|marshmallow|pillow|blanket|daydream|bubble|foam|champagne|fizz'],
   ['Sunset', null, 'sunset|dusk|twilight|evening|golden hour|summer|july|august|heat|warmth|desert|mars|romance|romantic'],
