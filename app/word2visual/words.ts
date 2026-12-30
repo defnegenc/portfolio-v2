@@ -50,8 +50,13 @@ const hex = sticky('#(?:[\\da-f]{6}|[\\da-f]{3})(?![\\p{L}\\p{N}])')
 const mark = sticky("(?:(?![.,…]|.\\uFE0F|[\\u{10000}-\\u{10FFFF}]|(?<=[\\p{L}\\p{N}])['’-])[\\p{P}\\p{S}]|" +
   '(?<![\\p{L}])\\d+(?:[.,:]\\d+)*(?![\\d.,:]* ?[x×](?![\\p{L}])))+')
 
-const scales = ({ format = '' }: Effect) => ['bigger', 'smaller', 'fast', 'slow', 'tighter', 'sparser'].includes(format)
-const by = (effect: Effect, times: string): Effect => ({ ...effect, times: Math.min(1000, Math.max(0.01, Number(times.replaceAll(',', '')))) })
+const scales = ({ format = '' }: Effect) => ['bigger', 'smaller', 'fast', 'slow', 'tighter', 'sparser', 'reverse', 'invert'].includes(format)
+function by(effect: Effect, count: string): Effect {
+  const times = Number(count.replaceAll(',', ''))
+  // Only whole turns count. A pair cancels out, even for counts above the zoom limit.
+  if (effect.format === 'reverse' || effect.format === 'invert') return { ...effect, times: Number.isSafeInteger(times) ? times : 1 }
+  return { ...effect, times: Math.min(1000, Math.max(0.01, times)) }
+}
 const bigger: Effect = { scene: 'format', format: 'bigger' }
 
 type Found = { end: number; effect: Effect }

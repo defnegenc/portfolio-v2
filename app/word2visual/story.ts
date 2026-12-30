@@ -3,7 +3,7 @@ import type { FieldProps, startField } from '@/components/asciiField'
 /** How far apart the pixels are after another tighter or sparser. Any closer and they would be one flat color. */
 export const spread = (apart: number, format: string, times = 1.35) => Math.max(0.5, Math.min(8, format === 'tighter' ? apart / times : format === 'sparser' ? apart * times : apart))
 /** These play once and stop, so clicking or writing their word again plays them again. */
-export const once = (scene?: string) => scene === 'Confetti' || scene === 'Storm' || scene === 'Human'
+export const once = (scene?: string) => scene === 'Confetti' || scene === 'Storm' || scene === 'Human' || scene === 'Insanity' || scene === 'Sanity'
 /** The marks that belong to a sentence. Yay! is about the yay, so they don't replace a picture by themselves, only when clicked. */
 export const passing = (word: string) => /^[!?"“”‘’'«»():;\-–—]+$/.test(word)
 
@@ -26,6 +26,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     const canvas = document.createElement('canvas')
     layer.replaceChildren(canvas)
     canvas.dataset.pace = layer.dataset.pace
+    canvas.dataset.reverse = layer.dataset.reverse
     canvas.dataset.take = layer.dataset.take ?? ''
     canvas.dataset.goes = layer.dataset.goes ?? ''
     canvas.dataset.scene = layer.dataset.pattern
@@ -97,12 +98,15 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
       const colored = !boostInk && ((spectrum && word === prism) || (spectrum !== true && word === tintWord))
       const timed = word.dataset.format === 'go' || word.dataset.format === 'stop'
         ? word === playback : word.dataset.format! in tempo && formats.includes(word)
-      word.setAttribute('aria-pressed', String(word === selected || colored || shapes.includes(word) || word.dataset.format === 'reset' || word.dataset.format! in steps || timed || spread(1, word.dataset.format!) !== 1))
+      word.setAttribute('aria-pressed', String(word === selected || colored || shapes.includes(word) || word.dataset.format === 'reset' || word.dataset.format! in steps || word.dataset.format === 'reverse' || word.dataset.format === 'invert' || timed || spread(1, word.dataset.format!) !== 1))
     }
     const format = shapes.map(w => w.dataset.format!)
     layer.parentElement!.dataset.format = format.join(' ')
     // 2.5x bigger, 5 times faster
     const much = (w: HTMLElement) => Number(w.dataset.times)
+    const flipped = (name: string) => formats.reduce((count, w) => count + (w.dataset.format === name ? Number(w.dataset.times ?? 1) % 2 : 0), 0) % 2 === 1
+    data.reverse = String(flipped('reverse'))
+    layer.style.filter = flipped('invert') ? 'invert(1)' : ''
     data.pace = String(formats.reduce((pace, w) => w.dataset.format! in tempo && much(w) ? Math.min(60, (pace || 1) * (w.dataset.format === 'fast' ? much(w) : 1 / much(w))) : Math.min(60, tempo[w.dataset.format!]?.(pace) ?? pace), 1))
     const playing = layer.querySelector('canvas')
     // played back, the next word like it is only reached, never picked
@@ -110,7 +114,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     if (nth > Number(data.nth ?? nth)) data.take = String(Number(data.take ?? 0) + 1)
     data.nth = String(nth)
     data.goes = once(selected?.dataset.picture) ? selected!.dataset.times ?? '' : ''
-    if (playing) { playing.dataset.pace = data.pace; playing.dataset.take = data.take ?? ''; playing.dataset.goes = data.goes }
+    if (playing) { playing.dataset.pace = data.pace; playing.dataset.reverse = data.reverse; playing.dataset.take = data.take ?? ''; playing.dataset.goes = data.goes }
     // the canvas leaves room for the letter
     const printed = layer.parentElement!.querySelector<HTMLElement>('.initial-ink')!, [weight, family] = faces[format.find(f => f in faces) ?? 'times']
     printed.style.fontFamily = family

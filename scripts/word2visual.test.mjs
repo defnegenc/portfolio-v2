@@ -293,15 +293,18 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['A writer', 'writer', { pattern: 'Writer', motion: 'writer' }],
     ['Two writers', 'writers', { pattern: 'Writer', motion: 'writer' }],
     ['Still typing', 'typing', { pattern: 'Typing', color: '#6fae9c' }],
-    ['I type', 'type', { pattern: 'Typing', color: '#6fae9c' }],
+    ['I type', 'type', { pattern: 'Typing', motion: 'typing', render: 'cipher', color: '#6fae9c' }],
     ['Tiny pixels', 'pixels', { pattern: 'Mosaic', color: '#697cff' }],
     ['An 8-bit game', '8-bit', { pattern: 'Mosaic' }],
     ['Then scroll', 'scroll', { pattern: 'Feed', color: '#9a7bf2' }],
     ['My feed', 'feed', { pattern: 'Feed' }],
+    ['Doom scrolled reels', 'Doom scrolled', { pattern: 'Doomscroll', motion: 'doomscroll' }],
     ['It is broken', 'broken', { pattern: 'Broken', color: '#8CAFC6' }],
     ['My broken screen', 'broken screen', { pattern: 'Broken' }],
     ['A cracked mirror', 'cracked mirror', { pattern: 'Broken' }],
     ['So overstimulating', 'overstimulating', { pattern: 'Overload', spectrum: true }],
+    ['insanity', 'insanity', { pattern: 'Insanity', motion: 'insanity', spectrum: true }],
+    ['sanity', 'sanity', { pattern: 'Sanity', motion: 'sanity', spectrum: true }],
     ['Pure sensory overload', 'sensory overload', { pattern: 'Overload' }],
     ['My screen', 'screen', { pattern: 'Code' }],
     ['A voice message', 'voice message', { pattern: 'Voice' }],
@@ -315,6 +318,7 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Humorous', 'Humorous', { repeat: 'ha' }],
     ['Wut dee', 'Wut dee', { pattern: 'Code', repeat: 'wut dee', color: '#f26eae' }],
     ['Hahaha', 'Hahaha', { repeat: 'ha' }],
+    ['jk.', 'jk', { pattern: 'Code', repeat: 'ha' }],
     ['Oh hello, you', 'hello', { pattern: 'Code', repeat: 'hi' }],
     ['A mirror', 'mirror', { pattern: 'Mirror' }],
     ['A reflection', 'reflection', { motion: 'mirror' }],
@@ -352,6 +356,8 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['A blue heart', 'heart', { pattern: 'Love', color: '#697cff' }],
     ['So shiny', 'shiny', { pattern: 'Sheen' }],
     ['They glisten', 'glisten', { pattern: 'Glisten', color: '#7FA8F5' }],
+    ['A red heart with glitter', 'glitter', { pattern: 'Glisten', motion: 'glisten', color: '#F08AA8' }],
+    ['Gold glitter', 'glitter', { pattern: 'Glisten', color: '#f8b445' }],
     ['Make it shimmer.', 'shimmer', { pattern: 'Glisten', color: '#F08AA8' }],
     ['It shimmers', 'shimmers', { pattern: 'Glisten', color: '#F08AA8' }],
     ['Gold', 'Gold', { pattern: 'Metal', color: '#f8b445' }],
@@ -370,6 +376,21 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Your smile', 'smile', { pattern: 'Rays', color: '#f5b83d' }],
     ['How heavenly', 'heavenly', { pattern: 'Rays', color: '#9a9fff' }],
     ['An ethereal moment', 'ethereal', { pattern: 'Stardust' }],
+    ['Give it time', 'time', { pattern: 'Time', motion: 'passing' }],
+    ['time passing', 'time passing', { pattern: 'Time', motion: 'passing' }],
+    ['lightweight!', 'lightweight', { pattern: 'Feather', motion: 'feather' }],
+    ['A feather', 'feather', { pattern: 'Feather' }],
+    ['Light as a feather', 'Light as a feather', { pattern: 'Feather' }],
+    ['A disco ball', 'disco ball', { pattern: 'Disco', motion: 'disco' }],
+    ['disc', 'disc', { pattern: 'Disco' }],
+    ['disco', 'disco', { pattern: 'Disco' }],
+    ['disco balls', 'disco balls', { pattern: 'Disco' }],
+    ['prisms', 'prisms', { pattern: 'Disco' }],
+    ['refraction', 'refraction', { pattern: 'Disco' }],
+    ['shards', 'shards', { pattern: 'Disco' }],
+    ['shards of light', 'shards of light', { pattern: 'Disco' }],
+    ['refracted light', 'refracted light', { pattern: 'Disco' }],
+    ['disco dancing', 'disco dancing', { pattern: 'Brush' }],
     ['An ethereal air', 'air', { pattern: 'Air', motion: 'air' }],
     ['Step into the fresh air', 'fresh air', { pattern: 'Air', motion: 'air' }],
     ['Hot air', 'Hot air', { pattern: 'Updraft', motion: 'updraft' }],
@@ -1905,5 +1926,68 @@ test('go dark stays dark once it is deleted, also in a link', async t => {
   await page.keyboard.type(' go light ', { delay: 30 })
   await settle(page)
   assert.equal(await theme(), 'light')
+  assert.deepEqual(errors, [])
+})
+
+test('reverse and invert toggle independently without changing the speed or restarting the waves', async t => {
+  const { page, errors } = await open(t, '/word2visual', { colorScheme: 'dark' })
+  const box = page.locator('.bio-page'), canvas = page.locator('main canvas').first()
+  const state = () => canvas.evaluate(c => [c.dataset.reverse, c.style.filter, c.dataset.pace])
+  await box.focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('wavelength 3x louder ')
+  await settle(page)
+  const waves = await canvas.elementHandle()
+  await page.keyboard.type('reverse 3x invert, ')
+  await settle(page)
+  assert.deepEqual(await state(), ['true', 'invert(1)', '3'])
+  assert.equal(await waves.evaluate(c => c.isConnected), true)
+  assert.equal(await box.evaluate(el => getComputedStyle(el).filter), 'none')
+  await page.keyboard.type('2x reverse invert 3x ')
+  await settle(page)
+  assert.deepEqual(await state(), ['true', '', '3'])
+  await page.keyboard.type('stop reverse ')
+  await settle(page)
+  assert.deepEqual(await state(), ['false', '', '0'])
+  await page.keyboard.type('carry on reverse invert ')
+  await settle(page)
+  assert.deepEqual(await state(), ['true', 'invert(1)', '1'])
+  await page.keyboard.type('reset ')
+  await settle(page)
+  assert.deepEqual(await state(), ['false', '', '1'])
+  assert.deepEqual(errors, [])
+})
+
+test('reverse and invert also work on one initial at a time', async t => {
+  const { page, errors } = await open(t)
+  await page.keyboard.type('A wave reverse 3x invert ')
+  await settle(page)
+  const art = page.locator('.initial-art').first()
+  const state = () => art.evaluate(el => [el.querySelector('canvas').dataset.reverse, el.style.filter])
+  assert.deepEqual(await state(), ['true', 'invert(1)'])
+  await word(page, 'reverse 3x').click()
+  assert.deepEqual(await state(), ['false', 'invert(1)'])
+  await word(page, 'invert').click()
+  assert.deepEqual(await state(), ['false', ''])
+  assert.deepEqual(errors, [])
+})
+
+test('doom scrolling is a separate feed and leaves the next scene at its own speed', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 390, height: 844 }, colorScheme: 'dark' })
+  const box = page.locator('.bio-page')
+  await box.focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  for (const word of ['scroll', 'scrolled', 'doom scroll', 'doom scrolled', 'doomscrolling', 'doom-scrolled']) {
+    await page.keyboard.type(word + ' ')
+    const scene = word.startsWith('doom') ? 'Doomscroll' : 'Feed'
+    const active = box.locator('[data-picture=' + scene + '][aria-pressed=true]')
+    await box.getByRole('button', { name: word, exact: true }).and(active).waitFor()
+  }
+  await page.keyboard.type('reels ')
+  await settle(page)
+  assert.equal(await box.locator('[data-picture=Doomscroll][aria-pressed=true]').textContent(), 'doom-scrolled')
+  await page.keyboard.type('electricity ')
+  await box.locator('[data-picture=Storm][aria-pressed=true]').waitFor()
+  assert.equal(await page.locator('main canvas').first().getAttribute('data-pace'), '1')
   assert.deepEqual(errors, [])
 })

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { startField, type Colors, type FieldProps } from './asciiField'
 export type { CanvasApi, Render, Motion, Hover, Shape } from './asciiField'
 
-export default function AsciiCanvas({ pace, take, inText, hand, ...props }: FieldProps & { hand?: { current: { x: number; y: number } | null }; pace?: number; /** a new number plays what only plays once again */ take?: number; /** inside a paragraph, where only a span may go */ inText?: boolean }) {
+export default function AsciiCanvas({ pace, reverse, invert, take, inText, hand, ...props }: FieldProps & { hand?: { current: { x: number; y: number } | null }; pace?: number; reverse?: boolean; invert?: boolean; /** a new number plays what only plays once again */ take?: number; /** inside a paragraph, where only a span may go */ inText?: boolean }) {
   const { inline, rain, chars, trailMode, breathe, lightMode, color, render, motion, hover, shape, exact, accent, hues, spectrum, hard, crisp, message, repeat, letter, rest, zoom = 1, apart = 1, apiRef, cover, region } = props
   const canvasRef = useRef<HTMLCanvasElement>(null)
   /* A browser can drop a canvas's drawing context (memory pressure, a tab
@@ -30,7 +30,7 @@ export default function AsciiCanvas({ pace, take, inText, hand, ...props }: Fiel
   const Container = inline || inText ? 'span' : 'div'
   return (
     <Container style={{ display: 'block', width: '100%', height: '100%' }}>
-      <canvas key={gen} ref={canvasRef} data-pace={pace} data-take={take} data-goes={props.goes} style={{ display: 'block', width: '100%', height: '100%' }} />
+      <canvas key={gen} ref={canvasRef} data-pace={pace} data-reverse={reverse} data-take={take} data-goes={props.goes} style={{ display: 'block', width: '100%', height: '100%', filter: invert ? 'invert(1)' : undefined }} />
     </Container>
   )
 }
