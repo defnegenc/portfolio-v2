@@ -157,7 +157,10 @@ export function compose(paper: HTMLElement) {
 export function cover(ctx: CanvasRenderingContext2D, back: HTMLCanvasElement, width: number, height: number) {
   const w = Math.min(back.width, back.height * width / height), h = w * height / width
   ctx.imageSmoothingEnabled = false
+  ctx.save()
+  ctx.filter = back.style.filter || 'none'
   if (w) ctx.drawImage(back, (back.width - w) / 2, (back.height - h) / 2, w, h, 0, 0, width, height)
+  ctx.restore()
 }
 
 /** The sheet with the canvas around it, as wide as the window and as long as the writing. */
@@ -212,7 +215,10 @@ export async function exportImage(paper: HTMLElement) {
       source.dataset.over = ''
       stop = startField(source, () => {}, JSON.parse(art.dataset.field!))
     }
+    ctx.save()
+    ctx.filter = art.style.filter || 'none'
     ctx.drawImage(source, ...box)
+    ctx.restore()
     if (stop) { stop(); source.remove() }
   }
   for (const paint of page.text) paint(ctx)

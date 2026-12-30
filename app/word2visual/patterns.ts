@@ -25,6 +25,8 @@ const patterns: Record<string, Look> = {
   Glisten: { ...own, motion: 'glisten', color: '#7FA8F5' },
   Sheen: { ...own, motion: 'sheen', color: '#F08AA8' },
   Rays: { ...own, motion: 'rays', color: '#F5B83D' },
+  Feather: { ...own, motion: 'feather', color: '#ffe1bb', rest: 0.055 },
+  Disco: { ...own, motion: 'disco', color: '#8195be', rest: 0.08 },
   Stardust: { ...own, motion: 'stardust', color: '#B9A6F5' },
   Sound: { ...own, motion: 'sound', color: '#7CB9CE' },
   Music: { ...own, motion: 'music', color: '#A393D0' },
@@ -46,6 +48,7 @@ const patterns: Record<string, Look> = {
   Typing: { ...own, motion: 'typing', color: '#6fae9c', rest: 0.1 },
   // browser windows going by
   Feed: { ...own, motion: 'feed', color: '#9a7bf2', rest: 0.1 },
+  Doomscroll: { ...own, motion: 'doomscroll', color: '#e85caa', rest: 0.1 },
   // all of it at once, in every color
   Overload: { ...own, motion: 'overload', color: '#f26eae', spectrum: true, rest: 0.1 },
   Storm: LOOKS.day.storm,

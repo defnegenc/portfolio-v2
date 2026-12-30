@@ -13,7 +13,7 @@ import { moves, ownColor, parseStory } from '../word2visual/words'
 /** One canvas a word has opened. */
 export type Opened = { key: string; word: string; look: FieldProps; scene?: string }
 /** What the words that are switched on add up to. Nothing on means the canvas that was there before. */
-export type CanvasState = { lit: string[]; opened: Opened[]; /** how often a canvas that plays once was asked for */ take?: number; color?: string; spectrum?: true | 'mixed' | 'red'; hard?: boolean; pace: number; light?: boolean; /** how big the pixels are */ zoom: number; /** how far apart the pixels are */ apart: number
+export type CanvasState = { lit: string[]; opened: Opened[]; /** how often a canvas that plays once was asked for */ take?: number; color?: string; spectrum?: true | 'mixed' | 'red'; hard?: boolean; reverse?: boolean; invert?: boolean; pace: number; light?: boolean; /** how big the pixels are */ zoom: number; /** how far apart the pixels are */ apart: number
   /** how many steps the page was moved. Two to a side is as far as it goes, and one up */
   x: number; y: number }
 export type CanvasWords = {
@@ -26,8 +26,9 @@ const tempo: Record<string, (pace: number) => number> = { stop: () => 0, go: () 
 const sizes: Record<string, number> = { big: 2, small: -2, bigger: 1, smaller: -1 }
 const within = (least: number, value: number, most: number) => Math.max(least, Math.min(most, value))
 // these add up, so each click on one is one more
-const adds = (format = '') => format === 'fast' || format === 'slow' || format in sizes || format in moves || spread(1, format) !== 1
-const works = ({ scene, format }: Partial<Word>) => scene && scene !== 'site' && (scene !== 'format' || format === 'reset' || format === 'rainbow' || format === 'mixed' || format! in tempo || format! in sizes || format === 'clear' || format! in moves || spread(1, format!) !== 1)
+const toggles = (format?: string) => format === 'reverse' || format === 'invert'
+const adds = (format = '') => toggles(format) || format === 'fast' || format === 'slow' || format in sizes || format in moves || spread(1, format) !== 1
+const works = ({ scene, format }: Partial<Word>) => scene && scene !== 'site' && (scene !== 'format' || toggles(format) || format === 'reset' || format === 'rainbow' || format === 'mixed' || format! in tempo || format! in sizes || format === 'clear' || format! in moves || spread(1, format!) !== 1)
 
 // every word with its place in the text
 function rowsOf(text: string): Word[][] {
@@ -86,6 +87,10 @@ function addUp(rows: Word[][], active: string[], taken?: boolean): CanvasState {
       : scene === 'lights' ? 'lights' : !format ? 'canvas' : format === 'hard' ? 'hard'
       : format === 'go' || format === 'stop' ? 'playback' : key
     showing.set(slot, key)
+    if (toggles(format)) {
+      if ((times ?? 1) % 2) state[format] = !state[format]
+      continue
+    }
     if (word.color) {
       state.color = word.color
       if (state.spectrum === true) { delete state.spectrum; showing.delete('spectrum') }
