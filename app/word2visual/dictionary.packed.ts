@@ -9,6 +9,9 @@ function add(words: string, effect: Effect) {
   for (const word of words.split('|')) for (const form of [word, word + 's']) if (form === word || !effects.has(form)) effects.set(form, effect)
 }
 for (const [scene, ink, words] of associations) add(words, { scene, ...(ink && { ink }) })
+// Exact compounds only. In particular, “time travels” is not a rewind command.
+for (const phrase of ['going back in time', 'go back in time', 'time travel']) effects.set(phrase, { scene: 'TimeBack' })
+effects.set('time machine', { scene: 'Time' })
 for (const [format, words] of Object.entries(shapes)) add(words, { scene: 'format', format })
 for (const [format, words] of Object.entries(layouts)) add(words, { scene: 'format', format })
 // The red lights at BASEMENT NYC last for the duration of the boost.

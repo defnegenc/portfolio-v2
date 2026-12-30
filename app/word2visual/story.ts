@@ -105,7 +105,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     // 2.5x bigger, 5 times faster
     const much = (w: HTMLElement) => Number(w.dataset.times)
     const flipped = (name: string) => formats.reduce((count, w) => count + (w.dataset.format === name ? Number(w.dataset.times ?? 1) % 2 : 0), 0) % 2 === 1
-    data.reverse = String(flipped('reverse'))
+    data.reverse = String(flipped('reverse') !== (selected?.dataset.picture === 'TimeBack'))
     layer.style.filter = flipped('invert') ? 'invert(1)' : ''
     data.pace = String(formats.reduce((pace, w) => w.dataset.format! in tempo && much(w) ? Math.min(60, (pace || 1) * (w.dataset.format === 'fast' ? much(w) : 1 / much(w))) : Math.min(60, tempo[w.dataset.format!]?.(pace) ?? pace), 1))
     const playing = layer.querySelector('canvas')

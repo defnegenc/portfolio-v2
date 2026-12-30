@@ -20,7 +20,7 @@ const own = (scale: number, rest: Omit<Maxxing, 'how' | 'scale'> = {}): Maxxing 
 export const MAXXING: Record<Motion | 'confetti', Maxxing> = {
   // light and specks, the same everywhere on the field
   glisten: own(4.5), stardust: own(4.5), feather: own(4.5), passing: own(4.5, { phone: 3 }),
-  air: own(4), updraft: own(3), trickle: camera(4.5, { at: [0.5, 0], speed: 0.7 }),
+  moon: camera(1.4), air: own(4), updraft: own(3), trickle: camera(4.5, { at: [0.5, 0], speed: 0.7 }),
   matrix: camera(4, { at: [0.5, 0] }), strands: camera(4), juicy: camera(4), foil: camera(4),
   // already broad, so four times would be one flat color
   love: camera(2), lavaLamp: camera(2), breath: camera(2.5), waves: camera(3.2), trippy: camera(3), music: camera(2.5), voice: camera(2.2), metal: camera(1.9), drunk: camera(2.6),

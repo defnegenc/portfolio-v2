@@ -11,7 +11,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'feather' | 'passing' | 'disco' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'feather' | 'passing' | 'moon' | 'disco' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
 
 export type Pointer = {
   /** on the field right now */
@@ -490,58 +490,216 @@ const feather: Maker = (w, h) => {
   } }
 }
 
-// The first pair appears on opposite sides of the paper. Wrap the tails too,
-// so no seam crosses the paper when a point reaches the other side.
+// Two parallel tracks. Horizontal contact changes the rate of passage.
 const passing: Maker = (w, h) => {
-  const o = blank(w * h)
-  const stretch = new Float32Array(h)
-  return { ...o, step(dt, t, p) {
-    const { view, path } = p, G = p.grow ?? 1
-    const rows = Math.max(2, Math.floor(view.h / 2.25))
-    o.v.fill(0); o.lit.fill(0)
-    for (let j = 0; j < rows; j++) {
-      const y = Math.floor(view.y + (j + 0.5) * view.h / rows)
-      if (y < 0 || y >= h) continue
-      // thicker lines on the same tracks, so most of the ones between them make way
-      const room = j === Math.floor(rows * (view.w < view.h ? 0.15 : 0.5)) ? 1 : crowd(hash(j, 7, 2), G)
-      if (!room) continue
-      const first = j === Math.floor(rows * (view.w < view.h ? 0.15 : 0.5))
-      const span = view.w * (first ? 0.77 : 0.5)
-      const age = p.gentle ? 3 : Math.abs(t) - (first ? 0 : 0.48 + hash(j, 0, 2) * 1.55)
-      if (age < 0) continue
-      let d = p.on ? Math.abs(y - p.y) : Infinity
-      for (let k = 1; k < path.length; k += 2) d = Math.min(d, Math.abs(y - path[k]))
-      const pull = clamp(1 - d / (view.h * 0.14)) ** 2
-      stretch[y] += (pull - stretch[y]) * ease(pull > stretch[y] ? 16 : 2.5, dt)
-      const speed = first ? 0.15 : 0.18 + hash(j, 1, 2) * 0.32
-      const pos = (first ? 0.09 : hash(j, 2, 2)) + (t < 0 ? -1 : 1) * age * speed
-      const head = view.x + span * (pos - Math.floor(pos))
-      const tail = Math.min(0.92, age * speed, (0.11 + hash(j, 3, 2) * 0.42) * G ** 0.35 + stretch[y] * 0.55) * span
-      const power = clamp((first ? 1 : 0.38 + hash(j, 4, 2) * 0.6) * clamp(age * 7) + stretch[y] * 0.34) * room
-      for (let copy = 0; copy <= 2; copy++) {
-        const tip = head + copy * span
-        for (let x = Math.max(0, Math.floor(tip - tail - 1)); x <= Math.min(w - 1, tip + 1.5); x++) {
-          const dx = tip - x, i = y * w + x
-          const dot = clamp(1.45 - Math.abs(dx))
-          const line = dx > 0 ? clamp(1 - dx / (tail + 0.01)) ** 0.65 : 0
-          o.v[i] = power * Math.max(dot, line * (0.56 + 0.26 * stretch[y]))
-          o.hue[i] = 0.13 * (speed - 0.32) + 0.075 * line
-          o.lit[i] = dot * power * 0.73
+  const field = blank(w * h),
+    { v, lit, hue } = field
+  const grain = Float32Array.from(v, (_, i) => hash(i % w, (i / w) | 0, 5))
+  // Seed successive gaps in distance, so a change in speed cannot skip a pass.
+  const starts: number[] = []
+  let period = 0,
+    travel = 0,
+    speed = 0.307
+  for (let i = 0; i < 48; i++) {
+    starts.push(period)
+    period += 0.735 + 0.34 * hash(i, 9, 201)
+  }
+  const profile = [1, 0.55, 0.27, 0.14, 0.065, 0]
+  const wrap = (x: number) => x - Math.floor(x)
+  function ink(x: number, y: number, r: number, a: number, color: number, shine: number) {
+    const span = r * 2.25
+    for (let j = Math.max(0, Math.ceil(y - span)); j <= Math.min(h - 1, y + span); j++)
+      for (let k = Math.max(0, Math.ceil(x - span)); k <= Math.min(w - 1, x + span); k++) {
+        const i = j * w + k,
+          d = ((x - k) ** 2 + (y - j) ** 2) / (r * r)
+        const strength = (a / (1 + 1.75 * d)) * (0.8 + 0.32 * grain[i])
+        if (strength > v[i]) {
+          v[i] = clamp(strength)
+          lit[i] = clamp(shine * strength * strength)
+          hue[i] = color
         }
-        if (G > 1) for (let x = Math.max(0, Math.floor(tip - tail)); x <= Math.min(w - 1, tip + G); x++) {
-          // a round head, and a tail that narrows behind it
-          const dx = tip - x, line = dx > 0 ? clamp(1 - dx / (tail + 0.01)) : 0, half = G * 0.62
-          for (let r = Math.max(0, Math.ceil(y - half)); r <= Math.min(h - 1, y + half); r++) {
-            const i = r * w + x, off = Math.abs(r - y) / half
-            const head = clamp((1.15 - Math.hypot(dx / half, off)) * 2), wake = clamp((line ** 0.5 - off) * 2.5) * (0.4 + 0.42 * line)
-            const v = power * Math.max(head, wake)
-            if (v <= o.v[i]) continue
-            o.v[i] = v; o.lit[i] = head * power * 0.73; o.hue[i] = 0.13 * (speed - 0.32) + 0.075 * line
+      }
+  }
+  return {
+    ...field,
+    step(dt, t, p) {
+      const { x: X, y: Y, w: W, h: H } = p.view,
+        S = Math.min(W, H)
+      if (!S) return
+      const quiet = p.gentle || p.reduced,
+        on = p.on && !quiet
+      if (quiet) dt = 0
+
+      const px = clamp((p.x - X + 0.5) / W)
+      const target = on ? 0.18 + 0.51 * px : 0.307
+      speed += (target - speed) * (1 - Math.exp(-dt * (on ? 13 : 5)))
+      travel += dt * speed
+      const x = travel * (p.reverse ? -1 : 1)
+      v.fill(0)
+      lit.fill(0)
+      hue.fill(0)
+      // Layer the velocity field, with quiet space along each line.
+      for (let i = 0; i < 164; i++) {
+        const z = hash(i, 4, 83),
+          u = wrap(hash(i, 1, 6) + x * (0.28 + 1.11 * z))
+        const y = Y + H * hash(i, 2, 7),
+          len = Math.ceil(z * z * S * 0.145)
+        if (Math.abs(Math.abs((y - Y) / H - 0.5) - 0.277) < 0.065) continue
+        for (let j = 0; j <= len; j++)
+          ink(X + W * u - j, y, 0.85, (0.14 + 0.59 * z * z) * (0.87 + 0.13 * Math.cos(j * 0.85)), 0.42 + 0.35 * z, 0.2)
+      }
+      // Identical square ends and fixed rows. Only the two boundary cells
+      // have fractional coverage as a segment moves across the grid.
+      const grow = p.grow ?? 1,
+        radius = Math.ceil(4 * grow)
+      for (let n = 0; n < starts.length; n++) {
+        const progress = quiet ? (n === 0 ? 0.43 : n === 1 ? 0.88 : 2) : wrap((travel - starts[n]) / period) * period
+        if ((!quiet && travel < starts[n]) || progress > 1.326) continue
+        const lane = n % 2,
+          tone = lane ? 0.19 : 0.7
+        // A tall sheet leaves only the top and bottom margins for a full pass.
+        let y = Y + H * (lane ? 0.777 : 0.223)
+        if (p.cover && p.cover.h > H * 0.65) {
+          const edge = lane ? Y + H - p.cover.y - p.cover.h : p.cover.y - Y
+          if (edge > 0 && edge < H * 0.275) y = lane ? Y + H - edge / 2 : Y + edge / 2
+        }
+        const row = Math.round(y - 0.5)
+        const center = p.reverse ? 1.163 - progress : progress - 0.163
+        for (let k = 0; k < w; k++) {
+          const distance = Math.abs((k + 0.5 - X) / W - center)
+          const coverage = clamp((0.163 - distance) * W + 0.5)
+          if (!coverage) continue
+          for (let j = Math.max(0, row - radius); j <= Math.min(h - 1, row + radius); j++) {
+            const i = j * w + k,
+              d = Math.abs(j - row),
+              value = coverage * profile[Math.round(d / grow)]
+            if (value > v[i]) {
+              v[i] = value
+              lit[i] = value * 0.68
+              hue[i] = tone
+            }
           }
         }
       }
-    }
-  } }
+    },
+  }
+}
+
+// A crescent crossing the sky casts a single long shadow.
+const moon: Maker = (w, h) => {
+  const field = blank(w * h),
+    { v, lit, hue } = field
+  const grain = Float32Array.from(v, (_, i) => hash(i % w, Math.floor(i / w), 73))
+  const smooth = (x: number) => {
+    x = clamp(x)
+    return x * x * (3 - 2 * x)
+  }
+  const sq = (x: number) => x * x
+  let phase = 0.22,
+    offset = 0
+  return {
+    ...field,
+    step(dt, t, p) {
+      const { y: Y, h: H } = p.view
+      let { x: X, w: W } = p.view
+      if (!W || !H) return
+      const hand = clamp((p.x + 0.5 - X) / W)
+      // Keep the full pointer range, even when a tall sheet would hide the
+      // house. Frame the scene in the wider margin in that case.
+      if (p.cover && p.cover.h > H * 0.65 && p.cover.y + p.cover.h > Y + H * 0.68) {
+        const left = p.cover.x - X, right = X + W - p.cover.x - p.cover.w
+        if (Math.max(left, right) > 0) {
+          if (right > left) X = p.cover.x + p.cover.w
+          W = Math.max(left, right)
+        }
+      }
+      const quiet = p.reduced || p.gentle
+      const free = 0.5 - 0.35 * Math.cos(t * 0.43 + 0.62)
+      if (quiet) phase = 0.2
+      else if (p.on) {
+        phase = 0.1 + 0.8 * hand
+        offset = phase - free
+      } else {
+        offset *= Math.exp(-dt * 2.2)
+        phase = free + offset
+      }
+      const a = (phase - 0.1) / 0.8,
+        high = Math.sin(a * Math.PI),
+        tilt = Math.cos(a * Math.PI)
+      const S = Math.min(W, H),
+        horizon = Y + 0.365 * H
+      const sx = X + phase * W,
+        sy = Y + (0.275 - 0.148 * high) * H
+      const r = Math.max(2.5, S * 0.072),
+        cx = Math.round(X + (W - 1) * 0.5),
+        cy = Y + 0.819 * H
+      const unit = Math.max(0.79, Math.min(W / 56, H / 81))
+      const dx = (tilt * 2.15 + ((cx - sx) / W) * 0.51) * S * 0.171,
+        dy = H * (0.112 + 0.047 * high)
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const i = y * w + x,
+            g = grain[i],
+            u = (x - X) / W
+          const d = (y - horizon) / H,
+            rr = (sq(x - sx) + sq(y - sy)) / (r * r)
+          const glare = 1 / (1 + 0.33 * rr),
+            haze = Math.exp(-Math.abs(d) * 18)
+          let value,
+            white = 0,
+            color = 0.18 + 0.1 * g
+          if (d <= 0) {
+            const star = g > 0.989 ? 0.68 + 0.23 * Math.cos((quiet ? 0 : t) * 1.5 + 53 * x + y) : 0
+            const disk = smooth((1.17 - rr + 0.27 * (g - 0.5)) * 2.8)
+            const shade = smooth((1 - (sq(x - sx - 0.56 * r) + sq(y - sy + 0.25 * r)) / (r * r)) * 2.4)
+            const moon = disk * (1 - 0.88 * shade)
+            value = (0.027 + 0.17 * haze + 0.49 * glare) * (0.57 + 0.71 * g) + star * (1 - disk) + moon * 0.89
+            white = moon * 0.89 + star * 0.63
+            color = 0.21 + 0.27 * glare
+          } else {
+            const ridge = 0.5 + 0.5 * Math.sin(u * 11 + d * 9 + Math.sin(u * 21 - d * 7))
+            const pool = Math.exp(-sq((x - sx + tilt * d * W * 0.91) / (0.285 * W)))
+            value = (0.09 + 0.145 * ridge + 0.13 * haze + 0.35 * pool + 0.36 * smooth((d - 0.2) * 7)) * (0.66 + 0.42 * g)
+            color = 0.19 + 0.32 * pool + 0.055 * g + 0.13 * d
+            const q = (x - cx) / unit,
+              z = (cy - y) / unit
+            // Sweep the gable profile across the ground away from the moon.
+            const f = (y - cy) / dy
+            if (f >= 0 && f < 1.16) {
+              const cross = Math.abs((x - cx - f * dx) / unit)
+              const edge = Math.min(6, 5.9 - (f - 0.6) * 12)
+              value *= 1 - 0.95 * smooth(edge + 0.7 - cross) * smooth((1.08 - f) * 9)
+            }
+            const roof = 12.8 - Math.abs(q) * 0.92
+            if (z >= 0 && z <= roof && Math.abs(q) < 6.25) {
+              value = 0.018 + 0.12 * clamp((-q * tilt) / 4)
+              if (Math.abs(q) > 5.2 && z < 6.7) value = 0.61
+              if (z > roof - 1.6) {
+                value = 0.81 + 0.16 * tilt * Math.sign(-q)
+                white = 0.43 + 0.28 * tilt * Math.sign(-q)
+              }
+              if (
+                Math.abs(x - cx) <= Math.max(2, Math.round(2 * unit)) &&
+                x !== cx &&
+                Math.abs(y - Math.round(cy - 4.2 * unit)) <= Math.max(2, Math.round(2 * unit)) &&
+                y !== Math.round(cy - 4.2 * unit)
+              ) {
+                value = 1
+                white = 0.98
+                color = 0.04
+              }
+            }
+            if (q > 2.5 && q < 4.5 && z > roof && z < 12.3) {
+              value = z > 11.5 ? 0.86 : 0.02
+              white = 0
+            }
+          }
+          v[i] = clamp(value)
+          lit[i] = clamp(white)
+          hue[i] = color
+        }
+    },
+  }
 }
 
 // A bevelled pointer turns like a mirror. The reflected pattern travels
@@ -2532,4 +2690,4 @@ const mosaic: Maker = (w, h) => {
   } }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, feather, passing, disco, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, insanity: ricochet(false), sanity: ricochet(true), writer, mosaic }
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, feather, passing, moon, disco, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, insanity: ricochet(false), sanity: ricochet(true), writer, mosaic }

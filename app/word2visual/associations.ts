@@ -3,7 +3,7 @@ import { secretWords } from '@/components/secretWords'
 /* What each word brings to mind. This is the list to edit: add a word between
    the bars and it works everywhere. A trailing s is matched too. A color after
    the canvas tints it, so fire is the sunset, in orange. */
-export type Canvas = 'Rain' | 'Dewy' | 'Juicy' | 'Love' | 'Human' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Matrix' | 'LavaLamp' | 'Trippy' | 'Kaleidoscope' | 'Dizzy' | 'Drunk' | 'Metal' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Pulse' | 'Cipher' | 'Letters' | 'Texts' | 'Typing' | 'Writer' | 'Mosaic' | 'Feed' | 'Doomscroll' | 'Broken' | 'Club' | 'Overload' | 'Insanity' | 'Sanity' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'Stardust' | 'Feather' | 'Time' | 'Disco' | 'Sound' | 'Music' | 'Voice' | 'Waves' | 'Air' | 'Updraft' | 'Breath' | 'Slices' | 'pixels' | 'site'
+export type Canvas = 'Rain' | 'Dewy' | 'Juicy' | 'Love' | 'Human' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Matrix' | 'LavaLamp' | 'Trippy' | 'Kaleidoscope' | 'Dizzy' | 'Drunk' | 'Metal' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Pulse' | 'Cipher' | 'Letters' | 'Texts' | 'Typing' | 'Writer' | 'Mosaic' | 'Feed' | 'Doomscroll' | 'Broken' | 'Club' | 'Overload' | 'Insanity' | 'Sanity' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'Stardust' | 'Feather' | 'Time' | 'TimeBack' | 'Moon' | 'Disco' | 'Sound' | 'Music' | 'Voice' | 'Waves' | 'Air' | 'Updraft' | 'Breath' | 'Slices' | 'pixels' | 'site'
 
 export const associations: [Canvas, string | null, string][] = [
   ['Threads', '#4f9e3a', 'leaf|leaves|foliage|tea|matcha|basil|plant|vine|ivy|garden|gardener|flower|root|jungle|forest|tree|branch|branches|seed|sprout|grow|grows|growing|grew|bloom|blooming|blossom|weed|moss|fern|meadow|orchard|wilderness|nature|botanical|greenhouse|spring|springtime|picnic'],
@@ -103,7 +103,8 @@ export const associations: [Canvas, string | null, string][] = [
   ['Cloud', null, 'cloud|cloudy|overcast|mist|misty|haze|hazy|smoke|steam|fluffy|cotton|marshmallow|pillow|blanket|daydream|bubble|foam|champagne|fizz'],
   ['Sunset', null, 'sunset|dusk|twilight|evening|golden hour|summer|july|august|heat|warmth|desert|mars|romance|romantic'],
   ['Sunset', '#f2541d', 'fire|fierce|fiercely|ferocious|flame|burn|burning|burnt|ember|lava|volcano|campfire|candle|bonfire|hell'],
-  ['Night', null, 'night|nighttime|nightfall|tonight|midnight|good night|goodnight|moon|moonlight|star|dream|dreaming|insomnia|lonely|loneliness|shadow'],
+  ['Night', null, 'nighttime|nightfall|tonight|midnight|good night|goodnight|moonlight|star|dream|dreaming|insomnia|lonely|loneliness'],
+  ['Moon', null, 'night|moon|shadow|house'],
   ['Night', '#8a6cf0', 'space|outer space|galaxy|galaxies|universe|cosmos|cosmic|planet|astronaut'],
   ['Night', '#2fa3c7', 'ocean|oceanic|seaside|seascape|seashore|coastline|beach|swim|swimming|underwater|whale|dolphin|mermaid|lake|bosphorus|bosporus'],
 
@@ -192,10 +193,10 @@ export const resets = 'reset|start over|back to normal|clean slate'
 export const clears = 'clear|clear it|clear all|clear everything|clear the page|clear the paper|clear the canvas|clear the text|clear my poem|start fresh'
 
 /* Words that turn the page's lights off and on, and leave the canvas and its color alone */
-export const lights = { dark: 'dark|darkness|darker|darkest|darken|darkened|pitch black|pitch dark|blackout|dim|dimmer|dimmed|dimly|shadow|shadowy|shade|shady|faint|fade|faded|fading|gloom|gloomy|murky|dull|dark mode|go dark|lights off|lights out|turn off the lights|asleep|sleep|slept|sleepy|sleeping|fall asleep|falling asleep|fell asleep|nap|napping|bedtime', light: 'light|bright|brighter|brighten|brightness|glow|glowing|glowy|radiant|gleam|vivid|illuminate|illuminated|light mode|go light|lights on|turn on the lights|awake|awaken|awakened|wake|waking|woke|woken|wake up|wakes up|waking up|woke up|wide awake' }
+export const lights = { dark: 'dark|darkness|darker|darkest|darken|darkened|pitch black|pitch dark|blackout|dim|dimmer|dimmed|dimly|shadowy|shade|shady|faint|fade|faded|fading|gloom|gloomy|murky|dull|dark mode|go dark|lights off|lights out|turn off the lights|asleep|sleep|slept|sleepy|sleeping|fall asleep|falling asleep|fell asleep|nap|napping|bedtime', light: 'light|bright|brighter|brighten|brightness|glow|glowing|glowy|radiant|gleam|vivid|illuminate|illuminated|light mode|go light|lights on|turn on the lights|awake|awaken|awakened|wake|waking|woke|woken|wake up|wakes up|waking up|woke up|wide awake' }
 
 /* Times of day. They keep their canvas from the list above, and turn the page's lights off or on with it */
-export const hours = { dark: 'sunset|dusk|twilight|evening|nightfall|night|nighttime|tonight|midnight|good night|goodnight|moon|moonlight', light: 'dawn|daybreak|sunrise|good morning|morning|noon|midday|afternoon|daytime|daylight' }
+export const hours = { dark: 'sunset|dusk|twilight|evening|nightfall|shadow|night|nighttime|tonight|midnight|good night|goodnight|moon|moonlight', light: 'dawn|daybreak|sunrise|good morning|morning|noon|midday|afternoon|daytime|daylight' }
 
 /* Fruit and drinks with a rich color, one or many: cherry, cherries. Only what looks beautiful: no vegetables, no meals */
 const many = (word: string) => /[^aeiou]y$/.test(word) ? word.slice(0, -1) + 'ies' : /(?:ch|sh|s|x|to|go)$/.test(word) ? word + 'es' : word + 's'
