@@ -11,7 +11,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'warmth' | 'disco' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'warmth' | 'disco' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
 
 export type Pointer = {
   /** on the field right now */
@@ -1121,6 +1121,74 @@ const voice: Maker = (w, h) => {
   } }
 }
 
+// Parallel breakers. The nearest crest determines the wash behind it, while
+// the hand displaces the water locally and leaves a short-lived wake.
+const beach: Maker = (w, h) => {
+  const o = blank(w * h), wake = new Float32Array(w * h)
+  const { sin, cos, exp, floor, abs, min, max } = Math
+  const sq = (x: number) => x * x
+  const grit = new Float32Array(w * h)
+  let seed = 4179
+  for (let i = 0; i < grit.length; i++) {
+    seed = seed * 16807 % 2147483647
+    grit[i] = seed / 2147483647
+  }
+
+  function stir(x: number, y: number, radius: number, power: number) {
+    const x0 = max(0, floor(x - radius)), x1 = min(w - 1, x + radius)
+    const y0 = max(0, floor(y - radius)), y1 = min(h - 1, y + radius)
+    for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) {
+      const amount = clamp(1 - (sq(i - x) + sq(j - y)) / sq(radius))
+      wake[j * w + i] = max(wake[j * w + i], power * amount * amount)
+    }
+  }
+
+  return { ...o, step(dt, t, p) {
+    const { view } = p, s = max(1, min(view.h * 1.16, view.w * 1.25))
+    const fade = exp(-dt * 2.4)
+    for (let i = 0; i < wake.length; i++) wake[i] *= fade
+    for (let i = 0; i < p.path.length; i += 2) stir(p.path[i], p.path[i + 1], s * 0.13, 0.9)
+    if (p.on) stir(p.x, p.y, s * 0.157, 1)
+
+    // Resolve the phase from the playback clock so a reversal follows the same ridges.
+    if (p.gentle) t *= 0.16
+    const phase = t * 0.36
+    for (let col = 0; col < w; col++) {
+      const x = (col - view.x - view.w * 0.5) / s
+      const slope = 0.355 * x + 0.007 * sin(8 * x - t * 0.67)
+      for (let row = 0, i = col; row < h; row++, i += w) {
+        const y = (row - view.y - view.h * 0.5) / s, along = x - 0.355 * y
+        const push = wake[i], z = (y + slope) / 0.233 - phase + 0.32 * push + 0.1
+        const index = floor(z + 0.54), offset = index * 2.39996
+        const u = along * 9 + 0.9 * t + offset
+        const bend = sin(u) + 0.46 * sin(2.47 * u - offset - t * 0.75) + 0.18 * cos(5.4 * u + t)
+        const wash = 0.5 + 0.5 * sin(along * 5.8 + offset + t * 0.84 + 0.65 * cos(along * 14 - offset - t * 0.38))
+        const lift = 0.5 + 0.5 * cos(offset + 1.38 * t + 4.4 * along + 0.44 * bend)
+        const energy = 0.34 + 0.46 * wash + 0.2 * lift
+        const d = z - index - 0.085 * sin(offset + t * 0.66) - 0.047 * bend - 0.008 * sin(u * 9 + t * 1.9)
+        const g = grit[i], froth = sin(87 * along + 21 * d + offset + t * 1.7)
+          + 0.6 * cos(134 * along - 24 * d + t * 2.6) + 0.4 * sin(304 * along + offset - 2.3 * t)
+        const edge = d + 0.008 * froth + 0.015 * (g - 0.5)
+        // Fade the tail before the next front takes over this cell.
+        const envelope = clamp((0.5 - abs(z - index + 0.04)) * 10)
+        const crest = exp(-sq(edge / (0.021 + 0.027 * lift)))
+        const curl = exp(-sq((edge + 0.092 + 0.028 * bend + 0.022 * wash) / 0.022))
+        const lace = exp(-sq((edge + 0.157 + 0.016 * froth + 0.071 * wash) / 0.025))
+        const body = exp(-sq((d + 0.071) / (0.085 + 0.07 * lift)))
+        const water = exp(-sq((d + 0.14) / 0.22))
+        const shimmer = 0.5 + 0.5 * sin(1.82 * t + 5 * g + 21 * along + 12 * y)
+        const flecks = clamp((g + 0.26 * shimmer + 0.1 * froth - 1.05) * 5) * exp(-sq((d + 0.08) / 0.24))
+        const bubbles = clamp((0.82 * curl + 0.56 * lace) * (0.45 + 0.55 * g) + flecks * 0.83)
+        o.lit[i] = clamp(envelope * (crest * (0.99 + 0.29 * g + 0.16 * froth) + bubbles)
+          * energy * (0.94 + 0.24 * lift) + push * (0.42 * crest + 0.66 * g ** 5))
+        o.v[i] = clamp(envelope * (0.16 * water + 0.53 * body + 0.36 * crest + 0.36 * curl + 0.25 * lace)
+          * energy * (0.83 + 0.31 * g) + 0.19 * push)
+        o.hue[i] = 0.5 + 0.5 * cos(4 * along + 1.5 * y - offset * 0.63 + t * 0.25)
+      }
+    }
+  } }
+}
+
 // Each ridge carries the pull sideways along its own length. The near
 // ridges run ahead of the horizon, breaking the reflection into flecks.
 const waves: Maker = (w, h) => {
@@ -1894,7 +1962,7 @@ const human: Maker = (w, h, brushes = []) => {
     }
     return list
   }
-  const rest = Object.values(SIMS).filter(make => ![human, breath, puddle, love, warmth, moon].includes(make))
+  const rest = Object.values(SIMS).filter(make => ![human, breath, puddle, love, warmth, moon, beach].includes(make))
   const order = [love, ...shuffle(rest)]
   const limit = 4
   const spacing = Math.max(limit, Math.floor(order.length / Math.max(1, brushes.length)) + 1)
@@ -2803,4 +2871,4 @@ const mosaic: Maker = (w, h) => {
   } }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, warmth, disco, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, insanity: ricochet(false), sanity: ricochet(true), writer, mosaic }
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, warmth, disco, stardust, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, insanity: ricochet(false), sanity: ricochet(true), writer, mosaic }

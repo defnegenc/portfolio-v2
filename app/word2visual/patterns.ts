@@ -38,6 +38,7 @@ const patterns: Record<string, Look> = {
   Sound: { ...own, motion: 'sound', color: '#7CB9CE' },
   Music: { ...own, motion: 'music', color: '#A393D0' },
   Voice: { ...own, motion: 'voice', color: '#D596AC' },
+  Beach: { ...own, motion: 'beach', color: '#47bccc', rest: 0.06 },
   Waves: { ...own, motion: 'waves', color: '#70BABD' },
   Air: { ...own, motion: 'air', color: '#78b8ca', rest: 0.045 },
   Updraft: { ...own, motion: 'updraft', color: '#ef9960', rest: 0.055 },

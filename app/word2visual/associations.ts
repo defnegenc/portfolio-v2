@@ -3,7 +3,7 @@ import { secretWords } from '@/components/secretWords'
 /* What each word brings to mind. This is the list to edit: add a word between
    the bars and it works everywhere. A trailing s is matched too. A color after
    the canvas tints it, so fire is the sunset, in orange. */
-export type Canvas = 'Rain' | 'Dewy' | 'Juicy' | 'Love' | 'Warmth' | 'Human' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Matrix' | 'LavaLamp' | 'Trippy' | 'Kaleidoscope' | 'Dizzy' | 'Drunk' | 'Metal' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Pulse' | 'Cipher' | 'Letters' | 'Texts' | 'Typing' | 'Writer' | 'Mosaic' | 'Feed' | 'Doomscroll' | 'Broken' | 'Club' | 'Overload' | 'Insanity' | 'Sanity' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'GodRays' | 'Stardust' | 'Feather' | 'Time' | 'TimeBack' | 'Moon' | 'Disco' | 'Sound' | 'Music' | 'Voice' | 'Waves' | 'Air' | 'Updraft' | 'Breath' | 'Slices' | 'pixels' | 'site'
+export type Canvas = 'Rain' | 'Dewy' | 'Juicy' | 'Love' | 'Warmth' | 'Human' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Matrix' | 'LavaLamp' | 'Trippy' | 'Kaleidoscope' | 'Dizzy' | 'Drunk' | 'Metal' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Pulse' | 'Cipher' | 'Letters' | 'Texts' | 'Typing' | 'Writer' | 'Mosaic' | 'Feed' | 'Doomscroll' | 'Broken' | 'Club' | 'Overload' | 'Insanity' | 'Sanity' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'GodRays' | 'Stardust' | 'Feather' | 'Time' | 'TimeBack' | 'Moon' | 'Disco' | 'Sound' | 'Music' | 'Voice' | 'Beach' | 'Waves' | 'Air' | 'Updraft' | 'Breath' | 'Slices' | 'pixels' | 'site'
 
 export const associations: [Canvas, string | null, string][] = [
   ['Threads', '#4f9e3a', 'leaf|leaves|foliage|tea|matcha|basil|plant|vine|ivy|garden|gardener|flower|root|jungle|forest|tree|branch|branches|seed|sprout|grow|grows|growing|grew|bloom|blooming|blossom|weed|moss|fern|meadow|orchard|wilderness|nature|botanical|greenhouse|spring|springtime|picnic'],
@@ -73,6 +73,7 @@ export const associations: [Canvas, string | null, string][] = [
     'classical music|hip hop|hip-hop|pop music|rock music|reggae|techno|vinyl|record player|jukebox|🎹|🎸|🎻|🎷|🥁'],
   ['Voice', null, 'voice|voiced|vocal|vocalist|speech|speak|speaking|spoken|song|hum|humming|sing|singer|singing|sang|sung|microphone|mic|podcast|waveform|' +
     'hummed|singsong|songwriter|songwriting|songbird|lyric|lyrical|soloist|serenade|croon|crooning|whistle|whistling|whistled|spoke|speeches|narrate|narration|narrator|voiceover|voice over|voice-over|voice note|voice memo|voice message|voicemail|vocal cords|karaoke|🎤'],
+  ['Beach', null, 'beach|beaches'],
   ['Waves', null, 'wave|wavy|waving|soundwave|sound wave|swell|swelling|undulate|undulating|wavelength|sine wave|sea swell|seaswell|' +
     'sinewave|seismic wave|wavefront|oscillation|oscillating|undulation'],
   ['Waves', '#2fa3c7', 'sea|tide|' +
@@ -108,7 +109,7 @@ export const associations: [Canvas, string | null, string][] = [
   ['Night', null, 'nightfall|tonight|midnight|good night|goodnight|moonlight|star|dream|dreaming|insomnia|lonely|loneliness'],
   ['Moon', null, 'night|nighttime|moon|shadow|house'],
   ['Night', '#8a6cf0', 'space|outer space|galaxy|galaxies|universe|cosmos|cosmic|planet|astronaut'],
-  ['Night', '#2fa3c7', 'ocean|oceanic|seaside|seascape|seashore|coastline|beach|swim|swimming|underwater|whale|dolphin|mermaid|lake|bosphorus|bosporus'],
+  ['Night', '#2fa3c7', 'ocean|oceanic|seaside|seascape|seashore|coastline|swim|swimming|underwater|whale|dolphin|mermaid|lake|bosphorus|bosporus'],
 
   ['Night', '#f5b83d', 'an entire city|entire city|city|cities|skyline|building|skyscraper|downtown|street|traffic|subway|taxi|apartment|rooftop|architecture|new york|manhattan|brooklyn|san francisco|istanbul|london|paris|tokyo|chicago|office|metropolis'],
 
