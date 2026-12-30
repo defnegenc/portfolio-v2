@@ -1321,7 +1321,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     if (near && grow > 1) for (let k = 0; k < trail.length; k += 2) [trail[k], trail[k + 1]] = seen(trail[k], trail[k + 1])
     ptr.path = trail; trail = []
     // Only the physics needs substeps. Beams can go straight to the new time.
-    const beams = sunlight || motion === 'pulse' || motion === 'love'
+    const beams = sunlight || motion === 'beach' || motion === 'pulse' || motion === 'love'
     const steps = beams ? 1 : Math.min(4, Math.max(1, Math.ceil(dt / 60 / 0.034 - 0.01)))
     const each = beams ? dt / 60 : Math.min(0.034, dt / 60 / steps)
     const elapsed = still ? 0 : each * steps
@@ -1362,6 +1362,18 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         const ours = spectrum === 'lit' ? mine ? mine[j] * glow : glow : 0   // the cursor's part of the light, which is a rainbow and brighter
         const close = gathers && !rainbow && !spectrum ? mine![j] : 0
         const val = there * Math.min(1, v[j] * (1 + (ours + close) * 0.7)), light = there * Math.min(1, lit[j] + close * v[j] * 0.6)
+        if (motion === 'beach' && !exact && !spectrum && !lightMode) {
+          // Deep blue to turquoise, with white confined to breaking foam.
+          const foam = light, white = Math.max(0, Math.min(1, (foam - 0.26) * 1.5))
+          const depth = 0.7 + 0.6 * grain[i], tint = hu[j]
+          const red = Math.min(1, 0.027 * depth + (0.06 + 0.12 * tint) * val + 0.64 * foam * foam + white * 0.55)
+          const green = Math.min(1, 0.075 * depth + (0.78 - 0.27 * tint) * val + 0.49 * foam + 0.33 * white)
+          const blue = Math.min(1, 0.15 * depth + (0.74 + 0.25 * tint) * val + 0.4 * foam + 0.24 * white - 0.09 * white * white)
+          const peak = Math.max(red, green, blue)
+          const size = Math.min(TILE_VARIANTS - 1, Math.floor((0.12 + 0.96 * peak) * TILE_VARIANTS))
+          stamp(tiles ? size : cidx[i], c, r, red * 255, green * 255, blue * 255, Math.min(1, 0.64 + 0.52 * peak))
+          continue
+        }
         let ownR = chR, ownG = chG, ownB = chB, turn = hu[j], fold = 0
         if ((spectrum === 'mixed' && motion === 'pulse') || (spectrum && (motion === 'insanity' || motion === 'sanity'))) {
           const k = (Math.round((turn + 1) * 256) & 255) * 3

@@ -436,6 +436,8 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['The notes', 'notes', { pattern: 'Code', repeat: '♪♫' }],
     ['A ♪', '♪', { pattern: 'Code', repeat: '♪' }],
     ['An echo', 'echo', { pattern: 'Sound' }],
+    ['The beach', 'beach', { pattern: 'Beach', motion: 'beach', color: '#47bccc' }],
+    ['Red beaches', 'beaches', { pattern: 'Beach', motion: 'beach', color: '#ff0000' }],
     ['The ocean', 'ocean', { pattern: 'Night', color: '#2fa3c7' }],
     ['Your voice', 'voice', { pattern: 'Voice', motion: 'voice' }],
     ['Make waves', 'waves', { pattern: 'Waves', motion: 'waves' }],
@@ -1550,6 +1552,24 @@ test('a poem opens in the theme it was made in, and an old link in light', async
     }
     assert.deepEqual(errors, [])
   }
+})
+
+test('beach starts its own surf and hands off to waves on the next word', async t => {
+  const { page, errors } = await open(t, '/word2visual', { colorScheme: 'dark', viewport: { width: 390, height: 800 } })
+  const box = page.locator('.bio-page')
+  await box.focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('beachcomber ')
+  assert.equal(await box.locator('[data-picture="Beach"]').count(), 0)
+  await page.keyboard.type('beach. ')
+  await box.locator('[data-picture="Beach"][aria-pressed=true]').waitFor()
+  const canvas = await page.locator('main canvas').first().elementHandle()
+  await page.keyboard.type('red reverse ')
+  await settle(page)
+  assert.equal(await canvas.evaluate(c => c.isConnected && c.dataset.reverse), 'true')
+  await page.keyboard.type('wave ')
+  await box.locator('[data-picture="Waves"][aria-pressed=true]').waitFor()
+  assert.deepEqual(errors, [])
 })
 
 test('god has its own white-gold beams without changing sunlight or sheen', async t => {
