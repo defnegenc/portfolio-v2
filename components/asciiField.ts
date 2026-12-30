@@ -215,6 +215,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   const lightning = motion === 'lightning'
   const human = motion === 'human'
   const confetti = motion === 'confetti'
+  const sunlight = motion === 'rays' || motion === 'godRays'
   const makeSim = SIMS[motion as SecretMotion | GlistenMotion] as Maker | undefined
   let sim: Sim | null = null
   let strikeAcc = 0, nextStrike = 0.1
@@ -1090,7 +1091,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
   function mixShades() {
     for (let i = 0; i < 256; i++) {
-      if (spectrum || human && !exact || motion === 'club' || motion === 'disco' || hard && motion === 'rays') { shades.set(wheel(i / 256), i * 3); continue }
+      if (spectrum || human && !exact || motion === 'club' || motion === 'disco' || motion === 'godRays' || hard && sunlight) { shades.set(wheel(i / 256), i * 3); continue }
       if (motion === 'lavaLamp') {
         // Red wax heats to yellow. Other dyes brighten within the chosen hue.
         const heat = i / 255
@@ -1252,7 +1253,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     if (near && grow > 1) for (let k = 0; k < trail.length; k += 2) [trail[k], trail[k + 1]] = seen(trail[k], trail[k + 1])
     ptr.path = trail; trail = []
     // Only the physics needs substeps. Beams can go straight to the new time.
-    const beams = motion === 'rays' || motion === 'pulse' || motion === 'love'
+    const beams = sunlight || motion === 'pulse' || motion === 'love'
     const steps = beams ? 1 : Math.min(4, Math.max(1, Math.ceil(dt / 60 / 0.034 - 0.01)))
     const each = beams ? dt / 60 : Math.min(0.034, dt / 60 / steps)
     const elapsed = still ? 0 : each * steps
@@ -1303,7 +1304,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         if (shines) {
           // the sun's own field, tinted where the light is near and white where it lands
           const g = grain[i], base = Math.max(0, Math.min(1, (breatheNoise(c / cols, r / rows) + 2) / 4 + g * 0.22))
-          const h = (((turn % 1) + 1) * 256 | 0) & 255, near = rainbow ? Math.min(1, val * 1.3) : 0
+          const h = (((turn % 1) + 1) * 256 | 0) & 255
+          const near = motion === 'godRays' && !hard ? 0.22 * val : rainbow ? Math.min(1, val * 1.3) : 0
           // on paper, white alone would vanish, so a light first deepens the color around it
           const glare = lightMode ? Math.max(0, Math.min(1, pearl ? (light - 0.24) / 0.58 : (light - 0.14) / 0.42)) : light
           const white = lightMode ? glare * glare * (3 - 2 * glare) : glare
@@ -1312,7 +1314,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
             const m = (from + (shades[h * 3 + k] - from) * near) * depth
             return m + (highlight[k] - m) * white * most
           }
-          const quiet = Math.max(lightMode ? 0.26 : 0.04, base * (lightMode ? 0.8 : 0.5) + g * 0.1) * (motion === 'club' || motion === 'disco' ? 0.4 : motion === 'feather' ? 0.15 : hard && motion === 'rays' ? 0.46 : 1)
+          const quiet = Math.max(lightMode ? 0.26 : 0.04, base * (lightMode ? 0.8 : 0.5) + g * 0.1) * (motion === 'club' || motion === 'disco' ? 0.4 : motion === 'feather' ? 0.15 : hard && sunlight ? 0.46 : 1)
           const alpha = Math.min(1, quiet + val * (lightMode ? 0.35 : 0.4) + light * (lightMode ? 0.9 : 0.6))
           stamp(tiles ? Math.min(TILE_VARIANTS - 1, Math.floor(Math.min(1, base + val * 0.45 + light * (lightMode ? 0.9 : 0.5)) * TILE_VARIANTS)) : cidx[i], c, r, mix(ownR, 0), mix(ownG, 1), mix(ownB, 2), alpha)
           continue
@@ -1462,7 +1464,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     if (!still || water && !sim && !twinkle) time += (rewind ? 1 : direction) * (breathe ? 0.009 : water ? 0.009 : (trailMode ? 0.02 : 0.01)) * dt
 
     idle += dt / 60
-    if (sim) { drawSim(sim.duration || hard && (motion === 'pulse' || motion === 'rays') ? dt / calm : dt); animId = requestAnimationFrame(draw); return }
+    if (sim) { drawSim(sim.duration || hard && (motion === 'pulse' || sunlight) ? dt / calm : dt); animId = requestAnimationFrame(draw); return }
 
     const elapsed = still ? 0 : dt / 60
     const past = rewind?.read(elapsed, !!ptr.reverse)

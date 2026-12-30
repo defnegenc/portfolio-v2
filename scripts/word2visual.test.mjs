@@ -371,7 +371,7 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Silver shimmer', 'shimmer', { pattern: 'Glisten', color: '#c0c0c0' }],
     ['Every sparkle', 'sparkle', { pattern: 'Glisten' }],
     ['You shine', 'shine', { pattern: 'Sheen' }],
-    ['Oh god', 'god', { pattern: 'Sheen' }],
+    ['Oh god', 'god', { pattern: 'GodRays', motion: 'godRays', color: '#ffe4a6' }],
     ['Okay, so', 'Okay', { pattern: 'Code', repeat: 'ok' }],
     ['It is ok', 'ok', { pattern: 'Code', repeat: 'ok' }],
     ['It is all right', 'all right', { pattern: 'Sheen' }],
@@ -1521,6 +1521,20 @@ test('a poem opens in the theme it was made in, and an old link in light', async
     }
     assert.deepEqual(errors, [])
   }
+})
+
+test('god has its own white-gold beams without changing sunlight or sheen', async t => {
+  const { page, errors } = await open(t, '/word2visual', { colorScheme: 'dark' })
+  const box = page.locator('.bio-page')
+  await box.focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  for (const [name, picture] of [['sun', 'Rays'], ['smile', 'Rays'], ['heaven', 'Rays'], ['godly', 'Sheen'], ['God', 'GodRays']]) {
+    await page.keyboard.type(name + ', ')
+    await box.locator(`[aria-pressed=true][data-picture="${picture}"]`).filter({ hasText: name }).waitFor()
+  }
+  await page.keyboard.type('what a lightweight!')
+  await box.locator('[aria-pressed=true][data-picture="Feather"]').waitFor()
+  assert.deepEqual(errors, [])
 })
 
 test('typing each illusion switches the paper as soon as the word ends', async t => {

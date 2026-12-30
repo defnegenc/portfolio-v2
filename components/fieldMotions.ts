@@ -11,7 +11,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'feather' | 'passing' | 'disco' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'disco' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
 
 export type Pointer = {
   /** on the field right now */
@@ -384,7 +384,7 @@ function basementLights(o: ReturnType<typeof blank>, w: number, h: number, sheet
 }
 
 // Light through a high window: long soft shafts that sway. They stay put, and the one you stand in brightens.
-const rays: Maker = (w, h) => {
+const sunlight = (prismatic: boolean): Maker => (w, h) => {
   const o = blank(w * h), hand = follow()
   // One fixed ceiling mount. Every lamp turns through the same angle, with
   // a narrower colored beam between each pair of gold ones.
@@ -435,7 +435,16 @@ const rays: Maker = (w, h) => {
       const near = a.here * Math.exp(-(((x - a.x) / ((w * 0.09 + 6) * G ** 0.5)) ** 2))
       o.v[i] = 0.95 * clamp(shaft * (1.25 - 0.85 * down) * (0.85 + near * 0.6) + near * 0.16 * (1 - down * 0.5))
       o.lit[i] = clamp(shaft * (1.15 - 0.95 * down) * (0.8 + near * 0.5) + near * 0.12 * (1 - down))
-      o.hue[i] = clamp(turn, -1.5, 1.5) * 0.07 + down * 0.05
+      if (prismatic) {
+        // Narrow shafts catch a hint of the spectrum through the white-gold light.
+        const beam = (0.5 + 0.5 * Math.cos(37 * turn / G + 0.6 * Math.sin(t * 2.1 + turn * 6))) ** 5
+        const veil = beam * (1 - down * 0.72)
+        o.v[i] = clamp(o.v[i] * 0.78 + veil * 0.88)
+        o.lit[i] = clamp(o.lit[i] * 0.64 + veil * 0.88)
+        o.hue[i] = 0.12 + turn * 1.16
+      } else {
+        o.hue[i] = clamp(turn, -1.5, 1.5) * 0.07 + down * 0.05
+      }
       if (p.hard) {
         o.v[i] *= 0.23
         o.lit[i] *= 0.16
@@ -445,6 +454,8 @@ const rays: Maker = (w, h) => {
     if (p.basement) basementLights(o, w, h, p.cover, a, elapsed / 8 * basementBeat)
   } }
 }
+
+const rays = sunlight(false), godRays = sunlight(true)
 
 // A cloud of light disperses quickly, then hangs in the air. The same
 // particles keep rising after the pressure wave has passed.
@@ -2532,4 +2543,4 @@ const mosaic: Maker = (w, h) => {
   } }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, feather, passing, disco, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, insanity: ricochet(false), sanity: ricochet(true), writer, mosaic }
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, disco, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, insanity: ricochet(false), sanity: ricochet(true), writer, mosaic }
