@@ -11,7 +11,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'feather' | 'passing' | 'disco' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'feather' | 'passing' | 'disco' | 'stardust' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
 
 export type Pointer = {
   /** on the field right now */
@@ -1160,39 +1160,127 @@ const trippy: Maker = (w, h) => {
   } }
 }
 
+// Broken columns of green light. A sweep sends a countercurrent up from
+// each crossing. Stay in one place and the falling stream opens around it.
+const matrix: Maker = (w, h) => {
+  const o = blank(w * h)
+  const columns = Array.from({ length: Math.ceil(w / 2) }, (_, k) => ({
+    x: k * 2, speed: 7 + 11 * hash(k, 3, 5), period: 31 + 47 * hash(k, 8, 2),
+    phase: hash(k, 7, 4), origin: 0, age: Infinity, glow: 0,
+  }))
+  return { ...o, step(dt, t, p) {
+    o.v.fill(0)
+    for (const c of columns) {
+      let nearest = Infinity, touch = 0
+      const cross = (x: number, y: number) => {
+        const distance = Math.abs(x - c.x)
+        if (distance < nearest) { nearest = distance; touch = y }
+      }
+      for (let i = 0; i < p.path.length; i += 4) cross(p.path[i], p.path[i + 1])
+      if (p.on) cross(p.x, p.y)
+      const contact = clamp(1 - nearest / 8)
+      if (contact && c.age > 0.35 && (c.glow < 0.3 * contact || Math.abs(c.origin - touch) > 6)) {
+        c.age = 0; c.origin = touch
+      }
+      c.glow += (contact - c.glow) * ease(contact > c.glow ? 14 : 3, dt)
+      c.age += dt
+      const head = t * c.speed + c.phase * c.period
+      const up = c.origin - c.age * (18 + c.speed)
+      for (let y = 0; y < h; y++) {
+        const lag = (head - y) / c.period
+        const trail = (lag - Math.floor(lag)) * c.period
+        const fall = Math.exp(-trail / (c.period * 0.25)) * clamp((c.period - trail) * 0.5)
+        const rise = p.reduced ? 0 : clamp(1 - c.age / 2.4) * Math.exp(-Math.abs(y - up) / 6)
+        const near = c.glow / (1 + ((y - c.origin) / 5) ** 2)
+        const light = clamp(fall * (1 - c.glow) + rise + near)
+        // Each passing tip leaves a different broken trail.
+        const ink = hash(c.x, y, Math.floor(lag)) > 0.32 ? 1 : 0.26
+        const i = y * w + c.x
+        o.v[i] = clamp(light * (1.2 * ink + 0.52 * light ** 3) + 0.08 * ink)
+        o.lit[i] = clamp(light ** 4 + rise * 0.4)
+        o.hue[i] = 0.018 * c.phase + 0.09 * (near + rise)
+      }
+    }
+  } }
+}
+
+// Rising wax. Each pool contributes a soft field, so neighboring drops
+// share a neck before parting. The hand warms one spot without building up a trail.
+const lavaLamp: Maker = (w, h) => {
+  const o = blank(w * h), hand = follow(), column = new Float32Array(w)
+  return { ...o, step(dt, t, p) {
+    const a = hand(p, dt, 5.5), view = p.view
+    const size = Math.min(view.w, view.h)
+    if (!size) return
+    o.v.fill(0)
+    function pool(cx: number, cy: number, rx: number, ry: number, amount: number) {
+      const left = Math.max(0, Math.floor(cx - 3 * rx)), right = Math.min(w, Math.ceil(cx + 3 * rx))
+      for (let x = left; x < right; x++) column[x] = Math.exp(-(((x - cx) / rx) ** 2))
+      for (let y = Math.max(0, Math.floor(cy - 3 * ry)); y < Math.min(h, cy + 3 * ry); y++) {
+        const weight = amount * Math.exp(-(((y - cy) / ry) ** 2))
+        for (let x = left, i = y * w + left; x < right; x++, i++) o.v[i] += column[x] * weight
+      }
+    }
+    const count = Math.ceil(8 * Math.max(view.w, view.h) / size)
+    for (let i = 0; i < count; i++) {
+      const r = size * (0.105 + 0.044 * Math.cos(i * 2.41))
+      const drift = t * 0.24 + i * 8.1
+      const cx = view.x + view.w * ((i + 0.5) / count) + r * 0.77 * Math.sin(drift)
+      const travel = view.h + 6 * r
+      const cy = view.y + view.h + 3 * r - (travel * (i * 0.618 + 0.41) + t * size * (0.058 + 0.016 * Math.sin(i))) % travel
+      const stretch = Math.sin(drift * 1.3)
+      pool(cx, cy, r * (1 + 0.14 * stretch), r * (1.2 - 0.18 * stretch), 1)
+      // A cooler bead draws out the bottom of the drop, then rejoins it.
+      pool(cx + 0.35 * r * Math.cos(drift), cy + r * (1.34 + 0.92 * stretch), r * 0.52, r * 0.68, 0.58 * clamp((cy - view.y) / r + 3))
+    }
+    if (a.here > 0.001) pool(a.x, a.y, size * 0.122, size * 0.149, 0.77 * a.here)
+    for (let i = 0; i < o.v.length; i++) {
+      const wax = o.v[i]
+      const body = clamp((wax - 0.14) / 0.38)
+      const heat = clamp((wax - 0.46) / 0.54)
+      o.v[i] = 0.055 + 0.79 * body * body * (3 - 2 * body) + 0.155 * heat
+      o.lit[i] = 0.045 * heat
+      o.hue[i] = heat * 0.99
+    }
+  } }
+}
+
 // A turning tube of colored glass. Fold each wedge back on itself, then
 // slide the glass behind the mirrors without moving the center of the flower.
 const kaleidoscope: Maker = (w, h) => {
   const o = blank(w * h), hand = follow()
   const sector = TAU / 6
   return { ...o, oil: 1, step(dt, t, p) {
-    const a = hand(p, dt, 9)
+    const a = hand(p, dt, 5)
     const { mid, size, x: cx, y: cy } = foldedAxis(p)
-    // Broad panes turn together. A sweep should tilt the glass a little,
-    // even if the hand travels the full height of a narrow screen.
-    const slide = Math.tanh((Math.abs(a.x - mid) - cx) / size) * a.here
-    const lift = Math.tanh((a.y - cy) / size) * a.here
-    const twist = t * 0.045 + slide * 0.17
-    const tilt = t * 0.062 + lift * 0.15
+    // Keep the glass at the scale of the small canvas. More room reveals
+    // more pieces instead of stretching highlights into continuous lines.
+    const glass = Math.min(size / (p.grow ?? 1), 14) * (p.grow ?? 1)
+    const turn = glass / size
+    const slide = Math.tanh((Math.abs(a.x - mid) - cx) / size) * a.here * 0.62
+    const lift = Math.tanh((a.y - cy) / size) * a.here * 0.62
+    const twist = (t * 0.052 + slide * 0.34) * turn
+    const tilt = (t * 0.078 + lift * 0.3) * turn
     const c = Math.cos(tilt), s = Math.sin(tilt)
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
       const dx = Math.abs(x - mid) - cx, dy = y - cy
       const angle = Math.atan2(dy, dx) + twist
       const fold = Math.abs(angle - sector * Math.round(angle / sector))
-      const r = Math.sqrt(dx * dx + dy * dy) / size
+      const r = Math.sqrt(dx * dx + dy * dy) / glass
       const u = r * Math.cos(fold), v = r * Math.sin(fold)
       // Three intersecting families of cuts form triangles and diamonds.
-      const h1 = (u * c - v * s) * 0.74 + slide * 0.21 + 0.23 * Math.sin(t * 0.21)
-      const h2 = (u * s + v * c) * 0.74 + lift * 0.21 + 0.31 * Math.cos(t * 0.16)
+      const h1 = (u * c - v * s + slide) * 1.66 + 0.22 * Math.sin(t * 0.23)
+      const h2 = (u * s + v * c + lift) * 1.66 + 0.28 * Math.cos(t * 0.17)
       const a1 = Math.sin(Math.PI * h1)
       const a2 = Math.sin(Math.PI * (h1 * 0.5 + h2 * 0.866))
       const a3 = Math.sin(Math.PI * (h1 * 0.5 - h2 * 0.866))
       const seam = Math.min(Math.abs(a1), Math.abs(a2), Math.abs(a3))
       const facet = a1 * a2 * a3
-      const glint = clamp(1 - seam * 5) ** 2 * (0.6 + 0.4 * a2)
-      o.v[i] = clamp(0.095 + 1.08 * Math.abs(facet) + 0.1 * a2 + glint * 0.48)
-      o.lit[i] = 0.46 * glint + 0.26 * Math.abs(facet)
-      o.hue[i] = 0.14 + 0.07 * a1 + 0.05 * a3 + 0.1 * Math.tanh(5 * facet)
+      const glint = (0.42 + 0.58 * a2 * a2) / (1 + 100 * seam * seam)
+      o.v[i] = clamp(0.16 + 1.22 * Math.abs(facet) + 0.13 * a2 + glint * 0.48)
+      o.lit[i] = (0.37 + a.here * 0.11) * glint + 0.16 * Math.abs(facet)
+      // Blend through the seam so a turning facet never flips color in one frame.
+      o.hue[i] = 0.11 * a1 + 0.07 * a3 + 0.135 * (1 + Math.tanh(12 * facet))
     }
   } }
 }
@@ -2444,4 +2532,4 @@ const mosaic: Maker = (w, h) => {
   } }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, feather, passing, disco, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, trippy, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, insanity: ricochet(false), sanity: ricochet(true), writer, mosaic }
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, feather, passing, disco, stardust, strands, sound, music, voice, waves, air: current(false), updraft: current(true), breath, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, insanity: ricochet(false), sanity: ricochet(true), writer, mosaic }

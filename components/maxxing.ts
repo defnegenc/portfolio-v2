@@ -21,13 +21,13 @@ export const MAXXING: Record<Motion | 'confetti', Maxxing> = {
   // light and specks, the same everywhere on the field
   glisten: own(4.5), stardust: own(4.5), feather: own(4.5), passing: own(4.5, { phone: 3 }),
   air: own(4), updraft: own(3), trickle: camera(4.5, { at: [0.5, 0], speed: 0.7 }),
-  strands: camera(4), juicy: camera(4), foil: camera(4),
+  matrix: camera(4, { at: [0.5, 0] }), strands: camera(4), juicy: camera(4), foil: camera(4),
   // already broad, so four times would be one flat color
-  love: camera(2), breath: camera(2.5), waves: camera(3.2), trippy: camera(3), music: camera(2.5), voice: camera(2.2), metal: camera(1.9), drunk: camera(2.6),
+  love: camera(2), lavaLamp: camera(2), breath: camera(2.5), waves: camera(3.2), trippy: camera(3), music: camera(2.5), voice: camera(2.2), metal: camera(1.9), drunk: camera(2.6),
   sound: camera(2.4), puddle: camera(3, { window: true, speed: 1.3 }), aurora: camera(2.2, { at: [0.5, 0.85] }),
   // these happen beside the paper
   broken: camera(2.4, { lanes: true }), human: camera(1.8, { lanes: true }),
-  sheen: own(3), rays: own(1.8), disco: own(3), kaleidoscope: own(1.7), dizzy: own(3), mirror: own(1.7), dewy: own(4), club: own(1.8, { speed: 1.4 }),
+  sheen: own(3), rays: own(1.8), disco: own(3), kaleidoscope: own(3.5), dizzy: own(3), mirror: own(1.7), dewy: own(4), club: own(1.8, { speed: 1.4 }),
   pulse: own(3), typing: own(1.8), writer: own(1.8), mosaic: own(4), insanity: own(3), sanity: own(3), overload: own(2, { speed: 1.3 }),
   texts: own(4), feed: own(4, { speed: 1.6 }),
   // more of it, faster. Size is not what makes it doom

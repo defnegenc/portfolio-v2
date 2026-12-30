@@ -1032,7 +1032,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let stamps: { at: Int32Array; cover: Uint8Array }[] = []
   let simRows = 0, simClock = 0, stampW = 0, stampH = 0
   let idle = 0, glow = 0   // seconds since the cursor last moved, and how much of its rainbow is left
-  const reduced = (motion === 'trippy' || motion === 'kaleidoscope' || motion === 'dizzy' || motion === 'drunk' || motion === 'passing') && window.matchMedia('(prefers-reduced-motion: reduce)')
+  const reduced = (motion === 'matrix' || motion === 'lavaLamp' || motion === 'trippy' || motion === 'kaleidoscope' || motion === 'dizzy' || motion === 'drunk' || motion === 'passing') && window.matchMedia('(prefers-reduced-motion: reduce)')
   const ptr: Pointer = { on: false, x: 0, y: 0, path: [], alone: !!rain, view: { x: 0, y: 0, w: 0, h: 0 } }
   let trail: number[] = []
   let knot: { x: number; y: number; mx: number; my: number; time: number } | null = null
@@ -1091,6 +1091,15 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   function mixShades() {
     for (let i = 0; i < 256; i++) {
       if (spectrum || human && !exact || motion === 'club' || motion === 'disco' || hard && motion === 'rays') { shades.set(wheel(i / 256), i * 3); continue }
+      if (motion === 'lavaLamp') {
+        // Red wax heats to yellow. Other dyes brighten within the chosen hue.
+        const heat = i / 255
+        const red = hue < 0.04 || hue > 0.95
+        const at = (hue + (red ? 0.146 * heat : 0) + 1) % 1
+        const level = lightMode ? 0.37 + 0.14 * heat : 0.42 + 0.19 * heat
+        shades.set(hslToRgb(at, exact ? satBase : 0.99, level), i * 3)
+        continue
+      }
       if (motion === 'mosaic') {
         const at = (hue + 0.052 * Math.sin(i / 256 * Math.PI * 2) + 1) % 1
         shades.set(hslToRgb(at, exact ? satBase : 0.62, exact ? litBase : lightMode ? 0.47 : 0.71), i * 3)
