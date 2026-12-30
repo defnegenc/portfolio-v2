@@ -3,7 +3,7 @@ import { secretWords } from '@/components/secretWords'
 /* What each word brings to mind. This is the list to edit: add a word between
    the bars and it works everywhere. A trailing s is matched too. A color after
    the canvas tints it, so fire is the sunset, in orange. */
-export type Canvas = 'Rain' | 'Dewy' | 'Juicy' | 'Love' | 'Warmth' | 'Human' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Matrix' | 'LavaLamp' | 'Trippy' | 'Kaleidoscope' | 'Dizzy' | 'Drunk' | 'Metal' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Pulse' | 'Cipher' | 'Letters' | 'Texts' | 'Typing' | 'Writer' | 'Mosaic' | 'Feed' | 'Doomscroll' | 'Broken' | 'Club' | 'Overload' | 'Insanity' | 'Sanity' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'GodRays' | 'Stardust' | 'Wishes' | 'Space' | 'Feather' | 'Time' | 'TimeBack' | 'Moon' | 'Disco' | 'Sound' | 'Music' | 'Voice' | 'Beach' | 'Waves' | 'Air' | 'Updraft' | 'Breath' | 'Slices' | 'pixels' | 'site'
+export type Canvas = 'Rain' | 'Dewy' | 'Juicy' | 'Love' | 'Warmth' | 'Fluffy' | 'Dopamine' | 'Dream' | 'Human' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Matrix' | 'LavaLamp' | 'Trippy' | 'Kaleidoscope' | 'Dizzy' | 'Drunk' | 'Metal' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Pulse' | 'Cipher' | 'Letters' | 'Texts' | 'Typing' | 'Writer' | 'Mosaic' | 'Feed' | 'Doomscroll' | 'Broken' | 'Club' | 'Overload' | 'Insanity' | 'Sanity' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'GodRays' | 'Stardust' | 'Wishes' | 'Space' | 'Feather' | 'Time' | 'TimeBack' | 'Moon' | 'Disco' | 'Sound' | 'Music' | 'Voice' | 'Beach' | 'Waves' | 'Air' | 'Updraft' | 'Breath' | 'Slices' | 'pixels' | 'site'
 
 export const associations: [Canvas, string | null, string][] = [
   ['Threads', '#4f9e3a', 'leaf|leaves|foliage|tea|matcha|basil|plant|vine|ivy|garden|gardener|flower|root|jungle|forest|tree|branch|branches|seed|sprout|grow|grows|growing|grew|bloom|blooming|blossom|weed|moss|fern|meadow|orchard|wilderness|nature|botanical|greenhouse|spring|springtime|picnic'],
@@ -15,6 +15,9 @@ export const associations: [Canvas, string | null, string][] = [
   // hidden ones, the same words as in the terminal. They keep the color the canvas already has
   ['Dewy', null, 'dewy'],
   ['Juicy', null, 'juicy|viscosity|viscous'],
+  ['Fluffy', null, 'fluffy'],
+  ['Dream', null, 'dream|dreamed'],
+  ['Dopamine', null, 'dopamine'],
   ['Warmth', null, 'love|heart'],
   ['Love', null, 'heartbeat|kiss|kisses|loved|lover|loving|in love|fall in love|falls in love|falling in love|hug|soulmate|marriage|wedding|valentine|adore|adored|affection'],
   ['Sheen', '#981534', 'erotic'],
@@ -105,10 +108,10 @@ export const associations: [Canvas, string | null, string][] = [
   ['Storm', '#f2341d', 'anger|angry|rage|fury|furious|scream|screaming|danger|dangerous|alarm|war'],
   ['Snow', null, 'snow|snowed|snowy|snowing|snowfall|snowflake|blizzard|flurries|winter|december|january|cold|ice|icy|frost|frozen|freeze|freezing|glacier|igloo|penguin|ash|ashes'],
   ['Snow', '#e03a3a', 'christmas|santa|holiday'],
-  ['Cloud', null, 'cloud|cloudy|overcast|mist|misty|haze|hazy|smoke|steam|fluffy|cotton|marshmallow|pillow|blanket|daydream|bubble|foam|champagne|fizz'],
+  ['Cloud', null, 'cloud|cloudy|overcast|mist|misty|haze|hazy|smoke|steam|cotton|marshmallow|pillow|blanket|daydream|bubble|foam|champagne|fizz'],
   ['Sunset', null, 'sunset|dusk|twilight|evening|golden hour|summer|july|august|heat|warmth|desert|mars|romance|romantic'],
   ['Sunset', '#f2541d', 'fire|fierce|fiercely|ferocious|flame|burn|burning|burnt|ember|lava|volcano|campfire|candle|bonfire|hell'],
-  ['Night', null, 'nightfall|tonight|midnight|good night|goodnight|moonlight|star|dream|dreaming|insomnia|lonely|loneliness'],
+  ['Night', null, 'nightfall|tonight|midnight|good night|goodnight|moonlight|star|dreaming|insomnia|lonely|loneliness'],
   ['Moon', null, 'night|nighttime|moon|shadow|house'],
   ['Night', '#8a6cf0', 'outer space|galaxy|galaxies|universe|cosmos|cosmic|planet|astronaut'],
   ['Night', '#2fa3c7', 'ocean|oceanic|seaside|seascape|seashore|coastline|swim|swimming|underwater|whale|dolphin|mermaid|lake|bosphorus|bosporus'],

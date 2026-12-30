@@ -358,6 +358,10 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['So cute', 'cute', { pattern: 'Code', repeat: ':3' }],
     ['Loops', 'Loops', { pattern: 'Code', repeat: 'o' }],
     ['A wedding ring', 'ring', { pattern: 'Code', repeat: 'o' }],
+    ['So fluffy', 'fluffy', { pattern: 'Fluffy', motion: 'fluffy', color: '#ffe3dc' }],
+    ['Dopamine', 'Dopamine', { pattern: 'Dopamine', motion: 'dopamine', color: '#ff64ae' }],
+    ...['dream', 'dreamed'].map(word =>
+      ['I ' + word, word, { pattern: 'Dream', motion: 'dream', color: '#ffe8b5' }]),
     ...['love', 'heart', 'hearts'].map(word =>
       ['Send ' + word, word, { pattern: 'Warmth', motion: 'warmth', color: '#ff0000' }]),
     ...['heartbeat', 'heartbeats', 'kiss', 'kisses', 'falling in love'].map(word =>

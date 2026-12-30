@@ -11,7 +11,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'warmth' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'warmth' | 'fluffy' | 'dopamine' | 'dream' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
 
 export type Pointer = {
   /** on the field right now */
@@ -690,6 +690,262 @@ const passing: Maker = (w, h) => {
           }
         }
       }
+    },
+  }
+}
+
+// Fluffy • loose down carried by the slightest movement of air.
+const fluffy: Maker = (w, h) => {
+  const field = blank(w * h),
+    { v, lit, hue } = field
+  const down = Array.from({ length: Math.min(71, Math.round(w * 0.51 + 19)) }, (_, i) => {
+    const rand = (k: number) => hash(i, 158, k)
+    return {
+      x: 0.118 + 0.764 * rand(0),
+      y: rand(1),
+      phase: 6.28 * rand(2),
+      speed: 0.04 + 0.046 * rand(3),
+      weight: 0.24 + 0.76 * rand(4) ** 2,
+      dx: 0,
+      dy: 0,
+      vx: 0,
+      vy: 0,
+    }
+  })
+  let prev: { x: number; y: number } | null = null,
+    age = 0
+  return {
+    ...field,
+    step(dt, t, p) {
+      const { x: X, y: Y, w: W, h: H } = p.view,
+        S = Math.min(W, H)
+      if (!S) return
+      const quiet = p.gentle || p.reduced,
+        on = p.on && !quiet
+      age = quiet ? 1 : age + dt
+      const sx = prev ? (p.x - prev.x) / S : 0,
+        sy = prev ? (p.y - prev.y) / S : 0
+      v.fill(-1)
+      lit.fill(0)
+      hue.fill(0)
+      for (const q of down) {
+        const a = q.phase + age * (0.82 + 0.42 * q.weight)
+        const f = q.y - age * q.speed + 0.026 * Math.sin(a * 1.55)
+        const height = f - Math.floor(f)
+        const x = X + W * q.x + S * (0.073 * Math.sin(a) + 0.051 * Math.cos(height * 7 + age * 0.7))
+        const y = Y + height * H
+        const ux = (x - p.x) / S + q.dx,
+          uy = (y - p.y) / S + q.dy
+        const range = on ? Math.exp(-23 * (ux * ux + uy * uy)) : 0
+        if (quiet) q.dx = q.dy = q.vx = q.vy = 0
+        q.vx += range * clamp(sx * 2.7, -0.38, 0.38)
+        q.vy += range * (clamp(sy * 2, -0.26, 0.26) - Math.min(0.21, Math.hypot(sx, sy) * 1.4))
+        const steps = Math.ceil(dt * 80)
+        for (let l = 0; l < steps; l++) {
+          const d = dt / steps
+          q.vx += d * (range * ux * 11 - 3 * q.vx - 3.2 * q.dx)
+          q.vy += d * (range * (uy * 6 - 0.72) - 3 * q.vy - 3.2 * q.dy)
+          q.dx += q.vx * d
+          q.dy += q.vy * d
+        }
+        const cx = x + q.dx * S - 0.5,
+          cy = y + q.dy * S - 0.5
+        const angle = 0.88 * Math.sin(a * 1.22) + q.vx,
+          co = Math.cos(angle),
+          si = Math.sin(angle)
+        const r = 0.65 + q.weight * 1.1,
+          alpha = clamp(Math.min(height, 1 - height) * 12)
+        for (let j = Math.max(0, Math.floor(cy - 4)); j <= Math.min(h - 1, cy + 4); j++)
+          for (let i = Math.max(0, Math.floor(cx - 4)); i <= Math.min(w - 1, cx + 4); i++) {
+            const u = ((i - cx) * co + (j - cy) * si) / r,
+              b = ((j - cy) * co - (i - cx) * si - 0.62 * u * u) / (0.52 + 0.24 * q.weight)
+            const value = alpha * (0.83 + 0.16 * Math.sin(2 * a)) * (0.47 + 0.52 * q.weight) * Math.exp(-u * u - b * b)
+            const n = j * w + i
+            if (value > 0.048 && value > v[n]) {
+              v[n] = value
+              lit[n] = 0.68 + 0.29 * value
+              hue[n] = -0.055 + 0.06 * q.weight
+            }
+          }
+      }
+      prev = on ? { x: p.x, y: p.y } : null
+    },
+  }
+}
+
+// Dopamine • a playful, repeated rush. The same points come back down.
+const dopamine: Maker = (w, h) => {
+  const field = blank(w * h),
+    { v, lit, hue } = field
+  const points = Array.from({ length: Math.min(93, Math.ceil(w * 0.94) + 15) }, (_, i) => {
+    const f = (n: number) => hash(i, 74, n)
+    return {
+      home: 0.23 + 0.27 * (i % 3) + 0.24 * (f(0) - 0.5),
+      base: 0.69 + 0.2 * f(1),
+      peak: 0.089 + 0.19 * f(2),
+      lag: 0.145 * (i % 3) + 0.125 * f(3),
+      phase: 6.28 * f(4),
+      span: 0.84 + 0.39 * f(5),
+      power: 0.48 + 0.51 * f(6),
+      dye: 0.038 * f(7) - 0.021,
+      lift: 0,
+      v: 0,
+      sway: 0,
+      vx: 0,
+    }
+  })
+  const smooth = (x: number) => ((x = clamp(x)), x * x * (3 - 2 * x))
+  // Launch fast in three successive groups, brake at the crest,
+  // fall under gravity, and turn around without resting at the base.
+  function rise(a: number) {
+    if (a < 0.39) return 0.64 * (a / 0.39) ** 2
+    if (a < 0.61) return 1 - 0.36 * ((0.61 - a) / 0.22) ** 2
+    const down = (a - 0.61) / 0.93
+    return 1 - down * down * (2.35 - 1.35 * down)
+  }
+  let last: { x: number; y: number } | null = null
+  return {
+    ...field,
+    step(dt, t, p) {
+      const { x: X, y: Y, w: W, h: H } = p.view
+      const quiet = p.reduced || p.gentle,
+        on = p.on && !quiet
+      if (!W || !H) return
+      if (quiet) t = 0.33
+      const vx = last ? p.x - last.x : 0,
+        vy = last ? p.y - last.y : 0
+      v.fill(-1)
+      lit.fill(0)
+      hue.fill(0)
+      for (const q of points) {
+        const time = t * (1.01 + 0.07 * q.power) + 0.415 - q.lag
+        const a = time < 0 ? 0 : time % 1.54
+        const altitude = rise(a)
+        const x0 = q.home + 0.056 * Math.sin(q.phase + 2.8 * altitude) + 0.023 * Math.cos(q.phase + 2 * t)
+        const y0 =
+          q.base +
+          (q.peak - q.base) * altitude +
+          0.012 * Math.sin(q.phase + 2.5 * t) +
+          0.012 * Math.sin(t * 23 + q.phase) * (1 - altitude) * smooth(a * 1.35)
+        const u = X + x0 * W - 0.5,
+          y = Y + (y0 - q.lift) * H - 0.5
+        const f = clamp(((p.x - u) * vx + (p.y - y) * vy) / (vx * vx + vy * vy + 0.0001))
+        const dx = (u - p.x + vx * f) / W,
+          dy = (y - p.y + vy * f) / H
+        const proximity = on ? Math.exp(-34 * (dx * dx + dy * dy * 1.42)) : 0
+        const target = proximity * Math.min(0.28 * q.span, Math.max(0, y0 - 0.055))
+        if (quiet) q.lift = q.v = q.sway = q.vx = 0
+        const steps = Math.ceil(dt * 90)
+        for (let l = 0; l < steps; l++) {
+          const d = dt / steps
+          q.v += ((target - q.lift) * (target > q.lift ? 148 : 33) - q.v * 7.4) * d
+          q.lift += q.v * d
+          q.vx += ((0.33 * dx * proximity - q.sway) * 82 - 7 * q.vx) * d
+          q.sway += q.vx * d
+        }
+        const x = u + q.sway * W
+        const b = Y + Math.max(0.048 + 0.035 * q.power, y0 - q.lift) * H - 0.5
+        const energy = clamp(0.22 + Math.abs(q.v) + 0.43 * altitude + 0.43 * proximity)
+        const size = q.span * (0.59 + 0.32 * energy) * Math.min(1.18, 0.83 + W / 340)
+        for (let j = Math.max(0, Math.floor(b - 2)); j <= Math.min(h - 1, b + 2); j++)
+          for (let i = Math.max(0, Math.floor(x - 2)); i <= Math.min(w - 1, x + 2); i++) {
+            const n = j * w + i,
+              d = ((i - x) ** 2 + (j - b) ** 2) / (size * size)
+            const val = q.power * (0.85 + 0.42 * energy) * Math.exp(-d * 1.08)
+            if (val > 0.063 && val > v[n]) {
+              v[n] = clamp(val)
+              hue[n] = q.dye
+              lit[n] = 0.14 * energy * val
+            }
+          }
+      }
+      last = on ? { x: p.x, y: p.y } : null
+    },
+  }
+}
+
+// Dream • descending veils. Only the inner crease refracts colour.
+const dream: Maker = (w, h) => {
+  const field = blank(w * h),
+    { v, hue, lit } = field
+  const mist = Float32Array.from(v, (_, i) => hash(i % w, (i / w) | 0, 75))
+  const bell = (x: number) => Math.exp(-x * x)
+  let mx = 0,
+    my = 0,
+    wind = 0,
+    whirl = 0,
+    prev: { x: number; y: number } | null = null
+  return {
+    ...field,
+    step(dt, t, p) {
+      const { x: X, y: Y, w: W, h: H } = p.view,
+        S = Math.min(W, H)
+      if (!S) return
+      const quiet = p.gentle || p.reduced,
+        on = p.on && !quiet
+      if (quiet) {
+        t = 2
+        wind = whirl = 0
+      }
+      if (on) {
+        const vel = prev ? clamp((p.x - prev.x - 0.52 * (p.y - prev.y)) / S, -0.18, 0.18) : 0
+        whirl = clamp(whirl + vel * 2, -1.3, 1.3)
+        const grip = prev ? 1 - Math.exp(-dt * 8) : 1
+        mx += (p.x - mx) * grip
+        my += (p.y - my) * grip
+      }
+      wind += ((on ? 1 : 0) - wind) * (1 - Math.exp(-dt * (on ? 6 : 1.7)))
+      whirl *= Math.exp(-dt * 1.62)
+      prev = on ? { x: p.x, y: p.y } : null
+      for (let y = 0; y < h; y++)
+        for (let x = 0; x < w; x++) {
+          const n = y * w + x,
+            g = mist[n],
+            u = (x + 0.5 - X) / W,
+            b = (y + 0.5 - Y) / H
+          const dx = (x - mx) / S,
+            dy = (y - my) / S
+          const hand = wind * Math.exp(-13 * (dx * dx + dy * dy))
+          const twist = hand * (0.37 * whirl)
+          const U = u + ((dx * (Math.cos(twist) - 1) - dy * Math.sin(twist)) * S) / W
+          const B = b + ((dy * (Math.cos(twist) - 1) + dx * Math.sin(twist)) * S) / H
+          const depth = B - t * 0.032
+          const slope = U + 0.53 * depth + 0.1 * Math.sin(6 * depth + 0.15 * t)
+          const silk = bell(Math.sin(4.5 * slope - 0.23 * t) / 0.59)
+          let light = 0.016 + 0.065 * silk,
+            dye = 0.116,
+            pearl = 0.87
+          for (let k = 0; k < 2; k++) {
+            const dir = k ? 1 : -1,
+              cx = (k ? 0.32 : 0.66) + 0.062 * Math.cos(depth * 4 + t * 0.2 + k)
+            const cy = (k ? 0.695 : 0.122) + 0.021 * t
+            const a = ((U - cx) * W) / S,
+              c = ((((B - cy + 3.75) % 1.5) - 0.75) * H) / S
+            const r = Math.hypot(a, c),
+              ang = Math.atan2(c, a)
+            const arc = dir * ang + 13 * r - 0.38 * t + 1.25 * k
+            const bend = Math.sin(arc * 0.5),
+              shear = 0.5 + 0.5 * Math.sin(ang * 2 + 0.4 * t)
+            const veil = bell(bend / (0.24 + 0.23 * shear))
+            const thread = bell((bend + 0.0) / 0.081)
+            const envelope = bell(r / 0.404) * (1 - Math.exp(-28 * r))
+            const value =
+              envelope *
+              (0.29 * veil +
+                0.42 * thread +
+                0.24 * bell(Math.sin((arc + 0.82 + 0.17 * Math.sin(19 * r + t * 0.42)) * 0.5) / 0.085) +
+                0.16 * bell(Math.sin((arc - 0.61) * 0.5) / 0.103))
+            const prism = bell(Math.sin((arc - 0.38) * 0.5) / 0.192) * envelope
+            if (value > 0.04 && prism > 0.085) {
+              dye = 0.116 + 0.625 * prism + 0.17 * Math.sin(r * 13 + ang + t * 0.23) * prism
+              pearl = 1 - clamp(prism * 1.26)
+            }
+            light += value * (1 + 2.85 * hand * hand)
+          }
+          v[n] = light < 0.029 + 0.069 * g ? -1 : clamp(light * (0.61 + 0.54 * g))
+          lit[n] = clamp(pearl * 0.83 + 0.08 * g)
+          hue[n] = dye
+        }
     },
   }
 }
@@ -2060,7 +2316,7 @@ const human: Maker = (w, h, brushes = []) => {
     }
     return list
   }
-  const rest = Object.values(SIMS).filter(make => ![human, wishes, space, breath, puddle, love, warmth, moon, beach].includes(make))
+  const rest = Object.values(SIMS).filter(make => ![human, wishes, space, breath, puddle, love, warmth, moon, beach, fluffy, dopamine, dream].includes(make))
   const order = [love, ...shuffle(rest)]
   const limit = 4
   const spacing = Math.max(limit, Math.floor(order.length / Math.max(1, brushes.length)) + 1)
@@ -2971,4 +3227,4 @@ const mosaic: Maker = (w, h) => {
   } }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, warmth, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, insanity: ricochet(false), sanity: ricochet(true), writer, mosaic }
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, warmth, fluffy, dopamine, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, insanity: ricochet(false), sanity: ricochet(true), writer, mosaic }
