@@ -54,7 +54,7 @@ const deletedIn = (on: string[]) => [...new Set(on.filter(deleted))].flatMap(key
 function everyWord(text: string) {
   let opened = false
   return rowsOf(text).flat().filter(word => {
-    if (!works(word) || word.format === 'clear' || opened && passing(word.word)) return false
+    if (!works(word) || word.format === 'clear' || opened && passing(word.word, text, word.end)) return false
     opened ||= word.scene! in fieldPatterns
     return true
   }).map(word => word.key)
@@ -246,7 +246,7 @@ export default function EditableBio({ start, autoFocus, controls, on: sent, take
     const lamps = (on: string[]) => on.filter(key => everything().flat().some(word => word.key === key && word.light !== undefined))
     if (word.format === 'clear') { if (!typed || word.word.includes(' ')) clearPage(); return }
     if (word.scene === 'pixels') { setActive(on => [...lamps(on), word.key]); latest.current.controls.shuffle(); return }
-    if (typed && passing(word.word) && state.opened.length) return
+    if (typed && passing(word.word, latest.current.doc.text, word.end) && state.opened.length) return
     const lit = state.lit.includes(word.key), more = lit && adds(word.format)
     // writing on after a word that was clicked a few times leaves it at that
     if (typed && more) return

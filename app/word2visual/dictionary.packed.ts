@@ -14,6 +14,7 @@ for (const phrase of ['going back in time', 'go back in time', 'time travel']) e
 effects.set('time machine', { scene: 'Time' })
 // Only the standalone word turns the house to daylight.
 effects.set('day', { scene: 'Day', light: true })
+effects.set('midnight', { scene: 'Moon' })
 for (const [format, words] of Object.entries(shapes)) add(words, { scene: 'format', format })
 for (const [format, words] of Object.entries(layouts)) add(words, { scene: 'format', format })
 // The red lights at BASEMENT NYC last for the duration of the boost.

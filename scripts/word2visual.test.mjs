@@ -1457,6 +1457,43 @@ test('deleting or reversing goes hard restores the sun and its previous speed', 
   assert.deepEqual(errors, [])
 })
 
+test('a standalone sad face takes over on typing, replay and click', async t => {
+  const { page, errors } = await open(t, '/word2visual')
+  const box = page.locator('.bio-page')
+  const active = (scene, name) => box.locator(`[aria-pressed=true][data-picture="${scene}"]`).filter({ hasText: name }).waitFor({ timeout: 6000 })
+  const first = 'bad idea :( it threw up', second = 'many tiny sparks.'
+  await box.focus()
+  await page.keyboard.type('bad idea ')
+  await active('Storm', 'idea')
+  await page.keyboard.type(':( ')
+  await active('Code', ':(')
+  await page.keyboard.type('it threw up')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type(second)
+  await active('Updraft', 'sparks')
+  await box.locator('[data-picture=Code]').filter({ hasText: ':(' }).click()
+  await active('Code', ':(')
+  await box.focus()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('idea : ( ) " ! idea:( :(abc : ')
+  await settle(page)
+  await active('Storm', 'idea')
+  assert.equal(await box.locator('[aria-pressed=true][data-picture=Code]').count(), 0)
+  await page.keyboard.type('midnight.')
+  await active('Moon', 'midnight')
+  assert.equal(await page.locator('main').getAttribute('data-theme'), 'dark')
+  const shared = deflateRawSync(JSON.stringify({ text: first + '\n' + second })).toString('base64url')
+  await page.goto('about:blank')
+  await page.goto(new URL('/word2visual#poem-dark=' + shared, site).href)
+  for (let i = 0; i < 2; i++) {
+    if (i) await page.getByRole('button', { name: 'replay' }).click()
+    await active('Storm', 'idea')
+    await active('Code', ':(')
+    await active('Updraft', 'sparks')
+  }
+  assert.deepEqual(errors, [])
+})
+
 test('standalone day lights the house without overriding a later scene', async t => {
   const { page, errors } = await open(t, '/word2visual', { colorScheme: 'dark' })
   const box = page.locator('.bio-page')
