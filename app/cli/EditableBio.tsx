@@ -49,6 +49,16 @@ function rowsOf(text: string, caret?: number): Word[][] {
    the way they were left. "Goes hard" only applies while it is still on the page. */
 const deleted = (key: string) => /#\d+~\d+$/.test(key), before = (key: string) => key.replace(/(?:maxxing)?(#\d+)~\d+$/, '$1')
 const deletedIn = (on: string[]) => [...new Set(on.filter(deleted))].flatMap(key => rowsOf(key.slice(0, key.lastIndexOf('#'))).flat().filter(word => word.scene).slice(0, 1).map(word => ({ ...word, key })))
+/* The words that typing the text would switch on, for a link that only has the text.
+   A mark that belongs to a sentence doesn't replace a canvas that is already there. */
+function everyWord(text: string) {
+  let opened = false
+  return rowsOf(text).flat().filter(word => {
+    if (!works(word) || word.format === 'clear' || opened && passing(word.word)) return false
+    opened ||= word.scene! in fieldPatterns
+    return true
+  }).map(word => word.key)
+}
 // "stop the rain" is about the rain, but a canvas asked for later on starts moving again
 const stopped = (words: Word[], at: number) => words[at - 2]?.format === 'stop' && (/^\s+(the|this|that|all|all the|all this)\s+$/i.test(words[at - 1].word) || /^\s+$/.test(words[at - 1].word) && /ing$|^rain$/i.test(words[at].word))
 // a canvas has the same color every time
@@ -142,9 +152,9 @@ function addUp(rows: Word[][], active: string[], taken?: boolean): CanvasState {
 }
 
 /** Text that plays on a canvas. Finishing a word switches it on, and clicking it does it again. */
-export default function EditableBio({ start, autoFocus, controls, on: already = [], taken, reading, upTo, cue, onWrite }: {
+export default function EditableBio({ start, autoFocus, controls, on: sent, taken, reading, upTo, cue, onWrite }: {
   start: string; autoFocus: boolean; controls: CanvasWords
-  /** the words that are on to begin with, when the text was written somewhere else */
+  /** the words that are on to begin with, when the text was written somewhere else. A text to read that doesn't say has all of them on */
   on?: string[]
   /** from a link made when deleting a word took its lights back */
   taken?: boolean
@@ -163,6 +173,7 @@ export default function EditableBio({ start, autoFocus, controls, on: already = 
   const example = useExamples(!reading && !started && !doc.text)
   useEffect(() => { if (autoFocus) root.current!.focus({ preventScroll: true }) }, [autoFocus])
   // the words that are on, in the order they were switched on
+  const [already] = useState(() => sent ?? (reading ? everyWord(start) : []))
   const [active, setActive] = useState(already)
   // the ones among them that were deleted
   const [left, setLeft] = useState(() => deletedIn(already))

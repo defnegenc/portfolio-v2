@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { deflateRawSync } from 'node:zlib'
 import { chromium, webkit } from 'playwright'
 
 const site = process.env.PORTFOLIO_URL ?? 'http://localhost:3000'
@@ -668,6 +669,26 @@ test('a link types itself out, and ends up just as it was sent', async t => {
 
   await caps.goto(new URL('/word2visual#poem=nonsense', site).href)
   await caps.getByText('Part of this link is missing').waitFor()
+  assert.deepEqual(errors, [])
+})
+
+test('a link with only the text plays every word in it', async t => {
+  const packed = shared => '/word2visual#poem-dark=' + deflateRawSync(JSON.stringify(shared)).toString('base64url')
+  const words = 'i asked my computer\nif it gets lonely!\n\ni’m just a robot.'
+  const { page, errors } = await open(t, packed({ text: words }))
+  const lit = name => page.waitForFunction(name => document.querySelector('.bio-page [aria-pressed=true]')?.textContent === name, name)
+  for (const name of ['computer', 'lonely', 'robot']) await lit(name)
+  await page.getByRole('button', { name: 'replay' }).waitFor()
+  await lit('robot')
+  assert.equal(await text(page, '.bio-page'), words)
+  await page.getByRole('button', { name: 'replay' }).click()
+  await lit('computer')
+
+  // a link that says nothing was on is left that way
+  await page.goto('about:blank')
+  await page.goto(new URL(packed({ text: words, on: [] }), site).href)
+  await page.getByRole('button', { name: 'replay' }).waitFor()
+  assert.equal(await page.locator('.bio-page [aria-pressed=true]').count(), 0)
   assert.deepEqual(errors, [])
 })
 
