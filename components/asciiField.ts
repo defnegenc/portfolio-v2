@@ -956,7 +956,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let stamps: { at: Int32Array; cover: Uint8Array }[] = []
   let simRows = 0, simClock = 0, stampW = 0, stampH = 0
   let idle = 0, glow = 0   // seconds since the cursor last moved, and how much of its rainbow is left
-  const reduced = (motion === 'trippy' || motion === 'kaleidoscope' || motion === 'dizzy' || motion === 'drunk') && window.matchMedia('(prefers-reduced-motion: reduce)')
+  const reduced = (motion === 'trippy' || motion === 'kaleidoscope' || motion === 'dizzy' || motion === 'drunk' || motion === 'passing') && window.matchMedia('(prefers-reduced-motion: reduce)')
   const ptr: Pointer = { on: false, x: 0, y: 0, path: [], alone: !!rain, view: { x: 0, y: 0, w: 0, h: 0 } }
   let trail: number[] = []
   let knot: { x: number; y: number; mx: number; my: number; time: number } | null = null
@@ -1171,6 +1171,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         if (!still) simClock += (rewind ? 1 : direction) * each
         sim!.step(each, simClock, ptr)
         ptr.path = []
+        ptr.strike = false
       }
       if (rewind && canvas.dataset.over === undefined) rewind.save(elapsed, round ? [sim!.v, sim!.hue, sim!.lit, round] : [sim!.v, sim!.hue, sim!.lit])
     }
@@ -1194,7 +1195,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         const close = gathers && !rainbow && !spectrum ? mine![j] : 0
         const val = Math.min(1, v[j] * (1 + (ours + close) * 0.7)), light = Math.min(1, lit[j] + close * v[j] * 0.6)
         let ownR = chR, ownG = chG, ownB = chB, turn = hu[j], fold = 0
-        if (spectrum === 'mixed' && motion === 'pulse') {
+        if ((spectrum === 'mixed' && motion === 'pulse') || (spectrum && (motion === 'insanity' || motion === 'sanity'))) {
           const k = (Math.round((turn + 1) * 256) & 255) * 3
           ownR = shades[k]; ownG = shades[k + 1]; ownB = shades[k + 2]
         } else if (spectrum) {
@@ -1327,6 +1328,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     if ((confetti && !shower && !goes && !drops.length) || (lightning && storm <= 0) || (sim?.duration && simClock >= sim.duration)) canvas.dataset.over ??= take ?? ''
     // the page can stop a field, or change its pace, without starting it over
     const pace = Number(canvas.dataset.pace ?? 1)
+    if (pace) ptr.pace = pace
     ptr.reverse = canvas.dataset.reverse === 'true'
     direction = ptr.reverse ? -1 : 1
     // stopped: what is falling lands, nothing new comes, and the cursor still works
@@ -1603,6 +1605,11 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   const onTouchStart = (e: TouchEvent) => setMouse(e.touches[0].clientX, e.touches[0].clientY, e.timeStamp)
   const onTouchEnd = clearMouse
 
+  // Only the timing matters. The canvas never reads the typed content.
+  const typingArea = motion === 'typing' ? canvas.closest('main') : null
+  const strike = () => { if (!still) ptr.strike = true }
+  typingArea?.addEventListener('beforeinput', strike, true)
+
   /* The canvas bitmap is sized from the container, but the CSS box is 100%.
      Listening only to window resize meant any container-only size change (a
      vh clamp settling, a font landing, a panel opening) left a stale bitmap
@@ -1653,6 +1660,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     cancelAnimationFrame(animId)
     delete canvas.dataset.over
     dropSheet()
+    typingArea?.removeEventListener('beforeinput', strike, true)
     canvas.removeEventListener('field-pointer', playback)
     canvas.removeEventListener('contextlost', onLost)
     canvas.removeEventListener('contextrestored', renew)
