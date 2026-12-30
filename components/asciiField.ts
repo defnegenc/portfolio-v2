@@ -516,7 +516,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // what the cursor lights up is a quarter of the wheel ahead. Straight across, the two would mix to gray
     if ((spectrum === true || spectrum === 'mixed') && !confetti) tone = rainbowTone(wheelAt(px / width, py / height) + (tone ? 0.25 : 0))
     if (exact || spectrum === true && lightMode) opacity = 1 - (1 - opacity) ** 2   // thin paint would let the page through and change it
-    const l = Math.min(LEVELS - 1, Math.max(0, Math.round(opacity * LEVELS) - 1))
+    const l = Math.min(LEVELS - 1, Math.max(0, Math.round(solid(opacity) * LEVELS) - 1))
     const sx = ((tone % perRow) * nVariants + charIdx) * spriteW
     const sy = (Math.floor(tone / perRow) * LEVELS + l) * spriteH
     // a cell the size of a stamp or a screen is drawn directly, there are only a few
@@ -575,7 +575,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     const n = cols * rows
     grain = new Float32Array(n)
     // a cell under the cursor can be drawn twice
-    list = new Float32Array(direct() ? 0 : n * 8)
+    list = new Float32Array(direct() ? 0 : (n + cols) * 8)
     listed = 0
     cidx  = new Uint8Array(n)
     for (let i = 0; i < n; i++) {
@@ -603,6 +603,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       }
     }
     pen = null
+    fallAt = new Float32Array(cols); sunk = new Int32Array(cols); slip = new Float32Array(cols)
     rewind = history()
     field = new Float32Array(n)
     hotf  = new Float32Array(n)
@@ -679,6 +680,69 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   }
   /** How thick a mark is, for the canvases that draw themselves larger. */
   const nib = () => maxxing.how === 'own' ? grow : 1
+
+  // ── Falling ──────────────────────────────────────────────────────────
+  /* What falls is what is there. Characters and tiles come down their columns,
+     and take along what the cursor drew on them. A picture comes down whole,
+     out at the bottom and in again at the top. Confetti falls by itself. */
+  let fallen = 0, pull = 0
+  /* Frames usually fade into each other, which would smear what falls into
+     stripes. So then each one is wiped, and painted as strongly as the fading
+     ones add up to. This is how much of the last frame goes, before and now. */
+  let fades = 1, wipes = 1
+  function solid(alpha: number) {
+    if (wipes === fades) return alpha
+    const sum = alpha / (1 - (1 - fades) * (1 - alpha))
+    return sum * wipes / (1 - (1 - wipes) * sum)
+  }
+  // for each column: how far it fell in rows, the whole ones among them, and what is left
+  let fallAt = new Float32Array(0), sunk = new Int32Array(0), slip = new Float32Array(0)
+  const GAP = 5   // rows of quiet between the end of a picture and its beginning
+  const wrap = (x: number, n: number) => ((x % n) + n) % n
+  const chance = (c: number) => { const h = Math.sin(c * 127.1 + 3.7) * 43758.5453; return h - Math.floor(h) }
+  function sink(c: number, by: number) {
+    const way = by > 0 ? 1 : -1, first = way > 0 ? 0 : rows - 1
+    for (let n = 0; n !== by; n += way) {
+      const end = (rows - 1 - first) * cols + c, char = cidx[end], rough = grain[end]
+      for (let k = rows - 1; k > 0; k--) {
+        const i = (way > 0 ? k : rows - 1 - k) * cols + c, from = i - way * cols
+        field[i] = field[from]; hotf[i] = hotf[from]; cidx[i] = cidx[from]; grain[i] = grain[from]
+      }
+      sunk[c] += way
+      const i = first * cols + c
+      field[i] = 0; hotf[i] = 0; grain[i] = rough
+      cidx[i] = written ? wrap(c + (first - sunk[c]) * 3, chars.length) : char
+    }
+  }
+  function stepFall(sec: number) {
+    const on = canvas.dataset.fall !== undefined && !confetti
+    if (!on && !pull || !sec) return
+    // it lets go, and then it is off
+    pull = on ? pull + (1 - pull) * (1 - Math.exp(-sec * 2.5)) : Math.max(pull, 0.4)
+    const step = (on ? direction : 1) * Math.max(5, Math.min(22, rows / 7)) * pull * sec * (gentle ? 0.35 : 1)
+    const before = fallen
+    fallen += step
+    if (sim) {
+      // when it is over, the picture first comes back to where it was
+      if (!on && Math.floor(fallen / (rows + GAP)) !== Math.floor(before / (rows + GAP))) fallen = pull = 0
+      return
+    }
+    let moving = false
+    const shifts = drops.length ? new Int8Array(cols) : null
+    for (let c = 0; c < cols; c++) {
+      if (!on && !slip[c]) continue
+      const own = chance(c)
+      // loose characters fall at their own speeds. Words stay together, and tiles nearly do
+      fallAt[c] += step * (written ? 1 : cipher ? 0.55 + own * 0.95 : 1 + 0.4 * Math.sin(fallen * 0.12 + own * Math.PI * 2))
+      const by = Math.floor(fallAt[c]) - sunk[c]
+      if (by) { sink(c, by); if (shifts) shifts[c] = by }
+      if (by && !on) fallAt[c] = sunk[c]
+      slip[c] = fallAt[c] - sunk[c]
+      moving ||= slip[c] > 0
+    }
+    if (shifts) for (const d of drops) d.y += shifts[Math.round(d.x)] ?? 0
+    if (!on && !moving) pull = 0
+  }
 
   // ── Trickle ──────────────────────────────────────────────────────────
   function spawnTrickle(x: number, y: number, int: number, hot: number) {
@@ -1051,7 +1115,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // a very large canvas is drawn a little less sharp, so it still moves smoothly
     ratio = Math.min(ratio, Math.sqrt(4e6 / (width * height)))
     stampW = Math.ceil(cellW * ratio); stampH = Math.ceil(cellH * ratio)
-    plate.width = cols * stampW; plate.height = rows * stampH
+    plate.width = cols * stampW; plate.height = (rows + 1) * stampH
     plateCtx = plate.getContext('2d', { willReadFrequently: true })!
     image = plateCtx.createImageData(plate.width, plate.height)
     ink32 = new Uint32Array(image.data.buffer)
@@ -1174,7 +1238,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   function stamp(variant: number, c: number, r: number, R: number, G: number, B: number, alpha: number) {
     if (exact && spectrum !== 'red' || spectrum === true && lightMode) alpha = 1 - (1 - alpha) ** 2   // thin paint would let the page through and change it
     const { at, cover } = stamps[variant], from = r * stampH * plate.width + c * stampW
-    const rgb = (B << 16) | (G << 8) | R, a = Math.min(255, alpha * 255), full = (rgb | (a << 24)) >>> 0
+    const rgb = (B << 16) | (G << 8) | R, a = Math.min(255, solid(alpha) * 255), full = (rgb | (a << 24)) >>> 0
     for (let k = 0; k < at.length; k++) ink32[from + at[k]] = cover[k] === 255 ? full : (rgb | ((a * cover[k] / 255) << 24)) >>> 0
   }
 
@@ -1243,7 +1307,11 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       ptr.cover = { x: (sheet.x - frame.x) / cellW, y: (sheet.y - frame.y) / cellW, w: sheet.width / cellW, h: sheet.height / cellW }
     }
     ptr.grow = nib()
-    const x = mouse.x / cellW - 0.5, y = mouse.y / cellW - 0.5
+    const tall = cellH / cellW
+    // the hand is where the picture is now, not where it started from
+    const shift = (y: number) => fallen ? Math.min(simRows, wrap(y - fallen * tall, (rows + GAP) * tall)) : y
+    if (fallen) for (let k = 1; k < trail.length; k += 2) trail[k] = shift(trail[k])
+    const x = mouse.x / cellW - 0.5, y = shift(mouse.y / cellW - 0.5)
     if (on) [ptr.x, ptr.y] = seen(x, y); else knot = null
     // the curve stops halfway to the newest point, so finish it: nothing trails behind the cursor
     if (on && trail.length) trail.push(x, y)
@@ -1274,28 +1342,32 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     const turned = past?.cells[3] ?? round, wheel = turned && large(turned, 3, 0.2)
     const folds = sim!.folds && large(sim!.folds, 4), mine = sim!.mine && large(sim!.mine, 5)
     const highlight = spectrum === 'red' ? mono : WHITE
-    const tall = cellH / cellW
     const vr = region?.current
     const c0 = vr ? Math.max(0, Math.floor(vr.x / cellW) - 1) : 0, c1 = vr ? Math.min(cols, Math.ceil((vr.x + vr.w) / cellW) + 1) : cols
     const r0 = vr ? Math.max(0, Math.floor(vr.y / cellH) - 1) : 0, r1 = vr ? Math.min(rows, Math.ceil((vr.y + vr.h) / cellH) + 1) : rows
-    ink32.fill(0, r0 * stampH * plate.width, r1 * stampH * plate.width)
-    for (let r = r0; r < r1; r++) {
-      const sr = Math.min(simRows - 1, Math.round((r + 0.5) * tall - 0.5))
+    // while it falls the plate hangs between two rows, so it has one more, above the canvas
+    const low = Math.floor(fallen), over = fallen ? 1 : 0, last = r1 + over
+    ink32.fill(0, r0 * stampH * plate.width, last * stampH * plate.width)
+    for (let r = r0; r < last; r++) {
+      const at = fallen ? wrap(r - over - low, rows + GAP) : r, own = fallen ? wrap(r - over - low, rows) : r
+      const sr = Math.min(simRows - 1, Math.round((at + 0.5) * tall - 0.5))
       const [from, to] = skip(r)
       for (let c = c0; c < c1; c++) {
         if (c >= from && c < to) { c = to - 1; continue }
-        const i = r * cols + c
+        const i = own * cols + c
         const j = sr * cols + c
-        if (v[j] < 0) continue
+        // the first and the last rows of what falls are ragged
+        const there = fallen ? Math.max(0, Math.min(1, (Math.min(at, rows - 1 - at) - chance(c) * 5) / 4)) : 1
+        if (v[j] < 0 && there) continue
         const ours = spectrum === 'lit' ? mine ? mine[j] * glow : glow : 0   // the cursor's part of the light, which is a rainbow and brighter
         const close = gathers && !rainbow && !spectrum ? mine![j] : 0
-        const val = Math.min(1, v[j] * (1 + (ours + close) * 0.7)), light = Math.min(1, lit[j] + close * v[j] * 0.6)
+        const val = there * Math.min(1, v[j] * (1 + (ours + close) * 0.7)), light = there * Math.min(1, lit[j] + close * v[j] * 0.6)
         let ownR = chR, ownG = chG, ownB = chB, turn = hu[j], fold = 0
         if ((spectrum === 'mixed' && motion === 'pulse') || (spectrum && (motion === 'insanity' || motion === 'sanity'))) {
           const k = (Math.round((turn + 1) * 256) & 255) * 3
           ownR = shades[k]; ownG = shades[k + 1]; ownB = shades[k + 2]
         } else if (spectrum) {
-          if (folds && spectrum !== 'lit') fold = folds[j]
+          if (folds && spectrum !== 'lit') fold = folds[j] * there
           // neighboring folds catch different colors
           const at = wheelAt(c / cols, r / rows) + (folds && spectrum !== 'lit' ? (fold - 0.5) * 0.3 : 0), k = Math.floor((at - Math.floor(at)) * 256) * 3
           if (spectrum !== 'lit') { ownR = shades[k]; ownG = shades[k + 1]; ownB = shades[k + 2] }
@@ -1350,8 +1422,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         stamp(variant + bloom, c, r, R, G, B, alpha)
       }
     }
-    plateCtx.putImageData(image, 0, 0, c0 * stampW, r0 * stampH, (c1 - c0) * stampW, (r1 - r0) * stampH)
-    ctx!.drawImage(plate, 0, 0, cols * cellW, rows * cellH)
+    plateCtx.putImageData(image, 0, 0, c0 * stampW, r0 * stampH, (c1 - c0) * stampW, (last - r0) * stampH)
+    ctx!.drawImage(plate, 0, (fallen - low - over) * cellH, cols * cellW, (rows + 1) * cellH)
   }
 
   // ── Slices ───────────────────────────────────────────────────────────
@@ -1455,7 +1527,9 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     }
     const alpha = soft ? 0.08 : (trailMode ? 0.2 : 1)
     // Clear previous characters on miniature fields so they never overprint.
-    ctx!.fillStyle = `rgba(${bgR}, ${bgG}, ${bgB}, ${crisp || inline && (!rain || brush || web || lightning) ? 1 : sim ? 0.4 : water ? 0.2 : alpha})`
+    fades = crisp || inline && (!rain || brush || web || lightning) ? 1 : sim ? 0.4 : water ? 0.2 : alpha
+    wipes = fades + (1 - fades) * pull
+    ctx!.fillStyle = `rgba(${bgR}, ${bgG}, ${bgB}, ${wipes})`
     ctx!.fillRect(0, 0, width, height)
 
     const now = performance.now()
@@ -1464,6 +1538,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     if (!still || water && !sim && !twinkle) time += (rewind ? 1 : direction) * (breathe ? 0.009 : water ? 0.009 : (trailMode ? 0.02 : 0.01)) * dt
 
     idle += dt / 60
+    // however hard it goes, it can still be followed on the way down
+    stepFall(still ? 0 : dt / 60 / (pace || 1) * Math.min(3, pace || 1))
     if (sim) { drawSim(sim.duration || hard && (motion === 'pulse' || sunlight) ? dt / calm : dt); animId = requestAnimationFrame(draw); return }
 
     const elapsed = still ? 0 : dt / 60
@@ -1489,15 +1565,19 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     const c1 = vr ? Math.min(cols, Math.ceil((vr.x + vr.w) / cellW) + 1) : cols
     const r0 = vr ? Math.max(0, Math.floor(vr.y / cellH) - 1) : 0
     const r1 = vr ? Math.min(rows, Math.ceil((vr.y + vr.h) / cellH) + 1) : rows
-    for (let r = r0; r < r1; r++) {
+    // what falls comes in from the row above the first one
+    for (let r = pull && !r0 ? -1 : r0; r < r1; r++) {
       const [from, to] = skip(r)
       for (let c = c0; c < c1; c++) {
         if (c >= from && c < to) { c = to - 1; continue }
         const px = c * cellW + cellW / 2
-        const py = r * cellH + cellH / 2
+        const py = (r + slip[c]) * cellH + cellH / 2
+        // the row it started out on
+        const q = r - sunk[c]
         const nx = c / cols
-        const ny = r / rows
-        const i = r * cols + c
+        const ny = q / rows
+        const i = (r < 0 ? rows - 1 : r) * cols + c
+        const value = r < 0 ? 0 : values[i], warm = r < 0 ? 0 : heat[i]
 
         const dx = px - mouse.x
         const dy = py - mouse.y
@@ -1506,7 +1586,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         if (letters) {
           // Hidden message: letters sit faintly on the grid and read out where the light is
           let val: number, hot: number
-          if (water) { val = Math.max(0, values[i] + flare); hot = heat[i] }
+          if (water) { val = Math.max(0, value + flare); hot = warm }
           else {
             const influence = Math.max(0, 1 - dist / (220 * reach))
             val = Math.max(0, Math.min(1, (breatheNoise(nx, ny) + influence * 3 + 1.2) / 4.2))
@@ -1519,7 +1599,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         }
 
         if (crisp) {
-          const drop = Math.min(0.95, Math.sqrt(values[i] + flare))
+          const drop = Math.min(0.95, Math.sqrt(value + flare))
           // numbers are thinner than blocks, so they need more paint to be seen, and they keep changing
           if (cipher && Math.random() < (still ? 0 : 0.01 + drop * 0.1) * dt) cidx[i] = Math.floor(Math.random() * chars.length)
           glyph(cipher ? cidx[i] : 0, restLevel + grain[i] * restLevel * 0.6 + (cipher ? 0.25 : 0), 0, px, py)
@@ -1532,16 +1612,16 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           // bright and under the cursor. Brightness comes from the field or the breathe noise.
           let val: number, hot: number, mark = 0
           if (water) {
-            val = Math.max(restLevel + grain[i] * restLevel * 0.6, values[i] + flare)
-            hot = heat[i]
-            if (noteBrush && values[i] > 0) {
-              val = Math.max(val, Math.min(1, values[i] * 1.6))
+            val = Math.max(restLevel + grain[i] * restLevel * 0.6, value + flare)
+            hot = warm
+            if (noteBrush && value > 0) {
+              val = Math.max(val, Math.min(1, value * 1.6))
               hot = Math.min(1, hot * 1.4)
             }
             if (twinkle) {
               // Each laugh and each phrase lights up whole, while the other marks twinkle separately.
-              const at = phrase ? Math.floor((c + r * 3) / written.length) : c
-              const h = Math.sin(at * 91.17 + r * 47.31) * 43758.5453, own = h - Math.floor(h)
+              const at = phrase ? Math.floor((c + q * 3) / written.length) : c
+              const h = Math.sin(at * 91.17 + q * 47.31) * 43758.5453, own = h - Math.floor(h)
               const lit = Math.max(0, Math.sin(time * (1.7 + own * 1.3) + own * 97) - 0.72) / 0.28
               const glow = lit * lit * (3 - 2 * lit)
               val = Math.max(val, restLevel + glow * (0.9 - restLevel))
@@ -1550,15 +1630,16 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
             }
           } else {
             const influence = Math.max(0, 1 - dist / (130 * reach))
-            val = Math.max(0, Math.min(1, cipherPattern(c, r) + influence * 0.9))
+            val = Math.max(0, Math.min(1, cipherPattern(c, sunk[c] ? wrap(q, rows + 14) : r) + influence * 0.9))
             hot = influence
           }
-          const rate = still ? hot * 0.4 : inline ? 0.045 + hot * 0.15 : 0.12 + val * 0.5 + hot * 0.4
+          // the ones that fall stay who they are, or they couldn't be followed
+          const rate = still ? hot * 0.4 : pull ? 0.004 + hot * 0.04 : inline ? 0.045 + hot * 0.15 : 0.12 + val * 0.5 + hot * 0.4
           if (!written && Math.random() < rate * dt) cidx[i] = Math.floor(Math.random() * chars.length)
           const opacity = Math.max(lightMode ? 0.12 : 0.05, Math.min(0.95, (lightMode ? 0.2 : 0.12) + val * (lightMode ? 0.95 : 0.8)))
           // the ones that twinkle by themselves stay in the canvas's own color
           glyph(cidx[i], opacity, mark, px, py)
-          if (noteBrush && values[i] > 0.02) glyph(cidx[i], Math.min(1, values[i] * 2.1), 1, px, py)
+          if (noteBrush && value > 0.02) glyph(cidx[i], Math.min(1, value * 2.1), 1, px, py)
           else if (hot > 0.05) glyph(cidx[i], Math.min(1, drawn ? hot * 1.7 : opacity * hot), rainbow ? rainbowTone(swirl(nx, ny)) : 1, px, py)
           continue
         }
@@ -1566,8 +1647,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         if (water) {
           // Faint resting texture so the surface isn't empty, plus the running water
           const rest = restLevel + grain[i] * restLevel * 0.6
-          const val = Math.max(rest, values[i] + flare + (tiles ? grain[i] * 0.08 : 0))
-          const hot = heat[i]
+          const val = Math.max(rest, value + flare + (tiles ? grain[i] * 0.08 : 0))
+          const hot = warm
           const charIdx = tiles
             ? Math.min(TILE_VARIANTS - 1, Math.floor(val * TILE_VARIANTS))
             : Math.floor(Math.abs(val * chars.length * 2) % chars.length)

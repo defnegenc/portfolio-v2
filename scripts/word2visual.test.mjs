@@ -18,7 +18,7 @@ async function open(t, path = '/drop-caps', options = {}, engine = chromium) {
   if (path === '/drop-caps') await page.waitForFunction(() => document.activeElement?.matches('article'))
   return { browser, page, errors }
 }
-const looks = page => page.locator('.initial-art').evaluateAll(els => els.map(el => ({ ...JSON.parse(el.dataset.field), pattern: el.dataset.pattern, pace: el.dataset.pace })))
+const looks = page => page.locator('.initial-art').evaluateAll(els => els.map(el => ({ ...JSON.parse(el.dataset.field), pattern: el.dataset.pattern, pace: el.dataset.pace, fall: el.dataset.fall })))
 const text = (page, box = 'article') => page.locator(box).evaluate(el => [...el.children].map(p => p.textContent).join('\n'))
 const shows = (page, name, n = 0) => page.waitForFunction(([name, n]) => document.querySelectorAll('.initial-art')[n]?.dataset.pattern === name, [name, n])
 const word = (page, name) => page.locator('article').getByRole('button', { name, exact: true })
@@ -238,6 +238,10 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['It cost $1,984', '$1,984', { repeat: '$1,984', color: '#3fae49' }],
     ['Who knows?!', '?!', { repeat: '?!' }],
     ['All ones and zeros', 'ones and zeros', { pattern: 'Code', chars: '01' }],
+    ['Ones and zeros falling', 'falling', { pattern: 'Code', chars: '01', fall: 'true' }],
+    ['Falling pink stars', 'Falling', { pattern: 'Night', fall: 'true' }],
+    ['Binary falls. The waves', 'waves', { pattern: 'Waves', fall: undefined }],
+    ['She falls in love', 'falls in love', { pattern: 'Love', fall: undefined }],
     ['I do, my software goes hard', 'goes hard', { pattern: 'Pulse', chars: '01', hard: true }],
     ['Go hard', 'Go hard', { pattern: 'Pulse', motion: 'pulse' }],
     ['Party', 'Party', { pattern: 'Pulse', hard: true, pace: '8' }],
@@ -2068,6 +2072,62 @@ test('reverse and invert also work on one initial at a time', async t => {
   assert.deepEqual(await state(), ['false', 'invert(1)'])
   await word(page, 'invert').click()
   assert.deepEqual(await state(), ['false', ''])
+  assert.deepEqual(errors, [])
+})
+
+test('falling moves what is on the canvas down, and only that one', async t => {
+  const { page, errors, write } = await maxxed(t)
+  const canvas = page.locator('main canvas').first()
+  const falls = () => canvas.evaluate(c => c.dataset.fall === 'true')
+  // How many pixels the picture moved in a few frames: each strip is laid over its earlier self, and most agree
+  const moved = () => canvas.evaluate(async c => {
+    const read = () => c.getContext('2d').getImageData(0, 0, 60, c.height).data
+    const a = read()
+    for (let n = 0; n < 4; n++) await new Promise(requestAnimationFrame)
+    const b = read(), found = []
+    for (let x = 0; x < 60; x += 7) {
+      let best = Infinity, at = 0
+      for (let by = -9; by <= 9; by++) {
+        let off = 0
+        for (let y = 20; y < c.height - 20; y++) for (let k = x; k < Math.min(60, x + 7); k++) off += Math.abs(b[(y * 60 + k) * 4 + 1] - a[((y - by) * 60 + k) * 4 + 1])
+        if (off < best) { best = off; at = by }
+      }
+      found.push(at)
+    }
+    return found.sort((p, q) => p - q)[found.length >> 1]
+  })
+  await write('ones and zeros ')
+  await settle(page)
+  const before = await canvas.elementHandle()
+  assert.equal(await moved(), 0)
+  await page.keyboard.type('falling ')
+  await page.waitForTimeout(1500)
+  assert.equal(await before.evaluate(c => c.isConnected), true, 'the same ones and zeros')
+  assert.ok(await moved() > 0)
+  await page.keyboard.type('reverse ')
+  await page.waitForTimeout(300)
+  assert.ok(await moved() < 0)
+  await page.keyboard.type('stop ')
+  await settle(page)
+  assert.equal(await moved(), 0)
+  // clicking the picture again doesn't pick it up
+  await page.getByRole('button', { name: 'ones and zeros' }).click()
+  assert.equal(await falls(), true)
+  // the next picture stays where it is, unless it is the one that falls
+  await page.keyboard.press('ControlOrMeta+End')
+  await page.keyboard.type('ocean ')
+  await settle(page)
+  assert.equal(await falls(), false)
+  await page.keyboard.type('falling in the rain, falling stars ')
+  await settle(page)
+  assert.equal(await falls(), true)
+  await page.keyboard.type('reset ')
+  await settle(page)
+  assert.equal(await falls(), false)
+  // a phrase of its own
+  await write('stars, and he falls asleep ')
+  await settle(page)
+  assert.equal(await falls(), false)
   assert.deepEqual(errors, [])
 })
 

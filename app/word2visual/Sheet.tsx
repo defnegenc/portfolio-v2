@@ -6,7 +6,7 @@ import { startField } from '@/components/asciiField'
 import { fieldPatterns } from './patterns'
 import { mountStory } from './story'
 import { clear, editable, lines, type Doc } from './typing'
-import { ownColor, parseStory } from './words'
+import { fallsWith, ownColor, parseStory } from './words'
 
 // the spaces before the first letter, if any, and the letter
 const opening = (text: string) => text.match(/^(\s*)([\p{L}\p{N}]\p{M}*)/u)?.slice(1) ?? []
@@ -14,6 +14,8 @@ const opening = (text: string) => text.match(/^(\s*)([\p{L}\p{N}]\p{M}*)/u)?.sli
 function Words({ parts, skip, lamp, reading }: { parts: ReturnType<typeof parseStory>[number]; skip: number; lamp: boolean; reading?: boolean }) {
   // a comma or full stop stays on the line of the word before it
   const tail = (i: number) => parts[i]?.scene ? parts[i + 1]?.word.match(/^[^\s\p{L}\p{N}]+/u)?.[0] ?? '' : ''
+  // the canvases a falling word is about
+  const falls = new Map(parts.flatMap((part, i) => part.format === 'fall' ? [[fallsWith(parts, i), part.occurrence] as const] : []))
   return <>{parts.map(({ word, scene, light, color, format, times, ink, chars, occurrence }, i) => {
     const first = i === 0 || (i === 1 && !parts[0].word)
     const label = first ? word.slice(skip) : word
@@ -23,7 +25,7 @@ function Words({ parts, skip, lamp, reading }: { parts: ReturnType<typeof parseS
     }
     const own = ink ?? (scene in fieldPatterns ? fieldPatterns[scene].color : undefined)
     const attrs = {
-      'data-picture': scene, 'data-number': occurrence, 'data-color': color, 'data-format': format, 'data-times': times, 'data-ink': own, 'data-own': ownColor(parts, i) || undefined, 'data-chars': chars, 'data-light': light,
+      'data-picture': scene, 'data-number': occurrence, 'data-color': color, 'data-format': format, 'data-times': times, 'data-ink': own, 'data-own': ownColor(parts, i) || undefined, 'data-chars': chars, 'data-falls': falls.get(i), 'data-light': light,
       title: scene === 'site' ? 'Open defne.io' : undefined,
       'data-leading': first && !!skip || undefined,
       'aria-label': word,
