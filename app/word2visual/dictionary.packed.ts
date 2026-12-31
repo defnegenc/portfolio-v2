@@ -32,6 +32,8 @@ for (const [format, words] of Object.entries(shapes)) add(words, { scene: 'forma
 for (const [format, words] of Object.entries(layouts)) add(words, { scene: 'format', format })
 // The red lights at BASEMENT NYC last for the duration of the boost.
 add('basement|basement nyc', { scene: 'format', format: 'hard', ink: '#ff141c' })
+for (const word of ['techno', 'berghain', 'berlin']) effects.set(word, effects.get('basement nyc')!)
+effects.set('techno club', effects.get('club')!)
 // A traffic light wears its own color.
 add('red light', { scene: 'format', format: 'stop', ink: '#e03a3a' })
 add('green light', { scene: 'format', format: 'go', ink: '#3fae49' })
