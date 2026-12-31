@@ -48,15 +48,14 @@ export function createFlock() {
     x = (x ?? w / 2) * (1 - a) + (active ? px : w / 2) * a
     y = (y ?? h * 0.21) * (1 - a) + (active ? py : h * 0.21) * a
     t += still ? 0 : dt
-    function stamp(X: number, Y: number, unit: number, pink: boolean) {
-      const step = unit / 8,
-        sign = pink ? -1 : 1
+    function stamp(X: number, Y: number, unit: number) {
+      const step = unit / 8
       for (let j = -1; j <= 10; j++)
         for (let i = -1; i <= 8; i++) {
           const e = edge(i / 8, j / 8) * 8
-          if (e > (pink ? 1.58 : 1.04)) continue
-          ctx.fillStyle = e > 0.14 ? (pink ? '#250521' : '#302e46') : pink ? '#ff168f' : '#fff'
-          ctx.fillRect(X + sign * i * step - step / 2, Y + j * step - step / 2, step + 0.23, step + 0.23)
+          if (e > 1.04) continue
+          ctx.fillStyle = e > 0.14 ? '#302e46' : '#fff'
+          ctx.fillRect(X + i * step - step / 2, Y + j * step - step / 2, step + 0.23, step + 0.23)
         }
     }
     ctx.save()
@@ -94,14 +93,31 @@ export function createFlock() {
         b.x = x - 9 + ((b.x - x + 9) * 158) / d
         b.y = y + ((b.y - y) * 158) / d
       }
-      if (d > 28) stamp(b.x, b.y, 15.1 * (0.92 + 0.27 * l), false)
+      if (d > 28) stamp(b.x, b.y, 15.1 * (0.92 + 0.27 * l))
     }
     const g = ctx.createRadialGradient(x - 5, y + 9, 0, x - 5, y + 9, 24)
     g.addColorStop(0, '#ffbbded9')
     g.addColorStop(1, '#ff007d00')
     ctx.fillStyle = g
     ctx.fillRect(x - 29, y - 15, 48, 48)
-    stamp(x, y, 20, true)
+    // Anchor the tip at the pointer in CSS pixels, independent of the tile grid.
+    ctx.translate(x, y)
+    ctx.scale(-1, 1)
+    ctx.beginPath()
+    ctx.moveTo(0, 0)
+    ctx.lineTo(0, 15)
+    ctx.lineTo(4, 11.5)
+    ctx.lineTo(7.2, 18.5)
+    ctx.lineTo(10.4, 17)
+    ctx.lineTo(7.2, 10)
+    ctx.lineTo(13, 10)
+    ctx.closePath()
+    ctx.fillStyle = '#ff168f'
+    ctx.fill()
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = 1.3
+    ctx.strokeStyle = '#250521'
+    ctx.stroke()
     ctx.restore()
   }
 }
