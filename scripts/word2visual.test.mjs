@@ -88,7 +88,7 @@ test('clicking a word that is on does it again, and never switches it off', asyn
   assert.equal(await theme(), 'dark')
   await word(page, 'dark').click()
   assert.equal(await theme(), 'dark')
-  for (const [name, mode] of [['shadow', 'dark'], ['glow', 'light'], ['dim', 'dark'], ['brightness', 'light'], ['asleep', 'dark'], ['awake', 'light'], ['midnight', 'dark'], ['wake up', 'light']]) {
+  for (const [name, mode] of [['shadow', 'dark'], ['glow', 'light'], ['dim', 'light'], ['brightness', 'light'], ['asleep', 'dark'], ['awake', 'light'], ['midnight', 'dark'], ['wake up', 'light']]) {
     const before = (await looks(page))[0]
     await page.keyboard.type(' ' + name)
     await settle(page)
@@ -2391,4 +2391,41 @@ test('a maxxing word in a link plays back from the word inside it', async t => {
   const seen = await page.evaluate(() => window.seen)
   assert.ok(seen.filter(([text]) => text.length < 13).every(([, , max]) => !max), JSON.stringify(seen))
   assert.deepEqual(errors, [])
+})
+
+test('hi dim and hi brighten adjust the same glyphs without switching themes', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport:{width:390,height:800}, colorScheme:'dark' })
+  const editor = page.locator('.bio-page')
+  await editor.focus()
+  await page.keyboard.type('hi ')
+  await settle(page)
+  const canvas=page.locator('canvas').first()
+  await canvas.evaluate(c=>{window.testField=c;c.dataset.pace='0'})
+  const metrics=async()=>page.evaluate(()=>{
+    const c=document.querySelector('canvas'), g=c.getContext('2d')
+    const bytes=g.getImageData(0,0,c.width,160).data
+    let sum=0
+    for(let i=0;i<bytes.length;i+=4)sum+=Math.abs(bytes[i]-10)
+    return {same:c===window.testField,theme:document.querySelector('main').dataset.theme,
+      sheet:document.querySelector('.bio-page').parentElement.getBoundingClientRect().toJSON(),
+      code:document.querySelector('[data-picture=Code][aria-pressed=true]')?.textContent,sum}
+  })
+  await settle(page)
+  const {sum:base,...initial}=await metrics()
+  assert.equal(initial.code,'hi')
+  for(const [text,level] of [['dim ',-1],['brighten ',0],['brighter ',1],['dimmer ',0]]){
+    await page.keyboard.type(text)
+    await settle(page)
+    assert.equal(Number(await canvas.getAttribute('data-exposure')),level)
+    const {sum,...scene}=await metrics()
+    assert.deepEqual(scene,initial)
+    if(level<0)assert.ok(sum<base*.8)
+    if(level>0)assert.ok(sum>base*1.05)
+  }
+  for(const [word,theme] of [['light mode','light'],['lights off','dark']]){
+    await page.keyboard.type(word+' ')
+    await settle(page)
+    assert.equal((await metrics()).theme,theme)
+  }
+  assert.deepEqual(errors,[])
 })

@@ -1,4 +1,5 @@
 import { chessField } from './chessField'
+import { treatments } from './treatments'
 import { arithmetic, type Operator } from './arithmetic'
 import { createLamps } from './lamps'
 import { createSurface, createTears, createFlock } from './fieldSurface'
@@ -1530,6 +1531,14 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   const calculate = operator && arithmetic(operator)
   const rig = lamps ? createLamps(canvas) : undefined
   const flock = motion === 'originality' ? createFlock() : undefined
+  // Accelerate continuous simulations in place. Exclude one-shots, direct
+  // manipulation, hard/strobe scenes and effects with discrete timing.
+  const continuous = ['breathe','trickle','brush','waves','dream','air','updraft','puddle','sheen','glisten',
+    'rain','snow','fog','moon','day','passing','warmth','stardust','wishes','space','rays','godRays',
+    'beach','cloud','aurora','foil','fluffy','juicy','dewy','strands','breath','infinity','mirror','love'].includes(motion ?? '')
+  const accessibility=matchMedia('(prefers-reduced-motion: reduce)')
+  let energy=0, px=-1,py=-1,powerTime=0,impulse=0
+  const finish = treatments()
   let surface: ReturnType<typeof createSurface> | undefined
   let tears: ReturnType<typeof createTears> | undefined
   let tearKey: string | undefined
@@ -1555,7 +1564,19 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // what plays once has played
     if ((confetti && !shower && !goes && !drops.length) || (lightning && storm <= 0) || (sim?.duration && simClock >= sim.duration)) canvas.dataset.over ??= take ?? ''
     // the page can stop a field, or change its pace, without starting it over
-    const pace = Number(canvas.dataset.pace ?? 1)
+    const normal = Number(canvas.dataset.pace ?? 1)
+    const nowMs=performance.now(), seconds=Math.min(.06,(nowMs-powerTime)*.001)
+    powerTime=nowMs
+    const run=!!canvas.dataset.alive && continuous && !board && !rig && !calculate && !hard && normal>0 &&
+      !accessibility.matches && !displace && !sim?.duration
+    const touching=mouse.x>=0 && mouse.y>=0
+    if(touching && px>=0) impulse=Math.min(1,impulse+Math.hypot(mouse.x-px,mouse.y-py)/85)
+    px=touching?mouse.x:-1; py=mouse.y
+    impulse*=Math.exp(-seconds*3.6)
+    energy=run ? energy+(1+impulse-energy)*(1-Math.exp(-seconds*8)) : 0
+    const pace=run ? Math.max(normal,Math.min(3.5,normal*(1+1.25*energy))) : normal
+    if(run) canvas.dataset.energy=pace.toFixed(2)
+    else delete canvas.dataset.energy
     if (pace) ptr.pace = pace
     ptr.reverse = canvas.dataset.reverse === 'true'
     direction = ptr.reverse ? -1 : 1
@@ -1572,13 +1593,14 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       animId = requestAnimationFrame(draw)
     } else drawField((rate || 1) * hurry)
     const damage = currentTears()
-    if ((flock || damage) && width && height) {
+    if ((flock || damage || canvas.dataset.tremor || Number(canvas.dataset.exposure) || finish.busy()) && width && height) {
       surface ??= createSurface()
       const now = performance.now(), dt = surface.save(ctx!, now)
       if (damage) {
         damage.mark(width, height, mouse.x, mouse.y, now)
         damage.draw(ctx!, surface.source, width, height, lightMode)
       }
+      finish.draw(ctx!,width,height,mouse.x,mouse.y,dt,!!lightMode,Number(canvas.dataset.exposure)||0,canvas.dataset.tremor,!!pace)
       // Keep the live tip over the damaged surface and out of the saved pixels.
       flock?.(ctx!, width, height, mouse.x, mouse.y, dt)
     } else surface = undefined
@@ -1701,7 +1723,9 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
               const at = phrase ? Math.floor((c + q * 3) / written.length) : c
               const h = Math.sin(at * 91.17 + q * 47.31) * 43758.5453, own = h - Math.floor(h)
               const lit = Math.max(0, Math.sin(time * (1.7 + own * 1.3) + own * 97) - 0.72) / 0.28
-              const glow = lit * lit * (3 - 2 * lit)
+              const ring = energy && mouseCell.c>=0 ? Math.hypot(c-mouseCell.c,r-mouseCell.r) : 1000
+              const echo = Math.max(0,1-ring/20)*Math.min(1,energy)*(.52+.4*Math.cos(ring*.84-time*2.8))
+              const glow = Math.max(echo,lit * lit * (3 - 2 * lit))
               val = Math.max(val, restLevel + glow * (0.9 - restLevel))
               if (!drawn || noteBrush) hot = Math.max(hot, glow * 0.9)
               else if (glow > 0.1) mark = 1

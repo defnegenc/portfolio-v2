@@ -33,6 +33,8 @@ export function cueTint(parts: Part[], i: number) {
   const gap = parts[i - 1]?.word ?? ''
   const previous = parts[i - 2]
   if (/^[ \t]+$/.test(gap)) {
+    if (previous?.format==='raise' || previous?.format==='lower' || previous?.format==='tremor' || previous?.format==='alive')
+      return cueTint([...parts.slice(0,i-2),parts[i]],i-2)
     if (previous?.color) return previous.color
     if (previous?.word.toLowerCase() === 'cold') {
       const named = /^[ \t]+$/.test(parts[i - 3]?.word) && parts[i - 4]?.color

@@ -15,7 +15,7 @@ import { fallsWith, moves, ownColor, parseStory, cueTint, tintable } from '../wo
 /** One canvas a word has opened. */
 export type Opened = { key: string; word: string; look: FieldProps; scene?: string; /** exaggerated, as in timemaxxing */ max?: boolean }
 /** What the words that are switched on add up to. Nothing on means the canvas that was there before. */
-export type CanvasState = { blackout?: boolean; glitch?: string; lit: string[]; opened: Opened[]; /** how often a canvas that plays once was asked for */ take?: number; color?: string; spectrum?: true | 'mixed' | 'red'; hard?: boolean; reverse?: boolean; invert?: boolean; /** what is on the canvas falls */ fall?: boolean; pace: number; light?: boolean; /** how big the pixels are */ zoom: number; /** how far apart the pixels are */ apart: number
+export type CanvasState = { alive?: boolean; exposure?: number; tremor?: string; blackout?: boolean; glitch?: string; lit: string[]; opened: Opened[]; /** how often a canvas that plays once was asked for */ take?: number; color?: string; spectrum?: true | 'mixed' | 'red'; hard?: boolean; reverse?: boolean; invert?: boolean; /** what is on the canvas falls */ fall?: boolean; pace: number; light?: boolean; /** how big the pixels are */ zoom: number; /** how far apart the pixels are */ apart: number
   /** how many steps the page was moved. Two to a side is as far as it goes, and one up */
   x: number; y: number }
 export type CanvasWords = {
@@ -29,8 +29,10 @@ const sizes: Record<string, number> = { big: 2, small: -2, bigger: 1, smaller: -
 const within = (least: number, value: number, most: number) => Math.max(least, Math.min(most, value))
 // these add up, so each click on one is one more
 const toggles = (format?: string) => format === 'reverse' || format === 'invert'
-const adds = (format = '') => toggles(format) || format === 'fast' || format === 'slow' || format in sizes || format in moves || spread(1, format) !== 1
-const works = ({ scene, format }: Partial<Word>) => scene && scene !== 'site' && (scene !== 'format' || toggles(format) || format === 'dead' || format === 'fall' || format === 'reset' || format === 'rainbow' || format === 'mixed' || format! in tempo || format! in sizes || format === 'clear' || format! in moves || spread(1, format!) !== 1)
+const intensity = (f?: string) => f === 'raise' || f === 'lower'
+const treatment = (f?: string) => intensity(f) || f === 'tremor' || f === 'alive'
+const adds = (format = '') => intensity(format) || toggles(format) || format === 'fast' || format === 'slow' || format in sizes || format in moves || spread(1, format) !== 1
+const works = ({ scene, format }: Partial<Word>) => scene && scene !== 'site' && (scene !== 'format' || treatment(format) || toggles(format) || format === 'dead' || format === 'fall' || format === 'reset' || format === 'rainbow' || format === 'mixed' || format! in tempo || format! in sizes || format === 'clear' || format! in moves || spread(1, format!) !== 1)
 
 // every word with its place in the text
 // A maxxing word goes by the name of the word inside it, so what that started carries on.
@@ -103,6 +105,7 @@ function addUp(rows: Word[][], active: string[], taken?: boolean): CanvasState {
       : scene === 'lights' ? 'lights' : !format ? 'canvas' : format === 'hard' ? 'hard'
       : format === 'go' || format === 'stop' ? 'playback' : format === 'fall' ? 'fall' : key
     // Suspend the field without changing the author's theme or the earlier scene.
+    if (treatment(format)) continue
     if (format === 'dead') {
       if (!deleted(key)) { state.blackout = true; showing.set('blackout', key) }
       continue
@@ -184,6 +187,33 @@ function addUp(rows: Word[][], active: string[], taken?: boolean): CanvasState {
   }
   // Direction belongs to the selected phrase, so it cannot leak into the next scene.
   if (last?.scene === 'TimeBack' || last && words.find(w => w.key === last.key)?.backwards) state.reverse = !state.reverse
+  // A step after the selected scene acts on it. Before it, bind only
+  // through adjacent modifiers and horizontal whitespace on this line.
+  const lastAt = last ? active.lastIndexOf(last.key) : -1
+  const prefix = new Set<string>()
+  if (last) {
+    const row = rows.find(row => row.some(w => w.key === last.key)) ?? []
+    for (let i=row.findIndex(w => w.key === last.key)-1; i>=0; i--) {
+      const w=row[i]
+      if (treatment(w.format)) prefix.add(w.key)
+      else if (w.word.toLowerCase()==='cold' && /^[ \t]+$/.test(row[i+1]?.word??'') && row[i+2]?.tint) continue
+      else if (/^[ \t]+warm[ \t]+$/i.test(w.word) && row[i+1]?.tint) continue
+      else if (!w.color && !/^[ \t]+$/.test(w.word)) {
+        // In “hi dim god” the step already belongs to hi.
+        if (w.scene && w.scene in fieldPatterns) prefix.clear()
+        break
+      }
+    }
+  }
+  active.forEach((key,i) => {
+    if (deleted(key) || (i<lastAt && !prefix.has(key))) return
+    const f=words.find(w=>w.key===key)?.format
+    if (!treatment(f)) return
+    if (f==='alive') { state.alive=true; showing.set('alive',key); return }
+    if (f==='tremor') state.tremor=key
+    else state.exposure=within(-2,(state.exposure??0)+(f==='raise'?1:-1),2)
+    showing.set(f==='tremor'?'tremor':key,key)
+  })
   state.lit = [...showing.values()]
   return state
 }
@@ -415,7 +445,9 @@ export default function EditableBio({ start, autoFocus, controls, on: sent, take
         if (!works(word) || reading && word.format === 'clear') return [word.word]
         // the same element before and after it lights up, so the caret stays where it is
         if (word.part || word.end === (playing ? typing : growing)) return [<span key={k}>{word.word}</span>]
-        const ink = state.opened.at(-1)?.key === word.key && state.color && !state.spectrum && tintable(word)
+        const ink = treatment(word.format) && state.lit.includes(word.key)
+          ? state.color ?? state.opened.at(-1)?.look.color
+          : state.opened.at(-1)?.key === word.key && state.color && !state.spectrum && tintable(word)
           ? state.color : inkOf(word)
         return [<span key={k} role="button" className="word-action" data-alone={alone === word.key || undefined} data-picture={word.scene} data-quiet={word.scene === 'format' || word.scene === 'lights' || undefined} data-key={word.key} aria-pressed={state.lit.includes(word.key)}
           style={{ '--word-color': ink ? controls.light ? forLight(ink) : forDark(ink) : 'var(--ink)', ...(word.scene === 'format' && ink && { '--quiet': 'var(--word-color)' }) } as CSSProperties}
