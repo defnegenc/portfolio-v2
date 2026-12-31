@@ -29,33 +29,33 @@ test('typing grows first letters, and a word plays once it is finished', async t
   await page.keyboard.type('H')
   assert.equal(await page.locator('.initial-ink').textContent(), 'H')
   await shows(page, 'Quiet')
-  await page.keyboard.type('ere is a city')
+  await page.keyboard.type('ere is a star')
   await shows(page, 'Night')
   // part of a longer word is not a match, and the letter goes back
   await page.keyboard.type('scape')
   await shows(page, 'Quiet')
-  await page.keyboard.type(' with pink birds.')
+  await page.keyboard.type(' with pink paintings.')
   await shows(page, 'Brush')
   assert.equal((await looks(page))[0].color, '#ff78ac')
 
   // a new paragraph gets its own letter and leaves the first one alone
   const canvas = await page.locator('article canvas').elementHandle()
   await page.keyboard.press('Enter')
-  await page.keyboard.type('A big city')
+  await page.keyboard.type('A big star')
   await shows(page, 'Night', 1)
-  assert.equal(await text(page), 'Here is a cityscape with pink birds.\nA big city')
+  assert.equal(await text(page), 'Here is a starscape with pink paintings.\nA big star')
   assert.ok(await canvas.evaluate(el => el.isConnected))
 
   // editing keys, in the middle and across paragraphs
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowLeft' : 'Home')
   await page.keyboard.type('x')
-  assert.match(await text(page), /\nA ?x ?big city$/)
+  assert.match(await text(page), /\nA ?x ?big star$/)
   await page.keyboard.press('Backspace')
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft')
   await page.keyboard.press('Delete')
-  assert.equal(await text(page), 'Here is a cityscape with pink birds.A big city')
+  assert.equal(await text(page), 'Here is a starscape with pink paintings.A big star')
   await page.keyboard.press('ControlOrMeta+z')
-  assert.equal(await text(page), 'Here is a cityscape with pink birds.\nA big city')
+  assert.equal(await text(page), 'Here is a starscape with pink paintings.\nA big star')
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('Zoë')
   assert.equal(await text(page), 'Zoë')
@@ -274,7 +274,7 @@ test('words, numbers, punctuation and colors all mean something', async t => {
       ['My ' + word, word, { pattern: 'Code', repeat: says }]),
     ['My computer', 'computer', { pattern: 'Code', color: '#6FD7E8', chars: '01' }],
     ['Is it ai or not', 'ai', { pattern: 'Code', chars: '01' }],
-    ['All this anguish', 'anguish', { pattern: 'Storm' }],
+    ['All this thunder', 'thunder', { pattern: 'Storm' }],
     ['Some byzantine', 'byzantine', { color: '#bd33a4', exact: true }],
     ['Deep maroon now', 'Deep maroon', { exact: true }],
     ['Gay', 'Gay', { pattern: 'Tiles', spectrum: true }],
@@ -361,7 +361,7 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Platinum', 'Platinum', { pattern: 'Metal', color: '#d8d8d4' }],
     ['Silver', 'Silver', { pattern: 'Metal', color: '#c0c0c0' }],
     ['Rose gold', 'Rose gold', { pattern: 'Metal', color: '#b76e79' }],
-    ['So fierce', 'fierce', { pattern: 'Sunset', color: '#f2541d' }],
+    ['A flame', 'flame', { pattern: 'Sunset', color: '#f2541d' }],
     ['So cute', 'cute', { pattern: 'Code', repeat: ':3' }],
     ['Loops', 'Loops', { pattern: 'Code', repeat: 'o' }],
     ['A wedding ring', 'ring', { pattern: 'Code', repeat: 'o' }],
@@ -422,7 +422,7 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['shards', 'shards', { pattern: 'Disco' }],
     ['shards of light', 'shards of light', { pattern: 'Disco' }],
     ['refracted light', 'refracted light', { pattern: 'Disco' }],
-    ['disco dancing', 'disco dancing', { pattern: 'Brush' }],
+    ['disco dancing', 'disco', { pattern: 'Disco' }],
     ['An ethereal air', 'air', { pattern: 'Air', motion: 'air' }],
     ['Step into the fresh air', 'fresh air', { pattern: 'Air', motion: 'air' }],
     ['Hot air', 'Hot air', { pattern: 'Updraft', motion: 'updraft' }],
@@ -434,11 +434,11 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Some jazz', 'jazz', { pattern: 'Music' }],
     ['They talk', 'talk', { pattern: 'Letters' }],
     ['A quiet hum', 'hum', { pattern: 'Voice' }],
-    ['Dance fortissimo', 'fortissimo', { pattern: 'Brush', pace: '1.8' }],
+    ['Paint fortissimo', 'fortissimo', { pattern: 'Brush', pace: '1.8' }],
     ['Music pianissimo', 'pianissimo', { pattern: 'Music', pace: String(1 / 1.8) }],
     ['A song', 'song', { pattern: 'Voice' }],
     ['The chorus', 'chorus', { pattern: 'Voice', motion: 'voice' }],
-    ['We dance', 'dance', { pattern: 'Brush', motion: 'brush' }],
+    ['We draw', 'draw', { pattern: 'Brush', motion: 'brush' }],
     ['A dance party', 'dance party', { pattern: 'Confetti' }],
     ['Wind chimes', 'Wind chimes', { pattern: 'Music' }],
     ['A voice note', 'voice note', { pattern: 'Voice' }],
@@ -448,7 +448,7 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Ocean waves', 'Ocean waves', { pattern: 'Waves', color: '#2fa3c7' }],
     ['A deep breath', 'deep breath', { pattern: 'Breath' }],
     ['Conversation', 'Conversation', { pattern: 'Letters' }],
-    ['Dance allegretto', 'allegretto', { pattern: 'Brush', pace: '1.8' }],
+    ['Paint allegretto', 'allegretto', { pattern: 'Brush', pace: '1.8' }],
     ['Music andante', 'andante', { pattern: 'Music', pace: String(1 / 1.8) }],
     ['A buzz', 'buzz', { pattern: 'Cipher' }],
     ['The notes', 'notes', { pattern: 'Code', repeat: '♪♫' }],
@@ -528,7 +528,7 @@ for (const [path, box] of [['/word2visual', '.bio-page'], ['/drop-caps', 'articl
 
 test('the picture and the offline page are saved', async t => {
   const { browser, page, errors } = await open(t)
-  await page.keyboard.type('Birds and rain.', { delay: 60 })
+  await page.keyboard.type('Artists and rain.', { delay: 60 })
   await page.keyboard.press('Enter')
   await page.keyboard.type('A pink heart of leaves.', { delay: 60 })
   await settle(page)
@@ -547,7 +547,7 @@ test('the picture and the offline page are saved', async t => {
   await offline.locator('article canvas').first().waitFor({ timeout: 5000 })
   assert.deepEqual(await looks(offline), chosen)
   assert.equal(await offline.locator('[contenteditable]').count(), 0)
-  for (const [name, pattern] of [['rain', 'Rain'], ['Birds', 'Brush']]) {
+  for (const [name, pattern] of [['rain', 'Rain'], ['Artists', 'Brush']]) {
     await word(offline, name).focus()
     await offline.keyboard.press('Enter')
     assert.equal((await looks(offline))[0].pattern, pattern)
@@ -1331,19 +1331,19 @@ test('rain falls over a background in its own color, that never goes away', asyn
   assert.deepEqual(errors, [])
 })
 
-test('rain, snow, metal and threads keep their color, other effects light up in a rainbow, and foil, water and slices only at the cursor', async t => {
+test('rain, snow, cloud, metal and threads keep their color, other effects light up in a rainbow, and foil, water and slices only at the cursor', async t => {
   const { page, errors } = await open(t, '/drop-caps', { viewport: { width: 900, height: 600 } })
   const write = async text => { await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.insertText(text); await settle(page); return looks(page) }
-  for (const { pattern, hover, spectrum } of await write('Rain\nSnow\nSilver\nGold\nPlatinum\nOctober\nWind\nFriend')) assert.deepEqual([hover, spectrum], ['mono', undefined], pattern)
-  for (const { pattern, hover, spectrum } of await write('Fire\nBlood\nSun\nStorm\nCode\nCloud\nNight\nBrush\nPurple\nCute\nLoops\nFierce\nMusic\nMirror')) assert.deepEqual([hover, spectrum], ['rainbow', undefined], pattern)
+  for (const { pattern, hover, spectrum } of await write('Rain\nSnow\nCloud\nSilver\nGold\nPlatinum\nThread\nWind\nWeb')) assert.deepEqual([hover, spectrum], ['mono', undefined], pattern)
+  for (const { pattern, hover, spectrum } of await write('Fire\nBlood\nSun\nStorm\nCode\nSmoke\nNight\nBrush\nPurple\nCute\nLoops\nFlame\nMusic\nMirror')) assert.deepEqual([hover, spectrum], ['rainbow', undefined], pattern)
   // whatever color came before. One named with it or after it wins
   for (const { spectrum, color } of await write('Slice\nPurple, then a slice'))
     assert.deepEqual([spectrum, color], ['lit', '#F26A4B'])
-  for (const { pattern, spectrum } of await write('Rainbow foil\nRainbow slice\nRainbow peony\nRainbow october')) assert.equal(spectrum, true, pattern)
-  for (const { pattern, spectrum, color } of await write('Purple foil\nFoil, then purple\nPurple peony\nPurple slice\nPurple october')) assert.deepEqual([spectrum, color], [undefined, '#7a3fd0'], pattern)
+  for (const { pattern, spectrum } of await write('Rainbow foil\nRainbow slice\nRainbow peony\nRainbow thread')) assert.equal(spectrum, true, pattern)
+  for (const { pattern, spectrum, color } of await write('Purple foil\nFoil, then purple\nPurple peony\nPurple slice\nPurple thread')) assert.deepEqual([spectrum, color], [undefined, '#7a3fd0'], pattern)
   // these are one color, and the cursor's light on them is all of it
   for (const { pattern, spectrum, color } of await write('Foil\nTin foil\nGlossy\nHolographic\nPurple, then foil')) assert.deepEqual([pattern, spectrum, color], ['Foil', 'lit', '#F2B26B'])
-  for (const [i, { pattern, spectrum, color }] of (await write('Puddle\nPurple, then fish\nRainbow water\nPurple splash')).entries())
+  for (const [i, { pattern, spectrum, color }] of (await write('Puddle\nPurple, then fishing\nRainbow water\nPurple splash')).entries())
     assert.deepEqual([pattern, spectrum, color], ['Puddle', ['lit', 'lit', true, undefined][i], i === 3 ? '#7a3fd0' : '#6FD7E8'])
   assert.deepEqual(errors, [])
 
@@ -1380,11 +1380,11 @@ test('rain, snow, metal and threads keep their color, other effects light up in 
   }
   // threads answer the cursor in their own color
   await away()
-  await page.keyboard.type('october ')
+  await page.keyboard.type('thread ')
   await page.waitForTimeout(1500)
   for (let i = 0; i < 60; i++) {
     await page.mouse.move(100 + i % 60 * 12, 60 - 30 * Math.sin(i / 6))
-    if (i % 10 === 9) assert.ok(await hues() < 4, 'october at the cursor')
+    if (i % 10 === 9) assert.ok(await hues() < 4, 'thread at the cursor')
   }
   await away()
   await page.keyboard.type('purple ')
@@ -1404,7 +1404,7 @@ test('a canvas never draws without the cursor', async t => {
   const drawn = (a, b) => a.some((value, i) => Math.abs(value - b[i]) > 40)
   await page.locator('.bio-page').focus()
   await page.keyboard.press('ControlOrMeta+a')
-  for (const w of ['bird', 'wind', 'foil']) {
+  for (const w of ['paint', 'wind', 'foil']) {
     await page.keyboard.type(w + ' ')
     await page.waitForTimeout(1900)
     const before = await picture()
@@ -2544,7 +2544,7 @@ test('grass and field part the same blades only as complete words', async t => {
   await page.keyboard.type('s. field! hair ')
   await settle(page)
   assert.deepEqual(await grass.allTextContents(), ['grass', 'field'])
-  assert.equal(await editor.locator('[data-picture=Brush]').last().textContent(), 'hair')
+  assert.equal(await editor.locator('[data-picture=Brush]').count(), 0)
   await grass.first().click()
   await settle(page)
   assert.equal(await grass.first().getAttribute('aria-pressed'), 'true')
@@ -2612,7 +2612,7 @@ test('cloud keeps its own weather, legacy glyphs and explicit dyes', async t => 
   await settle(page)
   assert.deepEqual(await cues.allTextContents(), ['cloudy', 'overcast', 'cloud', 'cloud'])
   assert.deepEqual(await box.locator('[data-picture=Cloud]').allTextContents(),
-    ['smoke', 'steam', 'blanket', 'bubble', 'foam', 'champagne', 'fizz'])
+    ['smoke', 'steam'])
   const ink = word => word.evaluate(el => el.style.getPropertyValue('--word-color'))
   for (const i of [2, 3]) {
     await cues.nth(i).click()
@@ -2620,5 +2620,20 @@ test('cloud keeps its own weather, legacy glyphs and explicit dyes', async t => 
     assert.equal(await cues.nth(i).getAttribute('aria-pressed'), 'true')
     assert.equal(await ink(cues.nth(i)), await ink(box.locator('[data-picture=color]').nth(i - 2)))
   }
+  assert.deepEqual(errors, [])
+})
+
+test('retired fillers leave only deliberate phrases, colors and independent cues', async t => {
+  const { page, errors } = await open(t, '/word2visual', { reducedMotion: 'reduce' })
+  const box = page.locator('.bio-page').first()
+  await box.focus()
+  await page.keyboard.insertText('Birds dance 💃 🕺 family cities greenhouse hair lake new york champagne bathroom penguins fierce stress trains movies fish coins bees taxes ')
+  await settle(page)
+  const cues = box.locator('[data-picture]')
+  assert.deepEqual(await cues.allTextContents(), [])
+  await page.keyboard.insertText('dance party, disco dancing, sea foam green, fishing, hive, tape, swim, brush ')
+  await settle(page)
+  assert.deepEqual(await cues.allTextContents(), ['dance party', 'disco', 'sea foam green', 'fishing', 'hive', 'tape', 'swim', 'brush'])
+  assert.deepEqual(await cues.evaluateAll(els => els.map(e => e.dataset.picture)), ['Confetti', 'Disco', 'color', 'Puddle', 'Cipher', 'Slices', 'Night', 'Brush'])
   assert.deepEqual(errors, [])
 })
