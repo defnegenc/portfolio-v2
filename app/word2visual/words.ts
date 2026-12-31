@@ -154,7 +154,7 @@ function signOf(name: string): Effect {
 }
 
 // Only name motions with a signed clock or velocity. In particular a word
-// sharing Rain's drawing (like "monday") is not necessarily a direction cue.
+// sharing Rain's drawing (like "lonely") is not necessarily a direction cue.
 const travel: Partial<Record<Canvas, RegExp>> = {
   Rain: /^(?:rain|rains|raining|rainfall|raindrops?|drizzle|downpour|waterfalls?|trickle|showers?)$/i,
   Snow: /^(?:snow|snowing|snowfall|snowflakes?|blizzards?|flurries)$/i,

@@ -233,7 +233,7 @@ test('words, numbers, punctuation and colors all mean something', async t => {
   const cases = [
     ['I cried', 'cried', { pattern: 'Rain', chars: '▓▒░' }],
     ['Day', 'Day', { pattern: 'Day', motion: 'day', color: '#ce5624' }],
-    ['An autumn', 'autumn', { pattern: 'Threads', color: '#d9702b' }],
+    ['An autumn', 'autumn', { pattern: 'Growth', color: '#d9702b', exact: true }],
     ['Oh, istanbul', null, {}],
     ['Cold ice', 'ice', { pattern: 'Snow' }],
     ['It cost $1,984', '$1,984', { repeat: '$1,984', color: '#3fae49' }],
@@ -1331,14 +1331,14 @@ test('rain falls over a background in its own color, that never goes away', asyn
   assert.deepEqual(errors, [])
 })
 
-test('rain, snow, metal and threads keep their color, other effects light up in a rainbow, and foil, water, slices and peonies only at the cursor', async t => {
+test('rain, snow, metal and threads keep their color, other effects light up in a rainbow, and foil, water and slices only at the cursor', async t => {
   const { page, errors } = await open(t, '/drop-caps', { viewport: { width: 900, height: 600 } })
   const write = async text => { await page.keyboard.press('ControlOrMeta+a'); await page.keyboard.insertText(text); await settle(page); return looks(page) }
-  for (const { pattern, hover, spectrum } of await write('Rain\nSnow\nSilver\nGold\nPlatinum\nOctober\nA leaf\nForest\nWind\nFriend')) assert.deepEqual([hover, spectrum], ['mono', undefined], pattern)
+  for (const { pattern, hover, spectrum } of await write('Rain\nSnow\nSilver\nGold\nPlatinum\nOctober\nWind\nFriend')) assert.deepEqual([hover, spectrum], ['mono', undefined], pattern)
   for (const { pattern, hover, spectrum } of await write('Fire\nBlood\nSun\nStorm\nCode\nCloud\nNight\nBrush\nPurple\nCute\nLoops\nFierce\nMusic\nMirror')) assert.deepEqual([hover, spectrum], ['rainbow', undefined], pattern)
   // whatever color came before. One named with it or after it wins
-  for (const [i, { spectrum, color }] of (await write('Slice\nPeony\nCherry blossom\nPurple, then a slice')).entries())
-    assert.deepEqual([spectrum, color], ['lit', ['#F26A4B', '#e05a8a', '#e05a8a', '#F26A4B'][i]])
+  for (const { spectrum, color } of await write('Slice\nPurple, then a slice'))
+    assert.deepEqual([spectrum, color], ['lit', '#F26A4B'])
   for (const { pattern, spectrum } of await write('Rainbow foil\nRainbow slice\nRainbow peony\nRainbow october')) assert.equal(spectrum, true, pattern)
   for (const { pattern, spectrum, color } of await write('Purple foil\nFoil, then purple\nPurple peony\nPurple slice\nPurple october')) assert.deepEqual([spectrum, color], [undefined, '#7a3fd0'], pattern)
   // these are one color, and the cursor's light on them is all of it
@@ -1362,7 +1362,7 @@ test('rain, snow, metal and threads keep their color, other effects light up in 
   })
   // they are calm until the cursor comes, and calm again once it stops
   const away = () => page.mouse.move(450, 300)   // on the paper, so off the canvas
-  for (const w of ['foil', 'puddle', 'slice', 'peony']) {
+  for (const w of ['foil', 'puddle', 'slice']) {
     await away()
     await page.keyboard.type('purple, then ' + w + ' ')
     await page.waitForTimeout(1500)
@@ -1404,7 +1404,7 @@ test('a canvas never draws without the cursor', async t => {
   const drawn = (a, b) => a.some((value, i) => Math.abs(value - b[i]) > 40)
   await page.locator('.bio-page').focus()
   await page.keyboard.press('ControlOrMeta+a')
-  for (const w of ['bird', 'forest', 'foil']) {
+  for (const w of ['bird', 'wind', 'foil']) {
     await page.keyboard.type(w + ' ')
     await page.waitForTimeout(1900)
     const before = await picture()
@@ -2142,8 +2142,7 @@ test('moon aliases and time compounds play in initials and offline', async t => 
     [el.dataset.pattern, JSON.parse(el.dataset.field).motion, el.dataset.reverse]))
   const initial = await read(page)
   assert.deepEqual(initial.slice(12), Array(2).fill(['Warmth', 'warmth', 'false']))
-  assert.deepEqual(initial.slice(0, 9), Array(9).fill(['Moon', 'moon', 'false']))
-  assert.equal(initial[9][0], 'Night')
+  assert.deepEqual(initial.slice(0, 10), Array(10).fill(['Moon', 'moon', 'false']))
   assert.deepEqual(initial.slice(10, 12), [['TimeBack', 'passing', 'true'], ['Time', 'passing', 'false']])
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Web page' }).click()
@@ -2481,7 +2480,7 @@ test('specific words use their own fields and retain explicit colors', async t =
   for (const [cue, scene] of Object.entries({
     lonely: 'Rain', memory: 'Time', memories: 'Time', foggy: 'Fog', dreaming: 'Dream',
     seashore: 'Beach', eureka: 'Idea', insane: 'Insanity', pillow: 'Fluffy', romantic: 'Warmth',
-    handwriting: 'Writer', poetry: 'Writer', moonlight: 'Night', cloud: 'Cloud', brush: 'Brush',
+    handwriting: 'Writer', poetry: 'Writer', moonlight: 'Moon', cloud: 'Cloud', brush: 'Brush',
   })) {
     await page.keyboard.type(cue + ' ')
     assert.equal(await box.locator('[aria-pressed=true][data-picture="' + scene + '"]').last().textContent(), cue)
@@ -2497,7 +2496,7 @@ test('plant and growth grow once, preserve exact words and restart on click', as
   const { page, errors } = await open(t, '/word2visual', { viewport: { width: 390, height: 800 } })
   const editor = page.locator('.bio-page[contenteditable=true]').first()
   await editor.focus()
-  await page.keyboard.insertText('plants garden replant grow growths plan')
+  await page.keyboard.insertText('plants garden replant growths plan')
   const cue = editor.locator('[data-picture=Growth]')
   assert.equal(await cue.count(), 0)
   await page.keyboard.type('t ')
@@ -2569,5 +2568,35 @@ test('wheat is a field on its own and retains its color meaning before a picture
     assert.equal(await cue.getAttribute('aria-pressed'), 'true')
     assert.equal(await ink(cue), await ink(editor.locator('[data-picture=color]').nth(i)))
   }
+  assert.deepEqual(errors, [])
+})
+
+test('botanical aliases select Growth and respect named and hex colors', async t => {
+  const { page, errors } = await open(t, '/drop-caps', { reducedMotion: 'reduce' })
+  await page.keyboard.insertText('A leaf\nForest\nPeony\nCherry blossoms\nAutumn\nBlue flower\nA #c057a8 tree\nPlant\nGrowth')
+  await settle(page)
+  const fields = await looks(page)
+  assert.deepEqual(fields.map(f => [f.pattern, f.color, !!f.exact]), [
+    ...['#4f9e3a', '#4f9e3a', '#e05a8a', '#e05a8a', '#d9702b', '#697cff', '#c057a8'].map(color => ['Growth', color, true]),
+    ['Growth', '#e4484a', false], ['Growth', '#e4484a', false],
+  ])
+  assert.deepEqual(errors, [])
+})
+
+test('legacy cues keep intended boundaries and moonlight selects the dark house', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 390, height: 800 }, reducedMotion: 'reduce' })
+  const box = page.locator('.bio-page').first()
+  await box.focus()
+  await page.keyboard.insertText('Monday tea matcha tulip garden crumb goose plants growths ')
+  await settle(page)
+  assert.deepEqual(await box.locator('[data-picture]').allTextContents(), [])
+  await page.keyboard.insertText('meadow genius chaos valentine moonlight ')
+  await settle(page)
+  assert.deepEqual(await box.locator('[data-picture]').evaluateAll(els => els.map(el => el.dataset.picture)), ['Grass', 'Idea', 'Insanity', 'Love', 'Moon'])
+  await box.locator('[data-picture=Grass]').click()
+  await box.locator('[data-picture=Moon]').click()
+  await settle(page)
+  assert.equal(await box.locator('[data-picture=Moon]').getAttribute('aria-pressed'), 'true')
+  assert.equal(await page.locator('main').first().getAttribute('data-theme'), 'dark')
   assert.deepEqual(errors, [])
 })

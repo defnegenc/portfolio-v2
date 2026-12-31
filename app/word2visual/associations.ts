@@ -6,12 +6,11 @@ import { secretWords } from '@/components/secretWords'
 export type Canvas = 'Wheat' | 'Grass' | 'Growth' | 'Sum' | 'Difference' | 'Product' | 'Quotient' | 'Balance' | 'Creativity' | 'Imagination' | 'Rain' | 'Dewy' | 'Juicy' | 'Love' | 'Warmth' | 'Fluffy' | 'Dopamine' | 'Dream' | 'Idea' | 'Infinity' | 'Fog' | 'Bugs' | 'Glitch' | 'Explosion' | 'Chess' | 'Lamps' | 'Originality' | 'Displace' | 'Human' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Matrix' | 'LavaLamp' | 'Trippy' | 'Kaleidoscope' | 'Dizzy' | 'Drunk' | 'Metal' | 'Storm' | 'Snow' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Pulse' | 'Cipher' | 'Letters' | 'Texts' | 'Typing' | 'Writer' | 'Mosaic' | 'Feed' | 'Doomscroll' | 'Broken' | 'Club' | 'Overload' | 'Insanity' | 'Sanity' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'GodRays' | 'Stardust' | 'Wishes' | 'Space' | 'Feather' | 'Time' | 'TimeBack' | 'Day' | 'Moon' | 'Disco' | 'Sound' | 'Music' | 'Voice' | 'Beach' | 'Waves' | 'Air' | 'Updraft' | 'Breath' | 'Slices' | 'pixels' | 'site'
 
 export const associations: [Canvas, string | null, string][] = [
-  ['Threads', '#4f9e3a', 'leaf|leaves|foliage|tea|matcha|basil|vine|ivy|gardener|flower|root|jungle|forest|tree|branch|branches|seed|sprout|grow|grows|growing|grew|bloom|blooming|blossom|weed|moss|fern|meadow|orchard|wilderness|nature|botanical|greenhouse|spring|springtime|picnic'],
-  ['Petals', '#e05a8a', 'bouquet|peony|peonies|cherry blossom|valentine'],
-  ['Threads', '#d9702b', 'autumn|october|november|maple|harvest'],
+  ['Threads', '#4f9e3a', 'gardener|wilderness|greenhouse|picnic'],
+  ['Threads', '#d9702b', 'october|november|harvest'],
   ['Brush', '#f26a4b', 'bird|seagull|gull|flock|fly|flies|flying|flew|flight|wing|nest|migrate|migration|sparrow|swallows|geese|pigeon|crow|robin|airplane|plane|freedom|escape|kite'],
 
-  ['Rain', null, 'rain|lonely|loneliness|rains|rained|rainy|raining|rainfall|raindrop|drizzle|shower|trickle|downpour|tears|cry|cries|crying|cried|weep|weeping|sad|sadness|sorrow|grief|melancholy|heartbreak|heartbroken|goodbye|umbrella|faucet|leak|waterfall|river|stream|monday'],
+  ['Rain', null, 'rain|lonely|loneliness|rains|rained|rainy|raining|rainfall|raindrop|drizzle|shower|trickle|downpour|tears|cry|cries|crying|cried|weep|weeping|sad|sadness|sorrow|grief|melancholy|heartbreak|heartbroken|goodbye|umbrella|faucet|leak|waterfall|river|stream'],
   // hidden ones, the same words as in the terminal. They keep the color the canvas already has
   ['Dewy', null, 'dewy'],
   ['Juicy', null, 'juicy|viscosity|viscous'],
@@ -107,7 +106,7 @@ export const associations: [Canvas, string | null, string][] = [
 
   ['Blood', '#d0213a', 'blood|bleed|bleeding|wound|vampire'],
   ['Idea', null, 'idea|eureka'],
-  ['Storm', null, 'storm|stormed|stormy|thunder|lightning|thunderstorm|bolt|electric|electricity|electrical|energy|shock|shocked|zap|flash|power|powerful|genius|adrenaline|caffeine|panic|panicked|headache|migraine|pain|painful|hurt|hurting|hurtful|ache|aching|agony|agonizing|anguish|anguished|turmoil|torment|tormented|torture|tortured|suffer|suffering|suffered|despair|distress|distressed|misery|miserable|trauma|traumatic|crisis|upheaval|unrest|conflict|struggle|struggling|violence|violent|terror|horror|nightmare|stress|stressed|stressful|tension|frustrated|frustration|overwhelmed|overwhelming|restless|tumult|turbulent|turbulence|chaos|chaotic|crazy|crazier|craziest|erratic|erratically|unpredictable|volatile|unstable|frenzy|frenzied|manic|jitter|jittery|twitchy|anxiety|anxious'],
+  ['Storm', null, 'storm|stormed|stormy|thunder|lightning|thunderstorm|bolt|electric|electricity|electrical|energy|shock|shocked|zap|flash|power|powerful|adrenaline|caffeine|panic|panicked|headache|migraine|pain|painful|hurt|hurting|hurtful|ache|aching|agony|agonizing|anguish|anguished|turmoil|torment|tormented|torture|tortured|suffer|suffering|suffered|despair|distress|distressed|misery|miserable|trauma|traumatic|crisis|upheaval|unrest|conflict|struggle|struggling|violence|violent|terror|horror|nightmare|stress|stressed|stressful|tension|frustrated|frustration|overwhelmed|overwhelming|restless|tumult|turbulent|turbulence|crazy|crazier|craziest|erratic|erratically|unpredictable|volatile|unstable|frenzy|frenzied|manic|jitter|jittery|twitchy|anxiety|anxious'],
   ['Storm', '#f2341d', 'anger|angry|rage|fury|furious|scream|screaming|danger|dangerous|alarm|war'],
   ['Snow', null, 'snow|snowed|snowy|snowing|snowfall|snowflake|blizzard|flurries|winter|december|january|cold|ice|icy|frost|frozen|freeze|freezing|glacier|igloo|penguin|ash|ashes'],
   ['Snow', '#e03a3a', 'christmas|santa|holiday'],
@@ -115,8 +114,8 @@ export const associations: [Canvas, string | null, string][] = [
   ['Cloud', null, 'cloud|cloudy|overcast|smoke|steam|blanket|bubble|foam|champagne|fizz'],
   ['Sunset', null, 'sunset|dusk|twilight|evening|golden hour|summer|july|august|heat|warmth|desert|mars'],
   ['Sunset', '#f2541d', 'fire|fierce|fiercely|ferocious|flame|burn|burning|burnt|ember|lava|volcano|campfire|candle|bonfire|hell'],
-  ['Night', null, 'nightfall|tonight|midnight|good night|goodnight|moonlight|star|insomnia'],
-  ['Moon', null, 'night|nighttime|moon|shadow|house'],
+  ['Night', null, 'nightfall|tonight|midnight|good night|goodnight|star|insomnia'],
+  ['Moon', null, 'night|nighttime|moon|moonlight|shadow|house'],
   ['Night', '#8a6cf0', 'outer space|galaxy|galaxies|universe|cosmos|cosmic|planet|astronaut'],
   ['Night', '#2fa3c7', 'swim|swimming|underwater|whale|dolphin|mermaid|lake'],
 

@@ -22,7 +22,16 @@ for (const word of ['bug', 'bugs', 'computer bugs']) effects.set(word, { scene: 
 for (const word of ['infinity', 'infinite', 'tunnel', 'frames', 'rectangles']) effects.set(word, { scene: 'Infinity' })
 for (const word of ['originality', 'original', 'uniqueness', 'unique', 'uniquely', 'individuality', 'individual', 'special', 'me'])
   effects.set(word, { scene: 'Originality' })
-for (const word of ['grass', 'field']) effects.set(word, { scene: 'Grass' })
+for (const word of ['grass', 'field', 'meadow', 'meadows']) effects.set(word, { scene: 'Grass' })
+// List inflections explicitly. The regular plural helper would invent forms like
+// "branchs" and "peoniess", or activate unrelated words such as "plants".
+for (const [ink, words] of [
+  ['#4f9e3a', 'leaf|leafs|leaves|foliage|foliages|basil|basils|vine|vines|ivy|ivies|root|roots|jungle|jungles|forest|forests|tree|trees|branch|branches|seed|seeds|sprout|sprouts|grow|grows|growing|grew|weed|weeds|moss|mosses|fern|ferns|orchard|orchards|nature|natures|botanical|botanicals|spring|springs|springtime|springtimes'],
+  ['#e05a8a', 'bouquet|bouquets|peony|peonies|cherry blossom|cherry blossoms|flower|flowers|bloom|blooms|blooming|bloomings|blossom|blossoms'],
+  ['#d9702b', 'autumn|autumns|maple|maples'],
+]) for (const word of words.split('|')) effects.set(word, { scene: 'Growth', ink })
+for (const word of ['genius', 'geniuses']) effects.set(word, { scene: 'Idea' })
+for (const word of ['chaos', 'chaotic']) effects.set(word, { scene: 'Insanity' })
 for (const word of ['plant', 'growth']) effects.set(word, { scene: 'Growth' })
 effects.set('glitches', { scene: 'Glitch' })
 for (const word of ['displace', 'displacement', 'float', 'floating']) effects.set(word, { scene: 'Displace' })

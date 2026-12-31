@@ -152,6 +152,7 @@ export function mountStory(article: HTMLElement, field: typeof startField, site:
     const before = data.field
     data.field = JSON.stringify({
       ...patterns[pattern], lightMode, letter, ...(hard && { hard }),
+      ...(scene === 'Growth' && ink && ink !== patterns.Growth.color && { exact: true }),
       ...(chars && { repeat: chars }),
       ...(times > 1 && { zoom: times }),
       ...(apart !== 1 && { apart }),
