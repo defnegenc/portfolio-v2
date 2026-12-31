@@ -11,7 +11,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'growth' | 'creativity' | 'imagination' | 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'day' | 'warmth' | 'fluffy' | 'dopamine' | 'dream' | 'idea' | 'infinity' | 'fog' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'originality' | 'explosion' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
+export type GlistenMotion = 'grass' | 'growth' | 'creativity' | 'imagination' | 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'day' | 'warmth' | 'fluffy' | 'dopamine' | 'dream' | 'idea' | 'infinity' | 'fog' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'originality' | 'explosion' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
 
 export type Pointer = {
   /** on the field right now */
@@ -2126,6 +2126,78 @@ const growth: Maker = (w, h) => {
   } }
 }
 
+// Roots stay put. A passing hand combs the blades apart and the last few
+// cells catch sunlight, with a slower response on the fringe of the stroke.
+const grass: Maker = (w, h) => {
+  const o = blank(w * h), { v, hue, lit } = o
+  type Blade = {
+    x: number; y: number; seed: number; length: number; lean: number; shade: number
+    bend: number; heat: number; glow: number
+  }
+  const blades: Blade[] = []
+  for (let y = 0; y < h + 6; y += 2) for (let x = 0; x < w; x += 2) {
+    const a = x + (y % 4 ? 1 : 0) + hash(x, y, 3) * 1.45 - .72
+    const b = y + Math.floor(hash(x, y, 5) * 2)
+    const tuft = noise(a / 12, b / 10)
+    // Adjacent tufts comb in the same direction. Keep the paired tips distinct.
+    const lay = .93 + 1.3 * (noise(a / 16, b / 12) - .5)
+    for (let k = 0; k < 2; k++) {
+      const seed = hash(x, y, 8 + k)
+      if (k && seed < .18) continue
+      blades.push({ x: a + k, y: b, seed, length: Math.floor(2 + tuft * 1.15 + seed * 1.9),
+        lean: lay + (k ? 1 : -1) * (.45 + .5 * hash(x, y, 14 + k)),
+        shade: .16 + tuft * .53 + seed * .38,
+        bend: 0, heat: 0, glow: 0 })
+    }
+  }
+  return { ...o, step(dt, t, p) {
+    v.fill(0); lit.fill(0); hue.fill(0)
+    const calm = !dt || p.gentle
+    for (const blade of blades) {
+      const { x, y, length, lean, seed, shade } = blade
+      const mid = y - length * .65
+      let dx = x - p.x
+      const dy = mid - p.y
+      let d2 = p.on ? dx * dx + dy * dy : Infinity
+      if (!calm && p.on) for (let i = 0; i < p.path.length; i += 6) {
+        const a = x - p.path[i], b = mid - p.path[i + 1], d = a * a + b * b
+        if (d < d2) { d2 = d; dx = a }
+      }
+      const touch = clamp(1 - Math.sqrt(d2) / 17)
+      const bend = (dx < 0 ? -1 : 1) * clamp(touch * 1.6) * touch
+      blade.bend = calm || Math.abs(bend) >= Math.abs(blade.bend) ? bend : blade.bend * Math.exp(-dt * 5)
+      blade.heat = calm ? touch : Math.max(touch, blade.heat * Math.exp(-dt * (2 + seed)))
+      blade.glow += (blade.heat - blade.glow) * (calm ? 1 : ease(5 + 40 * touch * touch, dt))
+      const wind = calm ? 0 : .54 * Math.sin(t * 1.2 - x * .09 + y * .06 + seed) + .09 * Math.sin(t * 2 + seed * TAU)
+      const sweep = lean + wind + (length + 2.15) * .94 * blade.bend
+      const rise = length * (1 - .36 * Math.abs(blade.bend))
+      const steps = Math.ceil(Math.max(rise, 1.6 * Math.abs(sweep)))
+      for (let j = 0; j <= steps; j++) {
+        const u = j / steps
+        const c = Math.round(x + sweep * u * u), r = y - Math.round(rise * u)
+        if (c < 0 || c >= w || r < 0 || r >= h) continue
+        const at = r * w + c
+        // Darker roots become visible as the hand combs the tips out of the way.
+        const sun = clamp(blade.glow * (1.55 + 1.62 * seed) * u * u)
+        const base = shade * (.26 + .72 * u) * (1 - .65 * Math.abs(blade.bend) * (1 - u))
+        const value = base + .48 * sun
+        if (value < v[at]) continue
+        v[at] = value
+        hue[at] = sun
+        lit[at] = sun * u * u * (.5 + .5 * (calm ? 0 : Math.sin(9 * t + seed * 26)))
+      }
+    }
+    if (!p.on) return
+    const left = Math.round(p.x), top = Math.round(p.y)
+    for (let y = -1; y <= 9; y++) for (let x = -1; x <= 7; x++) {
+      if (left + x < 0 || left + x >= w || top + y < 0 || top + y >= h) continue
+      const edge = cursorEdge(x / 8, y / 8), i = (top + y) * w + left + x
+      if (edge < .045) { v[i] = 1; hue[i] = -1 }
+      else if (edge < .16) v[i] = -1
+    }
+  } }
+}
+
 // Signed distance in arrow heights, measured from the tip.
 export function cursorEdge(r: number, v: number) {
   const head = Math.max(-r, (r - v * 1.12) * 0.67, v - Math.max(0.8 - r * 0.91, 0.56))
@@ -4226,4 +4298,4 @@ const explosion: Maker = (w, h) => {
   }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { growth, puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, day, warmth, fluffy, dopamine, idea, infinity, fog, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, originality, explosion, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, creativity, imagination, insanity: whirlpool, sanity: ricochet(true), writer, mosaic }
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { grass, growth, puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, day, warmth, fluffy, dopamine, idea, infinity, fog, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, originality, explosion, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, creativity, imagination, insanity: whirlpool, sanity: ricochet(true), writer, mosaic }

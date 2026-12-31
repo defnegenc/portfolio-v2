@@ -18,6 +18,7 @@ const patterns: Record<string, Look> = {
   Explosion: { ...own, motion: 'explosion', color: '#ff2639', rest: 0, crisp: true },
   Displace: { render: 'tiles', motion: 'breathe', displace: true },
   Bugs: { ...LOOKS.late.rain, motion: 'brush', shape: 'twinkle', chars: '01!?', rest: 0.42 },
+  Grass: { ...own, motion: 'grass', color: '#629e46', rest: 0 },
   Growth: { ...own, motion: 'growth', crisp: true, color: '#e4484a', rest: 0 },
   Fog: { ...own, motion: 'fog', color: '#478dad', rest: 0.055 },
   Sum: { ...LOOKS.dawn.clear, operator: '+', color: operatorTones['+'][0] },

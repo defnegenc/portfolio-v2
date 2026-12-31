@@ -2533,3 +2533,21 @@ test('Growth uses the selected color on both cues, including after a click', asy
   }
   assert.deepEqual(errors, [])
 })
+
+
+test('grass and field part the same blades only as complete words', async t => {
+  const { page, errors } = await open(t, '/word2visual')
+  const editor = page.locator('.bio-page[contenteditable=true]').first()
+  await editor.focus()
+  await page.keyboard.type('grassland fields grassy midfield gras')
+  const grass = editor.locator('[data-picture=Grass]')
+  assert.equal(await grass.count(), 0)
+  await page.keyboard.type('s. field! hair ')
+  await settle(page)
+  assert.deepEqual(await grass.allTextContents(), ['grass', 'field'])
+  assert.equal(await editor.locator('[data-picture=Brush]').last().textContent(), 'hair')
+  await grass.first().click()
+  await settle(page)
+  assert.equal(await grass.first().getAttribute('aria-pressed'), 'true')
+  assert.deepEqual(errors, [])
+})

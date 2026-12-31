@@ -43,7 +43,7 @@ export default function Paper({ embedded, shared }: Mode) {
   // The field restarts on a new word, but a resting hand sends no new move.
   // Keep live input outside the canvas so replay samples never replace it.
   const hand = useRef<{ x: number; y: number } | null>(null)
-  const keepHover = ['matrix', 'lavaLamp', 'trippy', 'dizzy', 'drunk', 'disco', 'kaleidoscope'].includes(look.motion ?? '')
+  const keepHover = ['grass', 'matrix', 'lavaLamp', 'trippy', 'dizzy', 'drunk', 'disco', 'kaleidoscope'].includes(look.motion ?? '')
 
   return <main ref={page} className={css.page} data-mode="paper" data-blackout={state.blackout || undefined} data-shared={shared && ''} data-theme={light ? 'light' : 'dark'}>
     <div ref={behind} className={css.behind}

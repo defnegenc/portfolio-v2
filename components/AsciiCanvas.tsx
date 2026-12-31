@@ -30,7 +30,7 @@ export default function AsciiCanvas({ pace, reverse, fall, invert, take, max, al
   const Container = inline || inText ? 'span' : 'div'
   return (
     <Container style={{ display: 'block', width: '100%', height: '100%' }}>
-      <canvas key={gen} ref={canvasRef} data-glitch={glitch} data-alive={alive || undefined} data-exposure={exposure} data-tremor={tremor} data-pace={pace} data-reverse={reverse} data-fall={fall || undefined} data-take={take} data-goes={props.goes} data-max={max || undefined} style={{ display: 'block', width: '100%', height: '100%', touchAction: glitch || chess ? 'pinch-zoom' : undefined, cursor: chess || motion === 'growth' || motion === 'originality' ? 'none' : undefined, filter: invert ? 'invert(1)' : undefined }} />
+      <canvas key={gen} ref={canvasRef} data-glitch={glitch} data-alive={alive || undefined} data-exposure={exposure} data-tremor={tremor} data-pace={pace} data-reverse={reverse} data-fall={fall || undefined} data-take={take} data-goes={props.goes} data-max={max || undefined} style={{ display: 'block', width: '100%', height: '100%', touchAction: glitch || chess ? 'pinch-zoom' : undefined, cursor: chess || motion === 'grass' || motion === 'growth' || motion === 'originality' ? 'none' : undefined, filter: invert ? 'invert(1)' : undefined }} />
     </Container>
   )
 }
