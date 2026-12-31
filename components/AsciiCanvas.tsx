@@ -5,7 +5,7 @@ import { startField, type Colors, type FieldProps } from './asciiField'
 export type { CanvasApi, Render, Motion, Hover, Shape } from './asciiField'
 
 export default function AsciiCanvas({ pace, reverse, fall, invert, take, max, glitch, inText, hand, ...props }: FieldProps & { glitch?: string; /** exaggerated, as in timemaxxing. It carries on from where it is */ max?: boolean; hand?: { current: { x: number; y: number } | null }; pace?: number; reverse?: boolean; /** what is on it falls */ fall?: boolean; invert?: boolean; /** a new number plays what only plays once again */ take?: number; /** inside a paragraph, where only a span may go */ inText?: boolean }) {
-  const { inline, chess, lamps, rain, chars, trailMode, breathe, lightMode, color, render, motion, hover, shape, displace, exact, accent, hues, spectrum, hard, crisp, message, repeat, letter, rest, zoom = 1, apart = 1, apiRef, cover, region } = props
+  const { inline, chess, operator, lamps, rain, chars, trailMode, breathe, lightMode, color, render, motion, hover, shape, displace, exact, accent, hues, spectrum, hard, crisp, message, repeat, letter, rest, zoom = 1, apart = 1, apiRef, cover, region } = props
   const canvasRef = useRef<HTMLCanvasElement>(null)
   /* A browser can drop a canvas's drawing context (memory pressure, a tab
      left in the background, a phone locking), which leaves the field blank
@@ -19,11 +19,11 @@ export default function AsciiCanvas({ pace, reverse, fall, invert, take, max, gl
     const canvas = canvasRef.current
     if (!canvas) return
     const next = field.current = startField(canvas, () => setGen(g => g + 1), {
-      ...colors.current, inline, chess, lamps, rain, chars, trailMode, breathe, render, motion, hover, shape, crisp, message, repeat, letter, rest, zoom, apart, apiRef, cover, region,
+      ...colors.current, inline, chess, operator, lamps, rain, chars, trailMode, breathe, render, motion, hover, shape, crisp, message, repeat, letter, rest, zoom, apart, apiRef, cover, region,
     })
     if (hand?.current) next?.setMouse(hand.current.x, hand.current.y, performance.now())
     return next
-  }, [hand, inline, chess, lamps, rain, chars, trailMode, breathe, render, motion, hover, shape, crisp, message, repeat, letter, rest, zoom, apart, apiRef, cover, region, gen])
+  }, [hand, inline, chess, operator, lamps, rain, chars, trailMode, breathe, render, motion, hover, shape, crisp, message, repeat, letter, rest, zoom, apart, apiRef, cover, region, gen])
   // a new color is only a new color, so what is on the canvas carries on
   useEffect(() => { field.current?.recolor({ color, lightMode, displace, exact, accent, hues, spectrum, hard }) }, [color, lightMode, displace, exact, accent, hues, spectrum, hard])
 

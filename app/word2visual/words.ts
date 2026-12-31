@@ -20,6 +20,29 @@ export type Effect = { scene: Canvas | 'color' | 'format' | 'lights'; /** turns 
 export const ownColor = (parts: { word: string; scene?: string; ink?: string; chars?: string; color?: string }[], i: number) =>
   (!!parts[i].ink || !!fieldPatterns[parts[i].scene!]?.spectrum) && !parts[i].chars && !(parts[i - 2]?.color && /^\s+$/.test(parts[i - 1].word))
 
+// Bind only adjacent modifiers on this line, after the dictionary has claimed
+// whole phrases (hot pink, light blue, etc.). Cold alone still plays Snow.
+type Part = { word: string } & Partial<Effect>
+export function tintable(part: Part) {
+  const look = fieldPatterns[part.scene!]
+  return !!look && !part.chars && !look.chess && !look.lamps && !look.displace &&
+    look.spectrum !== true && !['Originality', 'Glitch', 'Code', 'Bugs'].includes(part.scene!)
+}
+export function cueTint(parts: Part[], i: number) {
+  if (!tintable(parts[i])) return
+  const gap = parts[i - 1]?.word ?? ''
+  const previous = parts[i - 2]
+  if (/^[ \t]+$/.test(gap)) {
+    if (previous?.color) return previous.color
+    if (previous?.word.toLowerCase() === 'cold') {
+      const named = /^[ \t]+$/.test(parts[i - 3]?.word) && parts[i - 4]?.color
+      return named || '#697cff'
+    }
+  }
+  if (/(?:^|[ \t])warm[ \t]+$/i.test(gap))
+    return (/^[ \t]+warm[ \t]+$/i.test(gap) && previous?.color) || '#ffa500'
+}
+
 /** Which canvas a falling word is about: the one right after it, as in falling pink stars, or else the last one before it. */
 export function fallsWith(parts: { word: string; scene?: string }[], i: number) {
   const canvas = (part: { word: string; scene?: string }) => part.scene! in fieldPatterns && !/^[^\p{L}\p{N}]+$/u.test(part.word)
@@ -185,13 +208,35 @@ function directed(text: string, at: number, caret: number | undefined, plain?: F
   return { end: to, effect: { ...plain.effect, backwards: true, stem: plain.effect.stem ?? plain.end - at } }
 }
 
+// Word2Visual only. Leave single signs, numeric controls and the story reader alone.
+const operators: Record<string, Canvas> = {
+  sum: 'Sum', add: 'Sum', addition: 'Sum', plus: 'Sum',
+  sub: 'Difference', subtract: 'Difference', subtraction: 'Difference', minus: 'Difference',
+  multiply: 'Product', multiplication: 'Product', times: 'Product',
+  divide: 'Quotient', division: 'Quotient',
+  equals: 'Balance', equal: 'Balance', equality: 'Balance',
+}
+const operation = new RegExp('^(?:' + Object.keys(operators).join('|') + ')' + end, 'iu')
+function startsAt(text: string, at: number) {
+  starts.lastIndex = at
+  return starts.test(text)
+}
+
 /** The text in pieces: what is between the words, a word, what is between, and so on. */
 function split(text: string, caret: number | undefined, paper: boolean) {
   const parts: string[] = [], effects: Effect[] = []
   let from = 0, at = 0
   while (at < text.length) {
     const plain = wordAt(text, at, caret)
-    const found = paper ? directed(text, at, caret, plain) : plain
+    let found = paper ? directed(text, at, caret, plain) : plain
+    if (paper && startsAt(text, at)) {
+      const match = operation.exec(text.slice(at))
+      if (match && (!plain || plain.end <= at + match[0].length)) {
+        const name = match[0].toLowerCase()
+        if (name !== 'times' || /^[“"‘'(]*times[”"’'),.:;!?]*$/i.test(text.trim()))
+          found = { end: at + name.length, effect: { scene: operators[name] } }
+      }
+    }
     if (!found) { at += text.codePointAt(at)! > 0xffff ? 2 : 1; continue }
     parts.push(text.slice(from, at), text.slice(at, found.end))
     effects.push(found.effect)

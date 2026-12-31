@@ -1,3 +1,4 @@
+import { operatorTones } from '@/components/arithmetic'
 import { LOOKS } from '@/components/ambient'
 import type { FieldProps } from '@/components/asciiField'
 import { secretLook } from '@/components/secrets'
@@ -18,6 +19,11 @@ const patterns: Record<string, Look> = {
   Displace: { render: 'tiles', motion: 'breathe', displace: true },
   Bugs: { ...LOOKS.late.rain, motion: 'brush', shape: 'twinkle', chars: '01!?', rest: 0.42 },
   Fog: { ...own, motion: 'fog', color: '#478dad', rest: 0.055 },
+  Sum: { ...LOOKS.dawn.clear, operator: '+', color: operatorTones['+'][0] },
+  Difference: { ...LOOKS.dawn.clear, operator: '−', color: operatorTones['−'][0] },
+  Product: { ...LOOKS.dawn.clear, operator: '×', color: operatorTones['×'][0] },
+  Quotient: { ...LOOKS.dawn.clear, operator: '÷', color: operatorTones['÷'][0] },
+  Balance: { ...LOOKS.dawn.clear, operator: '=', color: operatorTones['='][0] },
   Chess: { ...LOOKS.dawn.clear, chess: true },
   Tiles: LOOKS.dawn.clear,
   // the characters the homepage rains in

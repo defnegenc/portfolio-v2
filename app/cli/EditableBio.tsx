@@ -10,7 +10,7 @@ import BlockCaret from './BlockCaret'
 import { fieldPatterns } from '../word2visual/patterns'
 import { once, passing, spread } from '../word2visual/story'
 import { clear, editable, lines, makeDoc, type Doc } from '../word2visual/typing'
-import { fallsWith, moves, ownColor, parseStory } from '../word2visual/words'
+import { fallsWith, moves, ownColor, parseStory, cueTint, tintable } from '../word2visual/words'
 
 /** One canvas a word has opened. */
 export type Opened = { key: string; word: string; look: FieldProps; scene?: string; /** exaggerated, as in timemaxxing */ max?: boolean }
@@ -23,7 +23,7 @@ export type CanvasWords = {
   apply: (state: CanvasState) => void
   shuffle: () => void
 }
-type Word = ReturnType<typeof parseStory>[number][number] & { end: number; key: string; /** it has a color of its own, like fire */ own?: boolean }
+type Word = ReturnType<typeof parseStory>[number][number] & { end: number; key: string; /** it has a color of its own, like fire */ own?: boolean; tint?: string }
 const tempo: Record<string, (pace: number) => number> = { stop: () => 0, go: () => 1, hard: p => Math.max(8, p), calm: p => p, fast: p => Math.max(p, Math.min(8, (p || 1) * 1.8)), slow: p => Math.min(p || 1, Math.max(0.1, (p || 1) / 1.8)) }
 const sizes: Record<string, number> = { big: 2, small: -2, bigger: 1, smaller: -1 }
 const within = (least: number, value: number, most: number) => Math.max(least, Math.min(most, value))
@@ -47,7 +47,8 @@ function rowsOf(text: string, caret?: number): Word[][] {
       const start = at
       at += word.word.length
       const command = names.some(match => start >= match.index && at <= match.index + match[0].length)
-      return { ...word, scene: command ? undefined : word.scene, own: ownColor(words, i), key: name + '#' + n, end: at }
+      return { ...word, scene: command ? undefined : word.scene, tint: cueTint(words, i),
+        own: ownColor(words, i) || !!fieldPatterns[word.scene!]?.operator || word.scene === 'Warmth', key: name + '#' + n, end: at }
     })
     at++
     return placed
@@ -65,8 +66,8 @@ function everyWord(text: string) {
 }
 // "stop the rain" is about the rain, but a canvas asked for later on starts moving again
 const stopped = (words: Word[], at: number) => words[at - 2]?.format === 'stop' && (/^\s+(the|this|that|all|all the|all this)\s+$/i.test(words[at - 1].word) || /^\s+$/.test(words[at - 1].word) && /ing$|^rain$/i.test(words[at].word))
-// a canvas has the same color every time
-const inkOf = (word: Word) => word.color ?? word.ink ?? (word.scene! in fieldPatterns ? fieldPatterns[word.scene!].color : undefined)
+// The same bound hue drives both a word and the scene it opens.
+const inkOf = (word: Word) => word.color ?? word.tint ?? word.ink ?? (word.scene! in fieldPatterns ? fieldPatterns[word.scene!].color : undefined)
 
 /* Which words count, in order. Reset switches off everything before it. */
 function standing(rows: Word[][], active: string[]) {
@@ -91,7 +92,7 @@ function addUp(rows: Word[][], active: string[], taken?: boolean): CanvasState {
   const words = rows.flat(), state: CanvasState = { lit: [], opened: [], pace: 1, zoom: 1, apart: 1, x: 0, y: 0 }
   // sizes and speeds add up, but there is one color and one canvas at a time
   const showing = new Map<string, string>()
-  let boostInk: string | undefined
+  let boostInk: string | undefined, bound = false
   for (const key of active) {
     const word = words.find(w => w.key === key && works(w))
     if (!word) continue
@@ -126,6 +127,7 @@ function addUp(rows: Word[][], active: string[], taken?: boolean): CanvasState {
     }
     if (format === 'fall') { state.fall = true; continue }
     if (word.color) {
+      bound = false
       state.color = word.color
       if (state.spectrum === true) { delete state.spectrum; showing.delete('spectrum') }
     }
@@ -147,7 +149,12 @@ function addUp(rows: Word[][], active: string[], taken?: boolean): CanvasState {
     else {
       // evening turns the lights off along with its canvas
       if (light !== undefined) { state.light = light; showing.set('lights', key) }
-      if (word.own && state.color) { delete state.color; showing.delete('color') }
+      if (word.tint) {
+        if (state.color !== word.tint) showing.delete('color')
+        state.color = word.tint
+        if (state.spectrum === true) { delete state.spectrum; showing.delete('spectrum') }
+      } else if ((bound || word.own) && state.color) { delete state.color; showing.delete('color') }
+      bound = !!word.tint
       // blood is always red, also after a rainbow
       if (scene === 'Blood' && state.spectrum) { delete state.spectrum; showing.delete('spectrum') }
       const { inline, ...look } = fieldPatterns[scene!]
@@ -408,7 +415,8 @@ export default function EditableBio({ start, autoFocus, controls, on: sent, take
         if (!works(word) || reading && word.format === 'clear') return [word.word]
         // the same element before and after it lights up, so the caret stays where it is
         if (word.part || word.end === (playing ? typing : growing)) return [<span key={k}>{word.word}</span>]
-        const ink = inkOf(word)
+        const ink = state.opened.at(-1)?.key === word.key && state.color && !state.spectrum && tintable(word)
+          ? state.color : inkOf(word)
         return [<span key={k} role="button" className="word-action" data-alone={alone === word.key || undefined} data-picture={word.scene} data-quiet={word.scene === 'format' || word.scene === 'lights' || undefined} data-key={word.key} aria-pressed={state.lit.includes(word.key)}
           style={{ '--word-color': ink ? controls.light ? forLight(ink) : forDark(ink) : 'var(--ink)', ...(word.scene === 'format' && ink && { '--quiet': 'var(--word-color)' }) } as CSSProperties}
           onClick={() => play(word)}>{word.word}</span>]
