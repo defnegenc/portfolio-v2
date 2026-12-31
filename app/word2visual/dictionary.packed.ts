@@ -20,7 +20,7 @@ effects.set('day', { scene: 'Day', light: true })
 for (const word of ['bug', 'bugs', 'computer bugs']) effects.set(word, { scene: 'Bugs' })
 // Keep lost on Cipher and geometric on Threads.
 for (const word of ['infinity', 'infinite', 'tunnel', 'frames', 'rectangles']) effects.set(word, { scene: 'Infinity' })
-for (const word of ['originality', 'original', 'uniqueness', 'unique', 'uniquely', 'individuality', 'individual', 'special'])
+for (const word of ['originality', 'original', 'uniqueness', 'unique', 'uniquely', 'individuality', 'individual', 'special', 'me'])
   effects.set(word, { scene: 'Originality' })
 effects.set('glitches', { scene: 'Glitch' })
 effects.set('fog', { scene: 'Fog' })
