@@ -23,7 +23,6 @@ for (const word of ['infinity', 'infinite', 'tunnel', 'frames', 'rectangles']) e
 for (const word of ['originality', 'original', 'uniqueness', 'unique', 'uniquely', 'individuality', 'individual', 'special', 'me'])
   effects.set(word, { scene: 'Originality' })
 effects.set('glitches', { scene: 'Glitch' })
-effects.set('fog', { scene: 'Fog' })
 for (const word of ['displace', 'displacement', 'float', 'floating']) effects.set(word, { scene: 'Displace' })
 effects.set('creativity', { scene: 'Creativity' })
 effects.set('imagination', { scene: 'Imagination' })

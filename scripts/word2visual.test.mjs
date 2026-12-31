@@ -292,7 +292,8 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Some honey', 'honey', { pattern: 'Juicy' }],
     ['Light purple', 'Light purple', { exact: true }],
     ['Some words here', 'words', { pattern: 'Letters', chars: 'abcdefghijklmnopqrstuvwxyz' }],
-    ['Text me', 'Text', { pattern: 'Texts', color: '#4a8df8' }],
+    ['Text me', 'me', { pattern: 'Originality' }],
+    ['Text', 'Text', { pattern: 'Texts', color: '#4a8df8' }],
     ['Two messages', 'messages', { pattern: 'Texts' }],
     ['The group chat', 'group chat', { pattern: 'Texts' }],
     ['Then brb', 'brb', { pattern: 'Texts' }],
@@ -2434,7 +2435,7 @@ test('retired cues stay plain and me respects words and longer phrases', async t
   const { page, errors } = await open(t, '/word2visual', { viewport: { width: 390, height: 740 } })
   const box = page.locator('.bio-page')
   await box.focus()
-  await page.keyboard.insertText('goose crumb crumbs tulip tulips plant plants garden gardens memory memories poem poetry poet theme someone ')
+  await page.keyboard.insertText('goose crumb crumbs tulip tulips plant plants garden gardens theme someone ')
   await settle(page)
   assert.deepEqual(await box.locator('[data-picture]').allTextContents(), [])
   await page.keyboard.type('tell “Me,” ')
@@ -2445,5 +2446,44 @@ test('retired cues stay plain and me respects words and longer phrases', async t
   assert.equal(await box.locator('[data-picture=Warmth][aria-pressed=true]').count(), 1)
   await page.keyboard.type('surprise me. ')
   assert.equal(await box.locator('[data-picture=Originality]').count(), 2)
+  assert.deepEqual(errors, [])
+})
+
+test('Enter completes a pending cue exactly once, even before its typing pause', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 390, height: 740 } })
+  await page.locator('.bio-page').focus()
+  await page.clock.install()
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1500)))
+  const active = () => page.locator('.bio-page [data-picture][aria-pressed=true]').allTextContents()
+  for (const cue of ['explosion', 'lonely', 'explosion']) {
+    await page.keyboard.type(cue)
+    await page.keyboard.press('Enter')
+    assert.deepEqual(await active(), [cue])
+    const take = await page.locator('canvas').first().getAttribute('data-take')
+    await page.clock.fastForward(450)
+    assert.equal(await page.locator('canvas').first().getAttribute('data-take'), take)
+  }
+  await page.keyboard.type('memor')
+  await page.keyboard.press('Enter')
+  assert.deepEqual(await active(), ['explosion'])
+  assert.deepEqual(errors, [])
+})
+
+test('specific words use their own fields and retain explicit colors', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 390, height: 740 } })
+  const box = page.locator('.bio-page')
+  await box.focus()
+  for (const [cue, scene] of Object.entries({
+    lonely: 'Rain', memory: 'Time', memories: 'Time', foggy: 'Fog', dreaming: 'Dream',
+    seashore: 'Beach', eureka: 'Idea', insane: 'Insanity', pillow: 'Fluffy', romantic: 'Warmth',
+    handwriting: 'Writer', poetry: 'Writer', moonlight: 'Night', cloud: 'Cloud', brush: 'Brush',
+  })) {
+    await page.keyboard.type(cue + ' ')
+    assert.equal(await box.locator('[aria-pressed=true][data-picture="' + scene + '"]').last().textContent(), cue)
+  }
+  await page.keyboard.type('pink memories ')
+  const tint = await box.locator('[data-picture=Time]').last().evaluate(el => el.style.getPropertyValue('--word-color'))
+  assert.equal(tint, await box.getByText('pink', { exact: true }).evaluate(el => el.style.getPropertyValue('--word-color')))
+  assert.ok(tint)
   assert.deepEqual(errors, [])
 })

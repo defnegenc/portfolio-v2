@@ -11,14 +11,14 @@ export const associations: [Canvas, string | null, string][] = [
   ['Threads', '#d9702b', 'autumn|october|november|maple|harvest'],
   ['Brush', '#f26a4b', 'bird|seagull|gull|flock|fly|flies|flying|flew|flight|wing|nest|migrate|migration|sparrow|swallows|geese|pigeon|crow|robin|airplane|plane|freedom|escape|kite'],
 
-  ['Rain', null, 'rain|rains|rained|rainy|raining|rainfall|raindrop|drizzle|shower|trickle|downpour|tears|cry|cries|crying|cried|weep|weeping|sad|sadness|sorrow|grief|melancholy|heartbreak|heartbroken|goodbye|umbrella|faucet|leak|waterfall|river|stream|monday'],
+  ['Rain', null, 'rain|lonely|loneliness|rains|rained|rainy|raining|rainfall|raindrop|drizzle|shower|trickle|downpour|tears|cry|cries|crying|cried|weep|weeping|sad|sadness|sorrow|grief|melancholy|heartbreak|heartbroken|goodbye|umbrella|faucet|leak|waterfall|river|stream|monday'],
   // hidden ones, the same words as in the terminal. They keep the color the canvas already has
   ['Dewy', null, 'dewy'],
   ['Juicy', null, 'juicy|viscosity|viscous'],
-  ['Fluffy', null, 'fluffy'],
-  ['Dream', null, 'dream|dreamed'],
+  ['Fluffy', null, 'fluffy|cotton|marshmallow|pillow'],
+  ['Dream', null, 'dream|dreamed|dreaming|daydream'],
   ['Dopamine', null, 'dopamine'],
-  ['Warmth', null, 'love|heart'],
+  ['Warmth', null, 'love|heart|romance|romantic'],
   ['Love', null, 'heartbeat|kiss|kisses|loved|lover|loving|in love|fall in love|falls in love|falling in love|hug|soulmate|marriage|wedding|valentine|adore|adored|affection'],
   ['Sheen', '#981534', 'erotic'],
   ['Human', null, 'human|humanity'],
@@ -28,7 +28,7 @@ export const associations: [Canvas, string | null, string][] = [
   // everything at once
   ['Explosion', null, 'explosion'],
   ['Glitch', null, 'glitch'],
-  ['Insanity', null, 'insanity'],
+  ['Insanity', null, 'insanity|insane'],
   ['Sanity', null, 'sanity'],
   ['Overload', null, 'overstimulating|overstimulated|overstimulate|overstimulation|overstimulates|sensory overload|information overload|overload|overloaded|overloading|brainrot|brain rot'],
   // glass that snaps into shining pieces. The long ones win over screen, glass and mirror by themselves
@@ -61,7 +61,7 @@ export const associations: [Canvas, string | null, string][] = [
   ['GodRays', '#ffe4a6', 'god'],
   ['Rays', '#f5b83d', 'ray|noon|midday|afternoon|daytime|daylight|sun|sunny|sunshine|sunlight|sunray|sunbeam|outside|outside world|outdoors|ray of light|sun ray|smile|smiled|smiling|smiley|grin|grinned|grinning'],
   ['Rays', '#9a9fff', 'heaven|heavens|heavenly|angel|angelic|divine|holy|sacred|blessed|blessing|cathedral|church|prayer'],
-  ['Time', null, 'time|time passing'],
+  ['Time', null, 'time|time passing|memory|memories'],
   ['Feather', null, 'feather|feathers|lightweight|light as a feather|dust'],
   // Foil also knows disco and prism. Include their plurals so they switch scenes together.
   ['Disco', null, 'disc|disco|discos|disco ball|disco balls|discoball|mirror ball|mirrorball|🪩|' +
@@ -80,7 +80,7 @@ export const associations: [Canvas, string | null, string][] = [
     'classical music|hip hop|hip-hop|pop music|rock music|reggae|techno|vinyl|record player|jukebox|🎹|🎸|🎻|🎷|🥁'],
   ['Voice', null, 'voice|voiced|vocal|vocalist|speech|speak|speaking|spoken|song|hum|humming|sing|singer|singing|sang|sung|microphone|mic|podcast|waveform|' +
     'hummed|singsong|songwriter|songwriting|songbird|lyric|lyrical|soloist|serenade|croon|crooning|whistle|whistling|whistled|spoke|speeches|narrate|narration|narrator|voiceover|voice over|voice-over|voice note|voice memo|voice message|voicemail|vocal cords|karaoke|🎤'],
-  ['Beach', null, 'beach|beaches|ocean'],
+  ['Beach', null, 'beach|beaches|ocean|oceanic|seaside|seascape|seashore|coastline'],
   ['Waves', null, 'wave|wavy|waving|soundwave|sound wave|swell|swelling|undulate|undulating|wavelength|sine wave|sea swell|seaswell|' +
     'sinewave|seismic wave|wavefront|oscillation|oscillating|undulation'],
   ['Waves', '#2fa3c7', 'sea|tide|' +
@@ -106,33 +106,34 @@ export const associations: [Canvas, string | null, string][] = [
     'film|movie|cinema|television|tv|tape|cassette|video|channel|signal|lag|laggy'],
 
   ['Blood', '#d0213a', 'blood|bleed|bleeding|wound|vampire'],
-  ['Idea', null, 'idea'],
-  ['Storm', null, 'storm|stormed|stormy|thunder|lightning|thunderstorm|bolt|electric|electricity|electrical|energy|shock|shocked|zap|flash|power|powerful|eureka|genius|adrenaline|caffeine|panic|panicked|headache|migraine|pain|painful|hurt|hurting|hurtful|ache|aching|agony|agonizing|anguish|anguished|turmoil|torment|tormented|torture|tortured|suffer|suffering|suffered|despair|distress|distressed|misery|miserable|trauma|traumatic|crisis|upheaval|unrest|conflict|struggle|struggling|violence|violent|terror|horror|nightmare|stress|stressed|stressful|tension|frustrated|frustration|overwhelmed|overwhelming|restless|tumult|turbulent|turbulence|chaos|chaotic|crazy|crazier|craziest|insane|erratic|erratically|unpredictable|volatile|unstable|frenzy|frenzied|manic|jitter|jittery|twitchy|anxiety|anxious'],
+  ['Idea', null, 'idea|eureka'],
+  ['Storm', null, 'storm|stormed|stormy|thunder|lightning|thunderstorm|bolt|electric|electricity|electrical|energy|shock|shocked|zap|flash|power|powerful|genius|adrenaline|caffeine|panic|panicked|headache|migraine|pain|painful|hurt|hurting|hurtful|ache|aching|agony|agonizing|anguish|anguished|turmoil|torment|tormented|torture|tortured|suffer|suffering|suffered|despair|distress|distressed|misery|miserable|trauma|traumatic|crisis|upheaval|unrest|conflict|struggle|struggling|violence|violent|terror|horror|nightmare|stress|stressed|stressful|tension|frustrated|frustration|overwhelmed|overwhelming|restless|tumult|turbulent|turbulence|chaos|chaotic|crazy|crazier|craziest|erratic|erratically|unpredictable|volatile|unstable|frenzy|frenzied|manic|jitter|jittery|twitchy|anxiety|anxious'],
   ['Storm', '#f2341d', 'anger|angry|rage|fury|furious|scream|screaming|danger|dangerous|alarm|war'],
   ['Snow', null, 'snow|snowed|snowy|snowing|snowfall|snowflake|blizzard|flurries|winter|december|january|cold|ice|icy|frost|frozen|freeze|freezing|glacier|igloo|penguin|ash|ashes'],
   ['Snow', '#e03a3a', 'christmas|santa|holiday'],
-  ['Cloud', null, 'cloud|cloudy|overcast|mist|misty|haze|hazy|smoke|steam|cotton|marshmallow|pillow|blanket|daydream|bubble|foam|champagne|fizz'],
-  ['Sunset', null, 'sunset|dusk|twilight|evening|golden hour|summer|july|august|heat|warmth|desert|mars|romance|romantic'],
+  ['Fog', null, 'fog|foggy|mist|misty|haze|hazy'],
+  ['Cloud', null, 'cloud|cloudy|overcast|smoke|steam|blanket|bubble|foam|champagne|fizz'],
+  ['Sunset', null, 'sunset|dusk|twilight|evening|golden hour|summer|july|august|heat|warmth|desert|mars'],
   ['Sunset', '#f2541d', 'fire|fierce|fiercely|ferocious|flame|burn|burning|burnt|ember|lava|volcano|campfire|candle|bonfire|hell'],
-  ['Night', null, 'nightfall|tonight|midnight|good night|goodnight|moonlight|star|dreaming|insomnia|lonely|loneliness'],
+  ['Night', null, 'nightfall|tonight|midnight|good night|goodnight|moonlight|star|insomnia'],
   ['Moon', null, 'night|nighttime|moon|shadow|house'],
   ['Night', '#8a6cf0', 'outer space|galaxy|galaxies|universe|cosmos|cosmic|planet|astronaut'],
-  ['Night', '#2fa3c7', 'oceanic|seaside|seascape|seashore|coastline|swim|swimming|underwater|whale|dolphin|mermaid|lake'],
+  ['Night', '#2fa3c7', 'swim|swimming|underwater|whale|dolphin|mermaid|lake'],
 
   ['Night', '#f5b83d', 'an entire city|entire city|city|cities|skyline|building|skyscraper|downtown|street|traffic|subway|taxi|apartment|rooftop|architecture|new york|manhattan|brooklyn|san francisco|london|paris|tokyo|chicago|office|metropolis'],
 
   ['Tiles', null, 'tile|square|grid|blocks|peace|tender|good morning|morning|dawn|daybreak|sunrise|daytime|daylight|mosaic|quilt|checkerboard|chess|bathroom|lego|minecraft|tetris|meditate|meditation|yoga'],
-  ['Brush', null, 'brush|brushes|paint|painting|painter|painted|stroke|bristle|art|artist|draw|drawing|drew|sketch|sketching|ink|calligraphy|handwriting|mess|messy|doodle|graffiti|mascara|makeup|grass|hair'],
+  ['Brush', null, 'brush|brushes|paint|painting|painter|painted|stroke|bristle|art|artist|draw|drawing|drew|sketch|sketching|ink|mess|messy|doodle|graffiti|mascara|makeup|grass|hair'],
   ['Threads', null, 'thread|web|geometric|lines|string|wind|windy|breeze|spider|spiderweb|cobweb|network|connect|connected|connection|constellation|knot|sew|sewing|knit|knitting|crochet|weave|weaving|yarn|fabric|textile|friend|friendship|together|community|family|families|relationship|nostalgia|brain|mind|neuron|thought|map|tangled'],
   ['Code', null, 'code|coding|coded|binary|ones and zeros|ones and zeroes|zeros and ones|zero|zeroes|bit|byte|digit|computer|laptop|software|program|programmer|programming|algorithm|hacker|hacking|machine|data|database|digital|internet|technology|developer|engineer|engineering|terminal|command line|keyboard|screen|bug|debug|ai|artificial intelligence|math|calculator|number|numbers|statistics|spreadsheet|homework|money|taxes'],
-  ['Cipher', null, 'cipher|scramble|scrambled|decrypt|encrypt|symbol|punctuation|fog|foggy|secret|mystery|mysteries|mysterious|riddle|puzzle|puzzled|password|spy|spies|hidden|unknown|confused|confusing|confusion|noise|static|buzz|buzzed|buzzing|buzzy|clamor|clamoring|clamorous|clamour|clamouring|commotion|racket|ruckus|hubbub|cacophony|chatter|chattering|bustle|bustling|hectic|swarm|swarming|bee|beehive|hive|gibberish|nonsense|alien|language|translate|translation|foreign|overthinking|lost'],
+  ['Cipher', null, 'cipher|scramble|scrambled|decrypt|encrypt|symbol|punctuation|secret|mystery|mysteries|mysterious|riddle|puzzle|puzzled|password|spy|spies|hidden|unknown|confused|confusing|confusion|noise|static|buzz|buzzed|buzzing|buzzy|clamor|clamoring|clamorous|clamour|clamouring|commotion|racket|ruckus|hubbub|cacophony|chatter|chattering|bustle|bustling|hectic|swarm|swarming|bee|beehive|hive|gibberish|nonsense|alien|language|translate|translation|foreign|overthinking|lost'],
 
   ['Letters', null, 'word|letters|alphabet|writing|spelling|email|mail|postcard|telegram|talk|talking|talked|' +
     'conversation|conversing|dialogue|dialog|pen pal'],
   // bubbles going back and forth, and the things people say in them
   ['Texts', null, 'text|texting|texted|text message|text back|text speak|sms|imessage|message|messaged|messaging|dm|dming|chat|chatting|chatted|group chat|groupchat|group text|reply|replies|replied|replying|notification|unread|left on read|💬|📱|' +
     'omg|brb|ttyl|wyd|hbu|wbu|idk|ily|tysm|ngl|lmk|omw|gtg|g2g|nvm|smh|tbh|ikr'],
-  ['Writer', null, 'writer'],
+  ['Writer', null, 'writer|handwriting|calligraphy|poet|poem|poetry'],
   ['Typing', null, 'type|typing|typed|typing away|keep typing|start typing|is typing|typist'],
   ['Mosaic', null, 'pixel|pixelated|pixelate|pixelating|pixelation|pixel art|8-bit|8 bit|16-bit|low res|low-res|low resolution|high res|high-res|high resolution|bitmap|blocky'],
   // browser windows popping up and scrolling by
