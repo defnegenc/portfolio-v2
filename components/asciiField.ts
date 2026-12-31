@@ -558,7 +558,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     ctx!.scale(ratio, ratio)
     // small cells, so the field reads as texture on a big monitor too
     // at its largest one cell is the whole canvas
-    const fine = motion === 'grass' || motion === 'juicy' || motion === 'dewy' || motion === 'writer'
+    const fine = motion === 'wheat' || motion === 'grass' || motion === 'juicy' || motion === 'dewy' || motion === 'writer'
     const targetCW = Math.min(width || Infinity, zoom * cellGrow * apart * (motion === 'growth' || motion === 'creativity' ? 4 : fine ? 5 : cipher || letters || tiles ? 7 : trailMode ? 8 : 6))
     // Keep large monitors from multiplying per-frame sprite work without limit.
     const baseCellH = tiles ? targetCW : targetCW * ((trailMode || soft) ? 1.5 : 1.4)
@@ -1107,7 +1107,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let stamps: { at: Int32Array; cover: Uint8Array }[] = []
   let simRows = 0, simClock = 0, stampW = 0, stampH = 0
   let idle = 0, glow = 0   // seconds since the cursor last moved, and how much of its rainbow is left
-  const softMotion = motion === 'grass' || motion === 'growth' || motion === 'creativity' || motion === 'imagination' || motion === 'insanity' || motion === 'explosion' || motion === 'idea' || motion === 'infinity' || motion === 'fog' || motion === 'day' || motion === 'fluffy' || motion === 'dopamine' || motion === 'dream'
+  const softMotion = motion === 'wheat' || motion === 'grass' || motion === 'growth' || motion === 'creativity' || motion === 'imagination' || motion === 'insanity' || motion === 'explosion' || motion === 'idea' || motion === 'infinity' || motion === 'fog' || motion === 'day' || motion === 'fluffy' || motion === 'dopamine' || motion === 'dream'
   const reduced = (operator || lamps || softMotion || motion === 'matrix' || motion === 'lavaLamp' || motion === 'trippy' || motion === 'kaleidoscope' || motion === 'dizzy' || motion === 'drunk' || motion === 'passing' || motion === 'moon' || motion === 'warmth') && window.matchMedia('(prefers-reduced-motion: reduce)')
   const ptr: Pointer = { on: false, x: 0, y: 0, path: [], alone: !!rain, view: { x: 0, y: 0, w: 0, h: 0 } }
   let trail: number[] = []
@@ -1338,7 +1338,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     if (near && grow > 1) for (let k = 0; k < trail.length; k += 2) [trail[k], trail[k + 1]] = seen(trail[k], trail[k + 1])
     ptr.path = trail; trail = []
     // Only the physics needs substeps. Beams can go straight to the new time.
-    const beams = motion === 'grass' || motion === 'growth' || sunlight || motion === 'beach' || motion === 'pulse' || motion === 'love'
+    const beams = motion === 'wheat' || motion === 'grass' || motion === 'growth' || sunlight || motion === 'beach' || motion === 'pulse' || motion === 'love'
     const steps = beams ? 1 : Math.min(4, Math.max(1, Math.ceil(dt / 60 / 0.034 - 0.01)))
     const each = beams ? dt / 60 : Math.min(0.034, dt / 60 / steps)
     const elapsed = still ? 0 : each * steps
@@ -1380,7 +1380,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         const ours = spectrum === 'lit' ? mine ? mine[j] * glow : glow : 0   // the cursor's part of the light, which is a rainbow and brighter
         const close = gathers && !rainbow && !spectrum ? mine![j] : 0
         const val = there * Math.min(1, v[j] * (1 + (ours + close) * 0.7)), light = there * Math.min(1, lit[j] + close * v[j] * 0.6)
-        if (motion === 'grass' && !spectrum) {
+        if ((motion === 'wheat' || motion === 'grass') && !spectrum) {
           const sun = hu[j]
           if (sun < 0) {
             const ink = lightMode ? 24 : 255
@@ -1389,6 +1389,14 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           }
           const size = Math.min(TILE_VARIANTS - 1, Math.floor((.34 + val * .89) * TILE_VARIANTS))
           const mix = (leaf: number, gold: number) => leaf + (gold - leaf) * sun
+          if (motion === 'wheat') {
+            // The same bent tips catch rose light, with a brighter glint at the end.
+            const red = mix(exact ? chR : 208 + 47 * val, lightMode ? 222 : 255)
+            const green = mix(exact ? chG : 132 + 101 * val, (lightMode ? 16 : 48) + light * 96)
+            const blue = mix(exact ? chB : 18 + 58 * val, (lightMode ? 108 : 153) + light * 70)
+            stamp(size, c, r, red, green, blue, Math.min(1, .08 + val * 1.03))
+            continue
+          }
           const red = exact ? chR : mix(13 + 142 * val, lightMode ? 207 : 255)
           const green = exact ? chG : mix(103 + 145 * val, (lightMode ? 110 : 173) + light * 82)
           const blue = exact ? chB : mix(72, 27 + light * 179)
@@ -1666,7 +1674,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     idle += dt / 60
     // however hard it goes, it can still be followed on the way down
     stepFall(still ? 0 : dt / 60 / (pace || 1) * Math.min(3, pace || 1))
-    if (sim) { drawSim(human || motion === 'grass' || motion === 'explosion' || sim.duration || hard && (motion === 'pulse' || sunlight) ? dt / calm : dt); animId = requestAnimationFrame(draw); return }
+    if (sim) { drawSim(human || motion === 'wheat' || motion === 'grass' || motion === 'explosion' || sim.duration || hard && (motion === 'pulse' || sunlight) ? dt / calm : dt); animId = requestAnimationFrame(draw); return }
 
     const elapsed = still ? 0 : dt / 60
     const past = rewind?.read(elapsed, !!ptr.reverse)

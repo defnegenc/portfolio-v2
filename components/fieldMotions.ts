@@ -11,7 +11,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'grass' | 'growth' | 'creativity' | 'imagination' | 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'day' | 'warmth' | 'fluffy' | 'dopamine' | 'dream' | 'idea' | 'infinity' | 'fog' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'originality' | 'explosion' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
+export type GlistenMotion = 'wheat' | 'grass' | 'growth' | 'creativity' | 'imagination' | 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'day' | 'warmth' | 'fluffy' | 'dopamine' | 'dream' | 'idea' | 'infinity' | 'fog' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'originality' | 'explosion' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
 
 export type Pointer = {
   /** on the field right now */
@@ -4298,4 +4298,4 @@ const explosion: Maker = (w, h) => {
   }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { grass, growth, puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, day, warmth, fluffy, dopamine, idea, infinity, fog, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, originality, explosion, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, creativity, imagination, insanity: whirlpool, sanity: ricochet(true), writer, mosaic }
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { wheat: grass, grass, growth, puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, day, warmth, fluffy, dopamine, idea, infinity, fog, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, originality, explosion, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, creativity, imagination, insanity: whirlpool, sanity: ricochet(true), writer, mosaic }

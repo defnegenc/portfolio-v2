@@ -2551,3 +2551,23 @@ test('grass and field part the same blades only as complete words', async t => {
   assert.equal(await grass.first().getAttribute('aria-pressed'), 'true')
   assert.deepEqual(errors, [])
 })
+
+test('wheat is a field on its own and retains its color meaning before a picture', async t => {
+  const { page, errors } = await open(t, '/word2visual', { reducedMotion: 'reduce' })
+  const editor = page.locator('.bio-page').first()
+  await editor.focus()
+  await page.keyboard.insertText('buckwheat wheatgrass wheat plant. yellow grass. blue wheat ')
+  await settle(page)
+  const crop = editor.locator('[data-picture=Wheat]')
+  assert.deepEqual(await crop.allTextContents(), ['wheat'])
+  assert.deepEqual(await editor.locator('[data-picture=color]').allTextContents(), ['wheat', 'yellow', 'blue'])
+  const ink = el => el.evaluate(e => e.style.getPropertyValue('--word-color'))
+  for (const [i, scene] of [[0, 'Growth'], [1, 'Grass'], [2, 'Wheat']]) {
+    const cue = editor.locator('[data-picture=' + scene + ']')
+    await cue.click()
+    await settle(page)
+    assert.equal(await cue.getAttribute('aria-pressed'), 'true')
+    assert.equal(await ink(cue), await ink(editor.locator('[data-picture=color]').nth(i)))
+  }
+  assert.deepEqual(errors, [])
+})

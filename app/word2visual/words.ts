@@ -248,6 +248,7 @@ function split(text: string, caret: number | undefined, paper: boolean) {
 function colorsPicture(parts: string[], i: number) {
   const picture = (word?: string) => {
     if (!word) return false
+    if (word.toLowerCase() === 'wheat') return true
     const scene = known.get(word.replace(/maxxing$/i, ''))?.scene
     return scene && scene !== 'Metal' && scene in fieldPatterns
   }
@@ -265,6 +266,8 @@ export function parseStory(paragraphs: string[], arranging = false, caret = -1) 
     return parts.map((word, i) => {
       if (i % 2 === 0) return { word, occurrence: 0 }
       let effect = effects[(i - 1) / 2]
+      // Keep the existing CSS tint in "wheat plant" and "rain in wheat".
+      if (word.toLowerCase() === 'wheat' && !colorsPicture(parts, i)) effect = { scene: 'Wheat' }
       if (word.toLowerCase() === 'honey' && !colorsPicture(parts, i)) effect = { scene: 'Juicy' }
       if (effect.scene === 'Metal' && effect.ink && !effect.max && colorsPicture(parts, i)) effect = { scene: 'color', color: effect.ink }
       if (!arranging && (effect.format! in moves || effect.format === 'dead')) return { word, occurrence: 0 }

@@ -50,7 +50,7 @@ function rowsOf(text: string, caret?: number): Word[][] {
       at += word.word.length
       const command = names.some(match => start >= match.index && at <= match.index + match[0].length)
       return { ...word, scene: command ? undefined : word.scene, tint: cueTint(words, i),
-        own: ownColor(words, i) || !!fieldPatterns[word.scene!]?.operator || word.scene === 'Warmth' || word.scene === 'Growth', key: name + '#' + n, end: at }
+        own: ownColor(words, i) || !!fieldPatterns[word.scene!]?.operator || word.scene === 'Warmth' || word.scene === 'Growth' || word.scene === 'Wheat', key: name + '#' + n, end: at }
     })
     at++
     return placed
