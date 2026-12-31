@@ -9,7 +9,7 @@ export const associations: [Canvas, string | null, string][] = [
   ['Threads', '#4f9e3a', 'leaf|leaves|foliage|tea|matcha|basil|plant|vine|ivy|garden|gardener|flower|root|jungle|forest|tree|branch|branches|seed|sprout|grow|grows|growing|grew|bloom|blooming|blossom|weed|moss|fern|meadow|orchard|wilderness|nature|botanical|greenhouse|spring|springtime|picnic'],
   ['Petals', '#e05a8a', 'bouquet|tulip|peony|peonies|cherry blossom|valentine'],
   ['Threads', '#d9702b', 'autumn|october|november|maple|harvest'],
-  ['Brush', '#f26a4b', 'bird|seagull|gull|flock|fly|flies|flying|flew|flight|wing|nest|migrate|migration|sparrow|swallows|geese|goose|pigeon|crow|robin|airplane|plane|freedom|escape|kite|poem|poetry|poet'],
+  ['Brush', '#f26a4b', 'bird|seagull|gull|flock|fly|flies|flying|flew|flight|wing|nest|migrate|migration|sparrow|swallows|geese|pigeon|crow|robin|airplane|plane|freedom|escape|kite'],
 
   ['Rain', null, 'rain|rains|rained|rainy|raining|rainfall|raindrop|drizzle|shower|trickle|downpour|tears|cry|cries|crying|cried|weep|weeping|sad|sadness|sorrow|grief|melancholy|heartbreak|heartbroken|goodbye|umbrella|faucet|leak|waterfall|river|stream|monday'],
   // hidden ones, the same words as in the terminal. They keep the color the canvas already has
@@ -62,7 +62,6 @@ export const associations: [Canvas, string | null, string][] = [
   ['Rays', '#f5b83d', 'ray|noon|midday|afternoon|daytime|daylight|sun|sunny|sunshine|sunlight|sunray|sunbeam|outside|outside world|outdoors|ray of light|sun ray|smile|smiled|smiling|smiley|grin|grinned|grinning'],
   ['Rays', '#9a9fff', 'heaven|heavens|heavenly|angel|angelic|divine|holy|sacred|blessed|blessing|cathedral|church|prayer'],
   ['Time', null, 'time|time passing'],
-  ['Feather', '#e0a35c', 'crumb'],
   ['Feather', null, 'feather|feathers|lightweight|light as a feather|dust'],
   // Foil also knows disco and prism. Include their plurals so they switch scenes together.
   ['Disco', null, 'disc|disco|discos|disco ball|disco balls|discoball|mirror ball|mirrorball|🪩|' +
