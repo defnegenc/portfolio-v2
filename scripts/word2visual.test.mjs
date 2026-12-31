@@ -2600,3 +2600,25 @@ test('legacy cues keep intended boundaries and moonlight selects the dark house'
   assert.equal(await page.locator('main').first().getAttribute('data-theme'), 'dark')
   assert.deepEqual(errors, [])
 })
+
+test('cloud keeps its own weather, legacy glyphs and explicit dyes', async t => {
+  const { page, errors } = await open(t, '/word2visual', { reducedMotion: 'reduce' })
+  const box = page.locator('.bio-page').first()
+  await box.focus()
+  await page.keyboard.type('cloudless clou')
+  const cues = box.locator('[data-picture=Cumulus]')
+  assert.equal(await cues.count(), 0)
+  await page.keyboard.type('dy overcast smoke steam blanket bubble foam champagne fizz pink cloud #248ace cloud ')
+  await settle(page)
+  assert.deepEqual(await cues.allTextContents(), ['cloudy', 'overcast', 'cloud', 'cloud'])
+  assert.deepEqual(await box.locator('[data-picture=Cloud]').allTextContents(),
+    ['smoke', 'steam', 'blanket', 'bubble', 'foam', 'champagne', 'fizz'])
+  const ink = word => word.evaluate(el => el.style.getPropertyValue('--word-color'))
+  for (const i of [2, 3]) {
+    await cues.nth(i).click()
+    await settle(page)
+    assert.equal(await cues.nth(i).getAttribute('aria-pressed'), 'true')
+    assert.equal(await ink(cues.nth(i)), await ink(box.locator('[data-picture=color]').nth(i - 2)))
+  }
+  assert.deepEqual(errors, [])
+})

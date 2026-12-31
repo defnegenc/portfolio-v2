@@ -11,7 +11,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'wheat' | 'grass' | 'growth' | 'creativity' | 'imagination' | 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'day' | 'warmth' | 'fluffy' | 'dopamine' | 'dream' | 'idea' | 'infinity' | 'fog' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'originality' | 'explosion' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
+export type GlistenMotion = 'wheat' | 'grass' | 'cumulus' | 'growth' | 'creativity' | 'imagination' | 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'day' | 'warmth' | 'fluffy' | 'dopamine' | 'dream' | 'idea' | 'infinity' | 'fog' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'originality' | 'explosion' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
 
 export type Pointer = {
   /** on the field right now */
@@ -1052,6 +1052,74 @@ const infinity: Maker = (w, h) => {
       }
       for (let i = 0; i < v.length; i++)if (v[i] < .054) v[i] = -1
     }
+  }
+}
+
+// Lift a patch of vapor without erasing the field underneath.
+const cumulus: Maker = (w, h) => {
+  const f = blank(w * h), { v, lit } = f
+  const lift = new Float32Array(w * h), carry = new Float32Array(w * h)
+  let lastX = 0, touching = false
+  return {
+    ...f,
+    step(dt, time, p) {
+      const { x: X, y: Y, w: W, h: H } = p.view
+      const t = p.gentle || p.reduced ? 0 : time
+      const scale = Math.min(W, H * .84), radius = scale * .32
+      // A sweep folds the leading edge over itself. On release both offsets unwind.
+      const dx = touching && p.on ? clamp((p.x - lastX) / scale, -.12, .12) : 0
+      lastX = p.x
+      touching = p.on
+      const path = p.path
+      const active = p.on && !p.gentle && !p.reduced
+      for (let n = 0; n < path.length && active; n += 6) {
+        const x = path[n], y = path[n + 1]
+        for (let r = Math.max(0, Math.floor(y - radius)); r < Math.min(h, y + radius); r++)
+          for (let c = Math.max(0, Math.floor(x - radius)); c < Math.min(w, x + radius); c++) {
+            const q = clamp(1 - ((c - x) ** 2 + (r - y) ** 2) / (radius * radius))
+            lift[r * w + c] = Math.max(lift[r * w + c], q * q)
+          }
+      }
+      const relax = Math.exp(-dt * 1.45)
+      const drift = Math.sin(t * .19) * .13
+      // Let the banks flank the tall desktop sheet and frame the shorter phone sheet.
+      const wide = clamp((W / H - .73) * 1.6)
+      const topX = W * (.585 + .22 * wide), bottomX = W * (.24 - .065 * wide)
+      const topY = H * (.243 + .105 * wide), bottomY = H * (.929 - .102 * wide)
+      for (let j = 0; j < h; j++) for (let k = 0; k < w; k++) {
+        const i = j * w + k
+        const reach = active ? clamp(1 - ((k - p.x) ** 2 + (j - p.y) ** 2) / (radius * radius)) : 0
+        lift[i] = Math.max(reach * reach, lift[i] * relax)
+        carry[i] = clamp(carry[i] * relax + dx * reach * 1.5, -.16, .16)
+        f.hue[i] = 0
+        const lower = j > Y + H / 2
+        const x = (k - X - (lower ? bottomX : topX)) / scale - drift * (lower ? -.65 : 1) - carry[i]
+        const y = (j - Y - (lower ? bottomY : topY)) / scale + lift[i] * .116
+        const a = noise(x * 6, y * 7, t * .26) - .5
+        const b = noise(x * 19, y * 23, t * .42) - .5
+        const c = hash(k, j, 4)
+        const u = x + .084 * a, z = y + .106 * a + .044 * b
+        const crown = (lower ? .074 : .135) + .034 * Math.sin(t * .74 + (lower ? 3 : 0))
+        const d = Math.min(
+          Math.sqrt(u * u + (z + crown) ** 2) - .145,
+          Math.sqrt((u + .158) ** 2 + (z + .055) ** 2) - .094,
+          Math.sqrt((u - .182) ** 2 + (z + .092) ** 2) - (lower ? .175 : .127),
+          Math.sqrt(((u + .31) * .47) ** 2 + (z + .012) ** 2) - .052,
+          Math.sqrt(((u - .368) * .61) ** 2 + (z + .038) ** 2) - .086)
+        const edge = Math.max(d, y - .034 + .061 * a + .024 * b)
+        const body = clamp(.52 - edge * 14 + (c - .5) * .31)
+        v[i] = .12 + .08 * c + body * (.57 + .37 * b + .24 * c - .14 * a)
+        lit[i] = body * clamp(.45 + a + .65 * b - z * 1.6)
+      }
+      if (!p.on) return
+      const px = Math.round(p.x), py = Math.round(p.y)
+      for (let y = -1; y <= 6; y++) for (let x = -1; x <= 5; x++) {
+        if (px + x < 0 || px + x >= w || py + y < 0 || py + y >= h) continue
+        const edge = cursorEdge(x / 5, y / 5), i = (py + y) * w + px + x
+        if (edge < .04) { v[i] = 1; f.hue[i] = -2 }
+        else if (edge < .19) v[i] = -1
+      }
+    },
   }
 }
 
@@ -4298,4 +4366,4 @@ const explosion: Maker = (w, h) => {
   }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { wheat: grass, grass, growth, puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, day, warmth, fluffy, dopamine, idea, infinity, fog, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, originality, explosion, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, creativity, imagination, insanity: whirlpool, sanity: ricochet(true), writer, mosaic }
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { wheat: grass, grass, cumulus, growth, puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, day, warmth, fluffy, dopamine, idea, infinity, fog, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, originality, explosion, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, creativity, imagination, insanity: whirlpool, sanity: ricochet(true), writer, mosaic }

@@ -1107,7 +1107,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let stamps: { at: Int32Array; cover: Uint8Array }[] = []
   let simRows = 0, simClock = 0, stampW = 0, stampH = 0
   let idle = 0, glow = 0   // seconds since the cursor last moved, and how much of its rainbow is left
-  const softMotion = motion === 'wheat' || motion === 'grass' || motion === 'growth' || motion === 'creativity' || motion === 'imagination' || motion === 'insanity' || motion === 'explosion' || motion === 'idea' || motion === 'infinity' || motion === 'fog' || motion === 'day' || motion === 'fluffy' || motion === 'dopamine' || motion === 'dream'
+  const softMotion = motion === 'wheat' || motion === 'grass' || motion === 'cumulus' || motion === 'growth' || motion === 'creativity' || motion === 'imagination' || motion === 'insanity' || motion === 'explosion' || motion === 'idea' || motion === 'infinity' || motion === 'fog' || motion === 'day' || motion === 'fluffy' || motion === 'dopamine' || motion === 'dream'
   const reduced = (operator || lamps || softMotion || motion === 'matrix' || motion === 'lavaLamp' || motion === 'trippy' || motion === 'kaleidoscope' || motion === 'dizzy' || motion === 'drunk' || motion === 'passing' || motion === 'moon' || motion === 'warmth') && window.matchMedia('(prefers-reduced-motion: reduce)')
   const ptr: Pointer = { on: false, x: 0, y: 0, path: [], alone: !!rain, view: { x: 0, y: 0, w: 0, h: 0 } }
   let trail: number[] = []
@@ -1338,7 +1338,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     if (near && grow > 1) for (let k = 0; k < trail.length; k += 2) [trail[k], trail[k + 1]] = seen(trail[k], trail[k + 1])
     ptr.path = trail; trail = []
     // Only the physics needs substeps. Beams can go straight to the new time.
-    const beams = motion === 'wheat' || motion === 'grass' || motion === 'growth' || sunlight || motion === 'beach' || motion === 'pulse' || motion === 'love'
+    const beams = motion === 'wheat' || motion === 'grass' || motion === 'cumulus' || motion === 'growth' || sunlight || motion === 'beach' || motion === 'pulse' || motion === 'love'
     const steps = beams ? 1 : Math.min(4, Math.max(1, Math.ceil(dt / 60 / 0.034 - 0.01)))
     const each = beams ? dt / 60 : Math.min(0.034, dt / 60 / steps)
     const elapsed = still ? 0 : each * steps
@@ -1380,6 +1380,18 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         const ours = spectrum === 'lit' ? mine ? mine[j] * glow : glow : 0   // the cursor's part of the light, which is a rainbow and brighter
         const close = gathers && !rainbow && !spectrum ? mine![j] : 0
         const val = there * Math.min(1, v[j] * (1 + (ours + close) * 0.7)), light = there * Math.min(1, lit[j] + close * v[j] * 0.6)
+        if (motion === 'cumulus' && (hu[j] < 0 || !spectrum)) {
+          const size = Math.min(TILE_VARIANTS - 1, Math.floor((.14 + val * .97) * TILE_VARIANTS))
+          const ink = lightMode ? 24 : 255
+          const mix = exact ? light * .19 : light * .86
+          const tone = (channel: number, day: number, night: number) => {
+            if (hu[j] < 0) return ink
+            const base = exact ? channel : lightMode ? day : night
+            return base + (ink - base) * mix
+          }
+          stamp(size, c, r, tone(chR, 158, 147), tone(chG, 150, 139), tone(chB, 190, 193), val)
+          continue
+        }
         if ((motion === 'wheat' || motion === 'grass') && !spectrum) {
           const sun = hu[j]
           if (sun < 0) {
@@ -1576,7 +1588,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   // Accelerate continuous simulations in place. Exclude one-shots, direct
   // manipulation, hard/strobe scenes and effects with discrete timing.
   const continuous = ['breathe','trickle','brush','waves','dream','air','updraft','puddle','sheen','glisten',
-    'rain','snow','fog','moon','day','passing','warmth','stardust','wishes','space','rays','godRays',
+    'rain','snow','cumulus','fog','moon','day','passing','warmth','stardust','wishes','space','rays','godRays',
     'beach','cloud','aurora','foil','fluffy','juicy','dewy','strands','breath','infinity','mirror','love'].includes(motion ?? '')
   const accessibility=matchMedia('(prefers-reduced-motion: reduce)')
   let energy=0, px=-1,py=-1,powerTime=0,impulse=0
