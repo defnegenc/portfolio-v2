@@ -27,7 +27,6 @@ const patterns: Record<string, Look> = {
   Product: { ...LOOKS.dawn.clear, operator: '×', color: operatorTones['×'][0] },
   Quotient: { ...LOOKS.dawn.clear, operator: '÷', color: operatorTones['÷'][0] },
   Balance: { ...LOOKS.dawn.clear, operator: '=', color: operatorTones['='][0] },
-  Chess: { ...LOOKS.dawn.clear, chess: true },
   Tiles: LOOKS.dawn.clear,
   // the characters the homepage rains in
   Rain: { ...LOOKS.dusk.rain, chars: '▓▒░', rest: 0.18 },

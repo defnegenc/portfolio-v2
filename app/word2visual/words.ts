@@ -25,7 +25,7 @@ export const ownColor = (parts: { word: string; scene?: string; ink?: string; ch
 type Part = { word: string } & Partial<Effect>
 export function tintable(part: Part) {
   const look = fieldPatterns[part.scene!]
-  return !!look && !part.chars && !look.chess && !look.lamps && !look.displace &&
+  return !!look && !part.chars && !look.lamps && !look.displace &&
     look.spectrum !== true && !['Originality', 'Glitch', 'Code', 'Bugs'].includes(part.scene!)
 }
 export function cueTint(parts: Part[], i: number) {

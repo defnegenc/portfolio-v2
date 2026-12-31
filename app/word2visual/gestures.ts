@@ -42,7 +42,6 @@ export function useGestures(page: RefObject<HTMLElement | null>, text: string, e
     const move = (event: PointerEvent) => {
       const canvas = event.target
       if (!event.isPrimary || !(canvas instanceof HTMLCanvasElement)) return
-      if (canvas.dataset.chess) return
       const elapsed = event.timeStamp - last
       if (current && elapsed < 33 && current.points.length > 1) return
       const rect = canvas.getBoundingClientRect()
@@ -68,15 +67,6 @@ export function useGestures(page: RefObject<HTMLElement | null>, text: string, e
       }
     }
     const events = new AbortController(), options = { capture: true, signal: events.signal }
-    // A rank or file may move to another margin on replay. Record board addresses.
-    root.addEventListener('chess-pick', e => {
-      const square = (e as CustomEvent<number>).detail
-      if (!Number.isInteger(square) || square < 0 || square > 64) return
-      end()
-      saved.push({ persistent: true, at: text.length, row: -1, key, points: [(1023 << 10) | (900 + square)] })
-      count++
-      while (saved.length > MAX_STROKES || count > MAX_POINTS) count -= saved.shift()!.points.length
-    }, options)
     root.addEventListener('pointerdown', move, options)
     root.addEventListener('pointermove', move, options)
     root.addEventListener('pointerout', end, options)
@@ -147,15 +137,12 @@ export function player(page: HTMLElement, cues: ReturnType<typeof score>, choose
         const key = keys?.[cue.pick]
         if (!local && !point && cue.row < 0 && key && /^glitch(?:es|s)?#/i.test(key) &&
           canvas?.dataset.glitch !== key && elapsed < cue.end + 600) return
-        const chess = key?.toLowerCase().startsWith('chess#') && cue.points.length === 1 && (cue.points[0] >> 10) === 1023
-        if (chess && !local && !canvas?.dataset.chess && elapsed < cue.end + 600) return
         const edges = canvas && cue.row < 0 ? paperEdges(page, canvas) : undefined
         while (point < cue.points.length && elapsed >= next) {
           const value = cue.points[point++]
           const savedX = ((value >>> 10) & 1023) / 1023, y = (value & 1023) / 1023
           const x = edges ? project(savedX, margins, edges) : savedX
-          if (chess) canvas?.dispatchEvent(new CustomEvent('chess-replay', { detail: (value & 1023) - 900 }))
-          else canvas?.dispatchEvent(new CustomEvent('field-pointer', { detail: { x, y } }))
+          canvas?.dispatchEvent(new CustomEvent('field-pointer', { detail: { x, y } }))
           if (point < cue.points.length) next += interval(cue.points[point])
         }
       }

@@ -1,4 +1,3 @@
-import { chessField } from './chessField'
 import { treatments } from './treatments'
 import { arithmetic, type Operator } from './arithmetic'
 import { createLamps } from './lamps'
@@ -25,7 +24,6 @@ type Box = { x: number; y: number; w: number; h: number }
 export type Region = Box & { hidden?: Box }
 
 export interface FieldProps {
-  chess?: boolean
   operator?: Operator
   lamps?: boolean
   displace?: boolean
@@ -193,7 +191,7 @@ function makePainter(): Painter | null {
 export type Colors = Pick<FieldProps, 'displace' | 'color' | 'lightMode' | 'exact' | 'accent' | 'hues' | 'spectrum' | 'hard'>
 
 export function startField(canvas: HTMLCanvasElement, renew: () => void, {
-  inline, chess, operator, lamps, displace, rain, chars: charsStr, trailMode = false, breathe: breatheProp = false,
+  inline, operator, lamps, displace, rain, chars: charsStr, trailMode = false, breathe: breatheProp = false,
   lightMode = false, color, render = 'glyphs', motion = 'breathe', hover = 'mono',
   accent, hues, spectrum, hard, crisp, message, shape = 'sun', exact, repeat, rest: restLevel = 0.05, zoom = 1, apart = 1, letter, apiRef, cover, region,
 }: FieldProps) {
@@ -1581,7 +1579,6 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let take = canvas.dataset.take
   const readBug = cipher && drawn && charsStr === '01!?' ? createBugs() : undefined
   let slide: ReturnType<typeof createDisplacement> | undefined
-  const board = chess && cover ? chessField(canvas, cover) : undefined
   const calculate = operator && arithmetic(operator)
   const rig = lamps ? createLamps(canvas) : undefined
   const flock = motion === 'originality' ? createFlock() : undefined
@@ -1621,7 +1618,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     const normal = Number(canvas.dataset.pace ?? 1)
     const nowMs=performance.now(), seconds=Math.min(.06,(nowMs-powerTime)*.001)
     powerTime=nowMs
-    const run=!!canvas.dataset.alive && continuous && !board && !rig && !calculate && !hard && normal>0 &&
+    const run=!!canvas.dataset.alive && continuous && !rig && !calculate && !hard && normal>0 &&
       !accessibility.matches && !displace && !sim?.duration
     const touching=mouse.x>=0 && mouse.y>=0
     if(touching && px>=0) impulse=Math.min(1,impulse+Math.hypot(mouse.x-px,mouse.y-py)/85)
@@ -1640,9 +1637,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // The binary beat has its own clock. Keep the lights travelling between beats.
     const rate = !hard ? pace : gentle ? Math.min(1, pace) : motion === 'pulse' ? pace / 8 : pace
     swellUp(Math.min(0.1, (performance.now() - last) / 1000))
-    if (board || rig || calculate) {
+    if (rig || calculate) {
       if (calculate && width && height) calculate(ctx!, width, height, lightMode, still, mouse.x, mouse.y, pace, color)
-      if (board && width && height) board.draw(ctx!, width, height, lightMode, still)
       if (rig && width && height && cellW && cellH) rig.draw(ctx!, width, height, cellW, still)
       animId = requestAnimationFrame(draw)
     } else drawField((rate || 1) * hurry)
@@ -2011,7 +2007,6 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
   const stop = () => {
     if (apiRef) apiRef.current = null
-    board?.dispose()
     rig?.dispose()
     cancelAnimationFrame(animId)
     delete canvas.dataset.over

@@ -118,9 +118,3 @@
 .page[data-mode=paper]:has([data-alone]) *::after { visibility: hidden !important }
 .page[data-mode=paper]:has([data-alone]) *::selection { background: transparent; color: inherit }
 .page[data-mode=paper]:has([data-alone]) [data-alone] { color: #fff !important }
-/* Keep the help button out of h8. Leave the writing and tools where they are. */
-.page:has(canvas[data-chess]) .about { right: calc(50% - 22px) }
-@media (max-width: 700px) {
-  .page:has(canvas[data-chess]) .about { top: 46%; right: 0 }
-  .page:has(canvas[data-chess]) .about > button { width: min(8vw, 44px); padding-inline: 0 }
-}

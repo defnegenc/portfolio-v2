@@ -45,7 +45,10 @@ export function useReplay(shared?: Shared) {
     // whole characters, so an emoji is never cut in half
     let end = 0
     const chars = Array.from(text), times = rhythm(text), ends = chars.map(char => end += char.length)
-    const cues = score(text, times, ends, shared?.strokes ?? [])
+    // Old board picks encoded square numbers as pointer coordinates. Ignore them
+    // without renumbering the other selections in a shared poem.
+    const strokes = shared?.strokes?.filter(([, , pick]) => !/^chesss?#/i.test(shared.on?.[pick] ?? ''))
+    const cues = score(text, times, ends, strokes ?? [])
     const hand = cues.length ? player(page.current!, cues, setPick, shared?.on) : undefined
     const finish = Math.max(times.at(-1) ?? 0, cues.at(-1)?.end ?? 0) + 1200
     let frame = 0, n = 0, start = 0, last = 0
