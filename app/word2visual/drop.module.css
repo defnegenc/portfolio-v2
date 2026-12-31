@@ -2,6 +2,7 @@
 .page { height: 100dvh; overflow: hidden auto; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--font-mono) }
 .page[data-theme=light] { --bg: #f4f2ec; --ink: #1a1918; --accent: #2b009e; color-scheme: light }
 .page[data-theme=dark] { --bg: #0a0a0a; --ink: #e8e6e0; --accent: #b9a6f5; color-scheme: dark }
+.page[data-mode=paper][data-blackout], :global(:is(html, body)):has(.page[data-blackout]) { background: #000 !important }
 /* the empty page, until it is known what goes on it */
 .page[data-theme=system] { --bg: #f4f2ec; --ink: #1a1918; --accent: #2b009e; color-scheme: light }
 @media (prefers-color-scheme: dark) { .page[data-theme=system] { --bg: #0a0a0a; --ink: #e8e6e0; --accent: #b9a6f5; color-scheme: dark } }
@@ -92,4 +93,34 @@
 @media (max-width: 700px) and (max-height: 640px) {
   .sheetOfPaper { --air: 16px; padding-top: 14px }
   .sheetOfPaper :global(.bio-page) p + p { margin-top: 6px }
+}
+
+/* Keep the editable line boxes, selection and wrapping exactly where they were. */
+.page[data-mode=paper]:has([data-alone]) {
+  background: black !important;
+  cursor: none;
+  scrollbar-color: transparent transparent;
+}
+.page[data-mode=paper]:has([data-alone]) * {
+  color: transparent !important;
+  background: transparent !important;
+  border-color: transparent !important;
+  outline: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  text-decoration: none !important;
+  caret-color: transparent !important;
+  pointer-events: none !important;
+  cursor: none !important;
+}
+.page[data-mode=paper]:has([data-alone]) :is(canvas, button, svg, footer, nav, :global(.block-caret), :global(.replay-caret)),
+.page[data-mode=paper]:has([data-alone]) *::before,
+.page[data-mode=paper]:has([data-alone]) *::after { visibility: hidden !important }
+.page[data-mode=paper]:has([data-alone]) *::selection { background: transparent; color: inherit }
+.page[data-mode=paper]:has([data-alone]) [data-alone] { color: #fff !important }
+/* Keep the help button out of h8. Leave the writing and tools where they are. */
+.page:has(canvas[data-chess]) .about { right: calc(50% - 22px) }
+@media (max-width: 700px) {
+  .page:has(canvas[data-chess]) .about { top: 46%; right: 0 }
+  .page:has(canvas[data-chess]) .about > button { width: min(8vw, 44px); padding-inline: 0 }
 }

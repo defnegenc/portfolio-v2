@@ -18,6 +18,7 @@ const patterns: Record<string, Look> = {
   Displace: { render: 'tiles', motion: 'breathe', displace: true },
   Bugs: { ...LOOKS.late.rain, motion: 'brush', shape: 'twinkle', chars: '01!?', rest: 0.42 },
   Fog: { ...own, motion: 'fog', color: '#478dad', rest: 0.055 },
+  Chess: { ...LOOKS.dawn.clear, chess: true },
   Tiles: LOOKS.dawn.clear,
   // the characters the homepage rains in
   Rain: { ...LOOKS.dusk.rain, chars: '▓▒░', rest: 0.18 },
@@ -72,6 +73,8 @@ const patterns: Record<string, Look> = {
   Feed: { ...own, motion: 'feed', color: '#9a7bf2', rest: 0.1 },
   Doomscroll: { ...own, motion: 'doomscroll', color: '#e85caa', rest: 0.1 },
   // all of it at once, in every color
+  Creativity: { ...own, motion: 'creativity', color: '#ffe8b5', rest: 0.055 },
+  Imagination: { ...own, motion: 'imagination', color: '#ffe8b5', rest: 0.055 },
   Insanity: { ...own, motion: 'insanity', color: '#49cde0', spectrum: true, crisp: true, rest: 0 },
   Sanity: { ...own, motion: 'sanity', color: '#49cde0', spectrum: true, crisp: true, rest: 0 },
   Overload: { ...own, motion: 'overload', color: '#f26eae', spectrum: true, rest: 0.1 },
@@ -86,6 +89,7 @@ const patterns: Record<string, Look> = {
   // silver glass that breaks under the cursor, and shines where it broke
   Broken: { ...own, motion: 'broken', color: '#8CAFC6' },
   // colored strobes from the ceiling
+  Lamps: { render: 'tiles', motion: 'breathe', lamps: true, color: '#b183ed' },
   Club: { ...own, motion: 'club', color: '#b04cf0', rest: 0.1 },
   Matrix: { ...own, motion: 'matrix', color: '#38c37d', rest: 0.065 },
   LavaLamp: { ...own, motion: 'lavaLamp', color: '#e62a30', rest: 0.085 },

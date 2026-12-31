@@ -12,7 +12,9 @@ export type Effect = { scene: Canvas | 'color' | 'format' | 'lights'; /** turns 
   /** timemax, on its way to timemaxxing */
   part?: boolean
   /** how much of a maxxing word is the word itself, 4 in timemaxxing */
-  stem?: number }
+  stem?: number
+  /** A direction bound to this cue, independent of the page's playback toggle. */
+  backwards?: boolean }
 
 /** Fire and blood have a color of their own, and water, foil, slices and pink flowers have one with a rainbow at the cursor, which wins over one named earlier. In blue fire it doesn't. */
 export const ownColor = (parts: { word: string; scene?: string; ink?: string; chars?: string; color?: string }[], i: number) =>
@@ -129,12 +131,67 @@ function signOf(name: string): Effect {
   return { scene: 'Code', chars, ink: marks[chars[0]] }
 }
 
+// Only name motions with a signed clock or velocity. In particular a word
+// sharing Rain's drawing (like "monday") is not necessarily a direction cue.
+const travel: Partial<Record<Canvas, RegExp>> = {
+  Rain: /^(?:rain|rains|raining|rainfall|raindrops?|drizzle|downpour|waterfalls?|trickle|showers?)$/i,
+  Snow: /^(?:snow|snowing|snowfall|snowflakes?|blizzards?|flurries)$/i,
+  Matrix: /^matrix$/i,
+  Time: /^time(?: passing)?$/i,
+  Infinity: /^(?:infinity|infinite|tunnel|frames|rectangles)$/i,
+  Dream: /^dream(?:ed)?$/i,
+  Feather: /^feathers?$/i,
+  Stardust: /^stardust$/i,
+  Air: /^(?:air|airflow|air flow)$/i,
+  Updraft: /^(?:updraft|updraught|hot air|rising air)$/i,
+  Trippy: /^trippy$/i,
+  Dizzy: /^(?:dizzy|vertigo)$/i,
+}
+const falling = new Set(['Rain', 'Snow', 'Matrix', 'Dream'])
+const prefix = sticky('(?:reverse|backwards?|in +reverse) +(?:the +)?')
+const tail = sticky(` +(in +reverse|backwards?|reverse|up)${end}`)
+
+function directed(text: string, at: number, caret: number | undefined, plain?: Found): Found | undefined {
+  starts.lastIndex = at
+  if (!starts.test(text)) return plain
+  const accepts = (cue: Found | undefined, from: number) => {
+    if (!cue || cue.effect.part) return false
+    const name = text.slice(from, cue.end).replace(/maxxing$/i, '')
+    return travel[cue.effect.scene as Canvas]?.test(name)
+  }
+  prefix.lastIndex = at
+  if (prefix.test(text) && (!plain || plain.effect.format === 'reverse' && !plain.effect.times)) {
+    const from = prefix.lastIndex, cue = wordAt(text, from, caret)
+    if (cue && accepts(cue, from))
+      return { end: cue.end, effect: { ...cue.effect, backwards: true, stem: undefined } }
+  }
+  if (!plain || !accepts(plain, at)) return plain
+  tail.lastIndex = plain.end
+  const suffix = tail.exec(text)
+  if (!suffix || (suffix[1].toLowerCase() === 'up' && !falling.has(plain.effect.scene))) return plain
+  const to = tail.lastIndex
+  // "rain reverse time" belongs to Time. Leave numeric reverse counts alone.
+  if (/^reverse$/i.test(suffix[1])) {
+    after.lastIndex = to
+    if (after.test(text)) return plain
+    prefix.lastIndex = to - suffix[1].length
+    if (prefix.test(text)) {
+      const from = prefix.lastIndex
+      if (accepts(wordAt(text, from, caret), from)) return plain
+    }
+  }
+  // Retain the active key as a suffix is written or removed. The particles
+  // already in flight change velocity without rebuilding the field.
+  return { end: to, effect: { ...plain.effect, backwards: true, stem: plain.effect.stem ?? plain.end - at } }
+}
+
 /** The text in pieces: what is between the words, a word, what is between, and so on. */
-function split(text: string, caret?: number) {
+function split(text: string, caret: number | undefined, paper: boolean) {
   const parts: string[] = [], effects: Effect[] = []
   let from = 0, at = 0
   while (at < text.length) {
-    const found = wordAt(text, at, caret)
+    const plain = wordAt(text, at, caret)
+    const found = paper ? directed(text, at, caret, plain) : plain
     if (!found) { at += text.codePointAt(at)! > 0xffff ? 2 : 1; continue }
     parts.push(text.slice(from, at), text.slice(at, found.end))
     effects.push(found.effect)
@@ -159,14 +216,14 @@ export function parseStory(paragraphs: string[], arranging = false, caret = -1) 
   let start = 0
   return paragraphs.map(text => {
     const counts = new Map<string, number>()
-    const { parts, effects } = split(text, caret - start)
+    const { parts, effects } = split(text, caret - start, arranging)
     start += text.length + 1
     return parts.map((word, i) => {
       if (i % 2 === 0) return { word, occurrence: 0 }
       let effect = effects[(i - 1) / 2]
       if (word.toLowerCase() === 'honey' && !colorsPicture(parts, i)) effect = { scene: 'Juicy' }
       if (effect.scene === 'Metal' && effect.ink && !effect.max && colorsPicture(parts, i)) effect = { scene: 'color', color: effect.ink }
-      if (!arranging && effect.format! in moves) return { word, occurrence: 0 }
+      if (!arranging && (effect.format! in moves || effect.format === 'dead')) return { word, occurrence: 0 }
       const id = effect.color ?? effect.format ?? effect.scene
       const occurrence = counts.get(id) ?? 0
       counts.set(id, occurrence + 1)

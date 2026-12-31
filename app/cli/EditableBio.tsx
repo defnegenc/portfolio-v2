@@ -4,6 +4,8 @@ import { startTransition, useEffect, useLayoutEffect, useRef, useState, type CSS
 import type { FieldProps } from '@/components/asciiField'
 import { forDark, forLight } from '@/components/color'
 import { prompt, useExamples } from '../word2visual/examples'
+import { fontNames, paperFont } from './paperFont'
+import './paper-fonts.css'
 import BlockCaret from './BlockCaret'
 import { fieldPatterns } from '../word2visual/patterns'
 import { once, passing, spread } from '../word2visual/story'
@@ -13,7 +15,7 @@ import { fallsWith, moves, ownColor, parseStory } from '../word2visual/words'
 /** One canvas a word has opened. */
 export type Opened = { key: string; word: string; look: FieldProps; scene?: string; /** exaggerated, as in timemaxxing */ max?: boolean }
 /** What the words that are switched on add up to. Nothing on means the canvas that was there before. */
-export type CanvasState = { glitch?: string; lit: string[]; opened: Opened[]; /** how often a canvas that plays once was asked for */ take?: number; color?: string; spectrum?: true | 'mixed' | 'red'; hard?: boolean; reverse?: boolean; invert?: boolean; /** what is on the canvas falls */ fall?: boolean; pace: number; light?: boolean; /** how big the pixels are */ zoom: number; /** how far apart the pixels are */ apart: number
+export type CanvasState = { blackout?: boolean; glitch?: string; lit: string[]; opened: Opened[]; /** how often a canvas that plays once was asked for */ take?: number; color?: string; spectrum?: true | 'mixed' | 'red'; hard?: boolean; reverse?: boolean; invert?: boolean; /** what is on the canvas falls */ fall?: boolean; pace: number; light?: boolean; /** how big the pixels are */ zoom: number; /** how far apart the pixels are */ apart: number
   /** how many steps the page was moved. Two to a side is as far as it goes, and one up */
   x: number; y: number }
 export type CanvasWords = {
@@ -28,18 +30,24 @@ const within = (least: number, value: number, most: number) => Math.max(least, M
 // these add up, so each click on one is one more
 const toggles = (format?: string) => format === 'reverse' || format === 'invert'
 const adds = (format = '') => toggles(format) || format === 'fast' || format === 'slow' || format in sizes || format in moves || spread(1, format) !== 1
-const works = ({ scene, format }: Partial<Word>) => scene && scene !== 'site' && (scene !== 'format' || toggles(format) || format === 'fall' || format === 'reset' || format === 'rainbow' || format === 'mixed' || format! in tempo || format! in sizes || format === 'clear' || format! in moves || spread(1, format!) !== 1)
+const works = ({ scene, format }: Partial<Word>) => scene && scene !== 'site' && (scene !== 'format' || toggles(format) || format === 'dead' || format === 'fall' || format === 'reset' || format === 'rainbow' || format === 'mixed' || format! in tempo || format! in sizes || format === 'clear' || format! in moves || spread(1, format!) !== 1)
 
 // every word with its place in the text
 // A maxxing word goes by the name of the word inside it, so what that started carries on.
 function rowsOf(text: string, caret?: number): Word[][] {
   let at = 0
   const seen = new Map<string, number>()
+  // Complete font commands belong to the paper. Keep Times and Fragment
+  // from replacing the open scene when the full name is present.
+  const names = Array.from(text.matchAll(fontNames))
   return parseStory(lines(text), true, caret).map(words => {
     const placed = words.map((part, i) => {
       const word = part, name = word.word.slice(0, word.stem).toLowerCase(), n = seen.get(name) ?? 0
       if (word.scene) seen.set(name, n + 1)
-      return { ...word, own: ownColor(words, i), key: name + '#' + n, end: at += word.word.length }
+      const start = at
+      at += word.word.length
+      const command = names.some(match => start >= match.index && at <= match.index + match[0].length)
+      return { ...word, scene: command ? undefined : word.scene, own: ownColor(words, i), key: name + '#' + n, end: at }
     })
     at++
     return placed
@@ -93,6 +101,18 @@ function addUp(rows: Word[][], active: string[], taken?: boolean): CanvasState {
     const slot = word.color ? 'color' : format === 'rainbow' || format === 'mixed' ? 'spectrum'
       : scene === 'lights' ? 'lights' : !format ? 'canvas' : format === 'hard' ? 'hard'
       : format === 'go' || format === 'stop' ? 'playback' : format === 'fall' ? 'fall' : key
+    // Suspend the field without changing the author's theme or the earlier scene.
+    if (format === 'dead') {
+      if (!deleted(key)) { state.blackout = true; showing.set('blackout', key) }
+      continue
+    }
+    if (state.blackout) {
+      if (word.color === '#000000') continue
+      if (slot === 'canvas' || slot === 'color' || slot === 'spectrum' || light === true) {
+        delete state.blackout
+        showing.delete('blackout')
+      }
+    }
     // A tear modifies the visible surface without opening a new canvas.
     if (scene === 'Glitch') {
       if (!deleted(key)) { state.glitch = key; showing.set('glitch', key) }
@@ -156,7 +176,7 @@ function addUp(rows: Word[][], active: string[], taken?: boolean): CanvasState {
     state.opened.push({ key: showing.get('hard')!, word: last?.word ?? '', scene: 'Pulse', max: last?.max, look })
   }
   // Direction belongs to the selected phrase, so it cannot leak into the next scene.
-  if (last?.scene === 'TimeBack') state.reverse = !state.reverse
+  if (last?.scene === 'TimeBack' || last && words.find(w => w.key === last.key)?.backwards) state.reverse = !state.reverse
   state.lit = [...showing.values()]
   return state
 }
@@ -193,6 +213,8 @@ export default function EditableBio({ start, autoFocus, controls, on: sent, take
   const [take, setTake] = useState(0)
   const latest = useRef({ doc, controls, onWrite, active, left, state: undefined as CanvasState | undefined })
   Object.assign(latest.current, { doc, controls, onWrite, active, left })
+  // Isolation lasts one edit. The black field has its own, longer lifetime.
+  const [isolated, isolate] = useState<string>()
   const finished = useRef('')
   const pause = useRef<ReturnType<typeof setTimeout>>(undefined)
   // where the writing stopped, until the word before it had its turn
@@ -217,6 +239,30 @@ export default function EditableBio({ start, autoFocus, controls, on: sent, take
   const known = example ? rowsOf(example) : [...rows, left]
   const on = example ? known.flat().map(word => word.key) : standing(known, turns)
   const state = addUp(known, on, taken)
+  const alone = playing
+    ? rows.flat().find(w => w.format === 'dead' && state.blackout && state.lit.includes(w.key) && upTo - w.end <= 1)?.key
+    : isolated
+  useLayoutEffect(() => {
+    if (!alone || reading) return
+    const editor = root.current!
+    const events = new AbortController()
+    const options = { capture: true, signal: events.signal }
+    // Keep focus and the browser's selection through the entire dismissal click.
+    window.addEventListener('pointerdown', e => {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+    }, options)
+    window.addEventListener('click', e => {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      isolate(undefined)
+      editor.focus({ preventScroll: true })
+    }, options)
+    window.addEventListener('keydown', e => {
+      if (['Escape', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'Delete', 'Backspace'].includes(e.key)) isolate(undefined)
+    }, options)
+    return () => events.abort()
+  }, [alone, reading])
   latest.current.state = state
   const summary = JSON.stringify({ ...state, take })
   // while it is played back, each word that is reached gets to play
@@ -249,6 +295,11 @@ export default function EditableBio({ start, autoFocus, controls, on: sent, take
     if (word.format === 'clear') { if (!typed || word.word.includes(' ')) clearPage(); return }
     if (word.scene === 'pixels') { setActive(on => [...lamps(on), word.key]); latest.current.controls.shuffle(); return }
     if (typed && passing(word.word, latest.current.doc.text, word.end)) return
+    if (word.format === 'dead' && !reading) {
+      if (typed && took.current) return
+      isolate(word.key)
+      finished.current = word.key + word.end
+    }
     const lit = state.lit.includes(word.key), more = lit && adds(word.format)
     // writing on after a word that was clicked a few times leaves it at that
     if (typed && more) return
@@ -311,6 +362,7 @@ export default function EditableBio({ start, autoFocus, controls, on: sent, take
   }
   useLayoutEffect(() => editable(root.current!, () => latest.current.doc, (next, typing, back) => {
     begin()
+    isolate(undefined)
     const restore = back && cleared.current.get(latest.current.doc)
     if (restore || cleared.current.has(next)) edge.current = undefined
     if (restore) { setActive(restore.active); setLeft(restore.left) }
@@ -334,14 +386,21 @@ export default function EditableBio({ start, autoFocus, controls, on: sent, take
     took.current = fixed === undefined ? 0 : took.current + 1
     if (fixed !== undefined) rest(fixed)
   }, (end, added, follows) => {
+    if (latest.current.state?.opened.at(-1)?.scene === 'Lamps')
+      for (const ch of added) if (/\p{L}/u.test(ch)) root.current?.closest('main')?.dispatchEvent(new Event('lamp-letter'))
     // a space finishes a word, and a letter finishes a mark like ( that opens one. # may still become a color.
     // What was there before stays as it was
     if (follows && (/^[^\p{L}\p{N}]$/u.test(added) || /[^\p{L}\p{N}\s#]\p{L}$/u.test(latest.current.doc.text.slice(0, end)))) playAt(end - 1)
     rest(end)
-  }, () => setDrawn(n => n + 1), ''), [drawn])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, () => setDrawn(n => n + 1), '', (end, value) => {
+    if (/^dead$/i.test(value) && read().flat().some(w => w.end === end && w.format === 'dead')) {
+      took.current = 0
+      playAt(end)
+    }
+  }), [drawn])   // eslint-disable-line react-hooks/exhaustive-deps
 
-  return <><div key={drawn} ref={root} className="lab-story bio-page" data-story contentEditable={!reading} suppressContentEditableWarning
-    onPointerDown={begin} onKeyDown={begin} onCompositionStart={begin}
+  return <><div key={drawn} ref={root} className="lab-story bio-page" style={{ fontFamily: paperFont(doc.text.slice(0, upTo)) }} data-story contentEditable={!reading} suppressContentEditableWarning
+    onPointerDown={begin} onKeyDown={begin} onCompositionStart={() => { begin(); isolate(undefined) }}
     aria-placeholder={reading ? undefined : prompt} data-example={example || undefined}
     role={reading ? undefined : 'textbox'} aria-multiline={reading ? undefined : true} aria-label={reading ? undefined : 'Editable text'} spellCheck={false}>
     {rows.map((row, i) => <p key={doc.ids[i]}>
@@ -350,7 +409,7 @@ export default function EditableBio({ start, autoFocus, controls, on: sent, take
         // the same element before and after it lights up, so the caret stays where it is
         if (word.part || word.end === (playing ? typing : growing)) return [<span key={k}>{word.word}</span>]
         const ink = inkOf(word)
-        return [<span key={k} role="button" className="word-action" data-picture={word.scene} data-quiet={word.scene === 'format' || word.scene === 'lights' || undefined} data-key={word.key} aria-pressed={state.lit.includes(word.key)}
+        return [<span key={k} role="button" className="word-action" data-alone={alone === word.key || undefined} data-picture={word.scene} data-quiet={word.scene === 'format' || word.scene === 'lights' || undefined} data-key={word.key} aria-pressed={state.lit.includes(word.key)}
           style={{ '--word-color': ink ? controls.light ? forLight(ink) : forDark(ink) : 'var(--ink)', ...(word.scene === 'format' && ink && { '--quiet': 'var(--word-color)' }) } as CSSProperties}
           onClick={() => play(word)}>{word.word}</span>]
       }) : !playing && <br />}

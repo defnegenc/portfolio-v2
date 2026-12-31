@@ -24,7 +24,7 @@ const { inline, color: _, ...quiet } = fieldPatterns.Quiet
 // before a word has said anything: barely darker than the paper, or lighter than the night
 const blank = { light: '#d3cec2', dark: '#3b3934' }
 const initial = { ...quiet, rest: 0.3 }
-const plain = Object.entries(fieldPatterns).filter(([name]) => name !== 'Quiet' && !['Originality', 'Explosion', 'Glitch', 'Displace'].includes(name) && name !== 'Petals').map(([, { inline, ...look }]) => ({ ...look, rest: Math.min(0.18, look.rest ?? 0.18) }))
+const plain = Object.entries(fieldPatterns).filter(([name]) => name !== 'Quiet' && !['Chess', 'Lamps', 'Imagination', 'Creativity', 'Originality', 'Explosion', 'Glitch', 'Displace'].includes(name) && name !== 'Petals').map(([, { inline, ...look }]) => ({ ...look, rest: Math.min(0.18, look.rest ?? 0.18) }))
 
 /* A sheet of paper with the canvas all around it. What is written on the sheet changes the canvas. */
 export default function Paper({ embedded, shared }: Mode) {
@@ -45,13 +45,13 @@ export default function Paper({ embedded, shared }: Mode) {
   const hand = useRef<{ x: number; y: number } | null>(null)
   const keepHover = ['matrix', 'lavaLamp', 'trippy', 'dizzy', 'drunk', 'disco', 'kaleidoscope'].includes(look.motion ?? '')
 
-  return <main ref={page} className={css.page} data-mode="paper" data-shared={shared && ''} data-theme={light ? 'light' : 'dark'}>
+  return <main ref={page} className={css.page} data-mode="paper" data-blackout={state.blackout || undefined} data-shared={shared && ''} data-theme={light ? 'light' : 'dark'}>
     <div ref={behind} className={css.behind}
       onPointerMove={e => { if (e.isPrimary && e.pointerType !== 'touch') hand.current = { x: e.clientX, y: e.clientY } }}
       onPointerLeave={() => { hand.current = null }}>
       {/* a canvas that keeps going starts over when its word is clicked again. One that plays once does so by itself */}
-      <AsciiCanvas glitch={state.glitch} hand={keepHover ? hand : undefined} cover={look.motion === 'originality' || look.motion === 'explosion' || look.motion === 'insanity' || look.motion === 'day' || look.motion === 'kaleidoscope' || look.motion === 'warmth' || look.motion === 'passing' || look.motion === 'moon' || look.motion === 'human' || look.motion === 'mirror' || look.motion === 'disco' || look.motion === 'mosaic' || look.motion === 'texts' || look.motion === 'feed' || look.motion === 'doomscroll' || look.motion === 'broken' || look.motion === 'overload' || look.motion === 'typing' || look.motion === 'writer' || look.motion === 'rays' || look.motion === 'godRays' || look.motion === 'pulse' ? sheet : undefined} key={!last || look.displace ? 'quiet' : once(last.scene) ? undefined : state.take} {...look} rest={look.displace ? initial.rest : look.rest} hard={state.hard} zoom={state.zoom} apart={state.apart} color={color ?? empty} exact={look.motion === 'fluffy' || look.motion === 'dopamine' || look.motion === 'warmth' || !!state.color || !!empty}
-        accent={look.hover === 'mono' ? strong(color!, light) : undefined} {...last?.scene === 'Rain' && rainIn(color!, light)} spectrum={state.spectrum || (state.color ? undefined : look.spectrum)} lightMode={light} pace={state.pace} reverse={!!state.reverse} fall={state.fall} invert={state.invert} take={state.take} max={last?.max} />
+      {!state.blackout && <AsciiCanvas glitch={state.glitch} hand={keepHover ? hand : undefined} cover={look.chess || look.motion === 'creativity' || look.motion === 'imagination' || look.motion === 'originality' || look.motion === 'explosion' || look.motion === 'insanity' || look.motion === 'day' || look.motion === 'kaleidoscope' || look.motion === 'warmth' || look.motion === 'passing' || look.motion === 'moon' || look.motion === 'human' || look.motion === 'mirror' || look.motion === 'disco' || look.motion === 'mosaic' || look.motion === 'texts' || look.motion === 'feed' || look.motion === 'doomscroll' || look.motion === 'broken' || look.motion === 'overload' || look.motion === 'typing' || look.motion === 'writer' || look.motion === 'rays' || look.motion === 'godRays' || look.motion === 'pulse' ? sheet : undefined} key={!last || look.displace ? 'quiet' : once(last.scene) ? undefined : state.take} {...look} rest={look.displace ? initial.rest : look.rest} hard={state.hard} zoom={state.zoom} apart={state.apart} color={color ?? empty} exact={look.motion === 'fluffy' || look.motion === 'dopamine' || look.motion === 'warmth' || !!state.color || !!empty}
+        accent={look.hover === 'mono' ? strong(color!, light) : undefined} {...last?.scene === 'Rain' && rainIn(color!, light)} spectrum={state.spectrum || (state.color ? undefined : look.spectrum)} lightMode={light} pace={state.pace} reverse={!!state.reverse} fall={state.fall} invert={state.invert} take={state.take} max={last?.max} />}
     </div>
     {/* two steps to the edge of the window, and never over the top of it */}
     <div ref={sheet} className={css.sheetOfPaper} style={{ translate: `calc(max(0px, 50vw - 50% - 16px) * ${state.x / 2}) max(0px - var(--air), ${state.y * 60}px)` }}>
@@ -60,7 +60,7 @@ export default function Paper({ embedded, shared }: Mode) {
         controls={{ light, apply: setState, shuffle: () => setBase(plain[Math.floor(Math.random() * plain.length)]) }} />
       <footer className={css.foot}>
         <Controls again={shared && again} sound={sound} link={() => linkTo({ ...now.current!, stays: true, strokes: gestures(now.current!.on) }, bare ? 'light' : 'dark')}
-          saves={!shared && text.trim() ? { picture: () => exportPaper(sheet.current!, behind.current!.querySelector('canvas')!) } : undefined} />
+          saves={!shared && text.trim() ? { picture: () => exportPaper(sheet.current!, behind.current!.querySelector('canvas')) } : undefined} />
       </footer>
     </div>
     <About embedded={embedded} />

@@ -1,3 +1,5 @@
+import { chessField } from './chessField'
+import { createLamps } from './lamps'
 import { createSurface, createTears, createFlock } from './fieldSurface'
 import { createBugs, createDisplacement } from './fieldMaps'
 import { fieldPlayback } from './fieldPlayback'
@@ -21,6 +23,8 @@ type Box = { x: number; y: number; w: number; h: number }
 export type Region = Box & { hidden?: Box }
 
 export interface FieldProps {
+  chess?: boolean
+  lamps?: boolean
   displace?: boolean
   inline?: boolean
   /** Rain falls and water ripples by themselves, and lightning strikes for a few seconds. Nothing ever draws without the cursor. */
@@ -186,7 +190,7 @@ function makePainter(): Painter | null {
 export type Colors = Pick<FieldProps, 'displace' | 'color' | 'lightMode' | 'exact' | 'accent' | 'hues' | 'spectrum' | 'hard'>
 
 export function startField(canvas: HTMLCanvasElement, renew: () => void, {
-  inline, displace, rain, chars: charsStr, trailMode = false, breathe: breatheProp = false,
+  inline, chess, lamps, displace, rain, chars: charsStr, trailMode = false, breathe: breatheProp = false,
   lightMode = false, color, render = 'glyphs', motion = 'breathe', hover = 'mono',
   accent, hues, spectrum, hard, crisp, message, shape = 'sun', exact, repeat, rest: restLevel = 0.05, zoom = 1, apart = 1, letter, apiRef, cover, region,
 }: FieldProps) {
@@ -552,7 +556,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // small cells, so the field reads as texture on a big monitor too
     // at its largest one cell is the whole canvas
     const fine = motion === 'juicy' || motion === 'dewy' || motion === 'writer'
-    const targetCW = Math.min(width || Infinity, zoom * cellGrow * apart * (fine ? 5 : cipher || letters || tiles ? 7 : trailMode ? 8 : 6))
+    const targetCW = Math.min(width || Infinity, zoom * cellGrow * apart * (motion === 'creativity' ? 4 : fine ? 5 : cipher || letters || tiles ? 7 : trailMode ? 8 : 6))
     // Keep large monitors from multiplying per-frame sprite work without limit.
     const baseCellH = tiles ? targetCW : targetCW * ((trailMode || soft) ? 1.5 : 1.4)
     // only the visible part costs anything, so size the budget to it
@@ -1100,8 +1104,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let stamps: { at: Int32Array; cover: Uint8Array }[] = []
   let simRows = 0, simClock = 0, stampW = 0, stampH = 0
   let idle = 0, glow = 0   // seconds since the cursor last moved, and how much of its rainbow is left
-  const softMotion = motion === 'explosion' || motion === 'idea' || motion === 'infinity' || motion === 'fog' || motion === 'day' || motion === 'fluffy' || motion === 'dopamine' || motion === 'dream'
-  const reduced = (softMotion || motion === 'matrix' || motion === 'lavaLamp' || motion === 'trippy' || motion === 'kaleidoscope' || motion === 'dizzy' || motion === 'drunk' || motion === 'passing' || motion === 'moon' || motion === 'warmth') && window.matchMedia('(prefers-reduced-motion: reduce)')
+  const softMotion = motion === 'creativity' || motion === 'imagination' || motion === 'insanity' || motion === 'explosion' || motion === 'idea' || motion === 'infinity' || motion === 'fog' || motion === 'day' || motion === 'fluffy' || motion === 'dopamine' || motion === 'dream'
+  const reduced = (lamps || softMotion || motion === 'matrix' || motion === 'lavaLamp' || motion === 'trippy' || motion === 'kaleidoscope' || motion === 'dizzy' || motion === 'drunk' || motion === 'passing' || motion === 'moon' || motion === 'warmth') && window.matchMedia('(prefers-reduced-motion: reduce)')
   const ptr: Pointer = { on: false, x: 0, y: 0, path: [], alone: !!rain, view: { x: 0, y: 0, w: 0, h: 0 } }
   let trail: number[] = []
   let knot: { x: number; y: number; mx: number; my: number; time: number } | null = null
@@ -1163,7 +1167,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         shades.set(hslToRgb(hue, satBase, lightMode ? Math.min(.40, litBase) : Math.max(.52, litBase)), i * 3)
         continue
       }
-      if (spectrum || ((motion === 'idea' || motion === 'infinity' || motion === 'fog' || motion === 'dream' || motion === 'day' || motion === 'kaleidoscope') && !exact) || (human || motion === 'space' || motion === 'wishes') && !exact || motion === 'club' || motion === 'disco' || motion === 'godRays' || hard && sunlight) { shades.set(wheel(i / 256), i * 3); continue }
+      if (spectrum || ((motion === 'creativity' || motion === 'imagination' || motion === 'idea' || motion === 'infinity' || motion === 'fog' || motion === 'dream' || motion === 'day' || motion === 'kaleidoscope') && !exact) || (human || motion === 'space' || motion === 'wishes') && !exact || motion === 'club' || motion === 'disco' || motion === 'godRays' || hard && sunlight) { shades.set(wheel(i / 256), i * 3); continue }
       if (motion === 'lavaLamp') {
         // Red wax heats to yellow. Other dyes brighten within the chosen hue.
         const heat = i / 255
@@ -1299,6 +1303,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
   function drawSim(dt: number) {
     const vis = region?.current
+    ptr.lightMode = lightMode
+    if (motion === 'creativity') ptr.noise = breatheNoise
     ptr.view = { x: (vis?.x ?? 0) / cellW, y: (vis?.y ?? 0) / cellW, w: (vis?.w ?? width) / cellW, h: (vis?.h ?? height) / cellW }
     if (maxxing.window && grow > 1) {
       const { x, y, w, h } = ptr.view, [left, top] = seen(x, y), [right, bottom] = seen(x + w, y + h)
@@ -1310,7 +1316,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // A tap can start and end between frames. Let it catch the same colors.
     if (motion === 'dizzy' && trail.length) glow = Math.max(glow, 0.55)
     glow += ((on ? 1 : 0) - glow) * (1 - Math.exp(-dt / 60 * (on ? 8 : 2)))
-    if ((on || human || motion === 'explosion' || motion === 'day' || motion === 'kaleidoscope' || motion === 'passing' || motion === 'moon' || motion === 'warmth' || motion === 'disco' || motion === 'mosaic' || motion === 'texts' || motion === 'feed' || motion === 'doomscroll' || motion === 'broken' || motion === 'overload' || motion === 'typing' || motion === 'writer' || ptr.basement) && cover?.current) {
+    if ((on || human || motion === 'imagination' || motion === 'creativity' || motion === 'insanity' || motion === 'explosion' || motion === 'day' || motion === 'kaleidoscope' || motion === 'passing' || motion === 'moon' || motion === 'warmth' || motion === 'disco' || motion === 'mosaic' || motion === 'texts' || motion === 'feed' || motion === 'doomscroll' || motion === 'broken' || motion === 'overload' || motion === 'typing' || motion === 'writer' || ptr.basement) && cover?.current) {
       const sheet = cover.current.getBoundingClientRect(), frame = canvas.getBoundingClientRect()
       ptr.cover = { x: (sheet.x - frame.x) / cellW, y: (sheet.y - frame.y) / cellW, w: sheet.width / cellW, h: sheet.height / cellW }
     }
@@ -1334,7 +1340,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     const each = beams ? dt / 60 : Math.min(0.034, dt / 60 / steps)
     const elapsed = still ? 0 : each * steps
     const past = rewind?.read(elapsed, !!ptr.reverse)
-    const { shines, oil = 0, wheel: round, gathers, glare: most = 1 } = sim!
+    const { shines, oil = 0, wheel: round, gathers } = sim!
     if (!past) {
       for (let k = 0; k < steps; k++) {
         if (!still) simClock += (rewind ? 1 : direction) * each
@@ -1346,6 +1352,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     }
     if (near && grow > 1) aim(cols, simRows)
     const large = (cells: Float32Array, slot: number, turns = 0) => magnify(cells, slot, cols, simRows, turns)
+    const most = sim!.glare ?? 1
     const v = large(past?.cells[0] ?? sim!.v, 0), hu = large(past?.cells[1] ?? sim!.hue, 1, 0.2 / (1 + oil)), lit = large(past?.cells[2] ?? sim!.lit, 2)
     const turned = past?.cells[3] ?? round, wheel = turned && large(turned, 3, 0.2)
     const folds = sim!.folds && large(sim!.folds, 4), mine = sim!.mine && large(sim!.mine, 5)
@@ -1439,7 +1446,14 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         const variant = tiles ? Math.min(TILE_VARIANTS - 1, Math.floor(size * TILE_VARIANTS))
           : cipher || letters ? cidx[i] : Math.floor(Math.abs(size * chars.length * 2) % chars.length)
         const bloom = motion === 'pulse' ? Math.round(light * 3) * nVariants : 0
-        stamp(variant + bloom, c, r, R, G, B, alpha)
+        const symbol = sim!.symbols?.get(j)
+        if (symbol) {
+          ctx!.font = cellW * 1.9 + 'px "Fragment Mono", monospace'
+          ctx!.textAlign = 'center'
+          ctx!.textBaseline = 'middle'
+          ctx!.fillStyle = `rgba(${R},${G},${B},${Math.min(1, alpha * 1.28)})`
+          ctx!.fillText(symbol, (c + 0.5) * cellW, (r + 0.5) * cellH)
+        } else stamp(variant + bloom, c, r, R, G, B, alpha)
       }
     }
     plateCtx.putImageData(image, 0, 0, c0 * stampW, r0 * stampH, (c1 - c0) * stampW, (last - r0) * stampH)
@@ -1510,6 +1524,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let take = canvas.dataset.take
   const readBug = cipher && drawn && charsStr === '01!?' ? createBugs() : undefined
   let slide: ReturnType<typeof createDisplacement> | undefined
+  const board = chess && cover ? chessField(canvas, cover) : undefined
+  const rig = lamps ? createLamps(canvas) : undefined
   const flock = motion === 'originality' ? createFlock() : undefined
   let surface: ReturnType<typeof createSurface> | undefined
   let tears: ReturnType<typeof createTears> | undefined
@@ -1546,7 +1562,11 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // The binary beat has its own clock. Keep the lights travelling between beats.
     const rate = !hard ? pace : gentle ? Math.min(1, pace) : motion === 'pulse' ? pace / 8 : pace
     swellUp(Math.min(0.1, (performance.now() - last) / 1000))
-    drawField((rate || 1) * hurry)
+    if (board || rig) {
+      if (board && width && height) board.draw(ctx!, width, height, lightMode, still)
+      if (rig && width && height && cellW && cellH) rig.draw(ctx!, width, height, cellW, still)
+      animId = requestAnimationFrame(draw)
+    } else drawField((rate || 1) * hurry)
     const damage = currentTears()
     if ((flock || damage) && width && height) {
       surface ??= createSurface()
@@ -1909,6 +1929,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
   const stop = () => {
     if (apiRef) apiRef.current = null
+    board?.dispose()
+    rig?.dispose()
     cancelAnimationFrame(animId)
     delete canvas.dataset.over
     dropSheet()

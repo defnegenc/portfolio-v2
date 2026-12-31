@@ -58,6 +58,9 @@ export function useReplay(shared?: Shared) {
       const was = n
       while (n < times.length && times[n] <= now - start) n++
       if (n !== was) { setUpTo(ends[n - 1]); key.current?.(chars[n - 1]) }
+      if (was !== n && page.current?.querySelector('canvas[data-lamps]')) {
+        for (let i = was; i < n; i++) if (/\p{L}/u.test(chars[i])) page.current.dispatchEvent(new Event('lamp-letter'))
+      }
       hand?.step(now - start)
       if (now - start > finish) skip()
     }

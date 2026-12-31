@@ -34,7 +34,10 @@ export default function BlockCaret({ root }: { root: RefObject<HTMLElement | nul
         const end = range.getClientRects()[0] ?? (node instanceof Element ? node : node.parentElement!).getBoundingClientRect()
         left = end.left; top = end.top; height = Math.min(end.height, parseFloat(style.fontSize) * 1.4)
       }
-      const frame = el.offsetParent!, from = frame.getBoundingClientRect()
+      // IME can replace the story before a pending selection callback runs.
+      const frame = el.offsetParent
+      if (!frame) return
+      const from = frame.getBoundingClientRect()
       el.style.font = style.font
       el.style.lineHeight = el.style.height = height + 'px'
       el.style.width = box?.width ? box.width + 'px' : ''
@@ -48,12 +51,15 @@ export default function BlockCaret({ root }: { root: RefObject<HTMLElement | nul
     document.addEventListener('selectionchange', place, options)
     document.addEventListener('focusin', place, options)
     document.addEventListener('focusout', () => requestAnimationFrame(place), options)
+    document.fonts.addEventListener("loadingdone", place, options)
+    const family = new MutationObserver(place)
+    family.observe(root.current!, { attributes: true, attributeFilter: ["style"] })
     const resized = new ResizeObserver(place)
     resized.observe(root.current!)
     // Removing the hint above the text moves the writing without resizing it.
     const siblings = new MutationObserver(place)
     siblings.observe(root.current!.parentElement!, { childList: true })
-    return () => { events.abort(); resized.disconnect(); siblings.disconnect() }
+    return () => { events.abort(); resized.disconnect(); family.disconnect(); siblings.disconnect() }
   }, [root])
   return <span ref={block} className="block-caret" hidden aria-hidden />
 }

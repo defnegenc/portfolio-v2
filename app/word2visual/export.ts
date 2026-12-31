@@ -164,7 +164,7 @@ export function cover(ctx: CanvasRenderingContext2D, back: HTMLCanvasElement, wi
 }
 
 /** The sheet with the canvas around it, as wide as the window and as long as the writing. */
-export async function exportPaper(sheet: HTMLElement, back: HTMLCanvasElement) {
+export async function exportPaper(sheet: HTMLElement, back: HTMLCanvasElement | null) {
   await document.fonts.ready
   const page = compose(sheet), box = sheet.getBoundingClientRect(), margin = 64
   const width = innerWidth, height = Math.ceil(box.height + 2 * margin)
@@ -176,7 +176,7 @@ export async function exportPaper(sheet: HTMLElement, back: HTMLCanvasElement) {
   const ctx = image.getContext('2d')!
   ctx.fillStyle = page.background
   ctx.fillRect(0, 0, image.width, image.height)
-  cover(ctx, back, image.width, image.height)
+  if (back) cover(ctx, back, image.width, image.height)
   ctx.scale(scale, scale)
   ctx.translate(box.x, margin)
   ctx.fillStyle = page.background

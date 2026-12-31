@@ -11,7 +11,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'day' | 'warmth' | 'fluffy' | 'dopamine' | 'dream' | 'idea' | 'infinity' | 'fog' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'originality' | 'explosion' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
+export type GlistenMotion = 'creativity' | 'imagination' | 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'day' | 'warmth' | 'fluffy' | 'dopamine' | 'dream' | 'idea' | 'infinity' | 'fog' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'originality' | 'explosion' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
 
 export type Pointer = {
   /** on the field right now */
@@ -26,6 +26,8 @@ export type Pointer = {
   hard?: boolean
   basement?: boolean
   reduced?: boolean
+  lightMode?: boolean
+  noise?: (x: number, y: number) => number
   reverse?: boolean
   /** the visitor asked their device for less motion, for a canvas that slows down where others stop */
   gentle?: boolean
@@ -41,6 +43,7 @@ export type Pointer = {
 }
 
 export type Sim = {
+  symbols?: Map<number, string>
   v: Float32Array; hue: Float32Array; lit: Float32Array
   /** it is light falling on the sun's breathing field, so it turns tiles white */
   shines?: boolean
@@ -992,7 +995,7 @@ const idea: Maker = (w, h) => {
 // Infinity • successive tilted thresholds share one moving horizon.
 const infinity: Maker = (w, h) => {
   const f = blank(w * h), { v, lit, hue } = f, hand = follow()
-  let clock = 0
+  let clock = 0, age = 0
   function glow(x: number, y: number, r: number, strength: number, tint: number) {
     const m = r * 1.9
     for (let j = Math.max(0, Math.floor(y - m)); j < Math.min(h, y + m); j++)
@@ -1005,7 +1008,8 @@ const infinity: Maker = (w, h) => {
     ...f,
     step(dt, _t, p) {
       const { x: X, y: Y, w: W, h: H } = p.view, quiet = p.gentle || p.reduced
-      clock = quiet ? 4.35 : clock + dt
+      age = quiet ? 4.35 : age + dt
+      clock = quiet ? 4.35 : clock + (p.reverse ? -dt : dt)
       const q = hand(quiet ? { ...p, on: false } : p, dt, 8)
       const cx = X + W * (.48 + .11 * Math.sin(clock * .67)), cy = Y + H * (.27 + .073 * Math.sin(clock * .81))
       const fx = cx + (q.x - cx) * q.here * .78, fy = cy + (q.y - cy) * q.here * .81
@@ -1015,8 +1019,9 @@ const infinity: Maker = (w, h) => {
       glow(fx, fy, .78, .92, .14)
       // Logarithmic spacing keeps the speed of approach proportional to size.
       for (let i = 0; i < 19; i++) {
-        const z = (i + clock * 2.4) % 19, d = Math.exp((z - 15.7) * .231)
-        const born = clamp(z * .47) * clamp((19 - z) * 1.8) * clamp(clock * 3.5 - z * .07)
+        const depth = (i + clock * 2.4) % 19
+        const z = depth < 0 ? depth + 19 : depth, d = Math.exp((z - 15.7) * .231)
+        const born = clamp(z * .47) * clamp((19 - z) * 1.8) * clamp(age * 3.5 - z * .07)
         if (born <= 0) continue
         const pull = 1 - Math.exp(-d * 2.2)
         const drift = clock * .66 + z * .24
@@ -1025,7 +1030,8 @@ const infinity: Maker = (w, h) => {
         const a = d * W * .54, b = d * H * .51
         const angle = (1.2 + lean * 2.25) * Math.sin(.21 * z - clock * .32) + clock * .21 + .045 * z
         const c = Math.cos(angle), s = Math.sin(angle)
-        const key = (clock * .95 - z * .121 + 8) % 4
+        const phase = (clock * .95 - z * .121 + 8) % 4
+        const key = phase < 0 ? phase + 4 : phase
         const corners = [[-a, -b], [a, -b], [a, b], [-a, b]]
         for (let face = 0; face < 4; face++) {
           const [u, r] = corners[face], [l, k] = corners[(face + 1) % 4]
@@ -2110,7 +2116,7 @@ const matrix: Maker = (w, h) => {
       c.glow += (contact - c.glow) * ease(contact > c.glow ? 14 : 3, dt)
       c.age += dt
       const head = t * c.speed + c.phase * c.period
-      const up = c.origin - c.age * (18 + c.speed)
+      const up = c.origin - (p.reverse ? -1 : 1) * c.age * (18 + c.speed)
       for (let y = 0; y < h; y++) {
         const lag = (head - y) / c.period
         const trail = (lag - Math.floor(lag)) * c.period
@@ -2692,7 +2698,7 @@ const human: Maker = (w, h, brushes = []) => {
     }
     return list
   }
-  const rest = Object.values(SIMS).map(make => make === whirlpool ? openBox : make).filter(make => ![originality, explosion, human, wishes, space, breath, puddle, love, warmth, moon, day, beach, fluffy, dopamine, idea, infinity, fog, dream].includes(make))
+  const rest = Object.values(SIMS).map(make => make === whirlpool ? openBox : make).filter(make => ![creativity, imagination, originality, explosion, human, wishes, space, breath, puddle, love, warmth, moon, day, beach, fluffy, dopamine, idea, infinity, fog, dream].includes(make))
   const order = [love, ...shuffle(rest)]
   const limit = 4
   const spacing = Math.max(limit, Math.floor(order.length / Math.max(1, brushes.length)) + 1)
@@ -3606,88 +3612,337 @@ const mosaic: Maker = (w, h) => {
 // Keep the original opening box in Human’s rotation.
 const openBox = ricochet(false)
 
-// Each cell enters along a loose curl, speeds up as its radius collapses,
-// and descends through the throat. The hand bends the axis of the drain.
-const whirlpool: Maker = (w, h) => {
+// Silver vapor condenses where the hand lifts it. Only the two wet edges shed colour.
+const creativity: Maker = (w, h) => {
   const out = blank(w * h),
-    { v, hue, lit } = out
-  const grains = Array.from({ length: Math.max(940, Math.round(w * h * 0.38)) }, (_, i) => {
-    const a = hash(i, 1, 3),
-      b = hash(i, 2, 7),
-      c = hash(i, 5, 3)
-    return { a, b, c, arm: i % 3, phase: hash(i, 4, 6), scatter: (a - 0.5) * (0.18 + 0.93 * b ** 3) }
-  })
-  let t = 0,
-    phase = 0,
-    x = 0,
-    y = 0
-  function put(X: number, Y: number, amp: number, tone: number, white: number) {
-    const I = Math.floor(X),
-      J = Math.floor(Y)
-    for (let j = J; j <= J + 1; j++)
-      for (let i = I; i <= I + 1; i++) {
-        if (i < 0 || j < 0 || i >= w || j >= h) continue
-        const k = j * w + i,
-          alpha = amp * (1 - Math.abs(i - X)) * (1 - Math.abs(j - Y))
-        if (alpha < 0.026) continue
-        if (alpha > v[k]) {
-          hue[k] = tone
-          lit[k] = white * alpha
-        }
-        v[k] = clamp(Math.max(0, v[k]) * 0.84 + alpha)
-      }
-  }
+    { v, hue, lit } = out,
+    { abs, exp, sin, cos, min, max, sqrt, floor } = Math
+  const dots = Array.from({ length: Math.ceil(min(w, h) * 4.7) }, (_, i) => ({
+    side: i % 2 ? 1 : -1,
+    age: hash(i, 2, 4),
+    period: 1.35 + 0.47 * hash(i, 76, 22),
+    z: hash(i, 17, 3),
+    ink: hash(i, 11, 6),
+    j: hash(i, 22, 37) - 0.5,
+    alive: false,
+    root: 0,
+    top: 0,
+  }))
+  let x = 0.5,
+    cut = 0,
+    t = 0,
+    last = false,
+    high = 0.5
+  const bell = (x: number) => exp(-x * x)
+  const ink = new Map<number, string>()
   return {
     ...out,
-    shines: true,
+    symbols: ink,
     step(dt, _, p) {
-      const V = p.view,
-        W = V.w,
-        H = V.h,
-        still = p.reduced || p.gentle
-      t += still ? 0 : dt
-      const chaos = still ? 0.5 : 1 - Math.exp(-t * 0.68)
-      phase += still ? 0 : dt * (0.084 + 0.157 * chaos)
-      const R = Math.min(W * 0.67, H * 0.63)
-      const ax = V.x + W * 0.5,
-        ay = V.y + Math.min(H * 0.24, ((p.cover?.y ?? H * 0.5) - V.y) * 0.57)
-      const move = still ? 1 : ease(5, dt)
-      x += ((p.on ? clamp((p.x - ax) * 0.62, -0.31 * W, 0.31 * W) : 0) - x) * move
-      y += ((p.on ? clamp((p.y - ay) * 0.37, -H * 0.12, H * 0.098) : 0) - y) * move
+      const soft = p.reduced || p.gentle,
+        on = p.on && (last || abs(p.y / h - 0.5) > 0.055 || abs(p.x / w - 0.5) > 0.21)
+      const d = dt * (soft ? 0.45 : 1)
+      t += d
+      if (on) {
+        const target = clamp(p.x / w, 0.276, 0.724)
+        if (!last && cut < 0.02) x = target
+        x += (target - x) * (1 - exp(-d * 3.5))
+        high += (clamp(1 - p.y / h) - high) * (1 - exp(-d * 3))
+      }
+      cut += ((on ? 1 : 0) - cut) * (1 - exp(-dt * (on ? 4.6 : 3.4)))
+      last = on
+      const noise = p.noise!
+      ink.clear()
       v.fill(-1)
       hue.fill(0)
       lit.fill(0)
-      for (const b of grains) {
-        const u = (b.phase + phase * (0.94 + 0.12 * b.c)) % 1
-        const drop = clamp((u - 0.67) / 0.33)
-        const radius =
-          R * (0.032 + 1.04 * Math.pow(1 - u, 1.45) + 0.083 * Math.sin(drop * 3.14)) * (0.94 + 0.12 * b.c)
-        const wind = -Math.log(1.06 - u)
-        const a =
-          drop * 8 +
-          b.arm * 2.094 +
-          wind * (2.62 + chaos * 0.98) +
-          t * 0.37 +
-          b.scatter * (1 + chaos) +
-          chaos * 0.19 * Math.sin(u * 11 + t * 0.86 + b.arm * 2)
-        const rx = radius * Math.cos(a),
-          ry = radius * Math.sin(a) * 0.58
-        const dx = rx + x * (0.33 + 0.67 * u),
-          dy = ry + y * (0.33 + 0.67 * u)
-        const wobble =
-          R * 0.23 * drop * Math.sin(drop * 4.8 - t * 0.95) +
-          R * chaos * (0.048 + 0.027 * drop) * Math.sin(t * 1.52 + u * 4.7)
-        let X = ax + dx + wobble,
-          Y = ay + dy + rx * 0.105 + H * (0.032 * u + 0.84 * drop ** 1.77)
-        if (p.on) {
-          const d = Math.hypot(X - p.x, Y - p.y),
-            f = clamp(1 - d / (R * 0.48))
-          X -= (Y - p.y) * f * 0.86
-          Y += (X - p.x) * f * 0.86
+      const span = 0.18 * sqrt(cut),
+        lift = cut * (0.103 + 0.067 * high)
+      const floorAt = (u: number) =>
+        0.333 - 0.106 * ((u - 0.48) * 1.8) ** 2 + 0.014 * noise(u * 1.35 + 0.016 * t, 0.2)
+      for (let i = 0; i < w; i++) {
+        const u = i / w,
+          a = u - x,
+          r = a / (span + 0.001)
+        const up = lift * bell(r * 1.48),
+          bend = up * 0.33
+        const base = floorAt(u) - up + 0.021 * cut * bell((abs(r) - 1) * 4)
+        for (let j = 0; j < h * 0.45; j++) {
+          const y = j / h,
+            k = w * j + i,
+            g = hash(i, j, 13)
+          const l = u - 0.09 * cut * r * bell(r) * clamp(y * 5),
+            b = y + bend
+          const n = noise(l * 1.34 - 0.024 * t, 2.2 * b + 0.022 * t)
+          const m = noise(l * 3.7 + n * 0.09 + 0.02 * t, 5.8 * b - 0.031 * t)
+          const depth = base - y + 0.013 * n + 0.006 * m
+          const veil = clamp(0.49 + depth * 13) * clamp(0.42 + y * 5) * (0.18 + 0.112 * n + 0.089 * m)
+          const lip = bell((abs(r) - 1) * 4) * cut
+          const silk = bell(depth * 19) * (0.024 + 0.12 * g + 0.41 * lip)
+          const shine = (0.23 + 0.58 * lip) * g ** 6 * bell(depth * 11)
+          const top = clamp((0.204 - y) * 14) * clamp(depth * 21)
+          const floorValue =
+            top * (0.126 + 0.015 * sin(u * 13 + y * 23 + t * 0.18) + 0.012 * cos(u * 31 - y * 19 - t * 0.2))
+          const light =
+            (veil + top * 0.048 * Math.log1p(exp((floorValue - veil) / 0.048)) + silk) * (0.23 + g * 1.32) +
+            shine
+          if (light > 0.024) {
+            v[k] = light
+            hue[k] = 0.61 + 0.07 * n + 0.05 * m
+            lit[k] = 0.37 + 0.47 * g
+          }
         }
-        const tone = 0.475 + (0.205 * b.arm) / 2 + 0.045 * Math.sin(3 * u + b.c * 3 + t * 0.36)
-        const strength = (0.35 + 0.98 * b.c ** 2) * clamp(u * 9) * clamp((1 - u) * 18) * (1 - drop * 0.09)
-        put(X, Y, strength, tone, b.c ** 4 * 0.56)
+      }
+      for (const f of dots) {
+        f.age += d / f.period
+        if (f.age >= 1) {
+          f.age %= 1
+          f.alive = cut > 0.22 && on
+          f.root = x + f.side * span
+          f.top = floorAt(f.root) + 0.006
+        }
+        if (!f.alive) continue
+        const u = f.age,
+          dir = f.side
+        const px =
+          f.root +
+          (x + dir * span - f.root) * bell(u * 1.65) * cut +
+          dir * (0.043 + 0.056 * f.z) * (1 - exp(-u * 8)) +
+          0.028 * f.j * (0.36 + u * 1.7)
+        const py = f.top + 0.25 * u + 0.55 * u * u
+        const i = Math.round(px * w),
+          j = Math.round(py * h)
+        if (i < 0 || i >= w || j >= h) continue
+        const a = (0.73 + 0.74 * f.z) * clamp((1 - u) * 5)
+        for (let o = 0; o > -(1 + floor(f.z ** 3 * 3)); o--) {
+          const k = (j + o) * w + i,
+            power = a / (1 - o * 0.85)
+          if (power < v[k]) continue
+          v[k] = power
+          hue[k] = f.ink
+          lit[k] = 0.11 + 0.23 * f.z
+          ink.delete(k)
+          if (!o && f.z > 0.963) ink.set(k, '+×*'[floor(f.ink * 3)])
+        }
+      }
+    },
+  }
+}
+
+const imagination: Maker = (w, h) => {
+  const out = blank(w * h),
+    { v, hue, lit } = out,
+    s = Math.min(w, h),
+    { sin, cos, PI, exp, abs, hypot } = Math
+  let tail: [number, number][] = [],
+    turn = 0,
+    px = w * 0.5,
+    py = h * 0.22
+  let t = 0,
+    X = w * 0.5,
+    Y = h * 0.24,
+    press = 0
+  function point(x: number, y: number, r: number, a: number, c: number, l = 0.5) {
+    for (let j = Math.max(0, Math.floor(y - 2 * r)); j <= Math.min(h - 1, y + 2 * r); j++)
+      for (let i = Math.max(0, Math.floor(x - 2 * r)); i <= Math.min(w - 1, x + 2 * r); i++) {
+        let b = a * exp(-((x - i) ** 2 + (y - j) ** 2) / (r * r)),
+          k = j * w + i
+        if (b > 0.025 && b > v[k]) {
+          v[k] = b
+          hue[k] = c
+          lit[k] = l
+        }
+      }
+  }
+  function line(x: number, y: number, u: number, z: number, r: number, a: number, c: number) {
+    let n = Math.ceil(hypot(u - x, z - y) * 1.45) + 1
+    for (let i = 0; i <= n; i++) point(x + ((u - x) * i) / n, y + ((z - y) * i) / n, r, a, c)
+  }
+  return {
+    ...out,
+    step(dt, _, p) {
+      const calm = p.gentle || p.reduced
+      t += dt * (calm ? 0.16 : 1)
+      let k = 1 - exp(-dt * (calm ? 3 : 7))
+      X += ((p.on ? p.x : w * 0.5) - X) * k
+      Y += ((p.on ? p.y : h * 0.24) - Y) * k
+      press += ((p.on ? 1 : 0) - press) * k
+      v.fill(-1)
+      lit.fill(0)
+      hue.fill(0)
+      // A kite drawn in starlight. Each knot remembers where the previous one was.
+      const x = w * 0.5 + 0.72 * (X - w * 0.5) + s * 0.12 * (1 - press) * sin(0.94 * t)
+      const y = h * 0.21 + h * 0.052 * Math.tanh(4 * (Y / h - 0.3)) + s * 0.022 * cos(t * 1.54)
+      turn += (clamp((x - px) * 2, -0.6, 0.6) + 0.25 * sin(1.7 * t) - turn) * k
+      px = x
+      py = y
+      const R = s * 0.119,
+        ang = turn + 0.18,
+        c = cos(ang),
+        b = sin(ang)
+      const pos = (u: number, z: number): [number, number] => [
+        x + R * (u * c - z * b),
+        y + R * (u * b + z * c),
+      ]
+      const tip = pos(0, -1),
+        left = pos(-0.79, -0.16),
+        right = pos(0.79, -0.16),
+        keel = pos(0, 1.25),
+        mid = pos(0.1 * sin(t), -0.16)
+      for (let i = 0; i < 60; i++) {
+        let xx = w * hash(i, 0, 16),
+          yy = h * hash(i, 1, 34),
+          near = exp(-((xx - x) ** 2 + (yy - y) ** 2) / (s * s * 0.055))
+        point(
+          xx,
+          yy,
+          0.64 + 0.61 * near,
+          0.12 + 0.17 * (0.5 + 0.5 * sin(i + 1.6 * t)) + 0.55 * near,
+          0.51 + 0.21 * hash(i, 1, 29),
+        )
+      }
+      for (let j = 0; j < 2; j++) {
+        let corner = j ? left : right
+        for (let i = 1; i < 8; i++) {
+          let f = i / 8
+          line(
+            ...pos(0, -1 + f * 2.25),
+            ...corner,
+            0.65,
+            0.13 + 0.27 * (0.5 + 0.5 * sin(1.9 * t + i * 0.54 + j * 3)),
+            j ? 0.72 : 0.52,
+          )
+        }
+        line(...tip, ...corner, 0.95, 0.97, 0.54)
+        line(...corner, ...keel, 0.86, 0.91, 0.69)
+        line(...corner, ...mid, 0.7, 0.72, 0.56)
+      }
+      line(...tip, ...keel, 0.71, 0.95, 0.52)
+      for (let P of [tip, left, right, keel, mid]) {
+        point(...P, 3, 0.28, 0.62)
+        point(...P, 1.05, 1, 0.13)
+      }
+      let prev = keel
+      for (let i = 0; i < 48; i++) {
+        let u = i / 48,
+          r = s * 0.017
+        let a = (tail[i] ??= [prev[0], prev[1] + r])
+        let drift = Math.sin(t * 1.83 - i * 0.185) * 0.78 - 0.45
+        a[0] += (prev[0] + drift * r - a[0]) * (1 - exp(-dt * 19))
+        a[1] += (prev[1] + r * 0.93 - a[1]) * (1 - exp(-dt * 19))
+        line(...prev, ...a, 0.72, 0.84 * (1 - u), 0.56 + 0.19 * u)
+        if (i % 6 === 3) {
+          for (let side of [-1, 1]) line(...a, a[0] + side * s * 0.028, a[1] - r * 0.94, 0.86, 1 - u, 0.116)
+          point(...a, 1.18, 1 - u, 0.1)
+        }
+        prev = a
+      }
+    },
+  }
+}
+
+// Rows keep their spacing until the hand pulls the floor out of register.
+// The buckle travels outwards. Its centre slips free and falls on its own.
+const whirlpool: Maker = (w, h) => {
+  let cream = false
+  const out = blank(w * h),
+    { v, lit, hue } = out
+  const { exp, sin, cos, min, max, abs, hypot, floor, round } = Math
+  const bell = (x: number) => exp(-x * x)
+  let t = 0,
+    x = 0.53,
+    y = 0.25,
+    held = false,
+    lastX = 0,
+    lastY = 0,
+    spring = 0,
+    speed = 0
+  return {
+    ...out,
+    shines: true,
+    get glare() {
+      return cream ? 1 : 0.195
+    },
+    step(dt, _, p) {
+      cream = !!p.lightMode
+      const V = p.view || { x: 0, y: 0, w, h },
+        W = V.w,
+        H = V.h,
+        S = min(W, H)
+      const calm = p.reduced || p.gentle,
+        d = dt * (calm ? 0.26 : 1)
+      const u = (p.x - V.x) / W,
+        b = (p.y - V.y) / H,
+        on = p.on && (held || abs(u - 0.5) > 0.06 || abs(b - 0.5) > 0.2)
+      const run = on && held ? hypot(u - lastX, b - lastY) : 0
+      lastX = u
+      lastY = b
+      held = on
+      t += d
+      const beat = t / 3.24 + 0.034 * sin(1.3 * t),
+        phase = beat % 1
+      const slip = bell((phase - 0.652) / 0.139),
+        catchup = bell((phase - 0.49) / 0.17)
+      const plunge = bell((phase - 0.758) / 0.131)
+      speed += min(run, 0.09) * 3
+      speed *= exp(-dt * 3.4)
+      spring += ((on ? 0.83 : 0) + min(speed, 1) - spring) * (1 - exp(-dt * 6))
+      const fx = on ? clamp(u, 0.075, 0.925) : 0.52 + 0.14 * sin(2 * t)
+      const fy = on ? clamp(b, 0.09, 0.87) : 0.27 + 0.067 * sin(t * 2.5)
+      x += (fx - x) * (1 - exp(-dt * 6))
+      y += (fy - y) * (1 - exp(-dt * 6))
+      const X = V.x + x * W + 0.09 * S * sin(4 * t) * slip,
+        Y = V.y + y * H + (0.305 * plunge - 0.045 * catchup) * S
+      const torque = (1 - exp(-t * 1.9)) * (0.91 + catchup * 1.66 + slip * 4.85) + spring * 2.41
+      const stride = max(7, S * 0.137)
+      v.fill(-1)
+      hue.fill(0)
+      lit.fill(0)
+      // Follow actual strips through the bend, leaving the stretched parts threadbare.
+      const pitch = stride * 2.1,
+        travel = t * S * 0.042
+      for (let line = floor((-travel - stride) / stride); line * stride + travel < h + stride; line++) {
+        const m = hash(line, 8, 1),
+          f = hash(line, 9, 4)
+        const sy = line * stride + travel
+        for (let i = -stride; i < w + stride; i += 0.36) {
+          const along = i / pitch + (m - 0.5) * t * 0.17 + f * 7
+          const key = hash(floor(along), line, 7)
+          const dx = (i - X) / S,
+            dy = (sy - Y) / S,
+            r = hypot(dx, dy),
+            pull = bell(r / 0.418)
+          if (along - floor(along) < (0.15 + 0.2 * key) * (1 - 0.85 * pull)) continue
+          const twist = torque * bell(r / 0.317) + 0.2 * pull * sin(10 * r - t * 2)
+          const c = cos(twist),
+            s = sin(twist)
+          const size = S * (1 - 0.21 * pull * (slip + spring * 0.5))
+          const a = X + (dx * c - dy * s) * size
+          const loose = plunge * bell((a - X) / (0.145 * S)) * clamp(4 * dy + 0.42)
+          const b = Y + (dx * s + dy * c) * size + S * loose * (0.18 + 0.19 * key)
+          const bright = 0.21 + 0.16 * f + 0.09 * key + pull * 0.68 + loose * 0.37
+          // Colour follows the same tension, twist and release as the moving strips.
+          const strain = abs(twist) * r * 3.4
+          const heat = clamp(
+            0.48 * pull +
+              0.15 * Math.sqrt(pull) +
+              0.25 * clamp(strain) +
+              0.13 * pull * clamp(torque / 6) +
+              0.47 * loose,
+          )
+          const tone = 0.596 + heat * 0.55
+          for (let j = round(b) - 1; j <= round(b) + 1; j++)
+            for (let l = round(a) - 1; l <= round(a) + 1; l++) {
+              if (l < 0 || j < 0 || l >= w || j >= h) continue
+              const k = j * w + l,
+                dist = (l - a) ** 2 + (j - b) ** 2
+              const amp = bright * exp((-dist / (0.48 + 0.36 * m)) * min(1, 65 / S))
+              if (amp < 0.032 || amp <= v[k]) continue
+              v[k] = amp
+              lit[k] = cream ? 0.055 + 0.06 * key : 0.19 + 0.25 * key + pull * 0.31
+              hue[k] = cream && tone > 1 ? 1 + (tone - 1) * 0.64 : tone
+            }
+        }
       }
     },
   }
@@ -3811,4 +4066,4 @@ const explosion: Maker = (w, h) => {
   }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, day, warmth, fluffy, dopamine, idea, infinity, fog, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, originality, explosion, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, insanity: whirlpool, sanity: ricochet(true), writer, mosaic }
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, day, warmth, fluffy, dopamine, idea, infinity, fog, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, originality, explosion, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, creativity, imagination, insanity: whirlpool, sanity: ricochet(true), writer, mosaic }
