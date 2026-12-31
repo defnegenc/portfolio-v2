@@ -118,9 +118,9 @@ export const associations: [Canvas, string | null, string][] = [
   ['Night', null, 'nightfall|tonight|midnight|good night|goodnight|moonlight|star|dreaming|insomnia|lonely|loneliness'],
   ['Moon', null, 'night|nighttime|moon|shadow|house'],
   ['Night', '#8a6cf0', 'outer space|galaxy|galaxies|universe|cosmos|cosmic|planet|astronaut'],
-  ['Night', '#2fa3c7', 'ocean|oceanic|seaside|seascape|seashore|coastline|swim|swimming|underwater|whale|dolphin|mermaid|lake|bosphorus|bosporus'],
+  ['Night', '#2fa3c7', 'ocean|oceanic|seaside|seascape|seashore|coastline|swim|swimming|underwater|whale|dolphin|mermaid|lake'],
 
-  ['Night', '#f5b83d', 'an entire city|entire city|city|cities|skyline|building|skyscraper|downtown|street|traffic|subway|taxi|apartment|rooftop|architecture|new york|manhattan|brooklyn|san francisco|istanbul|london|paris|tokyo|chicago|office|metropolis'],
+  ['Night', '#f5b83d', 'an entire city|entire city|city|cities|skyline|building|skyscraper|downtown|street|traffic|subway|taxi|apartment|rooftop|architecture|new york|manhattan|brooklyn|san francisco|london|paris|tokyo|chicago|office|metropolis'],
 
   ['Tiles', null, 'tile|square|grid|blocks|peace|tender|good morning|morning|dawn|daybreak|sunrise|daytime|daylight|mosaic|quilt|checkerboard|chess|bathroom|lego|minecraft|tetris|meditate|meditation|yoga'],
   ['Brush', null, 'brush|brushes|paint|painting|painter|painted|stroke|bristle|art|artist|draw|drawing|drew|sketch|sketching|ink|calligraphy|handwriting|mess|messy|doodle|graffiti|mascara|makeup|grass|hair'],
