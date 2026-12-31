@@ -559,7 +559,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // small cells, so the field reads as texture on a big monitor too
     // at its largest one cell is the whole canvas
     const fine = motion === 'juicy' || motion === 'dewy' || motion === 'writer'
-    const targetCW = Math.min(width || Infinity, zoom * cellGrow * apart * (motion === 'creativity' ? 4 : fine ? 5 : cipher || letters || tiles ? 7 : trailMode ? 8 : 6))
+    const targetCW = Math.min(width || Infinity, zoom * cellGrow * apart * (motion === 'growth' || motion === 'creativity' ? 4 : fine ? 5 : cipher || letters || tiles ? 7 : trailMode ? 8 : 6))
     // Keep large monitors from multiplying per-frame sprite work without limit.
     const baseCellH = tiles ? targetCW : targetCW * ((trailMode || soft) ? 1.5 : 1.4)
     // only the visible part costs anything, so size the budget to it
@@ -1107,7 +1107,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let stamps: { at: Int32Array; cover: Uint8Array }[] = []
   let simRows = 0, simClock = 0, stampW = 0, stampH = 0
   let idle = 0, glow = 0   // seconds since the cursor last moved, and how much of its rainbow is left
-  const softMotion = motion === 'creativity' || motion === 'imagination' || motion === 'insanity' || motion === 'explosion' || motion === 'idea' || motion === 'infinity' || motion === 'fog' || motion === 'day' || motion === 'fluffy' || motion === 'dopamine' || motion === 'dream'
+  const softMotion = motion === 'growth' || motion === 'creativity' || motion === 'imagination' || motion === 'insanity' || motion === 'explosion' || motion === 'idea' || motion === 'infinity' || motion === 'fog' || motion === 'day' || motion === 'fluffy' || motion === 'dopamine' || motion === 'dream'
   const reduced = (operator || lamps || softMotion || motion === 'matrix' || motion === 'lavaLamp' || motion === 'trippy' || motion === 'kaleidoscope' || motion === 'dizzy' || motion === 'drunk' || motion === 'passing' || motion === 'moon' || motion === 'warmth') && window.matchMedia('(prefers-reduced-motion: reduce)')
   const ptr: Pointer = { on: false, x: 0, y: 0, path: [], alone: !!rain, view: { x: 0, y: 0, w: 0, h: 0 } }
   let trail: number[] = []
@@ -1338,7 +1338,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     if (near && grow > 1) for (let k = 0; k < trail.length; k += 2) [trail[k], trail[k + 1]] = seen(trail[k], trail[k + 1])
     ptr.path = trail; trail = []
     // Only the physics needs substeps. Beams can go straight to the new time.
-    const beams = sunlight || motion === 'beach' || motion === 'pulse' || motion === 'love'
+    const beams = motion === 'growth' || sunlight || motion === 'beach' || motion === 'pulse' || motion === 'love'
     const steps = beams ? 1 : Math.min(4, Math.max(1, Math.ceil(dt / 60 / 0.034 - 0.01)))
     const each = beams ? dt / 60 : Math.min(0.034, dt / 60 / steps)
     const elapsed = still ? 0 : each * steps
@@ -1380,6 +1380,25 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         const ours = spectrum === 'lit' ? mine ? mine[j] * glow : glow : 0   // the cursor's part of the light, which is a rainbow and brighter
         const close = gathers && !rainbow && !spectrum ? mine![j] : 0
         const val = there * Math.min(1, v[j] * (1 + (ours + close) * 0.7)), light = there * Math.min(1, lit[j] + close * v[j] * 0.6)
+        if (motion === 'growth' && !spectrum) {
+          const tone = hu[j], stem = tone < 0
+          const size = Math.min(TILE_VARIANTS - 1, Math.floor((.2 + val) * TILE_VARIANTS))
+          const tint = (channel: number, bark: number, leaf: number, sun: number) => {
+            if (tone === -2) return lightMode ? 24 : 255
+            if (exact) {
+              // Shade the resolved ink, including explicit red. Only the unmodified plant uses amber.
+              const dye = channel * (stem ? .56 : .64 + tone * .36)
+              return dye + (255 - dye) * Math.min(.55, lit[j] * .28) * there
+            }
+            const ink = stem ? bark * (.7 - tone * .37) : leaf
+            const flash = Math.max(0, Math.min(1, (lit[j] - 1) * 1.8))
+            return ink + light * (sun - ink) + flash * (255 - sun)
+          }
+          stamp(size, c, r, tint(chR, lightMode ? 60 : 148, 116 + 139 * tone, 255),
+            tint(chG, lightMode ? 35 : 82, 15 + 89 * tone * tone, 187),
+            tint(chB, lightMode ? 29 : 61, 30 + 62 * tone, 84), val)
+          continue
+        }
         if (motion === 'beach' && !exact && !spectrum && !lightMode) {
           // Deep blue to turquoise, with white confined to breaking foam.
           const foam = light, white = Math.max(0, Math.min(1, (foam - 0.26) * 1.5))

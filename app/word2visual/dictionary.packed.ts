@@ -22,6 +22,7 @@ for (const word of ['bug', 'bugs', 'computer bugs']) effects.set(word, { scene: 
 for (const word of ['infinity', 'infinite', 'tunnel', 'frames', 'rectangles']) effects.set(word, { scene: 'Infinity' })
 for (const word of ['originality', 'original', 'uniqueness', 'unique', 'uniquely', 'individuality', 'individual', 'special', 'me'])
   effects.set(word, { scene: 'Originality' })
+for (const word of ['plant', 'growth']) effects.set(word, { scene: 'Growth' })
 effects.set('glitches', { scene: 'Glitch' })
 for (const word of ['displace', 'displacement', 'float', 'floating']) effects.set(word, { scene: 'Displace' })
 effects.set('creativity', { scene: 'Creativity' })

@@ -11,7 +11,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'creativity' | 'imagination' | 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'day' | 'warmth' | 'fluffy' | 'dopamine' | 'dream' | 'idea' | 'infinity' | 'fog' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'originality' | 'explosion' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
+export type GlistenMotion = 'growth' | 'creativity' | 'imagination' | 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'day' | 'warmth' | 'fluffy' | 'dopamine' | 'dream' | 'idea' | 'infinity' | 'fog' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'originality' | 'explosion' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
 
 export type Pointer = {
   /** on the field right now */
@@ -1962,6 +1962,166 @@ const breath: Maker = (w, h) => {
       o.v[i] = clamp(light * (0.76 * rim + 0.68 * silk) + lift * 0.56)
       o.lit[i] = clamp(light * (0.74 * rim + 0.23 * silk) + 0.56 * lift)
       o.hue[i] = 0.24 * (fold - 0.5) + 0.09 * cycle - 0.13 * lift
+    }
+  } }
+}
+
+const growth: Maker = (w, h) => {
+  const o = blank(w * h), { v, hue, lit } = o
+  // A woody tip grows in cells. Each leaf arrives as a single chip on a
+  // reached node, on a clock local to that shoot so prolific sprays overlap.
+  type Step = { x: number; y: number; tone: number; weight: number; rim: number; at: number; rank: number; glint: boolean }
+  const steps: Step[] = []
+  function extend(x: number, y: number, at: number, tone: number, weight: number, rim = 0, glint = false) {
+    if (x >= 0 && x < w && y >= 0 && y < h) steps.push({ x, y, at, tone, weight, rim, glint, rank: steps.length + 1 })
+  }
+  const heat = new Float32Array(w * h)
+  let n = 0
+  const random = () => hash(n++, 32, 17)
+  const masks = [
+    ['.##', '###', '.#.'],
+    ['.##.', '####', '###.'],
+    ['..##.', '.####', '#####', '.###.'],
+    ['..###.', '.#####', '######', '#####.', '.##...'],
+  ]
+  function leaf(x: number, y: number, side: number, at: number, size: number, tone: number) {
+    const mask = masks[size], tilt = random() - .45
+    const catches = random() < .19
+    // Keep one timestamp for the stem attachment and every tile in the mask.
+    if (mask[mask.length - 1][0] !== '#') extend(x + side, y, at, clamp(tone), .86)
+    for (let r = 0; r < mask.length; r++) for (let c = 0; c < mask[r].length; c++) {
+      if (mask[r][c] !== '#') continue
+      const rim = (r === 0 || c === mask[r].length - 1) ? 1 : .26
+      const shade = clamp(tone + .22 * rim - r * .064 + random() * .09)
+      extend(x + (c + 1) * side, y + r - mask.length + 1 + Math.round(c * tilt), at,
+        shade, .84 + .15 * random(), rim * (catches ? 1 : .44), catches && r === 0)
+    }
+  }
+  function shoot(root: number, base: number, height: number, drift: number, delay: number, span: number, layer: number, fork: boolean) {
+    let next = Math.floor(height * (.08 + random() * .32)), side = random() < .5 ? -1 : 1
+    const phase = random() * TAU, bare = random() * 8
+    const forkAt = Math.floor(height * (.16 + random() * .35))
+    const tone = layer * .22 + random() * .48
+    const twig = !layer && random() < .55 && height < h * .5
+    let tip = Math.round(root), at = delay, nextBud = delay
+    const tick = span / Math.max(1, height)
+    const beat = .092 + .038 * hash(Math.round(root), base, height)
+    for (let j = 0; j < height; j++) {
+      const u = j / height, y = base - j
+      const target = root + drift * u + Math.sin(phase + u * 5) * u * 2 + (noise(j / 6, root) - .5) * 2
+      const x = clamp(Math.round(target), 0, w - 1)
+      const bark = -.3 - random() * .6, weight = .58 + .35 * random()
+      // A steep side branch may need extra horizontal cells between rows.
+      if (j) {
+        while (Math.abs(x - tip) > 1) {
+          tip += Math.sign(x - tip)
+          at += tick * .45
+          extend(tip, y + 1, at, bark, weight)
+        }
+        at += tick
+      }
+      tip = x
+      extend(x, y, at, bark, weight)
+      if (fork && j === forkAt) shoot(x, y, Math.floor(height * (.16 + .26 * random())), side * (4 + random() * 11), at + .12, span * .48, 0, false)
+      if (twig || j < next || j > height - bare) continue
+      const size = Math.floor(clamp(random() * 2.8 + layer * .76 - (u > .91 ? 1 : 0), 0, 3))
+      // Variable lag collects nearby nodes into little runs. The leader
+      // never waits for a leaf. Keep lower nodes first, including pairs.
+      const lag = .125 + .15 * hash(x, Math.floor(j / 13), height)
+      nextBud = Math.max(at + lag, nextBud)
+      leaf(x, y, side, nextBud, size, tone + .28 * random())
+      nextBud += beat
+      if (random() < .49) {
+        leaf(x, y, -side, nextBud, Math.max(0, size - 1), tone + .23 * random())
+        nextBud += beat
+      } else if (hash(x, y, 61) < .53) {
+        // Independent sampling keeps the original silhouette and branch paths.
+        const save = n
+        leaf(x, y, -side, nextBud, Math.min(2, size), tone + .24)
+        n = save
+        nextBud += beat
+      }
+      next = j + 3 + Math.floor(random() * 6)
+      side *= -1
+    }
+  }
+  // Low crossing twigs, a handful of tall leaders, then shorter sunlit sprays.
+  for (let i = 0; i < w / 4; i++) {
+    const f = .05 + random() * .23
+    shoot(random() * w, h - 1, Math.floor(h * f), random() * 22 - 11, 1.3 + random() * 2.8, f * 7, 0, false)
+  }
+  const count = Math.max(2, Math.round(w / 19))
+  // Narrow shoots carry movement up the exposed margins beside the paper.
+  if (w > 30) {
+    shoot(3, h - 1, Math.floor(h * .69), 1, .91, 4.9, 1, false)
+    shoot(w - 5, h - 1, Math.floor(h * .53), -1, 1.72, 4.1, 1, false)
+  }
+  for (let i = 0; i < count; i++) {
+    const f = [.84, .77, .95, .68, .86][i % 5] + random() * .05
+    const root = w * (i + .35 + random() * .3) / count
+    const drift = (random() - .5) * 13
+    const delay = (i === Math.floor(count / 2) ? .38 : .83 + .12 * (i % 4)) + random() * .24
+    shoot(root, h - 1, Math.floor(h * f), drift, delay, 5.55 * f + random() * .48, 1, true)
+    if (i % 3 === 2) shoot(root, h - 1, Math.floor(h * (f - .11)), drift - 9, delay + .42, 4.45 * f, 0, false)
+  }
+  for (let i = 0; i < w / 13; i++) {
+    const f = .09 + random() * .46
+    shoot(random() * w, h - 1, Math.floor(h * f), random() * 18 - 9, (i === 0 ? 0 : .75 + (i % 7) * .32) + random() * .08, f * 8, 2, true)
+  }
+  function brush(x: number, y: number) {
+    for (let r = Math.max(0, Math.floor(y - 10)); r <= Math.min(h - 1, y + 10); r++) {
+      for (let c = Math.max(0, Math.floor(x - 10)); c <= Math.min(w - 1, x + 10); c++) {
+        const i = r * w + c
+        heat[i] = Math.max(heat[i], 1 - ((c - x) ** 2 + (r - y) ** 2) / 100)
+      }
+    }
+  }
+  // Append only new geometry, keeping the original depth order at crossings.
+  steps.sort((a, b) => a.at - b.at)
+  const end = steps.at(-1)?.at ?? 0
+  const duration = Math.min(7.6, end)
+  if (end > duration) for (const step of steps) step.at *= duration / end
+  const rank = new Uint32Array(w * h), grown = blank(w * h)
+  const glints = new Float32Array(w * h)
+  grown.v.fill(-1)
+  glints.fill(-1)
+  let cursor = 0
+  return { ...o, duration, step(dt, t, p) {
+    const time = p.reduced ? duration : t
+    if (cursor && steps[cursor - 1].at > time) {
+      cursor = 0
+      rank.fill(0)
+      grown.v.fill(-1)
+      glints.fill(-1)
+    }
+    while (cursor < steps.length && steps[cursor].at <= time) {
+      const cell = steps[cursor++], i = cell.y * w + cell.x
+      if (rank[i] > cell.rank) continue
+      rank[i] = cell.rank
+      grown.v[i] = cell.weight
+      grown.hue[i] = cell.tone
+      grown.lit[i] = cell.rim
+      glints[i] = cell.glint ? cell.at : -1
+    }
+    v.set(grown.v)
+    hue.set(grown.hue)
+    const decay = Math.exp(-dt * 3.6)
+    if (p.on && !p.reduced) for (let k = 0; k < p.path.length; k += 6) brush(p.path[k], p.path[k + 1])
+    for (let i = 0; i < heat.length; i++) {
+      const rim = grown.lit[i]
+      lit[i] = rim * Math.max(heat[i] * 2.55, rim === 1 ? .85 : 0)
+      if (!p.reduced && glints[i] >= 0 && time - glints[i] < .18) {
+        lit[i] += .7 * clamp(1 - (time - glints[i]) / .18)
+      }
+      heat[i] *= decay
+    }
+    if (!p.on) return
+    const left = Math.round(p.x), top = Math.round(p.y)
+    for (let y = -1; y <= 8; y++) for (let x = -1; x <= 6; x++) {
+      if (left + x < 0 || left + x >= w || top + y < 0 || top + y >= h) continue
+      const edge = cursorEdge(x / 7, y / 7), i = (top + y) * w + left + x
+      if (edge < .04) { v[i] = 1; hue[i] = -2; lit[i] = 0 }
+      else if (edge < .16) v[i] = -1
     }
   } }
 }
@@ -4066,4 +4226,4 @@ const explosion: Maker = (w, h) => {
   }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, day, warmth, fluffy, dopamine, idea, infinity, fog, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, originality, explosion, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, creativity, imagination, insanity: whirlpool, sanity: ricochet(true), writer, mosaic }
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { growth, puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, day, warmth, fluffy, dopamine, idea, infinity, fog, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, originality, explosion, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, creativity, imagination, insanity: whirlpool, sanity: ricochet(true), writer, mosaic }
