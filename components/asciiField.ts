@@ -1100,7 +1100,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let stamps: { at: Int32Array; cover: Uint8Array }[] = []
   let simRows = 0, simClock = 0, stampW = 0, stampH = 0
   let idle = 0, glow = 0   // seconds since the cursor last moved, and how much of its rainbow is left
-  const softMotion = motion === 'explosion' || motion === 'infinity' || motion === 'fog' || motion === 'day' || motion === 'fluffy' || motion === 'dopamine' || motion === 'dream'
+  const softMotion = motion === 'explosion' || motion === 'idea' || motion === 'infinity' || motion === 'fog' || motion === 'day' || motion === 'fluffy' || motion === 'dopamine' || motion === 'dream'
   const reduced = (softMotion || motion === 'matrix' || motion === 'lavaLamp' || motion === 'trippy' || motion === 'kaleidoscope' || motion === 'dizzy' || motion === 'drunk' || motion === 'passing' || motion === 'moon' || motion === 'warmth') && window.matchMedia('(prefers-reduced-motion: reduce)')
   const ptr: Pointer = { on: false, x: 0, y: 0, path: [], alone: !!rain, view: { x: 0, y: 0, w: 0, h: 0 } }
   let trail: number[] = []
@@ -1163,7 +1163,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         shades.set(hslToRgb(hue, satBase, lightMode ? Math.min(.40, litBase) : Math.max(.52, litBase)), i * 3)
         continue
       }
-      if (spectrum || ((motion === 'infinity' || motion === 'fog' || motion === 'dream' || motion === 'day' || motion === 'kaleidoscope') && !exact) || (human || motion === 'space' || motion === 'wishes') && !exact || motion === 'club' || motion === 'disco' || motion === 'godRays' || hard && sunlight) { shades.set(wheel(i / 256), i * 3); continue }
+      if (spectrum || ((motion === 'idea' || motion === 'infinity' || motion === 'fog' || motion === 'dream' || motion === 'day' || motion === 'kaleidoscope') && !exact) || (human || motion === 'space' || motion === 'wishes') && !exact || motion === 'club' || motion === 'disco' || motion === 'godRays' || hard && sunlight) { shades.set(wheel(i / 256), i * 3); continue }
       if (motion === 'lavaLamp') {
         // Red wax heats to yellow. Other dyes brighten within the chosen hue.
         const heat = i / 255

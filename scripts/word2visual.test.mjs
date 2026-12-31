@@ -363,6 +363,7 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ...['bug', 'bugs', 'computer bugs'].map(word => [word, word, { pattern: 'Bugs', motion: 'brush' }]),
     ['Fog', 'Fog', { pattern: 'Fog', motion: 'fog' }],
     ...['displace', 'displacement', 'float', 'floating'].map(word => [word, word, { pattern: 'Displace', motion: 'breathe' }]),
+    ['idea', 'idea', { pattern: 'Idea', motion: 'idea', color: '#ffe8b5' }],
     ...['infinity', 'infinite', 'tunnel', 'frames', 'rectangles'].map(word => [word, word, { pattern: 'Infinity', motion: 'infinity', color: '#ffe8b5' }]),
     ['Lost', 'Lost', { pattern: 'Cipher' }],
     ['Geometric', 'Geometric', { pattern: 'Threads' }],
@@ -1473,7 +1474,7 @@ test('a standalone sad face takes over on typing, replay and click', async t => 
   const first = 'bad idea :( it threw up', second = 'many tiny sparks.'
   await box.focus()
   await page.keyboard.type('bad idea ')
-  await active('Storm', 'idea')
+  await active('Idea', 'idea')
   await page.keyboard.type(':( ')
   await active('Code', ':(')
   await page.keyboard.type('it threw up')
@@ -1486,7 +1487,7 @@ test('a standalone sad face takes over on typing, replay and click', async t => 
   await page.keyboard.press('ControlOrMeta+a')
   await page.keyboard.type('idea : ( ) " ! idea:( :(abc : ')
   await settle(page)
-  await active('Storm', 'idea')
+  await active('Idea', 'idea')
   assert.equal(await box.locator('[aria-pressed=true][data-picture=Code]').count(), 0)
   await page.keyboard.type('midnight.')
   await active('Moon', 'midnight')
@@ -1496,7 +1497,7 @@ test('a standalone sad face takes over on typing, replay and click', async t => 
   await page.goto(new URL('/word2visual#poem-dark=' + shared, site).href)
   for (let i = 0; i < 2; i++) {
     if (i) await page.getByRole('button', { name: 'replay' }).click()
-    await active('Storm', 'idea')
+    await active('Idea', 'idea')
     await active('Code', ':(')
     await active('Updraft', 'sparks')
   }

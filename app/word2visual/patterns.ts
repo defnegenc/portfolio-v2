@@ -27,6 +27,7 @@ const patterns: Record<string, Look> = {
   Dewy: { ...own, motion: 'dewy', color: '#799e7d' },
   Juicy: { ...own, motion: 'juicy', color: '#b8a17e' },
   Fluffy: { ...own, motion: 'fluffy', color: '#ffe3dc', rest: 0.055 },
+  Idea: { ...own, motion: 'idea', color: '#ffe8b5', rest: 0.055 },
   Infinity: { ...own, motion: 'infinity', color: '#ffe8b5', rest: 0.055 },
   Dream: { ...own, motion: 'dream', color: '#ffe8b5', rest: 0.055 },
   Dopamine: { ...own, motion: 'dopamine', color: '#ff64ae', rest: 0.055 },

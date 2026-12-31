@@ -11,7 +11,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'day' | 'warmth' | 'fluffy' | 'dopamine' | 'dream' | 'infinity' | 'fog' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'originality' | 'explosion' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
+export type GlistenMotion = 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'day' | 'warmth' | 'fluffy' | 'dopamine' | 'dream' | 'idea' | 'infinity' | 'fog' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'originality' | 'explosion' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
 
 export type Pointer = {
   /** on the field right now */
@@ -860,6 +860,131 @@ const dopamine: Maker = (w, h) => {
           }
       }
       last = on ? { x: p.x, y: p.y } : null
+    },
+  }
+}
+
+// A thought gathers, catches, and slips free.
+const idea: Maker = (w, h) => {
+  const out = blank(w * h),
+    { v, lit, hue } = out,
+    { cos, sin, min, max, hypot, exp, abs } = Math,
+    s = min(w, h)
+  let t = 0,
+    x = 0.52 * w,
+    y = 0.26 * h,
+    still = 0,
+    held = false,
+    load = 0,
+    spent = false,
+    last: { x: number; y: number } | null = null,
+    flight: { x: number; y: number; age: number; dir: number } | null = null
+  const dust = Array.from({ length: Math.floor(w * h * 0.066) }, (_, i) => ({
+    a: hash(i, 0, 3),
+    b: hash(i, 7, 1),
+    z: hash(i, 2, 8),
+    q: hash(i, 9, 3),
+    f: 0,
+  }))
+  function point(u: number, b: number, a: number, c = 0.116, l = 0.4) {
+    const i = Math.round(u),
+      j = Math.round(b),
+      k = j * w + i
+    if (i < 0 || i >= w || j < 0 || j >= h || a <= v[k]) return
+    v[k] = a
+    lit[k] = l
+    hue[k] = c
+  }
+  function flare(u: number, b: number, p: number) {
+    const r = s * (0.09 + 0.15 * p)
+    for (let j = max(0, Math.floor(b - r)); j < min(h, b + r); j++)
+      for (let i = max(0, Math.floor(u - r * 1.5)); i < min(w, u + r * 1.5); i++) {
+        const dx = abs(u - i),
+          dy = abs(j - b),
+          d = hypot(dx, dy),
+          q = d / r
+        const beam = exp((-dy * dy) / 0.65 - (2.5 * dx) / r) + exp((-dx * dx) / 0.67 - (3.3 * dy) / r)
+        const a = p * (0.85 * beam + 0.5 * exp(-q * 5) + 0.39 * exp(-q * q * 17) * hash(i, j, 7))
+        if (a > 0.039) point(i, j, a, 0.066 + 0.073 * clamp(1 - q * 3), clamp(1 - q * 3))
+      }
+  }
+  return {
+    ...out,
+    step(dt, _, p) {
+      const calm = p.gentle || p.reduced
+      t += dt * (calm ? 0.36 : 1)
+      v.fill(-1)
+      lit.fill(0)
+      hue.fill(0)
+      const on = p.on && (held || abs(p.y / h - 0.5) > 0.06 || abs(p.x / w - 0.5) > 0.21)
+      if (on) {
+        if (!held) {
+          x = p.x
+          y = p.y
+          still = 0
+          spent = false
+        }
+        if (last && hypot(last.x - p.x, last.y - p.y) > 0.012 * s) {
+          still = 0
+          spent = false
+        } else still += dt
+        x += (p.x - x) * (1 - exp(-dt * 21))
+        y += (p.y - y) * (1 - exp(-dt * 21))
+        last = { x: p.x, y: p.y }
+      }
+      if (!spent && !flight && held && (!on || still > 0.36) && load > 0.36) {
+        flight = { x, y, age: 0, dir: x > w * 0.5 ? -1 : 1 }
+        spent = true
+        load = 0
+      }
+      held = on
+      if (!on) last = null
+      load += ((on && !spent ? 1 : 0) - load) * (1 - exp(-dt * 6))
+      for (const m of dust) {
+        const u = m.a * w + s * 0.017 * sin(1.3 * t + m.q * 18),
+          b = m.b * h - s * 0.013 * sin(t + m.a * 14)
+        const dx = u - x,
+          dy = b - y,
+          r = hypot(dx, dy) / s
+        const k = clamp((0.49 - r) * 6)
+        const was = m.f
+        m.f += (load * k - m.f) * (1 - exp(-dt * (calm ? 3 : 8)))
+        const f = m.f * (0.66 + 0.335 * m.z),
+          bend = 0.34 * f * (1 - f)
+        const a = (0.085 + 0.43 * m.z ** 4) * (0.76 + 0.24 * sin(t * 2 + 25 * m.b)) + f * 0.58
+        const c = m.q < 0.18 ? 0.64 : 0.075 + 0.055 * m.q
+        const drift = min(0.38, (max(0, m.f - was) / max(0.01, dt)) * 0.09) + f * 0.08
+        for (let n = 0; n < 6; n++) {
+          const r = f - (drift * n) / 5
+          point(u - r * dx - bend * dy, b - r * dy + bend * dx, a * (1 - n / 6), c, 0.46)
+        }
+      }
+      if (!on && !flight) flare(w * 0.52, h * 0.255, 0.33)
+      if (load > 0.06) flare(x, y, 0.28 + 0.82 * load)
+      if (flight) {
+        const g = flight
+        g.age += dt * (calm ? 0.59 : 1)
+        const curve = (u: number): [number, number] => [
+          g.x + g.dir * s * (0.405 * u + 0.075 * sin(u * 5)),
+          g.y - (g.y + s * 0.15) * u * u,
+        ]
+        for (let i = 0; i < s * 3; i++) {
+          const delay = hash(i, 11, 6) * 0.66,
+            u = (g.age - delay) / 1.55
+          if (u < 0) continue
+          const [a, b] = curve(u),
+            noise = hash(i, 2, 9) - 0.5
+          point(
+            a + noise * delay * s * 0.32,
+            b + delay * s * (hash(i, 8, 5) - 0.5) * 0.13,
+            (1 - delay * 1.43) * (0.3 + 0.87 * hash(i, 42, 1)),
+            0.05 + 0.09 * hash(i, 7, 1),
+            0.52,
+          )
+        }
+        flare(...curve(g.age / 1.55), 1.12)
+        if (g.age > 2.22) flight = null
+      }
     },
   }
 }
@@ -2567,7 +2692,7 @@ const human: Maker = (w, h, brushes = []) => {
     }
     return list
   }
-  const rest = Object.values(SIMS).map(make => make === whirlpool ? openBox : make).filter(make => ![originality, explosion, human, wishes, space, breath, puddle, love, warmth, moon, day, beach, fluffy, dopamine, infinity, fog, dream].includes(make))
+  const rest = Object.values(SIMS).map(make => make === whirlpool ? openBox : make).filter(make => ![originality, explosion, human, wishes, space, breath, puddle, love, warmth, moon, day, beach, fluffy, dopamine, idea, infinity, fog, dream].includes(make))
   const order = [love, ...shuffle(rest)]
   const limit = 4
   const spacing = Math.max(limit, Math.floor(order.length / Math.max(1, brushes.length)) + 1)
@@ -3686,4 +3811,4 @@ const explosion: Maker = (w, h) => {
   }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, day, warmth, fluffy, dopamine, infinity, fog, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, originality, explosion, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, insanity: whirlpool, sanity: ricochet(true), writer, mosaic }
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, day, warmth, fluffy, dopamine, idea, infinity, fog, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, originality, explosion, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, insanity: whirlpool, sanity: ricochet(true), writer, mosaic }
