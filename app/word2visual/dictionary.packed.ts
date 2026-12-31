@@ -40,6 +40,7 @@ add(resets, { scene: 'format', format: 'reset' })
 add(clears, { scene: 'format', format: 'clear' })
 for (const [name, words] of Object.entries(lights)) add(words, { scene: 'lights', light: name === 'light' })
 for (const [name, words] of Object.entries(hours)) for (const word of words.split('|')) for (const form of [word, word + 's']) effects.set(form, { ...effects.get(form)!, light: name === 'light' })
+for (const phrase of ['night night', 'good night']) effects.set(phrase, effects.get('night')!)
 for (const [chars, ink, words] of replies) for (const word of words.split('|')) effects.set(word, { scene: 'Code', chars, ink })
 
 const palette: Record<string, string> = { ...cssColors, ...colorNames }
