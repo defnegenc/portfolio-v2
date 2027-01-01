@@ -97,6 +97,7 @@ const patterns: Record<string, Look> = {
   // silver glass that breaks under the cursor, and shines where it broke
   Broken: { ...own, motion: 'broken', color: '#8CAFC6' },
   // colored strobes from the ceiling
+  Monster: { ...own, monster: true, color: '#ff263d' },
   Lamps: { render: 'tiles', motion: 'breathe', lamps: true, color: '#b183ed' },
   Club: { ...own, motion: 'club', color: '#b04cf0', rest: 0.1 },
   Matrix: { ...own, motion: 'matrix', color: '#38c37d', rest: 0.065 },

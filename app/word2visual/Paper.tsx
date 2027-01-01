@@ -24,7 +24,7 @@ const { inline, color: _, ...quiet } = fieldPatterns.Quiet
 // before a word has said anything: barely darker than the paper, or lighter than the night
 const blank = { light: '#d3cec2', dark: '#3b3934' }
 const initial = { ...quiet, rest: 0.3 }
-const plain = Object.entries(fieldPatterns).filter(([name]) => name !== 'Quiet' && !['Sum', 'Difference', 'Product', 'Quotient', 'Balance', 'Lamps', 'Imagination', 'Creativity', 'Originality', 'Explosion', 'Glitch', 'Displace'].includes(name) && name !== 'Petals').map(([, { inline, ...look }]) => ({ ...look, rest: Math.min(0.18, look.rest ?? 0.18) }))
+const plain = Object.entries(fieldPatterns).filter(([name]) => name !== 'Quiet' && !['Monster', 'Sum', 'Difference', 'Product', 'Quotient', 'Balance', 'Lamps', 'Imagination', 'Creativity', 'Originality', 'Explosion', 'Glitch', 'Displace'].includes(name) && name !== 'Petals').map(([, { inline, ...look }]) => ({ ...look, rest: Math.min(0.18, look.rest ?? 0.18) }))
 
 /* A sheet of paper with the canvas all around it. What is written on the sheet changes the canvas. */
 export default function Paper({ embedded, shared }: Mode) {

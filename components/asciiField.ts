@@ -1,5 +1,6 @@
 import { treatments } from './treatments'
 import { arithmetic, type Operator } from './arithmetic'
+import { monsterField } from './monster'
 import { createLamps } from './lamps'
 import { createSurface, createTears, createFlock } from './fieldSurface'
 import { createBugs, createDisplacement } from './fieldMaps'
@@ -25,6 +26,7 @@ export type Region = Box & { hidden?: Box }
 
 export interface FieldProps {
   operator?: Operator
+  monster?: boolean
   lamps?: boolean
   displace?: boolean
   inline?: boolean
@@ -191,7 +193,7 @@ function makePainter(): Painter | null {
 export type Colors = Pick<FieldProps, 'displace' | 'color' | 'lightMode' | 'exact' | 'accent' | 'hues' | 'spectrum' | 'hard'>
 
 export function startField(canvas: HTMLCanvasElement, renew: () => void, {
-  inline, operator, lamps, displace, rain, chars: charsStr, trailMode = false, breathe: breatheProp = false,
+  inline, operator, monster, lamps, displace, rain, chars: charsStr, trailMode = false, breathe: breatheProp = false,
   lightMode = false, color, render = 'glyphs', motion = 'breathe', hover = 'mono',
   accent, hues, spectrum, hard, crisp, message, shape = 'sun', exact, repeat, rest: restLevel = 0.05, zoom = 1, apart = 1, letter, apiRef, cover, region,
 }: FieldProps) {
@@ -1106,7 +1108,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let simRows = 0, simClock = 0, stampW = 0, stampH = 0
   let idle = 0, glow = 0   // seconds since the cursor last moved, and how much of its rainbow is left
   const softMotion = motion === 'wheat' || motion === 'grass' || motion === 'cumulus' || motion === 'growth' || motion === 'creativity' || motion === 'imagination' || motion === 'insanity' || motion === 'explosion' || motion === 'idea' || motion === 'infinity' || motion === 'fog' || motion === 'day' || motion === 'fluffy' || motion === 'dopamine' || motion === 'dream'
-  const reduced = (operator || lamps || softMotion || motion === 'matrix' || motion === 'lavaLamp' || motion === 'trippy' || motion === 'kaleidoscope' || motion === 'dizzy' || motion === 'drunk' || motion === 'passing' || motion === 'moon' || motion === 'warmth') && window.matchMedia('(prefers-reduced-motion: reduce)')
+  const reduced = (monster || operator || lamps || softMotion || motion === 'matrix' || motion === 'lavaLamp' || motion === 'trippy' || motion === 'kaleidoscope' || motion === 'dizzy' || motion === 'drunk' || motion === 'passing' || motion === 'moon' || motion === 'warmth') && window.matchMedia('(prefers-reduced-motion: reduce)')
   const ptr: Pointer = { on: false, x: 0, y: 0, path: [], alone: !!rain, view: { x: 0, y: 0, w: 0, h: 0 } }
   let trail: number[] = []
   let knot: { x: number; y: number; mx: number; my: number; time: number } | null = null
@@ -1580,6 +1582,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   const readBug = cipher && drawn && charsStr === '01!?' ? createBugs() : undefined
   let slide: ReturnType<typeof createDisplacement> | undefined
   const calculate = operator && arithmetic(operator)
+  const beat = monster ? monsterField() : undefined
   const rig = lamps ? createLamps(canvas) : undefined
   const flock = motion === 'originality' ? createFlock() : undefined
   // Accelerate continuous simulations in place. Exclude one-shots, direct
@@ -1637,7 +1640,10 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // The binary beat has its own clock. Keep the lights travelling between beats.
     const rate = !hard ? pace : gentle ? Math.min(1, pace) : motion === 'pulse' ? pace / 8 : pace
     swellUp(Math.min(0.1, (performance.now() - last) / 1000))
-    if (rig || calculate) {
+    if (beat || rig || calculate) {
+      // Faster global modifiers can turn the red ripple into rapid flashes.
+      // Preserve slow and stopped playback, but never exceed its authored rate.
+      if (beat && width && height) beat(ctx!, width, height, still, mouse.x, mouse.y, Math.min(1, pace), exact ? color : undefined)
       if (calculate && width && height) calculate(ctx!, width, height, lightMode, still, mouse.x, mouse.y, pace, color)
       if (rig && width && height && cellW && cellH) rig.draw(ctx!, width, height, cellW, still)
       animId = requestAnimationFrame(draw)

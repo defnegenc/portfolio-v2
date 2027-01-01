@@ -2666,3 +2666,26 @@ test('light commands leave the scene intact, bare lights select lamps and chess 
   assert.equal(await page.locator('canvas[data-lamps]').count(), 1)
   assert.deepEqual(errors, [])
 })
+
+test('future runs forward and monster stays separate from the Basement aliases', async t => {
+  const { page, errors } = await open(t, '/word2visual', { viewport: { width: 390, height: 800 }, reducedMotion: 'reduce' })
+  const box = page.locator('.bio-page').first()
+  await box.focus()
+  await page.keyboard.insertText('futures monstrous monster monsters memory memories time travel go back in time going back in time future techno berghain berlin basement nyc ')
+  await settle(page)
+  const words = box.locator('[data-picture]')
+  assert.deepEqual(await words.evaluateAll(els => els.map(e => e.dataset.picture)), [
+    'Monster', 'Monster', 'Time', 'Time', 'TimeBack', 'TimeBack', 'TimeBack', 'Time',
+    'format', 'format', 'format', 'format',
+  ])
+  const canvas = page.locator('main canvas').first()
+  for (const [index, reverse] of [[4, 'true'], [7, 'false']]) {
+    await words.nth(index).click()
+    await settle(page)
+    assert.equal(await canvas.getAttribute('data-reverse'), reverse)
+  }
+  await words.first().click()
+  await settle(page)
+  assert.equal(await page.locator('main').getAttribute('data-theme'), 'dark')
+  assert.deepEqual(errors, [])
+})

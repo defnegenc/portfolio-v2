@@ -2198,6 +2198,9 @@ const growth: Maker = (w, h) => {
 // cells catch sunlight, with a slower response on the fringe of the stroke.
 const grass: Maker = (w, h) => {
   const o = blank(w * h), { v, hue, lit } = o
+  // Integrate blade coverage on the grid, before drawing the sharp cursor.
+  const previous = blank(w * h)
+  let ready = false
   type Blade = {
     x: number; y: number; seed: number; length: number; lean: number; shade: number
     bend: number; heat: number; glow: number
@@ -2233,13 +2236,13 @@ const grass: Maker = (w, h) => {
       }
       const touch = clamp(1 - Math.sqrt(d2) / 17)
       const bend = (dx < 0 ? -1 : 1) * clamp(touch * 1.6) * touch
-      blade.bend = calm || Math.abs(bend) >= Math.abs(blade.bend) ? bend : blade.bend * Math.exp(-dt * 5)
+      blade.bend += (bend - blade.bend) * (calm ? 1 : ease(touch ? 31 : 6, dt))
       blade.heat = calm ? touch : Math.max(touch, blade.heat * Math.exp(-dt * (2 + seed)))
       blade.glow += (blade.heat - blade.glow) * (calm ? 1 : ease(5 + 40 * touch * touch, dt))
-      const wind = calm ? 0 : .54 * Math.sin(t * 1.2 - x * .09 + y * .06 + seed) + .09 * Math.sin(t * 2 + seed * TAU)
+      const wind = calm ? 0 : .28 * Math.sin(t * .54 - x * .075 + y * .05 + seed * .3)
       const sweep = lean + wind + (length + 2.15) * .94 * blade.bend
       const rise = length * (1 - .36 * Math.abs(blade.bend))
-      const steps = Math.ceil(Math.max(rise, 1.6 * Math.abs(sweep)))
+      const steps = Math.max(length, Math.ceil(Math.abs(lean) * 1.6), Math.ceil(Math.abs(blade.bend) * 9))
       for (let j = 0; j <= steps; j++) {
         const u = j / steps
         const c = Math.round(x + sweep * u * u), r = y - Math.round(rise * u)
@@ -2252,9 +2255,22 @@ const grass: Maker = (w, h) => {
         if (value < v[at]) continue
         v[at] = value
         hue[at] = sun
-        lit[at] = sun * u * u * (.5 + .5 * (calm ? 0 : Math.sin(9 * t + seed * 26)))
+        lit[at] = sun * u * u * (.5 + .5 * (calm ? 0 : Math.sin(3.4 * t + seed * 26)))
       }
     }
+    // A slow crossing used to switch the winning blade in a single frame.
+    // Give wind a longer transition than the much faster parting under a hand.
+    if (ready && !calm) {
+      const breeze = ease(5, dt), brush = ease(21, dt)
+      for (let i = 0; i < v.length; i++) {
+        const k = hue[i] || previous.hue[i] > .015 ? brush : breeze
+        v[i] = previous.v[i] + k * (v[i] - previous.v[i])
+        hue[i] = previous.hue[i] + brush * (hue[i] - previous.hue[i])
+        lit[i] = previous.lit[i] + brush * (lit[i] - previous.lit[i])
+      }
+    }
+    previous.v.set(v); previous.hue.set(hue); previous.lit.set(lit)
+    ready = true
     if (!p.on) return
     const left = Math.round(p.x), top = Math.round(p.y)
     for (let y = -1; y <= 9; y++) for (let x = -1; x <= 7; x++) {
