@@ -398,7 +398,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   // Run the phase backward while keeping elapsed time positive for springs and fades.
   let time = 0, direction = 1
   const remember = canvas.dataset.reverse !== undefined && (confetti || lightning || web || brush ||
-    ['createPrint', 'puddle', 'dewy', 'juicy', 'voice', 'human', 'space', 'wishes', 'texts', 'typing', 'feed', 'doomscroll', 'broken', 'overload'].includes(motion))
+    ['machine', 'createPrint', 'puddle', 'dewy', 'juicy', 'voice', 'human', 'space', 'wishes', 'texts', 'typing', 'feed', 'doomscroll', 'broken', 'overload'].includes(motion))
   const history = () => remember ? fieldPlayback(!!letter, confetti || lightning) : undefined
   let rewind: ReturnType<typeof history>
   let last = performance.now()
@@ -1115,7 +1115,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let stamps: { at: Int32Array; cover: Uint8Array }[] = []
   let simRows = 0, simClock = 0, stampW = 0, stampH = 0
   let idle = 0, glow = 0   // seconds since the cursor last moved, and how much of its rainbow is left
-  const softMotion = motion === 'silicon' || motion === 'circuit' || motion === 'feel' || motion === 'soul' || motion === 'alloy' || motion === 'createPrint' || motion === 'wheat' || motion === 'grass' || motion === 'cumulus' || motion === 'growth' || motion === 'creativity' || motion === 'imagination' || motion === 'insanity' || motion === 'explosion' || motion === 'idea' || motion === 'infinity' || motion === 'fog' || motion === 'day' || motion === 'fluffy' || motion === 'dopamine' || motion === 'dream'
+  const softMotion = motion === 'machine' || motion === 'silicon' || motion === 'circuit' || motion === 'feel' || motion === 'soul' || motion === 'alloy' || motion === 'createPrint' || motion === 'wheat' || motion === 'grass' || motion === 'cumulus' || motion === 'growth' || motion === 'creativity' || motion === 'imagination' || motion === 'insanity' || motion === 'explosion' || motion === 'idea' || motion === 'infinity' || motion === 'fog' || motion === 'day' || motion === 'fluffy' || motion === 'dopamine' || motion === 'dream'
   const reduced = (monster || operator || lamps || softMotion || motion === 'matrix' || motion === 'lavaLamp' || motion === 'trippy' || motion === 'kaleidoscope' || motion === 'dizzy' || motion === 'drunk' || motion === 'passing' || motion === 'moon' || motion === 'warmth') && window.matchMedia('(prefers-reduced-motion: reduce)')
   const ptr: Pointer = { on: false, x: 0, y: 0, path: [], alone: !!rain, view: { x: 0, y: 0, w: 0, h: 0 } }
   let trail: number[] = []
@@ -1337,6 +1337,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     }
     ptr.grow = motion === 'insanity' ? nib() * zoom : nib()
     const tall = cellH / cellW
+    ptr.rowHeight = tall
     // the hand is where the picture is now, not where it started from
     const shift = (y: number) => fallen ? Math.min(simRows, wrap(y - fallen * tall, (rows + GAP) * tall)) : y
     if (fallen) for (let k = 1; k < trail.length; k += 2) trail[k] = shift(trail[k])
@@ -1409,6 +1410,35 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         const ours = spectrum === 'lit' ? mine ? mine[j] * glow : glow : 0   // the cursor's part of the light, which is a rainbow and brighter
         const close = gathers && !rainbow && !spectrum ? mine![j] : 0
         const val = there * Math.min(1, v[j] * (1 + (ours + close) * 0.7)), light = there * Math.min(1, lit[j] + close * v[j] * 0.6)
+        if (motion === 'machine') {
+          const bit = hu[j] > .5 ? 1 : 0
+          if (!spectrum && lit[j] === 0) {
+            stamp(bit, c, r, chR, chG, chB, val)
+            continue
+          }
+          const live = lit[j] > 1
+          const k = spectrum ? (Math.floor(wheelAt(c / cols, r / rows)*256) & 255)*3 : 0
+          const tint = (base: number, i: number, accent: number) => {
+            const ink = spectrum ? shades[k+i] : base
+            const hot = spectrum || exact ? mono[i] : accent
+            return Math.round(ink + (hot - ink)*light)
+          }
+          const red = tint(chR, 0, lightMode ? 136 : 255)
+          const green = tint(chG, 1, lightMode ? 12 : 155)
+          const blue = tint(chB, 2, lightMode ? 126 : 250)
+          // Reverse video marks the current column. A faint phosphor trail
+          // under the written ones keeps the pattern readable at phone size.
+          if (live || bit && light > 0) {
+            const alpha = live ? 255 : Math.round(light * 59)
+            const rgb = live ? (chB << 16) | (chG << 8) | chR : (blue << 16) | (green << 8) | red
+            for (let n = 0; n < stampH; n++) {
+              const start = (r*stampH+n)*plate.width + c*stampW
+              ink32.fill(rgb | (alpha << 24), start, start + stampW)
+            }
+          }
+          stamp(bit, c, r, live ? bgR : red, live ? bgG : green, live ? bgB : blue, live ? 1 : val)
+          continue
+        }
         if (motion === 'silicon' && !spectrum) {
           if (!val) {
             stamp(2,c,r,chR,chG,chB,.095)
@@ -1804,7 +1834,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     idle += dt / 60
     // however hard it goes, it can still be followed on the way down
     stepFall(still ? 0 : dt / 60 / (pace || 1) * Math.min(3, pace || 1))
-    if (sim) { drawSim(human || motion === 'createPrint' || motion === 'wheat' || motion === 'grass' || motion === 'explosion' || sim.duration || hard && (motion === 'pulse' || sunlight) ? dt / calm : dt); animId = requestAnimationFrame(draw); return }
+    if (sim) { drawSim(human || motion === 'machine' || motion === 'createPrint' || motion === 'wheat' || motion === 'grass' || motion === 'explosion' || sim.duration || hard && (motion === 'pulse' || sunlight) ? dt / calm : dt); animId = requestAnimationFrame(draw); return }
 
     const elapsed = still ? 0 : dt / 60
     const past = rewind?.read(elapsed, !!ptr.reverse)

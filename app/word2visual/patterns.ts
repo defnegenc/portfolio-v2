@@ -117,6 +117,7 @@ const patterns: Record<string, Look> = {
   Confetti: { render: 'tiles', motion: 'confetti', color: '#F2B26B', hues: '#F26A4B,#F5C04B,#7FA8F5,#F08AA8,#93B573,#B9A6F5', rest: 0.2 },
   // numbers that light up here and there. They only fall when a word asks them to
   Pulse: { ...own, render: 'cipher', motion: 'pulse', color: '#537ff5', chars: '01', rest: 0.065 },
+  Turing: { ...LOOKS.late.rain, motion: 'machine', chars: '01', crisp: true },
   Code: { ...LOOKS.late.rain, motion: 'brush', shape: 'twinkle', chars: '01', rest: 0.42 },
   Sunset: LOOKS.dusk.clear,
   Night: LOOKS.night.clear,

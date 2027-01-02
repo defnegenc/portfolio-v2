@@ -11,9 +11,11 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'silicon' | 'circuit' | 'feel' | 'soul' | 'alloy' | 'createPrint' | 'wheat' | 'grass' | 'cumulus' | 'growth' | 'creativity' | 'imagination' | 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'day' | 'warmth' | 'fluffy' | 'dopamine' | 'dream' | 'idea' | 'infinity' | 'fog' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'originality' | 'explosion' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
+export type GlistenMotion = 'machine' | 'silicon' | 'circuit' | 'feel' | 'soul' | 'alloy' | 'createPrint' | 'wheat' | 'grass' | 'cumulus' | 'growth' | 'creativity' | 'imagination' | 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'day' | 'warmth' | 'fluffy' | 'dopamine' | 'dream' | 'idea' | 'infinity' | 'fog' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'originality' | 'explosion' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
 
 export type Pointer = {
+  /** Height of one displayed glyph row in field cells. */
+  rowHeight?: number
   /** on the field right now */
   on: boolean
   x: number; y: number
@@ -3261,7 +3263,7 @@ const human: Maker = (w, h, brushes = []) => {
     }
     return list
   }
-  const rest = Object.values(SIMS).map(make => make === whirlpool ? openBox : make).filter(make => ![silicon, circuit, createPrint, creativity, imagination, originality, explosion, human, wishes, space, breath, puddle, love, warmth, moon, day, beach, fluffy, dopamine, idea, infinity, fog, dream].includes(make))
+  const rest = Object.values(SIMS).map(make => make === whirlpool ? openBox : make).filter(make => ![machine, silicon, circuit, createPrint, creativity, imagination, originality, explosion, human, wishes, space, breath, puddle, love, warmth, moon, day, beach, fluffy, dopamine, idea, infinity, fog, dream].includes(make))
   const order = [love, ...shuffle(rest)]
   const limit = 4
   const spacing = Math.max(limit, Math.floor(order.length / Math.max(1, brushes.length)) + 1)
@@ -4404,6 +4406,73 @@ const imagination: Maker = (w, h) => {
   }
 }
 
+// A column of eleven bits travels with the hand. Each next bit is 1
+// exactly when its two diagonal neighbours disagree. Ends wrap together.
+const machine: Maker = (w, h) => {
+  const out = blank(w*h), { v, hue, lit } = out
+  const { floor, round, min, max, abs } = Math
+  const written = new Float32Array(w*h).fill(-10)
+  for (let i = 0; i < hue.length; i++) hue[i] = hash(i, 5, 4) < .5 ? 0 : 1
+  let clock = 0, tape = 32, next = 0, remaining = 0, direction = 1
+  let x = -1, y = -1, lastX = -1, lastY = -1, contact = false
+  let height = 1.5
+  const row = (r: number) => round((r + .5)*height - .5)
+  function write(u: number, r: number, first = false) {
+    if (first) tape = 32
+    else {
+      const up = (tape >> 1) | ((tape & 1) << 10)
+      const down = ((tape << 1) & 2047) | (tape >> 10)
+      tape = up ^ down
+    }
+    x = u
+    y = r
+    for (let j = 0; j < 11; j++) {
+      const z = row(y+j-5)
+      if (z < 0 || z >= h || x < 0 || x >= w) continue
+      const i = z*w + x
+      hue[i] = (tape >> j) & 1
+      written[i] = clock
+    }
+  }
+  function visit(a: number, b: number) {
+    const u = min(w-1, max(0, round(a))), r = max(0, floor((b+.5)/height))
+    if (contact && u === lastX && r === lastY) return
+    if (!contact) {
+      direction = u < w/2 ? 1 : -1
+      write(u, r, true)
+    } else {
+      const dx = u-lastX, dy = r-lastY, n = max(abs(dx), abs(dy))
+      if (dx) direction = dx > 0 ? 1 : -1
+      for (let j = 1; j <= n; j++) write(round(lastX + dx*j/n), round(lastY + dy*j/n))
+    }
+    lastX = u
+    lastY = r
+    contact = true
+    next = clock + .19
+    remaining = 15
+  }
+  return { ...out, step(dt, _, p) {
+    height = p.rowHeight ?? 1.5
+    clock += dt
+    for (let k = 0; k < p.path.length; k += 2) visit(p.path[k], p.path[k+1])
+    if (p.on) visit(p.x, p.y)
+    else contact = false
+    if (w > 1 && remaining && clock >= next && !p.gentle && !p.reduced && dt) {
+      if (x+direction < 0 || x+direction >= w) direction *= -1
+      write(x+direction, y)
+      remaining--
+      next += .073
+    }
+    for (let i = 0; i < v.length; i++) {
+      const age = clock - written[i]
+      const ink = clamp((2.45-age)/1.2)
+      const base = .43 + .21*hash(i, 8, 1)
+      v[i] = base + ((hue[i] ? 1 : .39)-base)*ink
+      lit[i] = i%w === x && floor(i/w) >= row(y-5) && floor(i/w) <= row(y+5) && age < .22 ? 2 : ink
+    }
+  } }
+}
+
 // The hand steers the same whirl as the coil gradually unwinds.
 const whirlpool: Maker = (w, h) => {
   let cream = false
@@ -4869,4 +4938,4 @@ const silicon: Maker = (w, h) => {
   return sim
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { silicon, circuit, feel, soul, alloy, createPrint, wheat: grass, grass, cumulus, growth, puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, day, warmth, fluffy, dopamine, idea, infinity, fog, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, originality, explosion, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, creativity, imagination, insanity: whirlpool, sanity: ricochet(true), writer, mosaic }
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { machine, silicon, circuit, feel, soul, alloy, createPrint, wheat: grass, grass, cumulus, growth, puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, day, warmth, fluffy, dopamine, idea, infinity, fog, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, originality, explosion, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, creativity, imagination, insanity: whirlpool, sanity: ricochet(true), writer, mosaic }

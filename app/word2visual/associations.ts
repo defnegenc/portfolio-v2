@@ -3,7 +3,7 @@ import { secretWords } from '@/components/secretWords'
 /* What each word brings to mind. This is the list to edit: add a word between
    the bars and it works everywhere. A trailing s is matched too. A color after
    the canvas tints it, so fire is the sunset, in orange. */
-export type Canvas = 'Silicon' | 'Circuit' | 'Feel' | 'Soul' | 'Alloy' | 'Create' | 'Monster' | 'Wheat' | 'Grass' | 'Growth' | 'Sum' | 'Difference' | 'Product' | 'Quotient' | 'Balance' | 'Creativity' | 'Imagination' | 'Rain' | 'Dewy' | 'Juicy' | 'Love' | 'Warmth' | 'Fluffy' | 'Dopamine' | 'Dream' | 'Idea' | 'Infinity' | 'Fog' | 'Bugs' | 'Glitch' | 'Explosion' | 'Lamps' | 'Originality' | 'Displace' | 'Human' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Matrix' | 'LavaLamp' | 'Trippy' | 'Kaleidoscope' | 'Dizzy' | 'Drunk' | 'Metal' | 'Storm' | 'Snow' | 'Cumulus' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Pulse' | 'Cipher' | 'Letters' | 'Texts' | 'Typing' | 'Writer' | 'Mosaic' | 'Feed' | 'Doomscroll' | 'Broken' | 'Club' | 'Overload' | 'Insanity' | 'Sanity' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'GodRays' | 'Stardust' | 'Wishes' | 'Space' | 'Feather' | 'Time' | 'TimeBack' | 'Day' | 'Moon' | 'Disco' | 'Sound' | 'Music' | 'Voice' | 'Beach' | 'Waves' | 'Air' | 'Updraft' | 'Breath' | 'Slices' | 'pixels' | 'site'
+export type Canvas = 'Turing' | 'Silicon' | 'Circuit' | 'Feel' | 'Soul' | 'Alloy' | 'Create' | 'Monster' | 'Wheat' | 'Grass' | 'Growth' | 'Sum' | 'Difference' | 'Product' | 'Quotient' | 'Balance' | 'Creativity' | 'Imagination' | 'Rain' | 'Dewy' | 'Juicy' | 'Love' | 'Warmth' | 'Fluffy' | 'Dopamine' | 'Dream' | 'Idea' | 'Infinity' | 'Fog' | 'Bugs' | 'Glitch' | 'Explosion' | 'Lamps' | 'Originality' | 'Displace' | 'Human' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Matrix' | 'LavaLamp' | 'Trippy' | 'Kaleidoscope' | 'Dizzy' | 'Drunk' | 'Metal' | 'Storm' | 'Snow' | 'Cumulus' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Pulse' | 'Cipher' | 'Letters' | 'Texts' | 'Typing' | 'Writer' | 'Mosaic' | 'Feed' | 'Doomscroll' | 'Broken' | 'Club' | 'Overload' | 'Insanity' | 'Sanity' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'GodRays' | 'Stardust' | 'Wishes' | 'Space' | 'Feather' | 'Time' | 'TimeBack' | 'Day' | 'Moon' | 'Disco' | 'Sound' | 'Music' | 'Voice' | 'Beach' | 'Waves' | 'Air' | 'Updraft' | 'Breath' | 'Slices' | 'pixels' | 'site'
 
 export const associations: [Canvas, string | null, string][] = [
   ['Rain', null, 'rain|lonely|loneliness|rains|rained|rainy|raining|rainfall|raindrop|drizzle|shower|trickle|downpour|tears|cry|cries|crying|cried|weep|weeping|sad|sadness|sorrow|grief|melancholy|heartbreak|heartbroken|goodbye|umbrella|faucet|leak|waterfall|river|stream'],
@@ -179,6 +179,9 @@ export const replies: [string, string, string][] = [
   ['who’s there', '#f26a4b', 'knock knock|knock, knock|knock-knock'],
   ['beep boop', '#6fd7e8', 'robot|robots|robotic|beep boop|beep|boop'],
   ['boo', '#a393d0', 'ghost|ghosts|ghostly|spooky|haunted|boo'],
+  ['goose', '#f2b26b', 'duck duck'],
+  ['polo', '#6fd7e8', 'marco'],
+  ['efendim', '#f08aa8', 'defne'],
   ['meow', '#f2b26b', 'cat|cats|kitten|kittens|kitty|kitties|meow|meows'],
   ['woof', '#c69565', 'dog|dogs|doggy|puppy|puppies|woof|woofs'],
   ['zzz', '#697cff', 'snore|snores|snored|snoring|zzz|zzzz'],
