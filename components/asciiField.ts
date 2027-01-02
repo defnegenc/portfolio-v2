@@ -1323,7 +1323,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // A tap can start and end between frames. Let it catch the same colors.
     if (motion === 'dizzy' && trail.length) glow = Math.max(glow, 0.55)
     glow += ((on ? 1 : 0) - glow) * (1 - Math.exp(-dt / 60 * (on ? 8 : 2)))
-    if ((on || human || motion === 'imagination' || motion === 'creativity' || motion === 'insanity' || motion === 'explosion' || motion === 'day' || motion === 'kaleidoscope' || motion === 'passing' || motion === 'moon' || motion === 'warmth' || motion === 'disco' || motion === 'mosaic' || motion === 'texts' || motion === 'feed' || motion === 'doomscroll' || motion === 'broken' || motion === 'overload' || motion === 'typing' || motion === 'writer' || ptr.basement) && cover?.current) {
+    if ((on || human || motion === 'aurora' || motion === 'imagination' || motion === 'creativity' || motion === 'insanity' || motion === 'explosion' || motion === 'day' || motion === 'kaleidoscope' || motion === 'passing' || motion === 'moon' || motion === 'warmth' || motion === 'disco' || motion === 'mosaic' || motion === 'texts' || motion === 'feed' || motion === 'doomscroll' || motion === 'broken' || motion === 'overload' || motion === 'typing' || motion === 'writer' || ptr.basement) && cover?.current) {
       const sheet = cover.current.getBoundingClientRect(), frame = canvas.getBoundingClientRect()
       ptr.cover = { x: (sheet.x - frame.x) / cellW, y: (sheet.y - frame.y) / cellW, w: sheet.width / cellW, h: sheet.height / cellW }
     }

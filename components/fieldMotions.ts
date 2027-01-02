@@ -227,43 +227,69 @@ const foil: Maker = (w, h) => {
    it went, soft rays climb from it, and the whole cloth slowly folds. */
 const aurora: Maker = (w, h) => {
   const o = blank(w * h)
-  let base = new Float32Array(w).fill(h * 0.75), e = new Float32Array(w)
-  let base2 = new Float32Array(w), e2 = new Float32Array(w)
-  // the hem stays in the lower half, so there is always room above it for the rays
-  const tall = h * 0.75, reach = 13, hem = (y: number) => h * 0.58 + clamp(y / h) * h * 0.36
+  const curtain = (zone: number) => {
+    let base = new Float32Array(w).fill(h * 0.75), e = new Float32Array(w)
+    let base2 = new Float32Array(w), e2 = new Float32Array(w)
+    return (dt: number, t: number, p: Pointer, top: number, bottom: number, region: (x: number, y: number) => number) => {
+      const span = bottom - top, fit = !!p.cover
+      const tall = span * (fit ? 0.32 : 0.75)
+      const reach = fit ? Math.min(13, Math.max(4, span * 0.25), w * 0.15) : 13
+      const bend = fit ? Math.min(1, span / 34) : 1
+      const pull = (x: number, y: number, much: number) => {
+        if (region(x, y) !== zone) return
+        y = top + span * (fit ? 0.52 + clamp((y - top) / span) * 0.24 : 0.58 + clamp(y / h) * 0.36)
+        for (let c = Math.max(0, Math.floor(x - reach * 2)); c <= Math.min(w - 1, x + reach * 2); c++) {
+          const f = Math.exp(-((c - x) ** 2) / (reach * reach))
+          base[c] += (y - base[c]) * (e[c] < 0.03 ? 1 : f * much)
+          if (f > e[c]) e[c] += (f - e[c]) * much
+        }
+      }
+      for (let k = 0; k < p.path.length; k += 2) pull(p.path[k], p.path[k + 1], 0.14)
+      if (p.on) pull(p.x, p.y, ease(6, dt))
+      const fade = Math.exp(-dt / 6), mix = Math.min(0.4, dt * 9)
+      for (let c = 0; c < w; c++) {
+        const a = Math.max(0, c - 1), b = Math.min(w - 1, c + 1), all = e[a] + e[b] + e[c] * 2 + 1e-6
+        e2[c] = (e[c] + ((e[a] + e[b]) / 2 - e[c]) * mix) * fade
+        base2[c] = base[c] + ((e[a] * base[a] + e[b] * base[b] + (e[c] * 2 + 1e-6) * base[c]) / all - base[c]) * mix
+      }
+      ;[e, e2] = [e2, e]; [base, base2] = [base2, base]
+      for (let x = 0; x < w; x++) {
+        const n1 = noise(x * 0.05, t * 0.16), n2 = noise(x * 0.2 - t * 0.3, t * 0.25 + 40)
+        const len = tall * (0.45 + 1.1 * n1), ray = 0.5 + 0.95 * n2
+        const wave = 2 * Math.sin(x * 0.07 + t * 0.4) + Math.sin(x * 0.16 - t * 0.55)
+        for (let y = top; y < bottom; y++) {
+          const fx = clamp(x + 3 * bend * Math.sin(y * 0.09 + t * 0.35 + x * 0.03), 0, w - 1), f0 = fx | 0, f1 = Math.min(w - 1, f0 + 1), ff = fx - f0
+          const en = e[f0] + (e[f1] - e[f0]) * ff
+          if (en < 0.02) continue
+          const up = base[f0] + (base[f1] - base[f0]) * ff + wave * bend - y
+          const i = y * w + x
+          const value = Math.min(0.95, Math.sqrt(en) * ray * (up < 0 ? Math.exp(up * 0.45 / bend) : Math.exp(-up / len)))
+          if (value <= o.v[i]) continue
+          o.v[i] = value
+          // the colour climbs with the rays and drifts along the cloth
+          o.hue[i] = clamp(up / tall, -0.1, 1.6) * 0.45 + x * 0.005 + n1 * 0.2 + t * 0.015
+        }
+      }
+    }
+  }
+  // Keep separate traces above and below the paper. Wide side margins
+  // still have the full height for their rays.
+  const upper = curtain(-1), sides = curtain(0), lower = curtain(1)
   return { ...o, step(dt, t, p) {
-    const pull = (x: number, y: number, much: number) => {
-      for (let c = Math.max(0, Math.floor(x - reach * 2)); c <= Math.min(w - 1, x + reach * 2); c++) {
-        const f = Math.exp(-((c - x) ** 2) / (reach * reach))
-        base[c] += (y - base[c]) * (e[c] < 0.03 ? 1 : f * much)
-        if (f > e[c]) e[c] += (f - e[c]) * much
-      }
-    }
-    for (let k = 0; k < p.path.length; k += 2) pull(p.path[k], hem(p.path[k + 1]), 0.14)
-    if (p.on) pull(p.x, hem(p.y), ease(6, dt))
-    const fade = Math.exp(-dt / 6), mix = Math.min(0.4, dt * 9)
-    for (let c = 0; c < w; c++) {
-      const a = Math.max(0, c - 1), b = Math.min(w - 1, c + 1), all = e[a] + e[b] + e[c] * 2 + 1e-6
-      e2[c] = (e[c] + ((e[a] + e[b]) / 2 - e[c]) * mix) * fade
-      base2[c] = base[c] + ((e[a] * base[a] + e[b] * base[b] + (e[c] * 2 + 1e-6) * base[c]) / all - base[c]) * mix
-    }
-    ;[e, e2] = [e2, e]; [base, base2] = [base2, base]
     o.v.fill(0)
-    for (let x = 0; x < w; x++) {
-      const n1 = noise(x * 0.05, t * 0.16), n2 = noise(x * 0.2 - t * 0.3, t * 0.25 + 40)
-      const len = tall * (0.45 + 1.1 * n1), ray = 0.5 + 0.95 * n2
-      const wave = 2 * Math.sin(x * 0.07 + t * 0.4) + Math.sin(x * 0.16 - t * 0.55)
-      for (let y = 0; y < h; y++) {
-        const fx = clamp(x + 3 * Math.sin(y * 0.09 + t * 0.35 + x * 0.03), 0, w - 1), f0 = fx | 0, f1 = Math.min(w - 1, f0 + 1), ff = fx - f0
-        const en = e[f0] + (e[f1] - e[f0]) * ff
-        if (en < 0.02) continue
-        const up = base[f0] + (base[f1] - base[f0]) * ff + wave - y
-        const i = y * w + x
-        o.v[i] = Math.min(0.95, Math.sqrt(en) * ray * (up < 0 ? Math.exp(up * 0.45) : Math.exp(-up / len)))
-        // the colour climbs with the rays and drifts along the cloth
-        o.hue[i] = clamp(up / tall, -0.1, 1.6) * 0.45 + x * 0.005 + n1 * 0.2 + t * 0.015
-      }
+    const sheet = p.cover
+    const end = Math.min(h, Math.floor(p.view.h))
+    const above = sheet ? Math.min(end, Math.floor(sheet.y)) : 0
+    const below = sheet ? Math.max(0, Math.ceil(sheet.y + sheet.h)) : end
+    const wide = !sheet || sheet.w < w * 0.6
+    const region = (x: number, y: number) => {
+      if (!sheet || (wide && (x < sheet.x || x >= sheet.x + sheet.w))) return 0
+      if (y < sheet.y + sheet.h / 2) return above >= 3 ? -1 : 0
+      return end - below >= 3 ? 1 : 0
     }
+    if (above >= 3) upper(dt, t, p, 0, above, region)
+    if (end - below >= 3) lower(dt, t, p, below, end, region)
+    if (wide || above < 3 || end - below < 3) sides(dt, t, p, 0, sheet ? end : h, region)
   } }
 }
 
