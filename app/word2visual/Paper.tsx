@@ -24,7 +24,7 @@ const { inline, color: _, ...quiet } = fieldPatterns.Quiet
 // before a word has said anything: barely darker than the paper, or lighter than the night
 const blank = { light: '#d3cec2', dark: '#3b3934' }
 const initial = { ...quiet, rest: 0.3 }
-const plain = Object.entries(fieldPatterns).filter(([name]) => name !== 'Quiet' && !['Feel', 'Soul', 'Alloy', 'Create', 'Monster', 'Sum', 'Difference', 'Product', 'Quotient', 'Balance', 'Lamps', 'Imagination', 'Creativity', 'Originality', 'Explosion', 'Glitch', 'Displace'].includes(name) && name !== 'Petals').map(([, { inline, ...look }]) => ({ ...look, rest: Math.min(0.18, look.rest ?? 0.18) }))
+const plain = Object.entries(fieldPatterns).filter(([name]) => name !== 'Quiet' && !['Silicon', 'Feel', 'Soul', 'Alloy', 'Create', 'Monster', 'Sum', 'Difference', 'Product', 'Quotient', 'Balance', 'Lamps', 'Imagination', 'Creativity', 'Originality', 'Explosion', 'Glitch', 'Displace'].includes(name) && name !== 'Petals').map(([, { inline, ...look }]) => ({ ...look, rest: Math.min(0.18, look.rest ?? 0.18) }))
 
 // A first impression only. Never put a random cue in the document or its replay.
 const openings = ['Dream', 'Moon', 'Beach', 'Waves', 'Sheen']
@@ -54,7 +54,7 @@ export default function Paper({ embedded, shared }: Mode) {
   // The field restarts on a new word, but a resting hand sends no new move.
   // Keep live input outside the canvas so replay samples never replace it.
   const hand = useRef<{ x: number; y: number } | null>(null)
-  const keepHover = ['wheat', 'grass', 'matrix', 'lavaLamp', 'trippy', 'dizzy', 'drunk', 'disco', 'kaleidoscope'].includes(look.motion ?? '')
+  const keepHover = ['silicon', 'wheat', 'grass', 'matrix', 'lavaLamp', 'trippy', 'dizzy', 'drunk', 'disco', 'kaleidoscope'].includes(look.motion ?? '')
 
   return <main ref={page} className={css.page} data-mode="paper" data-blackout={state.blackout || undefined} data-shared={shared && ''} data-theme={light ? 'light' : 'dark'}>
     <div ref={behind} className={css.behind}

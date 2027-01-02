@@ -249,6 +249,9 @@ function split(text: string, caret: number | undefined, paper: boolean) {
           found = { end: at + name.length, effect: { scene: operators[name] } }
       }
     }
+    // Keep the preceding food word's own effect (including chocolate as a color).
+    if (found?.effect.scene === 'Silicon' && text.slice(at, found.end).toLowerCase() === 'chip'
+      && /\b(?:potato|chocolate|tortilla|corn|banana|pita)[ \t-]+$/i.test(text.slice(0, at))) found = undefined
     // Private study. Avoid taking over ordinary phrases like "ocean current".
     if (found?.effect.scene === 'Circuit' && text.slice(at, found.end).toLowerCase() === 'current'
       && !/^current[.!?,]*$/i.test(text.trim())

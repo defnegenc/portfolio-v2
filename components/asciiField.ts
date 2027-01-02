@@ -1115,7 +1115,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let stamps: { at: Int32Array; cover: Uint8Array }[] = []
   let simRows = 0, simClock = 0, stampW = 0, stampH = 0
   let idle = 0, glow = 0   // seconds since the cursor last moved, and how much of its rainbow is left
-  const softMotion = motion === 'circuit' || motion === 'feel' || motion === 'soul' || motion === 'alloy' || motion === 'createPrint' || motion === 'wheat' || motion === 'grass' || motion === 'cumulus' || motion === 'growth' || motion === 'creativity' || motion === 'imagination' || motion === 'insanity' || motion === 'explosion' || motion === 'idea' || motion === 'infinity' || motion === 'fog' || motion === 'day' || motion === 'fluffy' || motion === 'dopamine' || motion === 'dream'
+  const softMotion = motion === 'silicon' || motion === 'circuit' || motion === 'feel' || motion === 'soul' || motion === 'alloy' || motion === 'createPrint' || motion === 'wheat' || motion === 'grass' || motion === 'cumulus' || motion === 'growth' || motion === 'creativity' || motion === 'imagination' || motion === 'insanity' || motion === 'explosion' || motion === 'idea' || motion === 'infinity' || motion === 'fog' || motion === 'day' || motion === 'fluffy' || motion === 'dopamine' || motion === 'dream'
   const reduced = (monster || operator || lamps || softMotion || motion === 'matrix' || motion === 'lavaLamp' || motion === 'trippy' || motion === 'kaleidoscope' || motion === 'dizzy' || motion === 'drunk' || motion === 'passing' || motion === 'moon' || motion === 'warmth') && window.matchMedia('(prefers-reduced-motion: reduce)')
   const ptr: Pointer = { on: false, x: 0, y: 0, path: [], alone: !!rain, view: { x: 0, y: 0, w: 0, h: 0 } }
   let trail: number[] = []
@@ -1343,7 +1343,15 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     const x = mouse.x / cellW - 0.5, y = shift(mouse.y / cellW - 0.5)
     if (on) [ptr.x, ptr.y] = seen(x, y); else knot = null
     // the curve stops halfway to the newest point, so finish it: nothing trails behind the cursor
-    if (on && trail.length) trail.push(x, y)
+    if (on && trail.length) {
+      // A single fast stroke can end well beyond the last midpoint sample.
+      if (motion === 'silicon') {
+        const a = trail[trail.length-2], b = trail[trail.length-1]
+        const steps = Math.ceil(Math.hypot(x-a,y-b))
+        for (let i=1; i<steps; i++) trail.push(a+(x-a)*i/steps,b+(y-b)*i/steps)
+      }
+      trail.push(x, y)
+    }
     ptr.on = on
     ptr.hard = hard
     ptr.gentle = gentle
@@ -1401,6 +1409,25 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         const ours = spectrum === 'lit' ? mine ? mine[j] * glow : glow : 0   // the cursor's part of the light, which is a rainbow and brighter
         const close = gathers && !rainbow && !spectrum ? mine![j] : 0
         const val = there * Math.min(1, v[j] * (1 + (ours + close) * 0.7)), light = there * Math.min(1, lit[j] + close * v[j] * 0.6)
+        if (motion === 'silicon' && !spectrum) {
+          if (!val) {
+            stamp(2,c,r,chR,chG,chB,.095)
+            continue
+          }
+          const glint = Math.max(0,(light-.68)/.32)
+          const k = hu[j]
+          const size = Math.min(TILE_VARIANTS-1, Math.floor((.23+val+light*.6)*TILE_VARIANTS))
+          const tint = (ink:number, metal:number, reflection:number) => {
+            const base = exact ? ink : metal * (lightMode ? .51 : 1)
+            const edge = exact ? ink*(lightMode ? .74 : 1) : reflection
+            const dye = base + (edge-base)*Math.min(1,light*2)
+            return dye + ((lightMode ? 12 : 255)-dye)*glint*(exact ? .58 : 1)
+          }
+          stamp(size,c,r,tint(chR,132+72*k,lightMode?0:88+108*k),
+            tint(chG,173+18*k,lightMode?104:225),tint(chB,226-59*k,lightMode?151:255),
+            Math.min(1,val+light*1.14))
+          continue
+        }
         if (motion === 'createPrint') {
           if (hu[j] < 0) {
             const size = Math.floor((.18 + val) * TILE_VARIANTS)
