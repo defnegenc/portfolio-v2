@@ -3,6 +3,9 @@ import { forDark } from './color'
 // A pressure front crosses the same lattice of type on each beat.
 // A few struck columns carry the signal down after the front passes.
 export function monsterField() {
+  // Keep each front anchored for its whole lifetime. The opaque sheet
+  // leaves broad bands above/below on phones and left/right on desktop.
+  const start=Math.random(), offset=Math.random()
   let last=performance.now(), t=.34, x=-1, y=-1, strength=0
   return (ctx: CanvasRenderingContext2D,w:number,h:number,still:boolean,mx:number,my:number,pace:number,tint?:string)=>{
     const now=performance.now(), dt=Math.min(.08,(now-last)/1000)
@@ -46,8 +49,21 @@ export function monsterField() {
     }
     const reach=Math.min(240,w*.46)
     for(let k=0;k<2;k++){
-      const phase=still ? .57 : (t/2.5+k*.5)%1
-      ripple(w*(k ? .68 : .32),h*(k ? .84 : .155),phase,1-.36*strength,reach)
+      const clock=t/2.5+k*.5
+      const phase=still ? .57 : clock%1
+      const beat=2*Math.floor(clock)-k+1
+      const side=(beat+Math.floor(start*2))%2
+      const along=(offset+beat*.618033989)%1
+      const depth=(start+beat*.414213562)%1
+      // Occasionally cross the shorter margin so all four sides light up.
+      const cross=beat%5===3
+      const horizontal=(w<=700)!==cross
+      const span=horizontal?w:h, breadth=horizontal?h:w
+      const pad=cross ? span*.38 : Math.min(span*.30,reach*(horizontal ? .75 : .63))
+      const margin=w<=700 ? (horizontal?h*.29:w*.08) : (horizontal?64:Math.max(w*.055,(w-660)/2))
+      const inset=margin*(.44+.12*depth)
+      const u=pad+along*(span-2*pad), v=side?breadth-inset:inset
+      ripple(horizontal?u:v,horizontal?v:u,phase,1-.36*strength,reach)
     }
     ripple(x,y,still ? .44 : (t/1.48)%1,strength,reach*.87)
     ctx.restore()
