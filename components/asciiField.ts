@@ -1380,7 +1380,16 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         const j = sr * cols + c
         // the first and the last rows of what falls are ragged
         const there = fallen ? Math.max(0, Math.min(1, (Math.min(at, rows - 1 - at) - chance(c) * 5) / 4)) : 1
-        if (v[j] < 0 && there) continue
+        if (v[j] < 0 && there) {
+          // Fixed tile sizes and ink keep the resting field completely still.
+          if (motion === 'explosion' && sim!.afterimage) {
+            const g = grain[i]
+            const size = Math.floor((0.48 + 0.26 * g) * TILE_VARIANTS)
+            const alpha = (lightMode ? 0.24 : 0.17) + 0.10 * g
+            stamp(size, c, r, chR, chG, chB, alpha * sim!.afterimage * there)
+          }
+          continue
+        }
         const ours = spectrum === 'lit' ? mine ? mine[j] * glow : glow : 0   // the cursor's part of the light, which is a rainbow and brighter
         const close = gathers && !rainbow && !spectrum ? mine![j] : 0
         const val = there * Math.min(1, v[j] * (1 + (ours + close) * 0.7)), light = there * Math.min(1, lit[j] + close * v[j] * 0.6)

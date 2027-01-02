@@ -43,6 +43,7 @@ export type Pointer = {
 }
 
 export type Sim = {
+  afterimage?: number
   symbols?: Map<number, string>
   v: Float32Array; hue: Float32Array; lit: Float32Array
   /** it is light falling on the sun's breathing field, so it turns tiles white */
@@ -4490,6 +4491,7 @@ const whirlpool: Maker = (w, h) => {
 const explosion: Maker = (w, h) => {
   const out = blank(w * h),
     { v, lit } = out
+  let settle = 0
   const pieces = Array.from({ length: 670 }, (_, j) => {
     const a = hash(j, 3, 8),
       b = hash(j, 8, 3),
@@ -4514,9 +4516,15 @@ const explosion: Maker = (w, h) => {
   return {
     ...out,
     shines: true,
+    get afterimage() { return settle },
     step(dt, age, p) {
       const still = p.reduced || p.gentle
-      const t = still ? 0.37 : age
+      // Keep the single impact at full speed. Give the breaking tiles and
+      // falling fragments a longer exit, without freezing the bright front.
+      const t = still ? 0.37 : age <= 0.42 ? age : 0.42 + (age - 0.42) / 1.9
+      // Let the normal grid emerge beneath the departing front.
+      const u = clamp((t - 0.45) / 0.78)
+      settle = u * u * (3 - 2 * u)
       v.fill(-1)
       lit.fill(0)
       const V = p.view,
