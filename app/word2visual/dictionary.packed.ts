@@ -15,6 +15,7 @@ for (const word of ['time machine', 'future']) effects.set(word, { scene: 'Time'
 for (const word of ['monster', 'monsters', 'virus', 'viruses']) effects.set(word, { scene: 'Monster', light: false })
 // Keep the other forms of this phrase on their existing scene.
 effects.set('fall in love', effects.get('love')!)
+effects.set('flaming', effects.get('love')!)
 // Only the standalone word turns the house to daylight.
 effects.set('day', { scene: 'Day', light: true })
 for (const word of ['bug', 'bugs', 'computer bugs']) effects.set(word, { scene: 'Bugs' })
@@ -58,6 +59,7 @@ add(clears, { scene: 'format', format: 'clear' })
 for (const [name, words] of Object.entries(lights)) add(words, { scene: 'lights', light: name === 'light' })
 effects.set('wash', effects.get('ocean')!)
 effects.set('wet', effects.get('puddle')!)
+effects.set('sipping', effects.get('puddle')!)
 effects.set('alive', { scene: 'format', format: 'alive' })
 for (const word of ['brighter', 'brighten']) effects.set(word, { scene: 'format', format: 'raise' })
 for (const word of ['dim', 'dimmer']) effects.set(word, { scene: 'format', format: 'lower' })

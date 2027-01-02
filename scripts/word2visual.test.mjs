@@ -361,7 +361,7 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Platinum', 'Platinum', { pattern: 'Metal', color: '#d8d8d4' }],
     ['Silver', 'Silver', { pattern: 'Metal', color: '#c0c0c0' }],
     ['Rose gold', 'Rose gold', { pattern: 'Metal', color: '#b76e79' }],
-    ['A flame', 'flame', { pattern: 'Sunset', color: '#f2541d' }],
+    ['A fire', 'fire', { pattern: 'Sunset', color: '#f2541d' }],
     ['So cute', 'cute', { pattern: 'Code', repeat: ':3' }],
     ['Loops', 'Loops', { pattern: 'Code', repeat: 'o' }],
     ['A wedding ring', 'ring', { pattern: 'Code', repeat: 'o' }],
@@ -376,7 +376,7 @@ test('words, numbers, punctuation and colors all mean something', async t => {
     ['Dopamine', 'Dopamine', { pattern: 'Dopamine', motion: 'dopamine', color: '#ff64ae' }],
     ...['dream', 'dreamed'].map(word =>
       ['I ' + word, word, { pattern: 'Dream', motion: 'dream', color: '#ffe8b5' }]),
-    ...['love', 'heart', 'hearts', 'fall in love'].map(word =>
+    ...['love', 'heart', 'hearts', 'fall in love', 'flame', 'flames', 'flaming'].map(word =>
       ['Send ' + word, word, { pattern: 'Warmth', motion: 'warmth', color: '#ff0000' }]),
     ...['heartbeat', 'heartbeats', 'kiss', 'kisses', 'in love', 'falling in love'].map(word =>
       ['Send ' + word, word, { pattern: 'Love', motion: 'love' }]),
@@ -2754,5 +2754,22 @@ test('wash, virus and moonlit follow ocean, monster and moonlight at whole word 
     await settle(page)
     assert.equal(await cues.nth(i).getAttribute('aria-pressed'), 'true')
   }
+  assert.deepEqual(errors, [])
+})
+
+test('sipping ends at punctuation and flame words share the ink of love', async t => {
+  const { page, errors } = await open(t, '/word2visual', { reducedMotion: 'reduce' })
+  const box = page.locator('.bio-page').first()
+  await box.focus()
+  await page.keyboard.type('sipping.')
+  await box.locator('[data-picture=Puddle][aria-pressed=true]').waitFor()
+  await page.keyboard.insertText(' sip sips sippings drink drinking wet swim fire cold. hot. love flame flames flaming flamings ')
+  await settle(page)
+  assert.deepEqual(await box.locator('[data-picture=Puddle]').allTextContents(), ['sipping', 'wet', 'swim'])
+  const warm = box.locator('[data-picture=Warmth]')
+  assert.deepEqual(await warm.allTextContents(), ['love', 'flame', 'flames', 'flaming'])
+  assert.equal(new Set(await warm.evaluateAll(els => els.map(el => el.style.getPropertyValue('--word-color')))).size, 1)
+  assert.equal(await box.locator('[data-picture=Sunset]').innerText(), 'fire')
+  assert.equal(await box.locator('[data-picture=Snow]').innerText(), 'cold')
   assert.deepEqual(errors, [])
 })
