@@ -2772,7 +2772,7 @@ test('sipping ends at punctuation and flame words share the ink of love', async 
   await settle(page)
   assert.deepEqual(await box.locator('[data-picture=Puddle]').allTextContents(), ['sipping', 'wet', 'swim'])
   const warm = box.locator('[data-picture=Warmth]')
-  assert.deepEqual(await warm.allTextContents(), ['love', 'flame', 'flames', 'flaming'])
+  assert.deepEqual(await warm.allTextContents(), ['hot', 'love', 'flame', 'flames', 'flaming'])
   assert.equal(new Set(await warm.evaluateAll(els => els.map(el => el.style.getPropertyValue('--word-color')))).size, 1)
   assert.equal(await box.locator('[data-picture=Sunset]').innerText(), 'fire')
   assert.equal(await box.locator('[data-picture=Snow]').innerText(), 'cold')
@@ -2835,5 +2835,20 @@ test('keystroke and keystrokes select Typing only as complete words', async t =>
   assert.deepEqual(await box.locator('[data-picture=Typing]').allTextContents(), ['typing', 'keystroke', 'keystrokes'])
   await box.getByRole('button', { name: 'keystroke', exact: true }).click()
   assert.equal(await box.locator('[data-picture=Typing][aria-pressed=true]').innerText(), 'keystroke')
+  assert.deepEqual(errors, [])
+})
+
+test('standalone hot plays Love while hot phrases keep their original cues', async t => {
+  const { page, errors } = await open(t, '/word2visual')
+  const box = page.locator('.bio-page')
+  await box.focus()
+  await page.keyboard.type('it gets hot. ')
+  await box.locator('[data-picture=Warmth][aria-pressed=true]').waitFor()
+  await page.keyboard.insertText('hot metal, hot heart, hot pink, hot air, hot lava, hotter, heat, cold, shot.')
+  await settle(page)
+  assert.deepEqual(await box.locator('[data-picture]').evaluateAll(els => els.map(e => [e.textContent, e.dataset.picture])), [
+    ['hot', 'Warmth'], ['metal', 'Alloy'], ['heart', 'Warmth'], ['hot pink', 'color'],
+    ['hot air', 'Updraft'], ['lava', 'Sunset'], ['heat', 'Sunset'], ['cold', 'Snow'],
+  ])
   assert.deepEqual(errors, [])
 })

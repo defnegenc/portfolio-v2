@@ -216,6 +216,8 @@ const operators: Record<string, Canvas> = {
   divide: 'Quotient', division: 'Quotient',
   equals: 'Balance', equal: 'Balance', equality: 'Balance',
 }
+const hot = sticky(`hot${end}`)
+const gapAfterHot = sticky('[ \t]+')
 const operation = new RegExp('^(?:' + Object.keys(operators).join('|') + ')' + end, 'iu')
 function startsAt(text: string, at: number) {
   starts.lastIndex = at
@@ -230,6 +232,16 @@ function split(text: string, caret: number | undefined, paper: boolean) {
     const plain = wordAt(text, at, caret)
     let found = paper ? directed(text, at, caret, plain) : plain
     if (paper && startsAt(text, at)) {
+      // Whole phrases like hot pink and hot air win first. Leave hot plain
+      // before an existing picture (hot metal, hot heart, hot lava).
+      hot.lastIndex = at
+      if (!found && hot.test(text)) {
+        const to = hot.lastIndex
+        gapAfterHot.lastIndex = to
+        const following = gapAfterHot.test(text) && wordAt(text, gapAfterHot.lastIndex, caret)
+        if (!following || !(following.effect.scene in fieldPatterns))
+          found = { end: to, effect: known.get('love')! }
+      }
       const match = operation.exec(text.slice(at))
       if (match && (!plain || plain.end <= at + match[0].length)) {
         const name = match[0].toLowerCase()
