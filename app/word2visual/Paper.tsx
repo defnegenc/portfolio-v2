@@ -24,12 +24,21 @@ const { inline, color: _, ...quiet } = fieldPatterns.Quiet
 // before a word has said anything: barely darker than the paper, or lighter than the night
 const blank = { light: '#d3cec2', dark: '#3b3934' }
 const initial = { ...quiet, rest: 0.3 }
-const plain = Object.entries(fieldPatterns).filter(([name]) => name !== 'Quiet' && !['Monster', 'Sum', 'Difference', 'Product', 'Quotient', 'Balance', 'Lamps', 'Imagination', 'Creativity', 'Originality', 'Explosion', 'Glitch', 'Displace'].includes(name) && name !== 'Petals').map(([, { inline, ...look }]) => ({ ...look, rest: Math.min(0.18, look.rest ?? 0.18) }))
+const plain = Object.entries(fieldPatterns).filter(([name]) => name !== 'Quiet' && !['Feel', 'Soul', 'Alloy', 'Create', 'Monster', 'Sum', 'Difference', 'Product', 'Quotient', 'Balance', 'Lamps', 'Imagination', 'Creativity', 'Originality', 'Explosion', 'Glitch', 'Displace'].includes(name) && name !== 'Petals').map(([, { inline, ...look }]) => ({ ...look, rest: Math.min(0.18, look.rest ?? 0.18) }))
+
+// A first impression only. Never put a random cue in the document or its replay.
+const openings = ['Dream', 'Moon', 'Beach', 'Waves', 'Sheen']
+function opening() {
+  const { inline, ...look } = fieldPatterns[openings[Math.floor(Math.random() * openings.length)]]
+  return look
+}
 
 /* A sheet of paper with the canvas all around it. What is written on the sheet changes the canvas. */
 export default function Paper({ embedded, shared }: Mode) {
   const [state, setState] = useState(none)
-  const [base, setBase] = useState<FieldProps>(initial)
+  const [base, setBase] = useState<FieldProps>(() =>
+    shared || embedded || location.hash || location.search ? initial : opening()
+  )
   // the visitor's own theme, or the one it was sent in, until a word sets the lights
   const system = useSystemLight(), bare = shared ? shared.light ?? true : system
   const [text, setText] = useState(shared?.text ?? '')
@@ -56,7 +65,11 @@ export default function Paper({ embedded, shared }: Mode) {
     {/* two steps to the edge of the window, and never over the top of it */}
     <div ref={sheet} className={css.sheetOfPaper} style={{ translate: `calc(max(0px, 50vw - 50% - 16px) * ${state.x / 2}) max(0px - var(--air), ${state.y * 60}px)` }}>
       <EditableBio start={shared?.text ?? ''} autoFocus={!embedded && !shared} reading={!!shared} taken={shared && shared.light !== undefined && !shared.stays} upTo={upTo} cue={cue} on={shared?.on}
-        onWrite={(text, on) => { now.current = { text, on }; setText(text); if (!text) setBase(initial) }}
+        onWrite={(text, on) => {
+          if (!text && now.current?.text) setBase(initial)
+          now.current = { text, on }
+          setText(text)
+        }}
         controls={{ light, apply: setState, shuffle: () => setBase(plain[Math.floor(Math.random() * plain.length)]) }} />
       <footer className={css.foot}>
         <Controls again={shared && again} sound={sound} link={() => linkTo({ ...now.current!, stays: true, strokes: gestures(now.current!.on) }, bare ? 'light' : 'dark')}

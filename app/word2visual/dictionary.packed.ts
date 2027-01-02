@@ -30,6 +30,9 @@ for (const [ink, words] of [
   ['#e05a8a', 'bouquet|bouquets|peony|peonies|cherry blossom|cherry blossoms|flower|flowers|bloom|blooms|blooming|bloomings|blossom|blossoms'],
   ['#d9702b', 'autumn|autumns|maple|maples'],
 ]) for (const word of words.split('|')) effects.set(word, { scene: 'Growth', ink })
+for (const cue of ['feel', 'feeling', 'feelings']) effects.set(cue, { scene: 'Feel' })
+for (const cue of ['soul', 'halo']) effects.set(cue, { scene: 'Soul' })
+effects.set('create', { scene: 'Create' })
 for (const word of ['genius', 'geniuses']) effects.set(word, { scene: 'Idea' })
 for (const word of ['chaos', 'chaotic']) effects.set(word, { scene: 'Insanity' })
 for (const word of ['plant', 'growth']) effects.set(word, { scene: 'Growth' })

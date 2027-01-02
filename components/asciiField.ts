@@ -396,7 +396,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   // Run the phase backward while keeping elapsed time positive for springs and fades.
   let time = 0, direction = 1
   const remember = canvas.dataset.reverse !== undefined && (confetti || lightning || web || brush ||
-    ['puddle', 'dewy', 'juicy', 'voice', 'human', 'space', 'wishes', 'texts', 'typing', 'feed', 'doomscroll', 'broken', 'overload'].includes(motion))
+    ['createPrint', 'puddle', 'dewy', 'juicy', 'voice', 'human', 'space', 'wishes', 'texts', 'typing', 'feed', 'doomscroll', 'broken', 'overload'].includes(motion))
   const history = () => remember ? fieldPlayback(!!letter, confetti || lightning) : undefined
   let rewind: ReturnType<typeof history>
   let last = performance.now()
@@ -559,7 +559,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // small cells, so the field reads as texture on a big monitor too
     // at its largest one cell is the whole canvas
     const fine = motion === 'wheat' || motion === 'grass' || motion === 'juicy' || motion === 'dewy' || motion === 'writer'
-    const targetCW = Math.min(width || Infinity, zoom * cellGrow * apart * (motion === 'growth' || motion === 'creativity' ? 4 : fine ? 5 : cipher || letters || tiles ? 7 : trailMode ? 8 : 6))
+    const targetCW = Math.min(width || Infinity, zoom * cellGrow * apart * (motion === 'createPrint' ? 6 : motion === 'growth' || motion === 'creativity' ? 4 : fine ? 5 : cipher || letters || tiles ? 7 : trailMode ? 8 : 6))
     // Keep large monitors from multiplying per-frame sprite work without limit.
     const baseCellH = tiles ? targetCW : targetCW * ((trailMode || soft) ? 1.5 : 1.4)
     // only the visible part costs anything, so size the budget to it
@@ -1107,7 +1107,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let stamps: { at: Int32Array; cover: Uint8Array }[] = []
   let simRows = 0, simClock = 0, stampW = 0, stampH = 0
   let idle = 0, glow = 0   // seconds since the cursor last moved, and how much of its rainbow is left
-  const softMotion = motion === 'wheat' || motion === 'grass' || motion === 'cumulus' || motion === 'growth' || motion === 'creativity' || motion === 'imagination' || motion === 'insanity' || motion === 'explosion' || motion === 'idea' || motion === 'infinity' || motion === 'fog' || motion === 'day' || motion === 'fluffy' || motion === 'dopamine' || motion === 'dream'
+  const softMotion = motion === 'feel' || motion === 'soul' || motion === 'alloy' || motion === 'createPrint' || motion === 'wheat' || motion === 'grass' || motion === 'cumulus' || motion === 'growth' || motion === 'creativity' || motion === 'imagination' || motion === 'insanity' || motion === 'explosion' || motion === 'idea' || motion === 'infinity' || motion === 'fog' || motion === 'day' || motion === 'fluffy' || motion === 'dopamine' || motion === 'dream'
   const reduced = (monster || operator || lamps || softMotion || motion === 'matrix' || motion === 'lavaLamp' || motion === 'trippy' || motion === 'kaleidoscope' || motion === 'dizzy' || motion === 'drunk' || motion === 'passing' || motion === 'moon' || motion === 'warmth') && window.matchMedia('(prefers-reduced-motion: reduce)')
   const ptr: Pointer = { on: false, x: 0, y: 0, path: [], alone: !!rain, view: { x: 0, y: 0, w: 0, h: 0 } }
   let trail: number[] = []
@@ -1168,6 +1168,10 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     for (let i = 0; i < 256; i++) {
       if (motion === 'fog' && exact && !spectrum) {
         shades.set(hslToRgb(hue, satBase, lightMode ? Math.min(.40, litBase) : Math.max(.52, litBase)), i * 3)
+        continue
+      }
+      if (motion === 'createPrint' && !spectrum) {
+        shades.set(hslToRgb(i / 256, .96, lightMode ? .43 : .56), i * 3)
         continue
       }
       if (spectrum || ((motion === 'creativity' || motion === 'imagination' || motion === 'idea' || motion === 'infinity' || motion === 'fog' || motion === 'dream' || motion === 'day' || motion === 'kaleidoscope') && !exact) || (human || motion === 'space' || motion === 'wishes') && !exact || motion === 'club' || motion === 'disco' || motion === 'godRays' || hard && sunlight) { shades.set(wheel(i / 256), i * 3); continue }
@@ -1380,6 +1384,19 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         const ours = spectrum === 'lit' ? mine ? mine[j] * glow : glow : 0   // the cursor's part of the light, which is a rainbow and brighter
         const close = gathers && !rainbow && !spectrum ? mine![j] : 0
         const val = there * Math.min(1, v[j] * (1 + (ours + close) * 0.7)), light = there * Math.min(1, lit[j] + close * v[j] * 0.6)
+        if (motion === 'createPrint') {
+          if (hu[j] < 0) {
+            const size = Math.floor((.18 + val) * TILE_VARIANTS)
+            stamp(size, c, r, lightMode ? 92 : 141, lightMode ? 89 : 136, lightMode ? 120 : 191, val)
+            continue
+          }
+          const k = (Math.round(hu[j] * 256) & 255) * 3
+          const dye = exact && !spectrum
+          const tint = (base: number) => base + ((lightMode ? 20 : 255) - base) * light
+          const size = Math.min(TILE_VARIANTS - 1, Math.floor((.12 + val) * TILE_VARIANTS))
+          stamp(size, c, r, tint(dye ? chR : shades[k]), tint(dye ? chG : shades[k+1]), tint(dye ? chB : shades[k+2]), val)
+          continue
+        }
         if (motion === 'cumulus' && (hu[j] < 0 || !spectrum)) {
           const size = Math.min(TILE_VARIANTS - 1, Math.floor((.14 + val * .97) * TILE_VARIANTS))
           const ink = lightMode ? 24 : 255
@@ -1688,7 +1705,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     idle += dt / 60
     // however hard it goes, it can still be followed on the way down
     stepFall(still ? 0 : dt / 60 / (pace || 1) * Math.min(3, pace || 1))
-    if (sim) { drawSim(human || motion === 'wheat' || motion === 'grass' || motion === 'explosion' || sim.duration || hard && (motion === 'pulse' || sunlight) ? dt / calm : dt); animId = requestAnimationFrame(draw); return }
+    if (sim) { drawSim(human || motion === 'createPrint' || motion === 'wheat' || motion === 'grass' || motion === 'explosion' || sim.duration || hard && (motion === 'pulse' || sunlight) ? dt / calm : dt); animId = requestAnimationFrame(draw); return }
 
     const elapsed = still ? 0 : dt / 60
     const past = rewind?.read(elapsed, !!ptr.reverse)

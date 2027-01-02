@@ -3,7 +3,7 @@ import { secretWords } from '@/components/secretWords'
 /* What each word brings to mind. This is the list to edit: add a word between
    the bars and it works everywhere. A trailing s is matched too. A color after
    the canvas tints it, so fire is the sunset, in orange. */
-export type Canvas = 'Monster' | 'Wheat' | 'Grass' | 'Growth' | 'Sum' | 'Difference' | 'Product' | 'Quotient' | 'Balance' | 'Creativity' | 'Imagination' | 'Rain' | 'Dewy' | 'Juicy' | 'Love' | 'Warmth' | 'Fluffy' | 'Dopamine' | 'Dream' | 'Idea' | 'Infinity' | 'Fog' | 'Bugs' | 'Glitch' | 'Explosion' | 'Lamps' | 'Originality' | 'Displace' | 'Human' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Matrix' | 'LavaLamp' | 'Trippy' | 'Kaleidoscope' | 'Dizzy' | 'Drunk' | 'Metal' | 'Storm' | 'Snow' | 'Cumulus' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Pulse' | 'Cipher' | 'Letters' | 'Texts' | 'Typing' | 'Writer' | 'Mosaic' | 'Feed' | 'Doomscroll' | 'Broken' | 'Club' | 'Overload' | 'Insanity' | 'Sanity' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'GodRays' | 'Stardust' | 'Wishes' | 'Space' | 'Feather' | 'Time' | 'TimeBack' | 'Day' | 'Moon' | 'Disco' | 'Sound' | 'Music' | 'Voice' | 'Beach' | 'Waves' | 'Air' | 'Updraft' | 'Breath' | 'Slices' | 'pixels' | 'site'
+export type Canvas = 'Feel' | 'Soul' | 'Alloy' | 'Create' | 'Monster' | 'Wheat' | 'Grass' | 'Growth' | 'Sum' | 'Difference' | 'Product' | 'Quotient' | 'Balance' | 'Creativity' | 'Imagination' | 'Rain' | 'Dewy' | 'Juicy' | 'Love' | 'Warmth' | 'Fluffy' | 'Dopamine' | 'Dream' | 'Idea' | 'Infinity' | 'Fog' | 'Bugs' | 'Glitch' | 'Explosion' | 'Lamps' | 'Originality' | 'Displace' | 'Human' | 'Blood' | 'Puddle' | 'Foil' | 'Aurora' | 'Mirror' | 'Matrix' | 'LavaLamp' | 'Trippy' | 'Kaleidoscope' | 'Dizzy' | 'Drunk' | 'Metal' | 'Storm' | 'Snow' | 'Cumulus' | 'Cloud' | 'Sunset' | 'Night' | 'Tiles' | 'Brush' | 'Threads' | 'Petals' | 'Code' | 'Pulse' | 'Cipher' | 'Letters' | 'Texts' | 'Typing' | 'Writer' | 'Mosaic' | 'Feed' | 'Doomscroll' | 'Broken' | 'Club' | 'Overload' | 'Insanity' | 'Sanity' | 'Confetti' | 'Glisten' | 'Sheen' | 'Rays' | 'GodRays' | 'Stardust' | 'Wishes' | 'Space' | 'Feather' | 'Time' | 'TimeBack' | 'Day' | 'Moon' | 'Disco' | 'Sound' | 'Music' | 'Voice' | 'Beach' | 'Waves' | 'Air' | 'Updraft' | 'Breath' | 'Slices' | 'pixels' | 'site'
 
 export const associations: [Canvas, string | null, string][] = [
   ['Rain', null, 'rain|lonely|loneliness|rains|rained|rainy|raining|rainfall|raindrop|drizzle|shower|trickle|downpour|tears|cry|cries|crying|cried|weep|weeping|sad|sadness|sorrow|grief|melancholy|heartbreak|heartbroken|goodbye|umbrella|faucet|leak|waterfall|river|stream'],
@@ -44,7 +44,7 @@ export const associations: [Canvas, string | null, string][] = [
   ['Metal', '#b87333', 'copper|coppery'],
   ['Metal', '#a97142', 'bronze|bronzed'],
   ['Metal', '#c4a03c', 'brass|brassy'],
-  ['Metal', null, 'steel|stainless steel|iron|tin|titanium|nickel|chrome|chromium|polished metal|aluminium|aluminum'],
+  ['Alloy', null, 'steel|stainless steel|iron|tin|titanium|nickel|chrome|chromium|polished metal|aluminium|aluminum'],
   ['Aurora', null, secretWords.aurora],
   // light on the tiles. These come after the hidden ones, so ethereal and heavenly are the aurora only in the terminal
   ['Glisten', null, 'glisten|glistened|glistening|sparkle|sparkled|sparkling|sparkly|twinkle|twinkled|twinkling|glimmer|glimmering|glint|glittery|glittering'],

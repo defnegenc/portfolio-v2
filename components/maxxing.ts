@@ -19,12 +19,12 @@ const own = (scale: number, rest: Omit<Maxxing, 'how' | 'scale'> = {}): Maxxing 
 
 export const MAXXING: Record<Motion | 'confetti', Maxxing> = {
   // light and specks, the same everywhere on the field
-  creativity: camera(1.55, { at: [0.5, 0.24] }), imagination: camera(1.8, { at: [0.5, 0.21] }),
+  feel: own(1.5), soul: own(1.5), alloy: own(1.5), creativity: camera(1.55, { at: [0.5, 0.24] }), imagination: camera(1.8, { at: [0.5, 0.21] }),
   glisten: own(4.5), wishes: camera(3), space: camera(2), stardust: own(4.5), feather: own(4.5), passing: own(4.5, { phone: 3 }),
   day: camera(1.4), moon: camera(1.4), air: own(4), updraft: own(3), trickle: camera(4.5, { at: [0.5, 0], speed: 0.7 }),
   wheat: camera(2), grass: camera(2), cumulus: camera(1.6), growth: camera(1.65, { at: [.5, .85] }), matrix: camera(4, { at: [0.5, 0] }), strands: camera(4), juicy: camera(4), foil: camera(4),
   // already broad, so four times would be one flat color
-  fluffy: camera(2), dopamine: camera(2), dream: camera(2), idea: camera(2), infinity: camera(2), fog: camera(2), warmth: camera(2), love: camera(2), lavaLamp: camera(2), breath: camera(2.5), waves: camera(3.2), beach: camera(2.4), trippy: camera(3), music: camera(2.5), voice: camera(2.2), metal: camera(1.9), drunk: camera(2.6),
+  fluffy: camera(2), dopamine: camera(2), dream: camera(2), createPrint: camera(2), idea: camera(2), infinity: camera(2), fog: camera(2), warmth: camera(2), love: camera(2), lavaLamp: camera(2), breath: camera(2.5), waves: camera(3.2), beach: camera(2.4), trippy: camera(3), music: camera(2.5), voice: camera(2.2), metal: camera(1.9), drunk: camera(2.6),
   sound: camera(2.4), puddle: camera(3, { window: true, speed: 1.3 }), aurora: camera(2.2, { at: [0.5, 0.85] }),
   // these happen beside the paper
   broken: camera(2.4, { lanes: true }), human: camera(1.8, { lanes: true }),

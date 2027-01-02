@@ -11,7 +11,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'wheat' | 'grass' | 'cumulus' | 'growth' | 'creativity' | 'imagination' | 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'day' | 'warmth' | 'fluffy' | 'dopamine' | 'dream' | 'idea' | 'infinity' | 'fog' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'originality' | 'explosion' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
+export type GlistenMotion = 'feel' | 'soul' | 'alloy' | 'createPrint' | 'wheat' | 'grass' | 'cumulus' | 'growth' | 'creativity' | 'imagination' | 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'day' | 'warmth' | 'fluffy' | 'dopamine' | 'dream' | 'idea' | 'infinity' | 'fog' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'originality' | 'explosion' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
 
 export type Pointer = {
   /** on the field right now */
@@ -698,6 +698,138 @@ const passing: Maker = (w, h) => {
 }
 
 // Fluffy • loose down carried by the slightest movement of air.
+const feel: Maker = (w,h) => {
+ const o=blank(w*h), a=new Float32Array(w*h), b=a.slice(), speed=a.slice()
+ let now=a, next=b
+ return {...o,step(dt,t,p){
+ const S=Math.min(p.view.w,p.view.h), R=Math.max(4,S*.091), q=p.reduced||p.gentle
+ const time=Math.min(1,dt*60)
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+ const i=y*w+x, d=Math.hypot(x-p.x,y-p.y)/R
+ const contact=p.on?Math.exp(-d*d*1.6):0
+ const force=.24*(now[i-1]+now[i+1]+now[i-w]+now[i+w]-4*now[i])-.019*now[i]
+ speed[i]=(speed[i]+time*(force+contact*.15))*Math.exp(-time*.061)
+ next[i]=q?contact:now[i]+time*speed[i]
+ const dx=now[i+1]-now[i-1],dy=now[i+w]-now[i-w]
+ const tilt=dx*.7+dy*.72, shiver=Math.abs(speed[i])*3
+ const grain=hash(x,y,81), silk=.5+.5*Math.cos(.68*x+.48*y+.8*Math.sin(y*.15)+3*tilt)
+ const light=clamp((.65*Math.abs(tilt)+shiver+.075*Math.abs(next[i])+.22*contact)*(.23+silk*.78+.32*grain))
+ o.v[i]=.085+.033*grain+.025*silk+.85*light
+ o.lit[i]=.12+.8*clamp(light*1.3+tilt*.24)
+ o.hue[i]=-.025+.08*tilt
+ }
+ const tmp=now;now=next;next=tmp
+ }}
+}
+
+const soul: Maker = (w,h) => {
+ const o=blank(w*h)
+ let dx=0,dy=0,join=0,side=0
+ return {...o,step(dt,time,p){
+ const {x:X,y:Y,w:W,h:H}=p.view,S=Math.min(W,H)
+ if(!S)return
+ const quiet=p.gentle||p.reduced,t=quiet?0:time
+ const breath=.5-.5*Math.cos(1.72*t+.25*Math.sin(t))
+ const wide=W>H*.8
+ const span=wide?H:W, depth=wide?W:H
+ const px=wide?p.y-Y:p.x-X,py=wide?p.x-X:p.y-Y
+ const band=wide?Math.max(3,(depth-span*.98)*.24):H*.15
+ const D=Math.min(S,band*4)
+ const cx=span*.5+S*.022*Math.sin(t),cy=band-D*.024*breath
+ const bottom=py>depth*.5
+ const reach=p.on?clamp(1.35-Math.abs((bottom?depth-py:py)-cy)/D*2.6):0
+ const easing=quiet?1:1-Math.exp(-dt*(reach?7:3.6))
+ dx+=(reach*(px-cx)*.84-dx)*easing
+ dy+=(reach*((bottom?depth-py:py)-cy)*.58-dy)*easing
+ join+=(reach-join)*easing
+ side+=((bottom?reach:0)-side)*easing
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+ const i=y*w+x,grain=hash(x,y,37)
+ const xx=wide?y-Y:x-X, yy=wide?x-X:y-Y
+ const echo=yy>depth*.5
+ const u=(xx-cx)/S,v=((echo?depth-yy:yy)-cy)/D
+ const col=hash(wide?y:x,4,59)
+ const pull=echo?side:1-side
+ const a=u-dx/S*pull*(.84+.16*col+.4*v),b=v-dy/D*pull
+ // Keep the high point upright in either exposed margin. Only the loose
+ // threads below it lag behind when the moving light leaves its imprint.
+ const across=wide?b:a,down=wide?a:b
+ const drag=wide?dy/D:dx/S
+ const fall=clamp((down+.05)/.205)
+ const offset=fall*fall*(.053*Math.sin(2.1*t-11*down)+.45*drag*pull)
+ const c=across+offset+.008*Math.sin(21*down+t)
+ const head=Math.exp(-((c+.006)**2/.00078+(down+.097)**2/.00086))
+ const collar=Math.exp(-((down+.016)**2)/.001)
+ const width=.016+.040*collar+.016*Math.sin(fall*Math.PI)+.005*breath
+ const taper=Math.exp(-((down-.003)**2)/(down<.003?.0011:.012))
+ const fiber=hash(wide?y:x,37,98)
+ const filament=.5+.5*Math.cos(232*c+1.6*Math.sin(15*down+1.35*t)+fiber*3)
+ const veil=Math.exp(-(c*c)/(width*width))*taper
+ const spark=.5+.5*Math.sin(down*45+t*2.8+fiber*11)
+ const gap=Math.min(1,Math.abs(dx)/(.127*S))
+ const ghost=Math.exp(-u*u/.0018-v*v/.008)*(.23+.37*col)*gap
+ const aura=Math.exp(-across*across/.016-down*down/.025)
+ const home=Math.exp(-u*u/.04-v*v/.023)
+ const fire=head*1.29+veil*(.24+.74*filament+.36*spark+.25*grain)+ghost
+ const strength=echo?.14+.86*side:1-.75*side
+ const warmth=strength*(.19*aura+.105*home+.92*fire)
+ const reflection=echo?.23*home*(.3+col)*(.5+breath*.5):0
+ o.v[i]=clamp(.235+.105*grain+.032*Math.sin(15*u+3*v+.55*t)+warmth+reflection)
+ o.lit[i]=clamp(.05+strength*(.35*aura+.93*fire))
+ o.hue[i]=0
+ }
+ }}
+}
+
+const alloy: Maker = (w,h) => {
+ const o=blank(w*h)
+ let dx=0,dy=0,join=0,side=0
+ return {...o,step(dt,time,p){
+ const {x:X,y:Y,w:W,h:H}=p.view,S=Math.min(W,H)
+ if(!S)return
+ const quiet=p.gentle||p.reduced,t=quiet?0:time
+ const breath=.5-.5*Math.cos(1.72*t+.25*Math.sin(t))
+ const wide=W>H*.8
+ const span=wide?H:W, depth=wide?W:H
+ const px=wide?p.y-Y:p.x-X,py=wide?p.x-X:p.y-Y
+ const band=wide?Math.max(3,(depth-span*.98)*.24):H*.15
+ const D=Math.min(S,band*4)
+ const cx=span*.5+S*.022*Math.sin(t),cy=band-D*.024*breath
+ const bottom=py>depth*.5
+ const reach=p.on?clamp(1.35-Math.abs((bottom?depth-py:py)-cy)/D*2.6):0
+ const easing=quiet?1:1-Math.exp(-dt*(reach?7:3.6))
+ dx+=(reach*(px-cx)*.84-dx)*easing
+ dy+=(reach*((bottom?depth-py:py)-cy)*.58-dy)*easing
+ join+=(reach-join)*easing
+ side+=((bottom?reach:0)-side)*easing
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+ const i=y*w+x,grain=hash(x,y,37)
+ const xx=wide?y-Y:x-X, yy=wide?x-X:y-Y
+ const echo=yy>depth*.5
+ const u=(xx-cx)/S,v=((echo?depth-yy:yy)-cy)/D
+ const col=hash(wide?y:x,4,59)
+ const pull=echo?side:1-side
+ const a=u-dx/S*pull*(.84+.16*col+.4*v),b=v-dy/D*pull
+ const c=a+.018*Math.sin(24*b+1.3*t)+.14*b
+ const rise=.5+.5*Math.sin(35*b+t*3+12*col)
+ const z=b+.062*(col-.5)+.016*Math.sin(55*a+t)
+ const light=Math.exp(-c*c/(.001+.005*col+.001*breath)-z*z/(.004+col*.011))
+ const strand=.5+.5*Math.cos(181*c+1.8*Math.sin(b*12+t))
+ const gap=Math.min(1,Math.abs(dx)/(.127*S))
+ const ghost=Math.exp(-u*u/.0018-v*v/.008)*(.29+.43*col)*gap
+ const aura=Math.exp(-a*a/.031-b*b/.023)
+ const home=Math.exp(-u*u/.04-v*v/.023)
+ const fire=light*(.26+strand*.5+.48*rise+.58*grain)*(.26+col)+ghost
+ const strength=echo?.14+.86*side:1-.75*side
+ const warmth=strength*(.24*aura+.125*home+.92*fire)
+ const reflection=echo?.23*home*(.3+col)*(.5+breath*.5):0
+ o.v[i]=clamp(.235+.105*grain+.032*Math.sin(15*u+3*v+.55*t)+warmth+reflection)
+ o.lit[i]=clamp(.05+strength*(.35*aura+.93*fire))
+ o.hue[i]=0
+ }
+ }}
+}
+
 const fluffy: Maker = (w, h) => {
   const field = blank(w * h),
     { v, lit, hue } = field
@@ -865,6 +997,94 @@ const dopamine: Maker = (w, h) => {
       last = on ? { x: p.x, y: p.y } : null
     },
   }
+}
+
+// Each tap schedules a small mosaic. A cell can only appear after a
+// neighbour has arrived. Holding or revisiting opens a second set of cells.
+const createPrint: Maker = (w, h) => {
+  const out = blank(w*h), { v, hue, lit } = out
+  const { min, max, floor, round, hypot, abs } = Math
+  const palette = [.94, .012, .07, .136, .23, .38, .47, .535, .62, .735, .81, .88]
+  const ground = new Float32Array(w*h)
+  for (let i = 0; i < ground.length; i++) ground[i] = .21 + .13*hash(i%w, floor(i/w), 3)
+  type Print = { x: number; y: number; start: number; second: number; id: number; order: Uint8Array }
+  const prints: Print[] = []
+  let time = 0, serial = 0, held = 0, px = 0, py = 0, down = false
+  let current: Print | undefined
+  function begin(x: number, y: number) {
+    const id = serial++
+    const order = new Uint8Array(23*23)
+    const centre = 11*23 + 11
+    order[centre] = 1
+    // Walk the frontier in discrete beats. The coarser pattern leaves
+    // small windows of the original grid between adjacent patches.
+    for (let beat = 1; beat < 23; beat++) {
+      for (let j = -10; j <= 10; j++) for (let i = -10; i <= 10; i++) {
+        const k = centre + j*23+i
+        if (order[k] || abs(i)+abs(j) > 16) continue
+        if (order[k-1] !== beat && order[k+1] !== beat && order[k-23] !== beat && order[k+23] !== beat) continue
+        const group = hash(i>>1,j>>1,id+13)
+        if (abs(i)+abs(j) > 2 && (group < .19 || hash(i,j,id) < .1)) continue
+        order[k] = beat + 1 + (group > .82 ? 1 : 0)
+      }
+    }
+    const a = { x, y, id, start: time, second: Infinity, order }
+    if (prints.length >= 24) prints.shift()
+    prints.push(a)
+    return a
+  }
+  function touch(u: number, r: number) {
+    if (current && hypot(u-current.x, r-current.y) < 12) return
+    const nearby = prints.find(a => hypot(u-a.x,r-a.y) < 9 && time-a.start < 3 && (down || a.second === Infinity))
+    current = nearby || begin(round(u),round(r))
+    if (nearby) nearby.second = min(nearby.second, time)
+    held = 0
+  }
+  function visit(u: number, r: number) {
+    if (down && (round(u) !== round(px) || round(r) !== round(py))) held = 0
+    const n = down ? min(180, floor(hypot(u-px,r-py)/2)+1) : 1
+    for (let j = 1; j <= n; j++) touch(px+(u-px)*j/n, py+(r-py)*j/n)
+    px = u
+    py = r
+    down = true
+  }
+  return { ...out, step(dt, _, p) {
+    const still = p.reduced || p.gentle
+    time += dt
+    for (let i = 0; i < p.path.length; i += 2) visit(p.path[i], p.path[i+1])
+    if (p.on) {
+      visit(p.x,p.y)
+      held += dt
+      if (current && held > .56) current.second = min(current.second, time)
+    } else {
+      down = false
+      current = undefined
+    }
+    v.set(ground)
+    hue.fill(-1)
+    lit.fill(0)
+    while (prints.length && time-prints[0].start > 4.1) prints.shift()
+    for (const a of prints) {
+      const beat = still ? 32 : floor((time-a.start)*16)
+      const extra = still && Number.isFinite(a.second) ? 32 : floor((time-a.second)*16)
+      for (let j = -10; j <= 10; j++) for (let i = -10; i <= 10; i++) {
+        const u = a.x+i, r = a.y+j
+        if (u < 0 || u >= w || r < 0 || r >= h) continue
+        const step = a.order[(j+11)*23+i+11]
+        if (!step || step > 18) continue
+        const age = step <= 10 ? beat+2-step : min(beat+2-step, extra+11-step)
+        if (age < 0) continue
+        const q = hash(i,j,a.id+1)
+        const group = hash(i>>1,j>>1,a.id+17)
+        if (beat > 53 + floor(group*10)) continue
+        const k = r*w+u
+        const tone = (a.id*5 + 48 + floor((i+2*j)/3) + floor(group*4) + (q < .13 ? 5 : 0))%12
+        v[k] = .83 + q*.17
+        hue[k] = palette[tone]
+        lit[k] = age < 2 ? .77 : q < .12 ? .41 : .04
+      }
+    }
+  } }
 }
 
 // A thought gathers, catches, and slips free.
@@ -3014,7 +3234,7 @@ const human: Maker = (w, h, brushes = []) => {
     }
     return list
   }
-  const rest = Object.values(SIMS).map(make => make === whirlpool ? openBox : make).filter(make => ![creativity, imagination, originality, explosion, human, wishes, space, breath, puddle, love, warmth, moon, day, beach, fluffy, dopamine, idea, infinity, fog, dream].includes(make))
+  const rest = Object.values(SIMS).map(make => make === whirlpool ? openBox : make).filter(make => ![createPrint, creativity, imagination, originality, explosion, human, wishes, space, breath, puddle, love, warmth, moon, day, beach, fluffy, dopamine, idea, infinity, fog, dream].includes(make))
   const order = [love, ...shuffle(rest)]
   const limit = 4
   const spacing = Math.max(limit, Math.floor(order.length / Math.max(1, brushes.length)) + 1)
@@ -4382,4 +4602,4 @@ const explosion: Maker = (w, h) => {
   }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { wheat: grass, grass, cumulus, growth, puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, day, warmth, fluffy, dopamine, idea, infinity, fog, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, originality, explosion, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, creativity, imagination, insanity: whirlpool, sanity: ricochet(true), writer, mosaic }
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { feel, soul, alloy, createPrint, wheat: grass, grass, cumulus, growth, puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, day, warmth, fluffy, dopamine, idea, infinity, fog, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, originality, explosion, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, creativity, imagination, insanity: whirlpool, sanity: ricochet(true), writer, mosaic }
