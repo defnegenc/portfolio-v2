@@ -16,6 +16,7 @@ for (const word of ['monster', 'monsters', 'virus', 'viruses']) effects.set(word
 // Keep the other forms of this phrase on their existing scene.
 effects.set('fall in love', effects.get('love')!)
 effects.set('flaming', effects.get('love')!)
+effects.set('fever', effects.get('love')!)
 // Keep longer phrases such as “outside world” on their existing scenes.
 effects.set('day', { scene: 'Day', light: true })
 effects.set('outside', effects.get('day')!)
