@@ -1626,6 +1626,37 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     'beach','cloud','aurora','foil','fluffy','juicy','dewy','strands','breath','infinity','mirror','love'].includes(motion ?? '')
   const accessibility=matchMedia('(prefers-reduced-motion: reduce)')
   let energy=0, px=-1,py=-1,powerTime=0,impulse=0
+  // Move whole Binary glyphs before stamping. Other tremor treatments
+  // still work on the finished surface, including vibe and vibration.
+  const bits = cipher && drawn && charsStr === '01' && !written
+  let shiver = '', shiverTime = 0, lastX = -1, lastY = -1
+  type Touch = { x: number; y: number; at: number; sign: number }
+  const touches: Touch[] = []
+  // Keep each short run of digits rigid. Each stop is a held, integer
+  // offset from its typeset position, including the last stop at zero.
+  function bitJump(c: number, r: number) {
+    const band = Math.floor(r / 2)
+    const start = (band * 3) % 7
+    const block = Math.floor((c + start) / 7)
+    const id = Math.imul(1 + block + band * 127, 0x45d9f3b)
+    const seed = Math.imul(id ^ (id >>> 16), 0x45d9f3b) >>> 0
+    const gap = 1.25 + (seed & 15) * .082
+    let age = (shiverTime - ((seed >>> 8) & 31) * .032) % gap
+    let sign = seed & 32 ? -1 : 1
+    // A stroke starts a fresh burst in each group it crosses.
+    for (const tap of touches) {
+      const dx = block * 7 - start + 3 - tap.x
+      const dy = (band * 2 + .5 - tap.y) * cellH / cellW
+      if (dx * dx + dy * dy < 65) {
+        age = shiverTime - tap.at
+        sign = tap.sign * (seed & 128 ? -1 : 1)
+        break
+      }
+    }
+    const beat = .09 + ((seed >>> 15) & 3) * .012
+    if (age < 0 || age >= beat * (seed & 64 ? 3 : 2)) return 0
+    return sign * (age < beat ? 3 : age < 2 * beat ? -2 : 1)
+  }
   const finish = treatments()
   let surface: ReturnType<typeof createSurface> | undefined
   let tears: ReturnType<typeof createTears> | undefined
@@ -1640,6 +1671,13 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
 
   function draw() {
     surface?.restore(ctx!)
+    const key = bits && /^(shake|shaking|tremor|shiver)#/.test(canvas.dataset.tremor || '') ? canvas.dataset.tremor! : ''
+    if (key !== shiver || canvas.dataset.take !== take) {
+      shiver = key
+      shiverTime = 0
+      touches.length = 0
+      lastX = lastY = -1
+    }
     // the page asked for it again
     if (canvas.dataset.take !== take) {
       rewind = history()
@@ -1682,15 +1720,16 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       if (rig && width && height && cellW && cellH) rig.draw(ctx!, width, height, cellW, still)
       animId = requestAnimationFrame(draw)
     } else drawField((rate || 1) * hurry)
+    const shake = shiver ? undefined : canvas.dataset.tremor
     const damage = currentTears()
-    if ((flock || damage || canvas.dataset.tremor || Number(canvas.dataset.exposure) || finish.busy()) && width && height) {
+    if ((flock || damage || shake || Number(canvas.dataset.exposure) || finish.busy()) && width && height) {
       surface ??= createSurface()
       const now = performance.now(), dt = surface.save(ctx!, now)
       if (damage) {
         damage.mark(width, height, mouse.x, mouse.y, now)
         damage.draw(ctx!, surface.source, width, height, lightMode)
       }
-      finish.draw(ctx!,width,height,mouse.x,mouse.y,dt,!!lightMode,Number(canvas.dataset.exposure)||0,canvas.dataset.tremor,!!pace)
+      finish.draw(ctx!,width,height,mouse.x,mouse.y,dt,!!lightMode,Number(canvas.dataset.exposure)||0,shake,!!pace)
       // Keep the live tip over the damaged surface and out of the saved pixels.
       flock?.(ctx!, width, height, mouse.x, mouse.y, dt)
     } else surface = undefined
@@ -1710,14 +1749,30 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     const alpha = soft ? 0.08 : (trailMode ? 0.2 : 1)
     // Clear previous characters on miniature fields so they never overprint.
     fades = crisp || inline && (!rain || brush || web || lightning) ? 1 : sim ? 0.4 : water ? 0.2 : alpha
-    wipes = fades + (1 - fades) * pull
+    wipes = shiver ? 1 : fades + (1 - fades) * pull
     ctx!.fillStyle = `rgba(${bgR}, ${bgG}, ${bgB}, ${wipes})`
     ctx!.fillRect(0, 0, width, height)
 
     const now = performance.now()
     const dt = Math.min(3, (now - last) / 16.667) * (pace || 1) * calm
+    const quietBits = shiver && accessibility.matches
+    if (shiver && !still && !quietBits) {
+      shiverTime += Math.min(.05, (now - last) / 1000) * Math.min(1.2, pace)
+      while (touches.length && shiverTime - touches[0].at > .37) touches.shift()
+      const x = mouse.x / cellW, y = mouse.y / cellH
+      if (x < 0 || y < 0) lastX = lastY = -1
+      else if (lastX < 0 || Math.hypot(x - lastX, y - lastY) > 1.3) {
+        const n = lastX < 0 ? 1 : Math.min(12, Math.ceil(Math.hypot(x - lastX, y - lastY) / 3))
+        for (let j = 1; j <= n; j++) {
+          touches.push({ x: lastX + (x - lastX) * j / n, y: lastY + (y - lastY) * j / n,
+            at: shiverTime, sign: x < lastX ? -1 : 1 })
+        }
+        lastX = x
+        lastY = y
+      }
+    }
     last = now
-    if (!still || water && !sim && !twinkle) time += (rewind ? 1 : direction) * (breathe ? 0.009 : water ? 0.009 : (trailMode ? 0.02 : 0.01)) * dt
+    if (!quietBits && (!still || water && !sim && !twinkle)) time += (rewind ? 1 : direction) * (breathe ? 0.009 : water ? 0.009 : (trailMode ? 0.02 : 0.01)) * dt
 
     idle += dt / 60
     // however hard it goes, it can still be followed on the way down
@@ -1759,8 +1814,8 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       const [from, to] = skip(r)
       for (let c = c0; c < c1; c++) {
         if (c >= from && c < to) { c = to - 1; continue }
-        const px = c * cellW + cellW / 2
-        const py = (r + slip[c]) * cellH + cellH / 2
+        let px = c * cellW + cellW / 2
+        let py = (r + slip[c]) * cellH + cellH / 2
         // the row it started out on
         const q = r - sunk[c]
         const nx = c / cols
@@ -1838,7 +1893,13 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
           }
           // the ones that fall stay who they are, or they couldn't be followed
           const rate = still ? hot * 0.4 : pull ? 0.004 + hot * 0.04 : inline ? 0.045 + hot * 0.15 : 0.12 + val * 0.5 + hot * 0.4
-          if (!written && Math.random() < rate * dt) cidx[i] = Math.floor(Math.random() * chars.length)
+          if (shiver && !quietBits) {
+            const jump = bitJump(c, r)
+            // Keep the leading bit clear of its neighbour on the same line.
+            px += Math.sign(jump) * Math.round(Math.abs(jump) * cellW * .12)
+            py += Math.round(jump * cellH * .1) * ((r >> 1) & 1 ? -1 : 1)
+          }
+          if (!shiver && !written && Math.random() < rate * dt) cidx[i] = Math.floor(Math.random() * chars.length)
           const opacity = Math.max(lightMode ? 0.12 : 0.05, Math.min(0.95, (lightMode ? 0.2 : 0.12) + val * (lightMode ? 0.95 : 0.8)))
           // the ones that twinkle by themselves stay in the canvas's own color
           glyph(cidx[i], opacity, mark, px, py)

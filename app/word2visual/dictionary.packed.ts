@@ -69,7 +69,7 @@ effects.set('alive', { scene: 'format', format: 'alive' })
 for (const word of ['brighter', 'brighten']) effects.set(word, { scene: 'format', format: 'raise' })
 for (const word of ['dim', 'dimmer']) effects.set(word, { scene: 'format', format: 'lower' })
 // Override only these exact Sound words. Treat the compound as one impulse.
-for (const word of ['shake', 'shaking', 'vibrate', 'vibration', 'vibrating', 'vibe', 'vibe shaking'])
+for (const word of ['shiver', 'tremor', 'shake', 'shaking', 'vibrate', 'vibration', 'vibrating', 'vibe', 'vibe shaking'])
   effects.set(word, { scene: 'format', format: 'tremor' })
 for (const [name, words] of Object.entries(hours)) for (const word of words.split('|')) for (const form of [word, word + 's']) effects.set(form, { ...effects.get(form)!, light: name === 'light' })
 effects.set('moonlit', effects.get('moonlight')!)
