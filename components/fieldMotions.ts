@@ -4403,22 +4403,14 @@ const imagination: Maker = (w, h) => {
   }
 }
 
-// Rows keep their spacing until the hand pulls the floor out of register.
-// The buckle travels outwards. Its centre slips free and falls on its own.
+// The hand steers the same whirl as the coil gradually unwinds.
 const whirlpool: Maker = (w, h) => {
   let cream = false
   const out = blank(w * h),
     { v, lit, hue } = out
   const { exp, sin, cos, min, max, abs, hypot, floor, round } = Math
   const bell = (x: number) => exp(-x * x)
-  let t = 0,
-    x = 0.53,
-    y = 0.25,
-    held = false,
-    lastX = 0,
-    lastY = 0,
-    spring = 0,
-    speed = 0
+  let t = 0, x = 0, y = 0, started = false
   return {
     ...out,
     shines: true,
@@ -4427,70 +4419,55 @@ const whirlpool: Maker = (w, h) => {
     },
     step(dt, _, p) {
       cream = !!p.lightMode
-      const V = p.view || { x: 0, y: 0, w, h },
-        W = V.w,
-        H = V.h,
-        S = min(W, H)
-      const calm = p.reduced || p.gentle,
-        d = dt * (calm ? 0.26 : 1)
-      const u = (p.x - V.x) / W,
-        b = (p.y - V.y) / H,
-        on = p.on && (held || abs(u - 0.5) > 0.06 || abs(b - 0.5) > 0.2)
-      const run = on && held ? hypot(u - lastX, b - lastY) : 0
-      lastX = u
-      lastY = b
-      held = on
-      t += d
-      const beat = t / 3.24 + 0.034 * sin(1.3 * t),
-        phase = beat % 1
-      const slip = bell((phase - 0.652) / 0.139),
-        catchup = bell((phase - 0.49) / 0.17)
-      const plunge = bell((phase - 0.758) / 0.131)
-      speed += min(run, 0.09) * 3
-      speed *= exp(-dt * 3.4)
-      spring += ((on ? 0.83 : 0) + min(speed, 1) - spring) * (1 - exp(-dt * 6))
-      const fx = on ? clamp(u, 0.075, 0.925) : 0.52 + 0.14 * sin(2 * t)
-      const fy = on ? clamp(b, 0.09, 0.87) : 0.27 + 0.067 * sin(t * 2.5)
-      x += (fx - x) * (1 - exp(-dt * 6))
-      y += (fy - y) * (1 - exp(-dt * 6))
-      const X = V.x + x * W + 0.09 * S * sin(4 * t) * slip,
-        Y = V.y + y * H + (0.305 * plunge - 0.045 * catchup) * S
-      const torque = (1 - exp(-t * 1.9)) * (0.91 + catchup * 1.66 + slip * 4.85) + spring * 2.41
-      const stride = max(7, S * 0.137)
+      const V = p.view, W = V.w, H = V.h
+      const S = min(W, H) * min(2, 0.56 * (p.grow ?? 1))
+      const calm = p.reduced || p.gentle
+      if (!calm) t += dt
+      // Keep the eye in the wider exposed margin, clear of the writing.
+      const top = (p.cover?.y ?? V.y + H * 0.3) - V.y
+      const left = (p.cover?.x ?? V.x) - V.x
+      const homeX = V.x + (left > top ? left / 2 : W / 2)
+      const homeY = V.y + (left > top ? H / 2 : top / 2)
+      const follow = !started || calm ? 1 : 1 - exp(-dt * (p.on ? 4 : 1.9))
+      x += ((p.on ? p.x : homeX) - x) * follow
+      y += ((p.on ? p.y : homeY) - y) * follow
+      started = true
+      const X = x, Y = y
+      const torque = 7.6 / (1 + 0.24 * t)
+      const flow = Math.log1p(0.24 * t) / 0.24
+      const stride = max(3.5, S * 0.137)
       v.fill(-1)
       hue.fill(0)
       lit.fill(0)
       // Follow actual strips through the bend, leaving the stretched parts threadbare.
       const pitch = stride * 2.1,
-        travel = t * S * 0.042
+        travel = flow * S * 0.026
       for (let line = floor((-travel - stride) / stride); line * stride + travel < h + stride; line++) {
         const m = hash(line, 8, 1),
           f = hash(line, 9, 4)
         const sy = line * stride + travel
         for (let i = -stride; i < w + stride; i += 0.36) {
-          const along = i / pitch + (m - 0.5) * t * 0.17 + f * 7
+          const along = i / pitch + (m - 0.5) * flow * 0.17 + f * 7
           const key = hash(floor(along), line, 7)
           const dx = (i - X) / S,
             dy = (sy - Y) / S,
             r = hypot(dx, dy),
             pull = bell(r / 0.418)
           if (along - floor(along) < (0.15 + 0.2 * key) * (1 - 0.85 * pull)) continue
-          const twist = torque * bell(r / 0.317) + 0.2 * pull * sin(10 * r - t * 2)
+          const twist = torque * bell(r / 0.317) + 0.1 * pull * sin(10 * r - flow)
           const c = cos(twist),
             s = sin(twist)
-          const size = S * (1 - 0.21 * pull * (slip + spring * 0.5))
+          const size = S * (1 - 0.13 * pull)
           const a = X + (dx * c - dy * s) * size
-          const loose = plunge * bell((a - X) / (0.145 * S)) * clamp(4 * dy + 0.42)
-          const b = Y + (dx * s + dy * c) * size + S * loose * (0.18 + 0.19 * key)
-          const bright = 0.21 + 0.16 * f + 0.09 * key + pull * 0.68 + loose * 0.37
+          const b = Y + (dx * s + dy * c) * size
+          const bright = 0.21 + 0.16 * f + 0.09 * key + pull * 0.68
           // Colour follows the same tension, twist and release as the moving strips.
           const strain = abs(twist) * r * 3.4
           const heat = clamp(
             0.48 * pull +
               0.15 * Math.sqrt(pull) +
               0.25 * clamp(strain) +
-              0.13 * pull * clamp(torque / 6) +
-              0.47 * loose,
+              0.13 * pull * clamp(torque / 6),
           )
           const tone = 0.596 + heat * 0.55
           for (let j = round(b) - 1; j <= round(b) + 1; j++)

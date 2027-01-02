@@ -559,7 +559,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     // small cells, so the field reads as texture on a big monitor too
     // at its largest one cell is the whole canvas
     const fine = motion === 'wheat' || motion === 'grass' || motion === 'juicy' || motion === 'dewy' || motion === 'writer'
-    const targetCW = Math.min(width || Infinity, zoom * cellGrow * apart * (motion === 'createPrint' ? 6 : motion === 'growth' || motion === 'creativity' ? 4 : fine ? 5 : cipher || letters || tiles ? 7 : trailMode ? 8 : 6))
+    const targetCW = Math.min(width || Infinity, zoom * cellGrow * apart * (motion === 'createPrint' ? 6 : motion === 'growth' || motion === 'creativity' || motion === 'insanity' ? 4 : fine ? 5 : cipher || letters || tiles ? 7 : trailMode ? 8 : 6))
     // Keep large monitors from multiplying per-frame sprite work without limit.
     const baseCellH = tiles ? targetCW : targetCW * ((trailMode || soft) ? 1.5 : 1.4)
     // only the visible part costs anything, so size the budget to it
@@ -1327,7 +1327,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
       const sheet = cover.current.getBoundingClientRect(), frame = canvas.getBoundingClientRect()
       ptr.cover = { x: (sheet.x - frame.x) / cellW, y: (sheet.y - frame.y) / cellW, w: sheet.width / cellW, h: sheet.height / cellW }
     }
-    ptr.grow = nib()
+    ptr.grow = motion === 'insanity' ? nib() * zoom : nib()
     const tall = cellH / cellW
     // the hand is where the picture is now, not where it started from
     const shift = (y: number) => fallen ? Math.min(simRows, wrap(y - fallen * tall, (rows + GAP) * tall)) : y
@@ -1598,7 +1598,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   let take = canvas.dataset.take
   const readBug = cipher && drawn && charsStr === '01!?' ? createBugs() : undefined
   let slide: ReturnType<typeof createDisplacement> | undefined
-  const calculate = operator && arithmetic(operator)
+  const calculate = operator && arithmetic(operator, zoom, apart)
   const beat = monster ? monsterField() : undefined
   const rig = lamps ? createLamps(canvas) : undefined
   const flock = motion === 'originality' ? createFlock() : undefined

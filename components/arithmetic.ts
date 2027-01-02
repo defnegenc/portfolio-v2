@@ -8,7 +8,7 @@ export const operatorTones: Record<Operator, string[]> = {
   '×': ['#ffca64', '#995011'], '÷': ['#72c6ff', '#1858a7'], '=': ['#eda4ff', '#853198'],
 }
 
-export function arithmetic(op: Operator) {
+export function arithmetic(op: Operator, zoom = 1, apart = 1) {
   const charge: number[] = []
   let last = performance.now(), t = 0
   return (ctx: CanvasRenderingContext2D, w: number, h: number, light: boolean,
@@ -17,14 +17,17 @@ export function arithmetic(op: Operator) {
     last = now
     if (!still) t += dt * pace
     ctx.clearRect(0, 0, w, h)
-    const step = Math.min(54, Math.max(34, Math.min(w, h) / 11))
+    const pitch = Math.min(32, Math.max(20, Math.min(w, h) / 19))
+    const step = Math.min(Math.min(w, h), Math.max(12, pitch * zoom * apart))
     const cols = Math.ceil(w / step) + 2, rows = Math.ceil(h / step) + 2
     const radius = step * (still ? 2 : 3.5)
     const ink = !color || color === operatorTones[op][0] ? operatorTones[op][+light]
       : light ? forLight(color) : forDark(color)
     const pearl = light ? '#251b24' : '#fff6e6'
     function mark(x: number, y: number, size: number, a: number, gap = 0, tilt = 0) {
-      if (size < .63 || a < .015) return
+      if (size < .36 || a < .015) return
+      // Keep the five-dot operator legible on compact grids.
+      size = Math.max(.96, size)
       ctx.globalAlpha = Math.min(1, a)
       const dot = (i: number, j: number) => ctx.fillRect(Math.round(x + (i - .5) * size), Math.round(y + (j - .5) * size), size * .89, size * .89)
       for (let i = -2; i <= 2; i++) {
