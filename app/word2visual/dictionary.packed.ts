@@ -9,7 +9,7 @@ function add(words: string, effect: Effect) {
   for (const word of words.split('|')) for (const form of [word, word + 's']) if (form === word || !effects.has(form)) effects.set(form, effect)
 }
 for (const [scene, ink, words] of associations) add(words, { scene, ...(ink && { ink }) })
-for (const word of ['circuit', 'circuit current', 'current']) effects.set(word, { scene: 'Circuit' })
+for (const word of ['circuit', 'circuit current', 'current', 'motherboard', 'circuit board', 'wiring']) effects.set(word, { scene: 'Circuit' })
 // Exact compounds only. In particular, “time travels” is not a rewind command.
 for (const phrase of ['going back in time', 'go back in time', 'time travel']) effects.set(phrase, { scene: 'TimeBack' })
 for (const word of ['time machine', 'future']) effects.set(word, { scene: 'Time' })
