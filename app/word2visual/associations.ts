@@ -44,7 +44,7 @@ export const associations: [Canvas, string | null, string][] = [
   ['Metal', '#b87333', 'copper|coppery'],
   ['Metal', '#a97142', 'bronze|bronzed'],
   ['Metal', '#c4a03c', 'brass|brassy'],
-  ['Alloy', null, 'steel|stainless steel|iron|tin|titanium|nickel|chrome|chromium|polished metal|aluminium|aluminum'],
+  ['Alloy', null, 'steel|stainless steel|iron|tin|titanium|nickel|chrome|chromium|polished metal|aluminium|aluminum|magnet'],
   ['Aurora', null, secretWords.aurora],
   // light on the tiles. These come after the hidden ones, so ethereal and heavenly are the aurora only in the terminal
   ['Glisten', null, 'glisten|glistened|glistening|sparkle|sparkled|sparkling|sparkly|twinkle|twinkled|twinkling|glimmer|glimmering|glint|glittery|glittering'],
