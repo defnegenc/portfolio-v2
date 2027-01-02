@@ -37,11 +37,13 @@ for (const cue of ['feel', 'feeling', 'feelings', 'felt']) effects.set(cue, { sc
 for (const cue of ['soul', 'halo']) effects.set(cue, { scene: 'Soul' })
 // Override Aurora only for the exact adjective, preserving the other sky words.
 effects.set('magnetic', { scene: 'Alloy' })
+effects.set('metal', effects.get('aluminium')!)
 effects.set('create', { scene: 'Create' })
 for (const word of ['genius', 'geniuses']) effects.set(word, { scene: 'Idea' })
 for (const word of ['chaos', 'chaotic']) effects.set(word, { scene: 'Insanity' })
 for (const word of ['plant', 'growth']) effects.set(word, { scene: 'Growth' })
 effects.set('glitches', { scene: 'Glitch' })
+effects.set('glitching', effects.get('glitch')!)
 for (const word of ['displace', 'displacement', 'float', 'floating']) effects.set(word, { scene: 'Displace' })
 effects.set('creativity', { scene: 'Creativity' })
 effects.set('imagination', { scene: 'Imagination' })
