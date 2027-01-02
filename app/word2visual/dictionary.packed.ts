@@ -33,7 +33,7 @@ for (const [ink, words] of [
   ['#e05a8a', 'bouquet|bouquets|peony|peonies|cherry blossom|cherry blossoms|flower|flowers|bloom|blooms|blooming|bloomings|blossom|blossoms'],
   ['#d9702b', 'autumn|autumns|maple|maples'],
 ]) for (const word of words.split('|')) effects.set(word, { scene: 'Growth', ink })
-for (const cue of ['feel', 'feeling', 'feelings', 'felt']) effects.set(cue, { scene: 'Feel' })
+for (const cue of ['feel', 'feeling', 'feelings', 'felt', 'touch', 'touched', 'touching']) effects.set(cue, { scene: 'Feel' })
 for (const cue of ['soul', 'halo']) effects.set(cue, { scene: 'Soul' })
 // Override Aurora only for the exact adjective, preserving the other sky words.
 effects.set('magnetic', { scene: 'Alloy' })
