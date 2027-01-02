@@ -2730,3 +2730,29 @@ test('create is exact and works with space, Enter, ink, selection and shared rep
   await page.locator('[data-picture=Create][aria-pressed=true]').last().waitFor()
   assert.deepEqual(errors, [])
 })
+
+test('wash, virus and moonlit follow ocean, monster and moonlight at whole word boundaries', async t => {
+  const { page, errors } = await open(t, '/word2visual', { reducedMotion: 'reduce' })
+  const box = page.locator('.bio-page').first()
+  await box.focus()
+  await page.keyboard.insertText('washing-machine washes washed washs mouthwash viral antivirus viruss ')
+  await settle(page)
+  assert.equal(await box.locator('[data-picture=Beach], [data-picture=Monster]').count(), 0)
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('wash ')
+  await box.locator('[data-picture=Beach][aria-pressed=true]').waitFor()
+  await page.keyboard.insertText('ocean, ocean wave, water, rain, computer bugs, monster, virus, viruses, day, moonlit ')
+  await settle(page)
+  const cues = box.locator('[data-picture]')
+  assert.deepEqual(await cues.evaluateAll(els => els.map(el => el.dataset.picture)),
+    ['Beach', 'Beach', 'Waves', 'Puddle', 'Rain', 'Bugs', 'Monster', 'Monster', 'Monster', 'Day', 'Moon'])
+  await box.locator('[data-picture=Moon]').click()
+  await settle(page)
+  assert.equal(await page.locator('main').first().getAttribute('data-theme'), 'dark')
+  for (const i of [0, 7]) {
+    await cues.nth(i).click()
+    await settle(page)
+    assert.equal(await cues.nth(i).getAttribute('aria-pressed'), 'true')
+  }
+  assert.deepEqual(errors, [])
+})

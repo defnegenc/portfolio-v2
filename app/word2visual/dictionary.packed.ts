@@ -12,7 +12,7 @@ for (const [scene, ink, words] of associations) add(words, { scene, ...(ink && {
 // Exact compounds only. In particular, “time travels” is not a rewind command.
 for (const phrase of ['going back in time', 'go back in time', 'time travel']) effects.set(phrase, { scene: 'TimeBack' })
 for (const word of ['time machine', 'future']) effects.set(word, { scene: 'Time' })
-for (const word of ['monster', 'monsters']) effects.set(word, { scene: 'Monster', light: false })
+for (const word of ['monster', 'monsters', 'virus', 'viruses']) effects.set(word, { scene: 'Monster', light: false })
 // Keep the other forms of this phrase on their existing scene.
 effects.set('fall in love', effects.get('love')!)
 // Only the standalone word turns the house to daylight.
@@ -56,6 +56,7 @@ effects.set('dead', { scene: 'format', format: 'dead' })
 add(resets, { scene: 'format', format: 'reset' })
 add(clears, { scene: 'format', format: 'clear' })
 for (const [name, words] of Object.entries(lights)) add(words, { scene: 'lights', light: name === 'light' })
+effects.set('wash', effects.get('ocean')!)
 effects.set('wet', effects.get('puddle')!)
 effects.set('alive', { scene: 'format', format: 'alive' })
 for (const word of ['brighter', 'brighten']) effects.set(word, { scene: 'format', format: 'raise' })
@@ -64,6 +65,7 @@ for (const word of ['dim', 'dimmer']) effects.set(word, { scene: 'format', forma
 for (const word of ['shake', 'shaking', 'vibrate', 'vibration', 'vibrating', 'vibe', 'vibe shaking'])
   effects.set(word, { scene: 'format', format: 'tremor' })
 for (const [name, words] of Object.entries(hours)) for (const word of words.split('|')) for (const form of [word, word + 's']) effects.set(form, { ...effects.get(form)!, light: name === 'light' })
+effects.set('moonlit', effects.get('moonlight')!)
 for (const phrase of ['night night', 'good night']) effects.set(phrase, effects.get('night')!)
 for (const [chars, ink, words] of replies) for (const word of words.split('|')) effects.set(word, { scene: 'Code', chars, ink })
 
