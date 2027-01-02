@@ -249,6 +249,10 @@ function split(text: string, caret: number | undefined, paper: boolean) {
           found = { end: at + name.length, effect: { scene: operators[name] } }
       }
     }
+    // Private study. Avoid taking over ordinary phrases like "ocean current".
+    if (found?.effect.scene === 'Circuit' && text.slice(at, found.end).toLowerCase() === 'current'
+      && !/^current[.!?,]*$/i.test(text.trim())
+      && !(effects.at(-1)?.color && /^[ \t]+$/.test(text.slice(from,at)))) found = undefined
     if (!found) { at += text.codePointAt(at)! > 0xffff ? 2 : 1; continue }
     parts.push(text.slice(from, at), text.slice(at, found.end))
     effects.push(found.effect)

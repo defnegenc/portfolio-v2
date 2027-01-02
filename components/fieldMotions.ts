@@ -11,7 +11,7 @@
 
 export type SecretMotion = 'puddle' | 'foil' | 'aurora'
 /** Patterns that cast light on the breathing tiles. */
-export type GlistenMotion = 'feel' | 'soul' | 'alloy' | 'createPrint' | 'wheat' | 'grass' | 'cumulus' | 'growth' | 'creativity' | 'imagination' | 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'day' | 'warmth' | 'fluffy' | 'dopamine' | 'dream' | 'idea' | 'infinity' | 'fog' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'originality' | 'explosion' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
+export type GlistenMotion = 'circuit' | 'feel' | 'soul' | 'alloy' | 'createPrint' | 'wheat' | 'grass' | 'cumulus' | 'growth' | 'creativity' | 'imagination' | 'glisten' | 'sheen' | 'rays' | 'godRays' | 'feather' | 'passing' | 'moon' | 'day' | 'warmth' | 'fluffy' | 'dopamine' | 'dream' | 'idea' | 'infinity' | 'fog' | 'disco' | 'stardust' | 'wishes' | 'space' | 'strands' | 'sound' | 'music' | 'voice' | 'waves' | 'beach' | 'air' | 'updraft' | 'breath' | 'originality' | 'explosion' | 'mirror' | 'trippy' | 'matrix' | 'lavaLamp' | 'kaleidoscope' | 'dizzy' | 'drunk' | 'metal' | 'dewy' | 'juicy' | 'human' | 'pulse' | 'love' | 'texts' | 'feed' | 'doomscroll' | 'broken' | 'overload' | 'insanity' | 'sanity' | 'club' | 'typing' | 'writer' | 'mosaic'
 
 export type Pointer = {
   /** on the field right now */
@@ -3261,7 +3261,7 @@ const human: Maker = (w, h, brushes = []) => {
     }
     return list
   }
-  const rest = Object.values(SIMS).map(make => make === whirlpool ? openBox : make).filter(make => ![createPrint, creativity, imagination, originality, explosion, human, wishes, space, breath, puddle, love, warmth, moon, day, beach, fluffy, dopamine, idea, infinity, fog, dream].includes(make))
+  const rest = Object.values(SIMS).map(make => make === whirlpool ? openBox : make).filter(make => ![circuit, createPrint, creativity, imagination, originality, explosion, human, wishes, space, breath, puddle, love, warmth, moon, day, beach, fluffy, dopamine, idea, infinity, fog, dream].includes(make))
   const order = [love, ...shuffle(rest)]
   const limit = 4
   const spacing = Math.max(limit, Math.floor(order.length / Math.max(1, brushes.length)) + 1)
@@ -4613,4 +4613,169 @@ const explosion: Maker = (w, h) => {
   }
 }
 
-export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { feel, soul, alloy, createPrint, wheat: grass, grass, cumulus, growth, puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, day, warmth, fluffy, dopamine, idea, infinity, fog, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, originality, explosion, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, creativity, imagination, insanity: whirlpool, sanity: ricochet(true), writer, mosaic }
+// Each itinerary is a list of neighboring native cells. Intersections are
+// insulated unless a switch explicitly connects the two itineraries.
+const circuit: Maker = (w,h) => {
+  const sim: Sim = { ...blank(w*h), step(){} }, {v,lit} = sim
+  const mode: string = 'A'
+  type Rail = {cells:number[], loop:boolean}
+  type Pin = {rail:Rail, i:number}
+  type Charge = Pin & {dir:number, steps:number, forks:number, hand:boolean, budget:number}
+  const rails:Rail[] = [], pins = new Map<number,Pin[]>(), gates = new Set<number>()
+  const base = new Float32Array(w*h), heat = new Float32Array(w*h)
+  let seed = 171
+  const rand = (n:number) => ((seed = Math.imul(seed,1664525)+1013904223 >>> 0) >>> 8) % n
+  function route(points:number[][],loop=false) {
+    const cells:number[] = [], rail={cells,loop}
+    let [x,y]=points[0]
+    function put(){
+      const j=x+y*w
+      if(x<0 || x>=w || y<0 || y>=h) {cells.push(-1);return}
+      const list=pins.get(j) ?? []
+      list.push({rail,i:cells.length});pins.set(j,list)
+      cells.push(j)
+      base[j]=Math.max(base[j],.475+rand(4)*.014)
+    }
+    put()
+    if(loop)points.push(points[0])
+    for(const [a,b] of points.slice(1)){
+      while(x!==a){x+=Math.sign(a-x);put()}
+      while(y!==b){y+=Math.sign(b-y);put()}
+    }
+    if(loop){const j=cells.pop()!;pins.get(j)?.pop()}
+    rails.push(rail)
+  }
+  function box(x:number,y:number,a:number,b:number){
+    route([[x,y],[a,y],[a,b],[x,b]],true)
+  }
+  for(let y=3;y<h+4;y+=12+rand(5)){
+    const x=5+rand(8)
+    for(const s of [0,3]){
+      const points=[[0,y+s]]
+      for(let a=x;a<w;a+=32){
+        points.push([a+s,y+s+7],[a+s+13,y+s],[a+s+21,y+s-3],[a+s+26,y+s])
+      }
+      points.push([Math.max(w-1,points.at(-1)![0]),y+s])
+      route(points)
+    }
+  }
+  for(let x=4;x<w;x+=16+rand(6)){
+    const points=[[x,0]]
+    for(let y=12+rand(10);y<h-10;y+=28+rand(10))points.push([x,y],[x+7,y+9],[x,y+9])
+    points.push([x,h-1]);route(points)
+  }
+  const next = (r:Rail,i:number) => r.loop ? (i+r.cells.length)%r.cells.length : i
+  for(const [j,list] of pins){
+    if(list.length<2)continue
+    if(rand(10)<(mode==='A'?3:mode==='B'?6:7)){
+      gates.add(j);base[j]=.82
+      for(const {rail,i} of list) for(const d of [-1,1]){
+        const k=rail.cells[next(rail,i+d)]
+        if(k>=0)base[k]=.61
+      }
+    }else{
+      // An underpass loses one chip on each side of the crossing.
+      const {rail,i}=list[0]
+      for(const d of [-1,1]){
+        const k=rail.cells[next(rail,i+d)]
+        if(k>=0 && !gates.has(k))base[k]=.155
+      }
+    }
+  }
+  const packets: Charge[]=[]
+  function send(pin:Pin,dir:number,hand:boolean,forks:number,budget:number){
+    if(packets.length<52)packets.push({...pin,dir,hand,forks,budget,steps:0})
+  }
+  function mark(j:number,level:number){
+    if(j<0 || j>=heat.length)return
+    heat[j]=Math.max(heat[j],level)
+  }
+  function spark(j:number,level:number){
+    mark(j,level)
+    if(j<0)return
+    for(const k of [j-w,j+w,j-1,j+1]){
+      if(Math.abs(k%w-j%w)>1)continue
+      mark(k,level*(gates.has(j)?.71:.42))
+    }
+  }
+  const spacing=mode==='A'?86:mode==='B'?122:118
+  let phase=7
+  for(const rail of rails){
+    const n=rail.cells.length
+    for(;phase<n;phase+=spacing+rand(31)){
+      const dir=rand(2)?1:-1
+      send({rail,i:phase},dir,false,1,Infinity)
+      for(let a=0;a<13;a++)mark(rail.cells[next(rail,phase-a*dir)],1.23*Math.exp(-a/9))
+    }
+    phase-=n
+  }
+  let last=-1, gap=0, dx=1,dy=0, px=0,py=0, held=0
+  function touch(x:number,y:number){
+    const X=Math.round(x), Y=Math.round(y)
+    let best=19, j=-1
+    for(let b=Math.max(0,Y-4);b<=Math.min(h-1,Y+4);b++)
+      for(let a=Math.max(0,X-4);a<=Math.min(w-1,X+4);a++){
+        const k=b*w+a,dist=(x-a)**2+(y-b)**2
+        if(dist<best && pins.has(k)){j=k;best=dist}
+      }
+    if(j<0)return
+    const mx=x-px,my=y-py, turn=last>=0 && mx*dx+my*dy<-.25
+    if(last>=0 && mx*mx+my*my>.12){dx=mx;dy=my}
+    px=x;py=y
+    const moved=j!==last
+    if(moved)held=0
+    spark(j,1.13+Math.min(.5,held))
+    if(last>=0 && !turn && gap>0)return
+    const list=pins.get(j)!
+    const pin=list[0], {rail,i}=pin
+    const delta=rail.cells[next(rail,i+1)]-j
+    const dir=(Math.abs(delta)===1?dx||dy:dy||dx)*Math.sign(delta)<0?-1:1
+    send(pin,dir,true,1,65)
+    gap=moved?.125:.43
+    last=j
+  }
+  sim.step=(dt,t,p)=>{
+    const decay=Math.exp(-dt*(mode==='A'?2.94:mode==='B'?3.25:2.05))
+    for(let j=0;j<heat.length;j++)heat[j]*=decay
+    if(dt>0){
+      gap-=dt;held+=dt
+      for(let a=0;a<p.path.length;a+=2)touch(p.path[a],p.path[a+1])
+      if(p.on)touch(p.x,p.y)
+      else {last=-1;gap=held=0;dx=1;dy=0}
+    }
+    for(let a=packets.length-1;a>=0;a--){
+      const q=packets[a]
+      q.steps+=dt*(mode==='A'?34:mode==='B'?25:18)*(q.hand?1.36:1)
+      let dead=false
+      while(q.steps>=1){
+        q.steps--
+        const inc=q.dir*(p.reverse?-1:1)
+        q.i=next(q.rail,q.i+inc)
+        if(q.i<0||q.i>=q.rail.cells.length){
+          if(q.hand){dead=true;break}
+          q.i=inc>0?0:q.rail.cells.length-1
+        }
+        const j=q.rail.cells[q.i]
+        if(j>=0)mark(j,q.hand?1.48*Math.min(1,q.budget/8):1.23)
+        if(--q.budget<=0){dead=true;break}
+        if(gates.has(j) && q.forks>0){
+          const out=pins.get(j)!.find(s=>s.rail!==q.rail)
+          if(out){
+            q.rail=out.rail;q.i=out.i;q.forks--
+            spark(j,1.52)
+          }
+        }
+      }
+      if(dead){packets.splice(a,1);continue}
+      spark(q.rail.cells[q.i],q.hand?1.65*Math.min(1,q.budget/8):1.39)
+    }
+    for(let j=0;j<v.length;j++){
+      const e=heat[j]
+      v[j]=Math.max(base[j],Math.min(1,e))
+      lit[j]=clamp((e-.75)*1.3)
+    }
+  }
+  return sim
+}
+
+export const SIMS: Record<SecretMotion | GlistenMotion, Maker> = { circuit, feel, soul, alloy, createPrint, wheat: grass, grass, cumulus, growth, puddle, foil, aurora, glisten, sheen, rays, godRays, feather, passing, moon, day, warmth, fluffy, dopamine, idea, infinity, fog, dream, disco, stardust, wishes, space, strands, sound, music, voice, waves, beach, air: current(false), updraft: current(true), breath, originality, explosion, mirror, trippy, matrix, lavaLamp, kaleidoscope, dizzy, drunk, metal, dewy, juicy, human, pulse, love, texts, feed: feed(false), doomscroll: feed(true), broken, overload, club, typing, creativity, imagination, insanity: whirlpool, sanity: ricochet(true), writer, mosaic }

@@ -19,7 +19,7 @@ const own = (scale: number, rest: Omit<Maxxing, 'how' | 'scale'> = {}): Maxxing 
 
 export const MAXXING: Record<Motion | 'confetti', Maxxing> = {
   // light and specks, the same everywhere on the field
-  feel: own(1.5), soul: own(1.5), alloy: own(1.5), creativity: camera(1.55, { at: [0.5, 0.24] }), imagination: camera(1.8, { at: [0.5, 0.21] }),
+  circuit: camera(2), feel: own(1.5), soul: own(1.5), alloy: own(1.5), creativity: camera(1.55, { at: [0.5, 0.24] }), imagination: camera(1.8, { at: [0.5, 0.21] }),
   glisten: own(4.5), wishes: camera(3), space: camera(2), stardust: own(4.5), feather: own(4.5), passing: own(4.5, { phone: 3 }),
   day: camera(1.4), moon: camera(1.4), air: own(4), updraft: own(3), trickle: camera(4.5, { at: [0.5, 0], speed: 0.7 }),
   wheat: camera(2), grass: camera(2), cumulus: camera(1.6), growth: camera(1.65, { at: [.5, .85] }), matrix: camera(4, { at: [0.5, 0] }), strands: camera(4), juicy: camera(4), foil: camera(4),

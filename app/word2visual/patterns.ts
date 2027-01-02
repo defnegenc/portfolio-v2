@@ -12,6 +12,7 @@ const time = { ...own, motion: 'passing', color: '#478dad', rest: 0.055 } as con
 
 const patterns: Record<string, Look> = {
   // before a word has said anything
+  Circuit: { ...own, motion: 'circuit', color: '#14c69f', rest: .033, crisp: true },
   Quiet: { color: '#8f8c84', render: 'tiles', motion: 'breathe' },
   Glitch: { render: 'tiles', motion: 'breathe' },
   Originality: { ...own, motion: 'originality', color: '#bb4b82' },
@@ -122,7 +123,7 @@ const patterns: Record<string, Look> = {
   Cloud: { ...LOOKS.dawn.cloud, render: 'glyphs', chars: '·:°oO', color: '#e5a05a' },
 }
 // These stay in shades of one color. Silver is neutral, and the other metals reflect their own.
-const plain = ['Cumulus', 'Rain', 'Snow', 'Metal', 'Threads']
+const plain = ['Circuit', 'Cumulus', 'Rain', 'Snow', 'Metal', 'Threads']
 // these are one calm color until the cursor lights them up in every color. A color named with or after them wins
 const shiny = ['Puddle', 'Foil', 'Slices', 'Petals', 'Dizzy']
 export const fieldPatterns: Record<string, FieldProps> = Object.fromEntries(Object.entries(patterns).map(([name, look]) => [name, {
