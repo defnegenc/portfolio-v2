@@ -15,7 +15,7 @@ import { fallsWith, moves, ownColor, parseStory, cueTint, tintable } from '../wo
 /** One canvas a word has opened. */
 export type Opened = { key: string; word: string; look: FieldProps; scene?: string; /** exaggerated, as in timemaxxing */ max?: boolean }
 /** What the words that are switched on add up to. Nothing on means the canvas that was there before. */
-export type CanvasState = { alive?: boolean; exposure?: number; tremor?: string; blackout?: boolean; glitch?: string; lit: string[]; opened: Opened[]; /** how often a canvas that plays once was asked for */ take?: number; color?: string; spectrum?: true | 'mixed' | 'red'; hard?: boolean; reverse?: boolean; invert?: boolean; /** what is on the canvas falls */ fall?: boolean; pace: number; light?: boolean; /** how big the pixels are */ zoom: number; /** how far apart the pixels are */ apart: number
+export type CanvasState = { flickering?: boolean; alive?: boolean; exposure?: number; tremor?: string; blackout?: boolean; glitch?: string; lit: string[]; opened: Opened[]; /** how often a canvas that plays once was asked for */ take?: number; color?: string; spectrum?: true | 'mixed' | 'red'; hard?: boolean; reverse?: boolean; invert?: boolean; /** what is on the canvas falls */ fall?: boolean; pace: number; light?: boolean; /** how big the pixels are */ zoom: number; /** how far apart the pixels are */ apart: number
   /** how many steps the page was moved. Two to a side is as far as it goes, and one up */
   x: number; y: number }
 export type CanvasWords = {
@@ -30,7 +30,7 @@ const within = (least: number, value: number, most: number) => Math.max(least, M
 // these add up, so each click on one is one more
 const toggles = (format?: string) => format === 'reverse' || format === 'invert'
 const intensity = (f?: string) => f === 'raise' || f === 'lower'
-const treatment = (f?: string) => intensity(f) || f === 'tremor' || f === 'alive'
+const treatment = (f?: string) => intensity(f) || f === 'tremor' || f === 'alive' || f === 'flickering'
 const adds = (format = '') => intensity(format) || toggles(format) || format === 'fast' || format === 'slow' || format in sizes || format in moves || spread(1, format) !== 1
 const works = ({ scene, format }: Partial<Word>) => scene && scene !== 'site' && (scene !== 'format' || treatment(format) || toggles(format) || format === 'dead' || format === 'fall' || format === 'reset' || format === 'rainbow' || format === 'mixed' || format! in tempo || format! in sizes || format === 'clear' || format! in moves || spread(1, format!) !== 1)
 
@@ -94,6 +94,7 @@ function addUp(rows: Word[][], active: string[], taken?: boolean): CanvasState {
   const words = rows.flat(), state: CanvasState = { lit: [], opened: [], pace: 1, zoom: 1, apart: 1, x: 0, y: 0 }
   // sizes and speeds add up, but there is one color and one canvas at a time
   const showing = new Map<string, string>()
+  let symbolScale = 1
   let boostInk: string | undefined, bound = false
   for (const key of active) {
     const word = words.find(w => w.key === key && works(w))
@@ -101,6 +102,7 @@ function addUp(rows: Word[][], active: string[], taken?: boolean): CanvasState {
     const { scene, format, times } = word, light = taken && deleted(key) ? undefined : word.light
     if (scene === 'lights' && light === undefined) continue
     if (format === 'reset') { showing.set(key, key); continue }
+    if (word.symbolScale) symbolScale = word.symbolScale
     const slot = word.color ? 'color' : format === 'rainbow' || format === 'mixed' ? 'spectrum'
       : scene === 'lights' ? 'lights' : !format ? 'canvas' : format === 'hard' ? 'hard'
       : format === 'go' || format === 'stop' ? 'playback' : format === 'fall' ? 'fall' : key
@@ -173,6 +175,8 @@ function addUp(rows: Word[][], active: string[], taken?: boolean): CanvasState {
       state.opened.push({ key, word: word.word, scene, max: word.max, look: { ...look, color: inkOf(word), rest: Math.min(0.18, look.rest ?? 0.18), repeat: word.chars, goes: times } })
     }
   }
+  // Repeat clicks compound the tempo, but apply the loud size only once.
+  state.zoom = Math.min(1000, state.zoom * symbolScale)
   if (boostInk) {
     state.color = boostInk
     state.spectrum = 'red'
@@ -209,6 +213,7 @@ function addUp(rows: Word[][], active: string[], taken?: boolean): CanvasState {
     if (deleted(key) || (i<lastAt && !prefix.has(key))) return
     const f=words.find(w=>w.key===key)?.format
     if (!treatment(f)) return
+    if (f==='flickering') { state.flickering=true; showing.set(f,key); return }
     if (f==='alive') { state.alive=true; showing.set('alive',key); return }
     if (f==='tremor') state.tremor=key
     else state.exposure=within(-2,(state.exposure??0)+(f==='raise'?1:-1),2)

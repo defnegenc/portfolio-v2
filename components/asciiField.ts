@@ -270,6 +270,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
   const HUE_TONES = inline ? 12 : 56
   type RGB = [number, number, number]
   const WHITE: RGB = [255, 255, 255]
+  let redInk = false
   let bgR = 0, bgG = 0, bgB = 0, chR = 0, chG = 0, chB = 0, hue = 0, satBase = 0, litBase = 0, mono: RGB = [0, 0, 0], tones: RGB[] = []
   // the whole color wheel. Green goes soft, where it would be neon, and on paper yellow and cyan go deeper, where they would be too pale to see
   function wheel(at: number): RGB {
@@ -298,6 +299,7 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
        and holds lightness in a mid band, which makes the hue read as vivid
        colour against the paper rather than as a paler shade of it. */
     const rawTint = color ? hexToRgb(color) : null
+    redInk = !!rawTint && rawTint[0] > 2 * (rawTint[1] + rawTint[2])
     const tint = rawTint && (lightMode || inline || exact)
       ? (() => {
           const [h, sa, l] = rgbToHsl(...rawTint)
@@ -522,10 +524,16 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     }
   }
 
+  let shimmer = 0
   function glyph(charIdx: number, opacity: number, tone: number, px: number, py: number) {
     // what the cursor lights up is a quarter of the wheel ahead. Straight across, the two would mix to gray
     if ((spectrum === true || spectrum === 'mixed') && !confetti) tone = rainbowTone(wheelAt(px / width, py / height) + (tone ? 0.25 : 0))
     if (exact || spectrum === true && lightMode) opacity = 1 - (1 - opacity) ** 2   // thin paint would let the page through and change it
+    if (shimmer) {
+      // Leave saturated reds at their original intensity, including hover ink.
+      const [r, g, b] = tones[tone]
+      if (r < 4 * (g + b) || !r) opacity += shimmer * (shimmer > 0 ? 1 - opacity : opacity)
+    }
     const l = Math.min(LEVELS - 1, Math.max(0, Math.round(solid(opacity) * LEVELS) - 1))
     const sx = ((tone % perRow) * nVariants + charIdx) * spriteW
     const sy = (Math.floor(tone / perRow) * LEVELS + l) * spriteH
@@ -1741,6 +1749,11 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
     const c1 = vr ? Math.min(cols, Math.ceil((vr.x + vr.w) / cellW) + 1) : cols
     const r0 = vr ? Math.max(0, Math.floor(vr.y / cellH) - 1) : 0
     const r1 = vr ? Math.min(rows, Math.ceil((vr.y + vr.h) / cellH) + 1) : rows
+    // Give each character its own short glint or dip. Keep the clock independent
+    // of tempo, and taper the contrast away on oversized characters.
+    const glimmer = glyphs && !redInk && canvas.dataset.flickering && !still && !accessibility.matches
+      ? Math.min(1, 32 / cellH) : 0
+    shimmer = 0
     // what falls comes in from the row above the first one
     for (let r = pull && !r0 ? -1 : r0; r < r1; r++) {
       const [from, to] = skip(r)
@@ -1753,6 +1766,12 @@ export function startField(canvas: HTMLCanvasElement, renew: () => void, {
         const nx = c / cols
         const ny = q / rows
         const i = (r < 0 ? rows - 1 : r) * cols + c
+        if (glimmer) {
+          const seed = grain[i] + 0.5
+          const phase = now * (0.0011 + seed * 0.00095) + seed * 173
+          const pulse = Math.max(0, 1 - Math.abs(phase % 1 - 0.5) * 5)
+          shimmer = glimmer * pulse * pulse * (3 - 2 * pulse) * (seed * 37 % 1 < 0.5 ? 0.42 : -0.48)
+        }
         const value = r < 0 ? 0 : values[i], warm = r < 0 ? 0 : heat[i]
 
         const dx = px - mouse.x

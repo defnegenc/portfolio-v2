@@ -7,6 +7,7 @@ import { fieldPatterns } from './patterns'
 export type Effect = { scene: Canvas | 'color' | 'format' | 'lights'; /** turns the page's lights on or off, on its own or along with a canvas */ light?: boolean; ink?: string; chars?: string; color?: string; format?: string
   /** 2.5 in 2.5x bigger */
   times?: number
+  symbolScale?: number
   /** timemaxxing: the canvas of time, exaggerated */
   max?: boolean
   /** timemax, on its way to timemaxxing */
@@ -33,7 +34,7 @@ export function cueTint(parts: Part[], i: number) {
   const gap = parts[i - 1]?.word ?? ''
   const previous = parts[i - 2]
   if (/^[ \t]+$/.test(gap)) {
-    if (previous?.format==='raise' || previous?.format==='lower' || previous?.format==='tremor' || previous?.format==='alive')
+    if (previous?.format==='raise' || previous?.format==='lower' || previous?.format==='tremor' || previous?.format==='alive' || previous?.format==='flickering')
       return cueTint([...parts.slice(0,i-2),parts[i]],i-2)
     if (previous?.color) return previous.color
     if (previous?.word.toLowerCase() === 'cold') {
