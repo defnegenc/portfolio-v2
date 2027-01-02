@@ -21,7 +21,7 @@ for (const word of ['monster', 'monsters', 'virus', 'viruses']) effects.set(word
 effects.set('fall in love', effects.get('love')!)
 effects.set('flaming', effects.get('love')!)
 effects.set('fever', effects.get('love')!)
-for (const word of ['burning', 'burned']) effects.set(word, effects.get('love')!)
+for (const word of ['burn', 'burning', 'burned', 'burnt']) effects.set(word, effects.get('love')!)
 // Keep longer phrases such as “outside world” on their existing scenes.
 effects.set('day', { scene: 'Day', light: true })
 effects.set('outside', effects.get('day')!)
