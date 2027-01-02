@@ -16,8 +16,9 @@ for (const word of ['monster', 'monsters', 'virus', 'viruses']) effects.set(word
 // Keep the other forms of this phrase on their existing scene.
 effects.set('fall in love', effects.get('love')!)
 effects.set('flaming', effects.get('love')!)
-// Only the standalone word turns the house to daylight.
+// Keep longer phrases such as “outside world” on their existing scenes.
 effects.set('day', { scene: 'Day', light: true })
+effects.set('outside', effects.get('day')!)
 for (const word of ['bug', 'bugs', 'computer bugs']) effects.set(word, { scene: 'Bugs' })
 // Keep lost on Cipher and geometric on Threads.
 for (const word of ['infinity', 'infinite', 'tunnel', 'frames', 'rectangles']) effects.set(word, { scene: 'Infinity' })

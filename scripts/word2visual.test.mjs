@@ -1517,6 +1517,11 @@ test('standalone day lights the house without overriding a later scene', async t
   for (const [text, theme, scenes] of [
     ['today.', 'dark', []],
     ['night.', 'dark', ['Moon']],
+    ['outside.', 'light', ['Day']],
+    ['night.', 'dark', ['Moon']],
+    ['outsider.', 'dark', []],
+    ['outside world.', 'dark', ['Rays']],
+    ['outsides.', 'dark', ['Rays']],
     ['DAY,', 'light', ['Day']],
     ['night.', 'dark', ['Moon']],
     ['a day at the house.', 'light', ['Day', 'Moon']],
