@@ -17,7 +17,7 @@ export const associations: [Canvas, string | null, string][] = [
   ['Love', null, 'heartbeat|kiss|kisses|loved|lover|loving|in love|fall in love|falls in love|falling in love|hug|soulmate|marriage|wedding|valentine|adore|adored|affection'],
   ['Sheen', '#981534', 'erotic'],
   ['Human', null, 'human|humanity'],
-  ['Puddle', null, secretWords.puddle + '|fishing|fishbowl|aquarium'],
+  ['Puddle', null, secretWords.puddle + '|fishing|fishbowl|aquarium|swim|swimming'],
   ['Foil', null, secretWords.foil + '|glossy|gleaming|polished|brilliant|brilliance|dazzle|dazzled|dazzling|lustre|luster|burnished|sleek|flint|quartz|mica|marble|mineral|ore|geode'],
   ['Mirror', null, 'cursor|mirror|mirrored|mirroring|reflect|reflected|reflecting|reflective|reflection|looking glass|glass|glassy|frosted glass|mirror image|magnifying mirror|funhouse mirror|rearview mirror|🪞'],
   // everything at once
@@ -111,7 +111,6 @@ export const associations: [Canvas, string | null, string][] = [
   ['Night', null, 'nightfall|tonight|midnight|good night|goodnight|star|insomnia'],
   ['Moon', null, 'night|nighttime|moon|moonlight|shadow|house'],
   ['Night', '#8a6cf0', 'outer space|galaxy|galaxies|universe|cosmos|cosmic|planet|astronaut'],
-  ['Night', '#2fa3c7', 'swim|swimming'],
 
   ['Tiles', null, 'tile|square|grid|blocks|good morning|morning|dawn|daybreak|sunrise|daytime|daylight|mosaic|quilt|checkerboard'],
   ['Brush', null, 'brush|brushes|paint|painting|painter|painted|stroke|bristle|art|artist|draw|drawing|drew|sketch|sketching|ink|mess|messy|doodle|graffiti'],

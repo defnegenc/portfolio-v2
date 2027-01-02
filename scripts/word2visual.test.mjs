@@ -2631,10 +2631,10 @@ test('retired fillers leave only deliberate phrases, colors and independent cues
   await settle(page)
   const cues = box.locator('[data-picture]')
   assert.deepEqual(await cues.allTextContents(), [])
-  await page.keyboard.insertText('dance party, disco dancing, sea foam green, fishing, hive, tape, swim, brush ')
+  await page.keyboard.insertText('dance party, disco dancing, sea foam green, fishing, hive, tape, swim, swims, swimming, wet, ocean, brush ')
   await settle(page)
-  assert.deepEqual(await cues.allTextContents(), ['dance party', 'disco', 'sea foam green', 'fishing', 'hive', 'tape', 'swim', 'brush'])
-  assert.deepEqual(await cues.evaluateAll(els => els.map(e => e.dataset.picture)), ['Confetti', 'Disco', 'color', 'Puddle', 'Cipher', 'Slices', 'Night', 'Brush'])
+  assert.deepEqual(await cues.allTextContents(), ['dance party', 'disco', 'sea foam green', 'fishing', 'hive', 'tape', 'swim', 'swims', 'swimming', 'wet', 'ocean', 'brush'])
+  assert.deepEqual(await cues.evaluateAll(els => els.map(e => e.dataset.picture)), ['Confetti', 'Disco', 'color', 'Puddle', 'Cipher', 'Slices', 'Puddle', 'Puddle', 'Puddle', 'Puddle', 'Beach', 'Brush'])
   assert.deepEqual(errors, [])
 })
 
