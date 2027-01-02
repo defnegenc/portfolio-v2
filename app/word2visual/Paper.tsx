@@ -29,7 +29,9 @@ const plain = Object.entries(fieldPatterns).filter(([name]) => name !== 'Quiet' 
 // A first impression only. Never put a random cue in the document or its replay.
 const openings = ['Dream', 'Moon', 'Beach', 'Waves', 'Sheen']
 function opening() {
-  const { inline, ...look } = fieldPatterns[openings[Math.floor(Math.random() * openings.length)]]
+  // Both have a still pose at rest under reduced motion.
+  const pool = matchMedia('(prefers-reduced-motion: reduce)').matches ? ['Dream', 'Moon'] : openings
+  const { inline, ...look } = fieldPatterns[pool[Math.floor(Math.random() * pool.length)]]
   return look
 }
 
